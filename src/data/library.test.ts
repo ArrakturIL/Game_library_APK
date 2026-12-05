@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { NastolkiDB } from './db'
-import { addGame, deleteGame, ensureLibrary, listGames, updateGame } from './library'
+import { addGame, addGames, deleteGame, ensureLibrary, listGames, updateGame } from './library'
 import { complexityLevel } from './types'
 
 let db: NastolkiDB
@@ -59,6 +59,16 @@ describe('library', () => {
     await addGame(db, lib.id, { title: 'Азул', barcodes: ['4607029030145'] })
     const found = await db.games.where('barcodes').equals('4607029030145').first()
     expect(found?.title).toBe('Азул')
+  })
+})
+
+describe('addGames', () => {
+  it('adds many games at once and skips empty titles', async () => {
+    const lib = await ensureLibrary(db)
+    const n = await addGames(db, lib.id, [{ title: 'Азул', source: 'ai-import' }, { title: ' ' }, { title: 'Брасс' }])
+    expect(n).toBe(2)
+    const games = await listGames(db, lib.id)
+    expect(games.map((g) => [g.title, g.source])).toEqual([['Азул', 'ai-import'], ['Брасс', 'manual']])
   })
 })
 

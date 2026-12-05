@@ -3,7 +3,7 @@ html,body,#root{margin:0;height:100%;background:#070403;overflow:hidden;font-fam
 button{font-family:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 input,textarea{user-select:text;-webkit-user-select:text}
 
-#stage{position:absolute;left:50%;top:50%;width:390px;height:844px;transform-origin:50% 50%;overflow:hidden;
+#stage{position:absolute;left:50%;top:50%;width:390px;height:844px;transform-origin:50% 50%;overflow:hidden;overflow:clip;
  background:radial-gradient(ellipse 80% 35% at 50% 0%,rgba(255,170,90,.30),rgba(0,0,0,0) 70%),radial-gradient(ellipse 130% 75% at 50% 45%,#3a2416,#1b0f09 62%,#0a0604)}
 #stage>*{position:absolute}
 #world{inset:0;transform-origin:195px 580px;transition:transform .75s cubic-bezier(.55,0,.2,1)}
@@ -137,3 +137,28 @@ header>*{position:absolute}
 #hits .reset{margin-left:8px;font-size:12px;font-weight:700;color:#F6D58E;text-decoration:underline;text-underline-offset:3px}
 #edit{position:absolute;right:14px;top:150px;width:46px;height:46px;background:url(./assets/scene/roundbtn.webp) center/contain no-repeat;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 4px 4px rgba(0,0,0,.6));opacity:0;transition:opacity .4s .5s}
 #stage.open #edit{opacity:1}
+
+/* выбор способа добавления, импорт, профиль */
+.sheet.small{top:150px;bottom:auto;min-height:420px}
+.sheet>h2{margin:0 0 8px;font-family:'Yeseva One';font-weight:400;font-size:24px;color:#4A1E08;text-align:center}
+.sheet:not(:has(form)){display:flex;flex-direction:column}
+.choices{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.choice{text-align:left;padding:12px 14px;border-radius:10px;border:1px solid rgba(122,74,34,.5);background:rgba(255,248,230,.5);color:#3B2410;box-shadow:0 2px 0 rgba(90,50,20,.25)}
+.choice b{display:block;font-family:'Yeseva One';font-weight:400;font-size:17px;color:#4A1E08;margin-bottom:2px}
+.choice span{font-size:13px;color:#6A4020;line-height:1.25}
+.choice:disabled{opacity:.5}
+.choice:active{transform:translateY(1px)}
+.steps{margin:0 0 10px;padding-left:20px;font-size:14px;line-height:1.35;color:#3B2410}
+.steps li{margin-bottom:8px}
+.btn{display:block;margin:8px 0;padding:9px 14px;border-radius:8px;background:#7A4A22;color:#FFE9BC;font-size:14px;font-weight:700;box-shadow:0 2px 0 #4A2A10}
+.btn:disabled{opacity:.5}
+.btn.ghost{background:none;color:#7A4A22;border:1px solid rgba(122,74,34,.5);box-shadow:none}
+.row2{display:flex;gap:10px}.row2 .btn{flex:1;margin:4px 0 10px}
+.prompt{width:100%;font-family:Philosopher;font-size:12px;color:#5A3416;background:rgba(255,248,230,.45);border:1px solid rgba(122,74,34,.35);border-radius:6px;padding:6px;resize:none}
+.sum{font-size:14px;line-height:1.35;color:#3B2410;margin:0 0 8px}
+.sum b{font-family:'Yeseva One';font-weight:400;color:#8A3416}
+.preview{list-style:none;margin:0 0 8px;padding:0}
+.preview li{display:flex;justify-content:space-between;gap:8px;padding:6px 2px;border-bottom:1px dashed rgba(90,50,20,.25);font-size:14px;font-weight:700;color:#3B2410}
+.preview li small{font-weight:400;font-size:12px;color:#7A4A22;white-space:nowrap}
+.preview li.dup{opacity:.45}
+.save:disabled{filter:grayscale(.8) drop-shadow(0 6px 6px rgba(0,0,0,.5));opacity:.8}

@@ -33,6 +33,26 @@ export async function addGame(db: NastolkiDB, libraryId: string, input: NewGame)
   return game
 }
 
+/** Массовое добавление (импорт): одной транзакцией. */
+export async function addGames(db: NastolkiDB, libraryId: string, inputs: NewGame[]): Promise<number> {
+  const t = now()
+  const games: Game[] = inputs
+    .filter((i) => i.title.trim())
+    .map((input) => ({
+      ...input,
+      title: input.title.trim(),
+      id: uuid(),
+      libraryId,
+      categories: input.categories ?? [],
+      barcodes: input.barcodes ?? [],
+      source: input.source ?? 'manual',
+      createdAt: t,
+      updatedAt: t,
+    }))
+  await db.games.bulkAdd(games)
+  return games.length
+}
+
 export async function updateGame(
   db: NastolkiDB,
   id: string,
