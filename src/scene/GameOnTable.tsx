@@ -1,3 +1,4 @@
+import boxBlank from '../assets/scene/box_blank.webp'
 import { useState, type CSSProperties } from 'react'
 import type { Game } from '../data/types'
 import { complexityLabel, complexityLevel } from '../data/types'
@@ -29,6 +30,12 @@ interface Props {
   owner?: string
 }
 
+/** Кегль названия в картуше коробки-заглушки: длинные названия мельче, в две строки. */
+function placeholderFont(title: string): number {
+  const n = title.length
+  return n <= 10 ? 17 : n <= 18 ? 15 : n <= 26 ? 13 : 11.5
+}
+
 export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdit, onAgain, owner }: Props) {
   const [c, t] = boxColors(game)
   const [noteOpen, setNoteOpen] = useState(false)
@@ -58,6 +65,15 @@ export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdi
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></svg>
       </button>
       <div id="lay">
+        {!game.coverUrl ? (
+          <div id="pbox" className={leaving ? 'out' : 'in'}>
+            <img src={boxBlank} alt="" />
+            <div className="tint" style={{ background: c }} />
+            <div className="ttl">
+              <span style={{ fontSize: placeholderFont(game.title) }}>{game.title}</span>
+            </div>
+          </div>
+        ) : (
         <div id="cube" className={leaving ? 'out' : 'in'}>
           <div className="sh" />
           <div className="fr" style={{ background: c, color: t }}>{game.title}</div>
@@ -66,6 +82,7 @@ export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdi
             {game.coverUrl ? <div className="cvt">{game.title}</div> : <div className="gen" style={{ color: t }}>{game.title}</div>}
           </div>
         </div>
+        )}
       </div>
       <div id="stats">
         {stats.map(([img, v, lb, x, y], i) => (
