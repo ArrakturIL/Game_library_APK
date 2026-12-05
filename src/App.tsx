@@ -18,6 +18,10 @@ import { BggSearchSheet } from './scene/BggSearchSheet'
 import { CollectionSheet } from './scene/CollectionSheet'
 import { cleanProductName } from './data/bgg'
 import { dropLater } from './data/scanLater'
+import { mergeFound, resolveCode, type Resolved } from './data/resolveCode'
+import { checkDue, currentOffers, loadOffers, dropOffer, fetchFixes, saveOffers, skipOffer, titlesToCheck } from './data/titleCheck'
+import { SimilarSheet } from './scene/SimilarSheet'
+import { TypoSheet } from './scene/TypoSheet'
 import { useSync } from './useSync'
 import { findCode } from './server/api'
 import { CatalogSheet } from './scene/CatalogSheet'
@@ -28,6 +32,8 @@ type Form =
   | { mode: 'scan' }
   | { mode: 'search'; query?: string; barcode?: string; note?: string }
   | { mode: 'collection' }
+  | { mode: 'similar'; r: Extract<Resolved, { kind: 'similar' }> }
+  | { mode: 'typos' }
   | { mode: 'edit'; id: string }
   | { mode: 'choose' }
   | { mode: 'import'; withPrompt: boolean }
@@ -116,6 +122,25 @@ export default function App() {
     const dropped = r.dropped && byId.get(r.dropped)
     say(r.state.fav.includes(g.id) ? (dropped ? `В любимых. «${dropped.title}» уступила место` : 'В любимых — слева на полке') : 'Убрана из любимых')
   }
+  // Проверка опечаток в названиях: раз в сутки, в фоне, только предложения.
+  const [storedOffers, setStoredOffers] = useState(() => loadOffers())
+  const offers = useMemo(() => (games ? currentOffers(games, localStorage, storedOffers) : []), [games, storedOffers])
+  const titleCheckTried = useRef(false)
+  useEffect(() => {
+    if (!games?.length || titleCheckTried.current) return
+    const t = window.setTimeout(() => {
+      if (titleCheckTried.current || !navigator.onLine || !checkDue(Date.now())) return
+      titleCheckTried.current = true
+      const titles = titlesToCheck(games)
+      const ask = titles.length ? fetchFixes(titles) : Promise.resolve([])
+      ask.then((fixes) => {
+        saveOffers(games, titles, fixes, Date.now())
+        setStoredOffers(loadOffers())
+      }).catch(() => undefined) // не вышло — попробуем при следующем запуске
+    }, 5000)
+    return () => window.clearTimeout(t)
+  }, [games])
+
   const categories = useMemo(() => [...new Set(list.flatMap((g) => g.categories))].sort((a, b) => a.localeCompare(b, 'ru')), [list])
 
   // Кубик: доехать до случайной подходящей игры, подсветить её и положить на стол.
@@ -216,6 +241,18 @@ export default function App() {
     if (Object.keys(patch).length) updateGame(db, g.id, patch).catch(console.error)
   }
 
+  const onScanResolved = (r: Resolved) => {
+    if (r.kind === 'have') {
+      bindScan(r.game, r.code, r.cover)
+      setForm(null)
+      say(`«${r.game.title}» уже на полке`)
+      window.setTimeout(() => openGame(r.game), 80)
+    } else if (r.kind === 'similar') setForm({ mode: 'similar', r })
+    else if (r.kind === 'found') setForm({ mode: 'new', draft: r.draft })
+    else if (r.kind === 'name') setForm({ mode: 'search', query: cleanProductName(r.name), barcode: r.code, note: 'По коду нашлось только название. Выбери игру из списка.' })
+    else setForm({ mode: 'search', barcode: r.code, note: 'Этого кода нет в базах. Найди игру по названию — код запомнится за ней.' })
+  }
+
   /** Код с коробки привязать к игре, которая уже стоит на полке. */
   const attachCode = async (g: Game, code: string) => {
     if (!g.barcodes.includes(code)) await updateGame(db, g.id, { barcodes: [...g.barcodes, code] })
@@ -271,7 +308,12 @@ export default function App() {
               Подходит <b>{matches.size}</b> {plural(matches.size, ['игра', 'игры', 'игр'])}
               {!isEmpty(filters) && <button type="button" className="reset" onClick={() => setFilters({})}>сбросить</button>}
             </>
-          ) : count > 0 ? <>На полках <b>{count}</b> {plural(count, ['игра', 'игры', 'игр'])}</> : null}
+          ) : count > 0 ? (
+            <>
+              На полках <b>{count}</b> {plural(count, ['игра', 'игры', 'игр'])}
+              {offers.length > 0 && <button type="button" className="typo" onClick={() => setForm({ mode: 'typos' })}>опечатки? {offers.length}</button>}
+            </>
+          ) : null}
         </div>
       </div>
 
@@ -344,23 +386,20 @@ export default function App() {
           {form.mode === 'scan' && (
             <ScanSheet
               existing={list}
-              onResolved={(r) => {
-                if (r.kind === 'have') {
-                  bindScan(r.game, r.code, r.cover)
-                  setForm(null)
-                  say(`«${r.game.title}» уже на полке`)
-                  window.setTimeout(() => openGame(r.game), 80)
-                } else if (r.kind === 'found') setForm({ mode: 'new', draft: r.draft })
-                else if (r.kind === 'name') setForm({ mode: 'search', query: cleanProductName(r.name), barcode: r.code, note: 'По коду нашлось только название. Выбери игру из списка.' })
-                else setForm({ mode: 'search', barcode: r.code, note: 'Этого кода нет в базах. Найди игру по названию — код запомнится за ней.' })
-              }}
+              onResolved={onScanResolved}
               onAdd={async (draft) => {
                 if (!library) return
                 await addGame(db, library.id, draft)
                 if (draft.barcodes?.length) dropLater(draft.barcodes)
               }}
               onHave={bindScan}
-              onLater={(item) => setForm({ mode: 'search', query: item.name ? cleanProductName(item.name) : '', barcode: item.code })}
+              onLater={(item) => {
+                const search = () => setForm({ mode: 'search', query: item.name ? cleanProductName(item.name) : '', barcode: item.code })
+                // Ещё раз по цепочке: вдруг теперь нашлось, или на полке есть похожая — спросим.
+                resolveCode(item.code, list)
+                  .then((r) => (r.kind === 'name' || r.kind === 'none' ? search() : onScanResolved(r)))
+                  .catch(search)
+              }}
               onClose={() => setForm(null)}
             />
           )}
@@ -374,6 +413,37 @@ export default function App() {
               onPick={(draft) => setForm({ mode: 'new', draft })}
               onAttach={attachCode}
               onManual={(draft) => setForm({ mode: 'new', draft })}
+              onClose={() => setForm(null)}
+            />
+          )}
+          {form.mode === 'similar' && (
+            <SimilarSheet
+              game={form.r.game}
+              draft={form.r.draft}
+              onYes={async () => {
+                const { game, draft, code } = form.r
+                await updateGame(db, game.id, mergeFound(game, draft, code))
+                dropLater([code])
+                dropOffer(game.id)
+                setForm(null)
+                say(`Запомнил: это «${draft.title}»`)
+              }}
+              onNo={() => setForm({ mode: 'new', draft: form.r.draft })}
+              onClose={() => setForm(null)}
+            />
+          )}
+          {form.mode === 'typos' && (
+            <TypoSheet
+              offers={offers}
+              onFix={(o) => {
+                updateGame(db, o.id, { title: o.to }).catch(console.error)
+                dropOffer(o.id)
+                setStoredOffers(loadOffers())
+              }}
+              onSkip={(o) => {
+                skipOffer(o)
+                setStoredOffers(loadOffers())
+              }}
               onClose={() => setForm(null)}
             />
           )}

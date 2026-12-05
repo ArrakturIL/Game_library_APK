@@ -71,7 +71,7 @@ export function ScanSheet({ existing, onResolved, onAdd, onLater, onHave, onClos
           await onAdd(r.draft)
           set({ state: 'added', title: r.draft.title })
         } else {
-          const name = r.kind === 'found' ? r.draft.title : r.kind === 'name' ? r.name : undefined
+          const name = r.kind === 'found' || r.kind === 'similar' ? r.draft.title : r.kind === 'name' ? r.name : undefined
           setLater(addLater({ code, name, at: Date.now() }))
           set({ state: 'later', title: name })
         }

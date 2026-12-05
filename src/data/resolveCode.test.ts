@@ -25,6 +25,11 @@ describe('resolveCode', () => {
     const r = await resolveCode('222', games, deps({ verified: true, candidates: [{ id: 13, name: 'Catan', image: 'https://i' }] }, async () => [{ ...thing, image: 'https://big' }]))
     expect(r).toMatchObject({ kind: 'have', game: { id: 'g' }, cover: 'https://big' })
   })
+  it('asks about a similar title on the shelf (a typo)', async () => {
+    const games = [{ id: 'g', title: 'Колонизатры', barcodes: [] as string[] }] as Game[]
+    const r = await resolveCode('222', games, deps({ verified: true, candidates: [{ id: 13, name: 'Catan' }] }))
+    expect(r).toMatchObject({ kind: 'similar', game: { id: 'g' }, draft: { title: 'Колонизаторы' } })
+  })
   it('builds a full card from BGG when the code is known', async () => {
     const r = await resolveCode('222', [], deps({ verified: true, candidates: [{ id: 13, name: 'Catan' }] }))
     expect(r).toMatchObject({ kind: 'found', sure: true, draft: { title: 'Колонизаторы', bggId: 13, minPlayers: 3, barcodes: ['222'], source: 'barcode' } })
@@ -40,5 +45,14 @@ describe('resolveCode', () => {
   it('falls back to a name, then to nothing', async () => {
     expect(await resolveCode('333', [], deps({ name: 'Codenames Board Game' }))).toEqual({ kind: 'name', code: '333', name: 'Codenames Board Game' })
     expect(await resolveCode('444', [], deps({}))).toEqual({ kind: 'none', code: '444' })
+  })
+})
+
+describe('mergeFound', () => {
+  it('fixes the title, binds the code and fills only empty fields', async () => {
+    const { mergeFound } = await import('./resolveCode')
+    const game = { id: 'g', title: 'Колонизатры', barcodes: ['1'], categories: ['Семейные'], minPlayers: 2 } as Game
+    const patch = mergeFound(game, { title: 'Колонизаторы', bggId: 13, minPlayers: 3, maxPlayers: 4, coverUrl: 'https://i', categories: ['Стратегии'] }, '2')
+    expect(patch).toEqual({ title: 'Колонизаторы', barcodes: ['1', '2'], bggId: 13, maxPlayers: 4, coverUrl: 'https://i' })
   })
 })
