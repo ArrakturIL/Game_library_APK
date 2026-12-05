@@ -9,7 +9,8 @@ import type { Game, NewGame } from './types'
 export const MIN_CONFIDENCE = 50
 
 export type Resolved =
-  | { kind: 'have'; code: string; game: Game }
+  /** cover — обложка из базы кодов, если у игры на полке её ещё нет */
+  | { kind: 'have'; code: string; game: Game; cover?: string }
   | { kind: 'found'; code: string; draft: NewGame; sure: boolean }
   /** точной игры нет, но есть название — искать по нему */
   | { kind: 'name'; code: string; name: string }
@@ -24,7 +25,13 @@ const live: ResolveDeps = { lookupBarcode: (c) => lookupBarcode(c), thingsBgg: (
 
 export async function resolveCode(code: string, games: Game[], deps: ResolveDeps = live): Promise<Resolved> {
   const have = findByBarcode(games, code)
-  if (have) return { kind: 'have', code, game: have }
+  if (have) {
+    if (have.coverUrl) return { kind: 'have', code, game: have }
+    const info = await deps.lookupBarcode(code).catch(() => undefined)
+    const best = info?.candidates[0]
+    const sure = best && (info.verified || (best.confidence ?? 0) >= MIN_CONFIDENCE)
+    return { kind: 'have', code, game: have, cover: sure ? best.image ?? best.thumbnail : undefined }
+  }
   const info = await deps.lookupBarcode(code)
   // GameUPC на незнакомый код отвечает догадками по похожему названию (уверенность 2–40%) — это не находка.
   const best = info.candidates[0]

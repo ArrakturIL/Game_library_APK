@@ -21,7 +21,8 @@ export const MAX_FAILED_PER_HOUR = 10
 export const MAX_CREATED_PER_HOUR = 10
 export const PUSH_LIMIT = 200
 export const PULL_LIMIT = 500
-const MAX_GAME_BYTES = 8_000
+// С фото обложки (до ~60 КБ в data:-ссылке) запись игры заметно тяжелее.
+const MAX_GAME_BYTES = 80_000
 
 export function makeCode(random: (n: number) => Uint8Array = (n) => crypto.getRandomValues(new Uint8Array(n))): string {
   const out: string[] = []

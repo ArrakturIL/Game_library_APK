@@ -15,6 +15,11 @@ describe('resolveCode', () => {
     const r = await resolveCode('111', games, deps({}, async () => { throw new Error('should not be called') }))
     expect(r).toMatchObject({ kind: 'have', game: { id: 'g' } })
   })
+  it('brings a cover for a game on the shelf that has none', async () => {
+    const games = [{ id: 'g', title: 'Catan', barcodes: ['111'] }] as Game[]
+    const r = await resolveCode('111', games, deps({ verified: true, candidates: [{ id: 13, name: 'Catan', image: 'https://i' }] }))
+    expect(r).toMatchObject({ kind: 'have', cover: 'https://i' })
+  })
   it('builds a full card from BGG when the code is known', async () => {
     const r = await resolveCode('222', [], deps({ verified: true, candidates: [{ id: 13, name: 'Catan' }] }))
     expect(r).toMatchObject({ kind: 'found', sure: true, draft: { title: 'Колонизаторы', bggId: 13, minPlayers: 3, barcodes: ['222'], source: 'barcode' } })

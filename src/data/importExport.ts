@@ -1,3 +1,4 @@
+import { isCoverUrl } from './coverPhoto'
 import { BASE_CATEGORIES, type Game, type NewGame, normTitle } from './types'
 
 /** Формат файла «Настолок». Его же пишет ИИ по нашему промпту и его же выдаёт экспорт. */
@@ -66,7 +67,7 @@ function toGame(raw: unknown): NewGame | undefined {
   // Приводим к базовому списку, если ИИ написал категорию в другом регистре.
   const categories = [...new Set(cats.map((c) => BASE_CATEGORIES.find((b) => norm(b) === norm(c)) ?? c.trim()))]
   const year = posInt(r.year, 2100)
-  const coverUrl = typeof r.coverUrl === 'string' && /^https:\/\//.test(r.coverUrl) ? r.coverUrl : undefined
+  const coverUrl = isCoverUrl(r.coverUrl) ? r.coverUrl : undefined
   return {
     title,
     year: year && year >= 1800 ? year : undefined,
