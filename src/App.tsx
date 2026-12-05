@@ -188,6 +188,14 @@ export default function App() {
     setForm(null)
   }
 
+  /** Отсканировали коробку, которая уже на полке: запомнить код и подставить обложку, если её не было. */
+  const bindScan = (g: Game, code: string, cover?: string) => {
+    const patch: Partial<Game> = {}
+    if (!g.barcodes.includes(code)) patch.barcodes = [...g.barcodes, code]
+    if (cover && !g.coverUrl) patch.coverUrl = cover
+    if (Object.keys(patch).length) updateGame(db, g.id, patch).catch(console.error)
+  }
+
   /** Код с коробки привязать к игре, которая уже стоит на полке. */
   const attachCode = async (g: Game, code: string) => {
     if (!g.barcodes.includes(code)) await updateGame(db, g.id, { barcodes: [...g.barcodes, code] })
@@ -316,7 +324,7 @@ export default function App() {
               existing={list}
               onResolved={(r) => {
                 if (r.kind === 'have') {
-                  if (r.cover) updateGame(db, r.game.id, { coverUrl: r.cover }).catch(console.error)
+                  bindScan(r.game, r.code, r.cover)
                   setForm(null)
                   say(`«${r.game.title}» уже на полке`)
                   window.setTimeout(() => openGame(r.game), 80)
@@ -329,7 +337,7 @@ export default function App() {
                 await addGame(db, library.id, draft)
                 if (draft.barcodes?.length) dropLater(draft.barcodes)
               }}
-              onCover={(g, url) => updateGame(db, g.id, { coverUrl: url }).catch(console.error)}
+              onHave={bindScan}
               onLater={(item) => setForm({ mode: 'search', query: item.name ? cleanProductName(item.name) : '', barcode: item.code })}
               onClose={() => setForm(null)}
             />

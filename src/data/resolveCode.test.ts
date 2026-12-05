@@ -20,6 +20,11 @@ describe('resolveCode', () => {
     const r = await resolveCode('111', games, deps({ verified: true, candidates: [{ id: 13, name: 'Catan', image: 'https://i' }] }))
     expect(r).toMatchObject({ kind: 'have', cover: 'https://i' })
   })
+  it('binds the code to a game already on the shelf instead of a duplicate', async () => {
+    const games = [{ id: 'g', title: 'колонизаторы', barcodes: [] as string[] }] as Game[]
+    const r = await resolveCode('222', games, deps({ verified: true, candidates: [{ id: 13, name: 'Catan', image: 'https://i' }] }, async () => [{ ...thing, image: 'https://big' }]))
+    expect(r).toMatchObject({ kind: 'have', game: { id: 'g' }, cover: 'https://big' })
+  })
   it('builds a full card from BGG when the code is known', async () => {
     const r = await resolveCode('222', [], deps({ verified: true, candidates: [{ id: 13, name: 'Catan' }] }))
     expect(r).toMatchObject({ kind: 'found', sure: true, draft: { title: 'Колонизаторы', bggId: 13, minPlayers: 3, barcodes: ['222'], source: 'barcode' } })
