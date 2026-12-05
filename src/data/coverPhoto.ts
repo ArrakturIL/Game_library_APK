@@ -49,3 +49,32 @@ export async function photoToCover(file: Blob): Promise<string> {
   }
   throw new Error('Фото получилось слишком тяжёлым')
 }
+
+/** Открывается ли картинка по ссылке (ИИ иногда выдумывает адреса). */
+export function imageLoads(url: string, timeoutMs = 10_000): Promise<boolean> {
+  if (url.startsWith('data:')) return Promise.resolve(true)
+  return new Promise((resolve) => {
+    const img = new Image()
+    const t = setTimeout(() => done(false), timeoutMs)
+    const done = (ok: boolean) => {
+      clearTimeout(t)
+      img.onload = img.onerror = null
+      resolve(ok)
+    }
+    img.onload = () => done(img.naturalWidth > 1)
+    img.onerror = () => done(false)
+    img.src = url
+  })
+}
+
+/** Проверить обложки пачкой (по 6 одновременно); вернуть ссылки, которые не открылись. */
+export async function brokenCovers(urls: string[], check: (u: string) => Promise<boolean> = imageLoads): Promise<Set<string>> {
+  const bad = new Set<string>()
+  const queue = [...new Set(urls)]
+  await Promise.all(
+    Array.from({ length: Math.min(6, queue.length) }, async () => {
+      for (let u = queue.shift(); u !== undefined; u = queue.shift()) if (!(await check(u))) bad.add(u)
+    }),
+  )
+  return bad
+}

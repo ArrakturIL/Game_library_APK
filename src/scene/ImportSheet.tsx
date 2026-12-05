@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { brokenCovers } from '../data/coverPhoto'
 import { AI_PROMPT } from '../data/aiPrompt'
 import { ImportError, parseImport, type ImportResult } from '../data/importExport'
 import type { Game, NewGame } from '../data/types'
@@ -19,6 +20,7 @@ export function ImportSheet({ withPrompt, existing, onImport, onClose }: Props) 
   const [error, setError] = useState('')
   const [result, setResult] = useState<ImportResult>()
   const [busy, setBusy] = useState(false)
+  const [covers, setCovers] = useState<{ checking: boolean; ok: number; bad: number }>()
   const file = useRef<HTMLInputElement>(null)
   const promptBox = useRef<HTMLTextAreaElement>(null)
 
@@ -34,11 +36,24 @@ export function ImportSheet({ withPrompt, existing, onImport, onClose }: Props) 
 
   const read = (t: string) => {
     try {
-      setResult(parseImport(t, existing))
+      const parsed = parseImport(t, existing)
+      setResult(parsed)
       setError('')
+      checkCovers(parsed)
     } catch (e) {
       setError(e instanceof ImportError ? e.message : 'Не получилось прочитать файл.')
     }
+  }
+
+  // Ссылки на обложки от ИИ проверяем сразу: неоткрывающиеся выкидываем, чтобы на столе не было пустых крышек.
+  const checkCovers = async (parsed: ImportResult) => {
+    const urls = parsed.items.flatMap((i) => (i.game.coverUrl ? [i.game.coverUrl] : []))
+    if (!urls.length) return setCovers(undefined)
+    setCovers({ checking: true, ok: 0, bad: 0 })
+    const bad = await brokenCovers(urls)
+    const items = parsed.items.map((i) => (i.game.coverUrl && bad.has(i.game.coverUrl) ? { ...i, game: { ...i.game, coverUrl: undefined } } : i))
+    setResult((r) => (r === parsed ? { ...parsed, items } : r))
+    setCovers({ checking: false, ok: items.filter((i) => i.game.coverUrl).length, bad: urls.length - items.filter((i) => i.game.coverUrl).length })
   }
 
   const fresh = result?.items.filter((i) => !i.duplicate) ?? []
@@ -93,6 +108,13 @@ export function ImportSheet({ withPrompt, existing, onImport, onClose }: Props) 
               {dupes > 0 && <>, из них {dupes} уже {dupes === 1 ? 'есть' : 'есть'} в библиотеке</>}
               {result.skipped > 0 && <>. Пропущено записей без названия: {result.skipped}</>}.
             </p>
+            {covers && (
+              <p className="sum">
+                {covers.checking
+                  ? 'Проверяю обложки…'
+                  : <>Обложки: <b>{covers.ok}</b>{covers.bad > 0 && <>, не открылось и убрано: {covers.bad}</>}.</>}
+              </p>
+            )}
             <ul className="preview">
               {result.items.map((it, i) => (
                 <li key={i} className={it.duplicate ? 'dup' : ''}>
@@ -116,7 +138,7 @@ export function ImportSheet({ withPrompt, existing, onImport, onClose }: Props) 
         <button
           type="button"
           className="save"
-          disabled={!fresh.length || busy}
+          disabled={!fresh.length || busy || covers?.checking}
           onClick={async () => {
             setBusy(true)
             await onImport(fresh.map((i) => i.game))
