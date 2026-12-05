@@ -14,6 +14,12 @@ interface Props {
   onOpen: (game: Game, el: HTMLElement) => void
 }
 
+/** Кегль надписи на корешке: самое длинное слово должно влезть в высоту корешка целиком, без переноса посреди слова. */
+function spineFont(title: string): number {
+  const longest = Math.max(...title.split(/\s+/).map((w) => w.length))
+  return Math.max(6, Math.min(9, 40 / (longest * 0.64)))
+}
+
 export function Cabinet({ games, matches, highlight, focusId, hiddenId, onOpen }: Props) {
   const rows = useMemo(() => rowsOf(layoutCubbies(games)), [games])
   const win = useRef<HTMLDivElement>(null)
@@ -42,7 +48,7 @@ export function Cabinet({ games, matches, highlight, focusId, hiddenId, onOpen }
           <div className="row" key={ri}>
             {row.map((cubby, ci) => (
               <div className={`cub ${ci === 0 ? 'l' : 'r'}`} key={ci}>
-                <div className={cubby.kind}>
+                <div className="stand">
                   {cubby.boxes.map(({ game, w, h }) => {
                     const [c, t] = boxColors(game)
                     const dim = matches !== undefined && !matches.has(game.id)
@@ -56,7 +62,7 @@ export function Cabinet({ games, matches, highlight, focusId, hiddenId, onOpen }
                         style={{ width: w, height: h, ['--c' as string]: c, ['--t' as string]: t, visibility: game.id === hiddenId ? 'hidden' : undefined }}
                         onClick={(e) => onOpen(game, e.currentTarget)}
                       >
-                        {game.title}
+                        <span className="sp" style={{ fontSize: spineFont(game.title) }}>{game.title}</span>
                       </button>
                     )
                   })}

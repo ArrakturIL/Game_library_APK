@@ -34,48 +34,33 @@ export interface PlacedBox {
 }
 
 export interface Cubby {
-  kind: 'stack' | 'stand'
   boxes: PlacedBox[]
 }
 
 const CUBBY_W = 99
-const CUBBY_H = 70
+/** Все коробки одной высоты и стоят ровно: порядок важнее реализма (владелец, 05.12). */
+export const BOX_H = 64
 
 /**
- * Раскладывает игры по ячейкам шкафа: в ячейке либо стопка (коробки лежат), либо коробки стоят.
- * Тип ячейки зависит только от её номера, а размер коробки — только от игры,
- * поэтому новая игра сдвигает соседей, но не перекрашивает шкаф.
+ * Раскладывает игры по ячейкам шкафа слева направо, сверху вниз, в том порядке, в каком они пришли (по алфавиту).
+ * Каждая коробка стоит вертикально, корешком к нам. Толщина коробки зависит только от самой игры,
+ * поэтому новая игра сдвигает соседей, но не меняет их вид.
  */
 export function layoutCubbies(games: Game[]): Cubby[] {
   const cubbies: Cubby[] = []
   let k = 0
   while (k < games.length) {
-    const idx = cubbies.length
-    const kind: Cubby['kind'] = rand(String(idx), 'cubby') < 0.62 ? 'stack' : 'stand'
     const boxes: PlacedBox[] = []
-    if (kind === 'stack') {
-      let used = 0
-      while (k < games.length) {
-        const g = games[k]
-        const h = Math.round(12 + rand(g.id, 'h') * 5)
-        if (used + h > CUBBY_H && boxes.length) break
-        boxes.push({ game: g, h, w: Math.round(CUBBY_W * (0.86 + rand(g.id, 'w') * 0.12)) })
-        used += h
-        k++
-      }
-    } else {
-      let used = 0
-      const h = Math.round(62 + rand(String(idx), 'standh') * 7)
-      while (k < games.length) {
-        const g = games[k]
-        const w = Math.round(17 + rand(g.id, 'w') * 6)
-        if (used + w > CUBBY_W - 4 && boxes.length) break
-        boxes.push({ game: g, w, h })
-        used += w + 1
-        k++
-      }
+    let used = 0
+    while (k < games.length) {
+      const g = games[k]
+      const w = Math.round(21 + rand(g.id, 'w') * 6)
+      if (used + w > CUBBY_W - 4 && boxes.length) break
+      boxes.push({ game: g, w, h: BOX_H })
+      used += w + 1
+      k++
     }
-    cubbies.push({ kind, boxes })
+    cubbies.push({ boxes })
   }
   return cubbies
 }
