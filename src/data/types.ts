@@ -1,0 +1,60 @@
+/** Сложность хранится как у BGG: число 1–5. В интерфейсе показываем три уровня. */
+export type ComplexityLevel = 'easy' | 'medium' | 'hard'
+
+export function complexityLevel(weight: number | undefined): ComplexityLevel | undefined {
+  if (weight === undefined || Number.isNaN(weight)) return undefined
+  if (weight < 2.2) return 'easy'
+  if (weight < 3.4) return 'medium'
+  return 'hard'
+}
+
+export const complexityLabel: Record<ComplexityLevel, string> = {
+  easy: 'Лёгкая',
+  medium: 'Средняя',
+  hard: 'Сложная',
+}
+
+/** Откуда игра попала в каталог. */
+export type GameSource = 'manual' | 'bgg' | 'ai-import' | 'bgg-collection' | 'barcode'
+
+/**
+ * Игра в библиотеке. Поля синхронизации (id, updatedAt, deletedAt) есть у каждой записи,
+ * чтобы облако можно было подключить без переделки данных.
+ */
+export interface Game {
+  id: string
+  libraryId: string
+  title: string
+  year?: number
+  bggId?: number
+  coverUrl?: string
+  minPlayers?: number
+  maxPlayers?: number
+  minMinutes?: number
+  maxMinutes?: number
+  minAge?: number
+  /** 1–5, как «weight» у BGG */
+  complexity?: number
+  categories: string[]
+  /** Необязательная отметка: undefined = не отмечали */
+  played?: boolean
+  note?: string
+  barcodes: string[]
+  source: GameSource
+  createdAt: number
+  updatedAt: number
+  /** Мягкое удаление: запись остаётся, чтобы удаление дошло до других устройств */
+  deletedAt?: number
+}
+
+export interface Library {
+  id: string
+  name: string
+  /** Код для входа в общую библиотеку. Пусто, пока библиотека не в облаке. */
+  code?: string
+  createdAt: number
+  updatedAt: number
+}
+
+export type NewGame = Omit<Game, 'id' | 'libraryId' | 'createdAt' | 'updatedAt' | 'deletedAt' | 'categories' | 'barcodes' | 'source'> &
+  Partial<Pick<Game, 'categories' | 'barcodes' | 'source'>>
