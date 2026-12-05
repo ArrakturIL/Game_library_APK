@@ -96,4 +96,22 @@ describe('api', () => {
     expect((await call(db, '/api/sync', { code, changes: Array(201).fill(game('x', 'x', 1)) })).status).toBe(400)
     expect((await call(db, '/api/nope', {})).status).toBe(404)
   })
+
+  it('lets only the creator change the code or delete the library', async () => {
+    const db = memoryDb()
+    const { code, admin } = (await call(db, '/api/libraries', { id: 'L' })).body
+    await call(db, '/api/sync', { code, since: 0, changes: [game('g1', 'Азул', 1)] })
+    expect((await call(db, '/api/rekey', { code, admin: 'чужой' })).status).toBe(403)
+    expect((await call(db, '/api/delete', { code })).status).toBe(403)
+
+    const { code: code2 } = (await call(db, '/api/rekey', { code, admin })).body
+    expect(code2).not.toBe(code)
+    expect((await call(db, '/api/sync', { code, since: 0 })).status).toBe(404)
+    expect((await call(db, '/api/sync', { code: code2, since: 0 })).body.games).toHaveLength(1)
+
+    expect((await call(db, '/api/delete', { code: code2, admin })).status).toBe(200)
+    expect((await call(db, '/api/join', { code: code2 })).status).toBe(404)
+    // id освободился: телефон может выложить библиотеку снова
+    expect((await call(db, '/api/libraries', { id: 'L' })).status).toBe(201)
+  })
 })

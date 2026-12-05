@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { db } from '../data/db'
 import { exportLibrary } from '../data/importExport'
-import { joinLibrary, renameMe, shareLibrary } from '../data/sync'
+import { deleteCloudLibrary, disconnectLibrary, joinLibrary, rekeyLibrary, renameMe, shareLibrary } from '../data/sync'
 import type { Game, Library } from '../data/types'
 import { findCode, formatCode, joinLink } from '../server/api'
 import { plural } from '../plural'
@@ -17,25 +17,23 @@ interface Props {
   onDone: (msg: string) => void
 }
 
+type Confirm = 'leave' | 'rekey' | 'delete' | null
+
 const time = (t: number) => new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+const gamesWord = (n: number) => plural(n, ['игра', 'игры', 'игр'])
 
 export function ProfileSheet({ library, games, sync, invite, onClose, onDone }: Props) {
   const [joining, setJoining] = useState(!!invite)
   const [code, setCode] = useState(invite ? formatCode(invite) : '')
-  const [copied, setCopied] = useState(false)
   const [me, setMe] = useState(library.me ?? '')
   const [renaming, setRenaming] = useState(!!library.code && !library.me)
-  const named = me.trim().length > 0
-  const nameField = (
-    <label className="fld me">
-      <span>Как тебя подписать? Это имя будет на твоих играх.</span>
-      <input value={me} onChange={(e) => setMe(e.target.value)} maxLength={30} placeholder="Например: Аня, Родители" />
-    </label>
-  )
+  const [confirm, setConfirm] = useState<Confirm>(null)
+  const [copied, setCopied] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const n = games.length
-  const gamesText = `${n} ${plural(n, ['игра', 'игры', 'игр'])}`
+  const named = me.trim().length > 0
+  const shared = !!library.code && !joining
 
   const act = async (fn: () => Promise<string>) => {
     setBusy(true)
@@ -46,6 +44,7 @@ export function ProfileSheet({ library, games, sync, invite, onClose, onDone }: 
       setError((e as Error).message)
     } finally {
       setBusy(false)
+      setConfirm(null)
     }
   }
 
@@ -81,6 +80,19 @@ export function ProfileSheet({ library, games, sync, invite, onClose, onDone }: 
     }
   }
 
+  const shareCode = async (c: string) => {
+    const text = `Подключайся к нашей библиотеке в «Настолках».\nКод: ${formatCode(c)}\n${joinLink(location.origin, c)}`
+    if (navigator.share) {
+      try {
+        await navigator.share({ text })
+        return
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') return
+      }
+    }
+    await copyCode(c)
+  }
+
   const pasteCode = async () => {
     setError('')
     try {
@@ -98,100 +110,129 @@ export function ProfileSheet({ library, games, sync, invite, onClose, onDone }: 
     setError('')
   }
 
-  const shareCode = async (c: string) => {
-    const text = `Подключайся к нашей библиотеке в «Настолках».\nКод: ${formatCode(c)}\n${joinLink(location.origin, c)}`
-    if (navigator.share) {
-      try {
-        await navigator.share({ text })
-        return
-      } catch (e) {
-        if ((e as Error).name === 'AbortError') return
-      }
-    }
-    await copyCode(c)
-  }
+  const nameField = (
+    <label className="pf-field">
+      <span>Как тебя подписать? Это имя будет на твоих играх</span>
+      <input value={me} onChange={(e) => setMe(e.target.value)} maxLength={30} placeholder="Например: Аня, Родители" />
+    </label>
+  )
 
-  const status = sync.busy
-    ? 'Синхронизирую…'
-    : sync.error
-      ? `Не получилось синхронизировать: ${sync.error}`
-      : library.syncedAt
-        ? `Синхронизировано в ${time(library.syncedAt)}`
-        : 'Ещё не синхронизировано'
+  /** Опасное действие: первый тап спрашивает, второй выполняет. */
+  const danger = (kind: Exclude<Confirm, null>, label: string, ask: string, run: () => Promise<string>, red = false): ReactNode => (
+    <button
+      type="button"
+      className={`pf-link${red ? ' red' : ''}${confirm === kind ? ' sure' : ''}`}
+      disabled={busy}
+      onClick={() => (confirm === kind ? void act(run) : setConfirm(kind))}
+    >
+      {confirm === kind ? ask : label}
+    </button>
+  )
+
+  const status = library.gone
+    ? null
+    : sync.busy
+      ? 'Синхронизирую…'
+      : sync.error
+        ? `Не получилось синхронизировать: ${sync.error}`
+        : library.syncedAt
+          ? `Синхронизировано в ${time(library.syncedAt)}`
+          : 'Ещё не синхронизировано'
 
   return (
-    <div className="sheet small" role="dialog" aria-label="Профиль">
+    <div className="sheet pf" role="dialog" aria-label="Профиль">
       <button type="button" className="pclose" aria-label="Закрыть" onClick={onClose}>×</button>
       <h2>{library.name}</h2>
-      {library.code && !joining ? (
-        <>
-          <p className="sum">
-            В библиотеке <b>{n}</b> {plural(n, ['игра', 'игры', 'игр'])}. Она в облаке: на всех телефонах с этим кодом те же полки.
-          </p>
-          <button type="button" className="code" onClick={() => copyCode(library.code!)}>
-            <span>{copied ? 'Скопировано ✓' : 'Код библиотеки · нажми, чтобы скопировать'}</span>
-            <b>{formatCode(library.code)}</b>
-          </button>
-          {error && <p className="hint err">{error}</p>}
-          <p className={sync.error ? 'hint err' : 'hint'}>{status}</p>
-          {renaming ? (
-            <form
-              className="rename"
-              onSubmit={(e) => {
-                e.preventDefault()
-                void act(async () => {
-                  await renameMe(db, me)
-                  setRenaming(false)
-                  return 'Подпись изменена'
-                })
-              }}
-            >
-              {nameField}
-              <div className="row2">
-                <button type="button" className="btn ghost" onClick={() => { setMe(library.me ?? ''); setRenaming(false) }}>Отмена</button>
-                <button type="submit" className="btn" disabled={busy || !named}>Сохранить</button>
+      <p className="pf-sum">
+        <b>{n}</b> {gamesWord(n)} · {library.code ? 'общая библиотека' : 'только на этом телефоне'}
+      </p>
+      <div className="scroll">
+        {shared && library.code && (
+          <>
+            {library.gone ? (
+              <div className="pf-gone">
+                <b>Код больше не действует</b>
+                <span>Библиотеку удалили из облака или сменили код. Игры на этом телефоне на месте.</span>
+                <div className="row2">
+                  <button type="button" className="btn ghost" onClick={() => setJoining(true)}>Ввести новый код</button>
+                  <button type="button" className="btn" disabled={busy} onClick={() => act(async () => (await disconnectLibrary(db), 'Телефон отключён от облака'))}>
+                    Отключиться
+                  </button>
+                </div>
               </div>
-            </form>
-          ) : (
-            <p className="hint">
-              Твои игры подписаны: <b>{library.me ?? '—'}</b>{' '}
-              <button type="button" className="link" onClick={() => setRenaming(true)}>изменить</button>
-            </p>
-          )}
-          <div className="choices">
-            <button type="button" className="choice" onClick={() => shareCode(library.code!)}>
-              <b>Поделиться кодом</b>
-              <span>Отправь в мессенджер: там будет код и ссылка. Код — ключ: кто его знает, тот видит и меняет игры. Давай только своим.</span>
-            </button>
-            <button type="button" className="choice" onClick={save} disabled={!n}>
-              <b>Сохранить копию библиотеки</b>
-              <span>Файл со всеми играми, на всякий случай</span>
-            </button>
-            <button type="button" className="choice" onClick={() => setJoining(true)}>
-              <b>Подключиться к другой библиотеке</b>
-              <span>Если тебе дали другой код. Игры с этого телефона перейдут туда же.</span>
-            </button>
-          </div>
-        </>
-      ) : (
-        <>
-          <p className="sum">
-            В библиотеке <b>{n}</b> {plural(n, ['игра', 'игры', 'игр'])}.{' '}
-            {library.code ? 'Ты подключаешься к другой общей библиотеке.' : 'Пока они хранятся только на этом телефоне.'}
-          </p>
-          {joining ? (
-            <form
-              className="join"
-              onSubmit={(e) => {
-                e.preventDefault()
-                void act(async () => {
-                  const lib = await joinLibrary(db, cloud, code, me)
-                  return `Подключено: «${lib.name}»`
-                })
-              }}
-            >
-              {nameField}
+            ) : (
+              <button type="button" className="pf-code" onClick={() => copyCode(library.code!)}>
+                <span>{copied ? 'Скопировано ✓' : 'Код библиотеки · нажми, чтобы скопировать'}</span>
+                <b>{formatCode(library.code)}</b>
+              </button>
+            )}
+            {status && <p className={sync.error ? 'pf-hint err' : 'pf-hint'}>{status}</p>}
+
+            {renaming ? (
+              <form
+                className="pf-rename"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  void act(async () => {
+                    await renameMe(db, me)
+                    setRenaming(false)
+                    return 'Подпись сохранена'
+                  })
+                }}
+              >
+                {nameField}
+                <div className="row2">
+                  {library.me && <button type="button" className="btn ghost" onClick={() => { setMe(library.me ?? ''); setRenaming(false) }}>Отмена</button>}
+                  <button type="submit" className="btn" disabled={busy || !named}>Сохранить</button>
+                </div>
+              </form>
+            ) : (
+              <div className="pf-me">
+                <span>Твои игры подписаны</span>
+                <b>{library.me}</b>
+                <button type="button" className="pf-link" onClick={() => setRenaming(true)}>изменить</button>
+              </div>
+            )}
+
+            {!library.gone && (
+              <button type="button" className="btn pf-main" onClick={() => shareCode(library.code!)}>Поделиться кодом</button>
+            )}
+            <p className="pf-hint">Код — ключ: кто его знает, тот видит и меняет игры. Давай только своим.</p>
+            <button type="button" className="btn ghost pf-main" onClick={save} disabled={!n}>Сохранить копию в файл</button>
+
+            <div className="pf-section">
+              <h3>Облако</h3>
+              <button type="button" className="pf-link" onClick={() => setJoining(true)}>Подключиться к другой библиотеке</button>
+              {danger('leave', 'Отключить этот телефон', 'Точно отключить? Нажми ещё раз', async () => (await disconnectLibrary(db), 'Телефон отключён, игры остались на нём'))}
+              {/* Сервер сам проверит, что это телефон-создатель; у библиотек, выложенных до ключей, — любой с кодом. */}
+              {(
+                <>
+                  {danger('rekey', 'Сменить код', 'Старый код перестанет работать. Нажми ещё раз', async () => `Новый код: ${formatCode(await rekeyLibrary(db, cloud))}`)}
+                  {danger('delete', 'Удалить из облака для всех', 'Удалить для всех? Нажми ещё раз', async () => (await deleteCloudLibrary(db, cloud), 'Библиотека удалена из облака, игры на телефоне остались'), true)}
+                </>
+              )}
+              {confirm && <p className="pf-hint">{confirmHint[confirm]}</p>}
+            </div>
+          </>
+        )}
+
+        {joining && (
+          <form
+            className="pf-join"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void act(async () => {
+                const lib = await joinLibrary(db, cloud, code, me)
+                setJoining(false)
+                return `Подключено: «${lib.name}»`
+              })
+            }}
+          >
+            {nameField}
+            <label className="pf-field">
+              <span>Код библиотеки</span>
               <input
+                className="pf-codein"
                 value={code}
                 onChange={(e) => typeCode(e.target.value)}
                 placeholder="ABCDE-FGHJK"
@@ -199,44 +240,52 @@ export function ProfileSheet({ library, games, sync, invite, onClose, onDone }: 
                 autoComplete="off"
                 spellCheck={false}
                 aria-label="Код библиотеки"
-                autoFocus
               />
-              <button type="button" className="btn ghost" onClick={pasteCode}>Вставить из буфера</button>
-              <p className="hint">Можно вставить всё сообщение с кодом целиком — код найдётся сам.</p>
-              <p className="hint">{n ? `Игры с этого телефона (${gamesText}) добавятся в общую библиотеку.` : 'Полки заполнятся играми из общей библиотеки.'}</p>
-              {error && <p className="hint err">{error}</p>}
-              <div className="row2">
-                <button type="button" className="btn ghost" onClick={() => setJoining(false)}>Назад</button>
-                <button type="submit" className="btn" disabled={busy || !named || code.replace(/[^a-z0-9]/gi, '').length < 10}>
-                  {busy ? 'Подключаю…' : 'Подключиться'}
-                </button>
-              </div>
-            </form>
-          ) : (
-            <div className="choices">
-              {nameField}
-              <button
-                type="button"
-                className="choice"
-                disabled={busy || !named}
-                onClick={() => act(async () => `Готово! Код: ${formatCode(await shareLibrary(db, cloud, me))}`)}
-              >
-                <b>{busy ? 'Выкладываю в облако…' : 'Открыть на других телефонах'}</b>
-                <span>Библиотека уйдёт в облако, ты получишь код. Вводишь его на другом телефоне — и там те же полки.</span>
+            </label>
+            <button type="button" className="pf-link" onClick={pasteCode}>Вставить из буфера</button>
+            <p className="pf-hint">
+              Можно вставить всё сообщение с кодом — код найдётся сам.{' '}
+              {n ? `Игры с этого телефона (${n}) добавятся в общую библиотеку.` : 'Полки заполнятся играми из общей библиотеки.'}
+            </p>
+            <div className="row2">
+              <button type="button" className="btn ghost" onClick={() => setJoining(false)}>Назад</button>
+              <button type="submit" className="btn" disabled={busy || !named || code.replace(/[^a-z0-9]/gi, '').length < 10}>
+                {busy ? 'Подключаю…' : 'Подключиться'}
               </button>
-              <button type="button" className="choice" onClick={() => setJoining(true)}>
-                <b>У меня есть код</b>
-                <span>Подключить этот телефон к уже общей библиотеке</span>
-              </button>
-              <button type="button" className="choice" onClick={save} disabled={!n}>
-                <b>Сохранить копию библиотеки</b>
-                <span>Файл со всеми играми: на всякий случай или чтобы перенести на другой телефон через «Добавить» → «Из файла»</span>
-              </button>
-              {error && <p className="hint err">{error}</p>}
             </div>
-          )}
-        </>
-      )}
+          </form>
+        )}
+
+        {!library.code && !joining && (
+          <div className="choices">
+            {nameField}
+            <button
+              type="button"
+              className="choice"
+              disabled={busy || !named}
+              onClick={() => act(async () => `Готово! Код: ${formatCode(await shareLibrary(db, cloud, me))}`)}
+            >
+              <b>{busy ? 'Выкладываю в облако…' : 'Открыть на других телефонах'}</b>
+              <span>Библиотека уйдёт в облако, ты получишь код. На другом телефоне вводишь код — и там те же полки.</span>
+            </button>
+            <button type="button" className="choice" onClick={() => setJoining(true)}>
+              <b>У меня есть код</b>
+              <span>Подключить этот телефон к уже общей библиотеке</span>
+            </button>
+            <button type="button" className="choice" onClick={save} disabled={!n}>
+              <b>Сохранить копию в файл</b>
+              <span>Все игры одним файлом: на всякий случай или чтобы перенести через «Добавить» → «Из файла»</span>
+            </button>
+          </div>
+        )}
+        {error && <p className="pf-hint err">{error}</p>}
+      </div>
     </div>
   )
+}
+
+const confirmHint: Record<Exclude<Confirm, null>, string> = {
+  leave: 'Игры останутся на этом телефоне, но перестанут обмениваться. У остальных ничего не изменится.',
+  rekey: 'Остальным телефонам нужно будет ввести новый код.',
+  delete: 'Библиотека и код исчезнут из облака. На каждом телефоне игры останутся, но обмен прекратится.',
 }

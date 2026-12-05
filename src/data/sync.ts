@@ -15,7 +15,9 @@ export interface SyncResponse {
 }
 
 export interface CloudApi {
-  createLibrary(id: string, name: string): Promise<{ code: string }>
+  createLibrary(id: string, name: string): Promise<{ code: string; admin?: string }>
+  rekey(code: string, admin?: string): Promise<{ code: string }>
+  remove(code: string, admin?: string): Promise<{ ok: boolean }>
   join(code: string): Promise<{ id: string; name: string }>
   sync(code: string, since: number, changes: WireGame[]): Promise<SyncResponse>
 }
@@ -49,8 +51,12 @@ export function httpApi(base = ''): CloudApi {
     createLibrary: (id, name) => post('/api/libraries', { id, name }),
     join: (code) => post('/api/join', { code }),
     sync: (code, since, changes) => post('/api/sync', { code, since, changes }),
+    rekey: (code, admin) => post('/api/rekey', { code, admin }),
+    remove: (code, admin) => post('/api/delete', { code, admin }),
   }
 }
+
+export const GONE_MESSAGE = 'Код больше не действует: библиотеку удалили из облака или сменили код'
 
 const toWire = ({ libraryId: _l, dirty: _d, ...rest }: Game): WireGame => rest
 
@@ -66,12 +72,22 @@ async function current(db: NastolkiDB): Promise<Library> {
  */
 export async function syncOnce(db: NastolkiDB, api: CloudApi, now = Date.now): Promise<{ sent: number; received: number }> {
   let lib = await current(db)
-  if (!lib.code) return { sent: 0, received: 0 }
+  if (!lib.code || lib.gone) return { sent: 0, received: 0 }
   let sent = 0
   let received = 0
   for (let guard = 0; guard < 1000; guard++) {
     const batch = await db.games.where('dirty').equals(1).limit(CHUNK).toArray()
-    const res = await api.sync(lib.code!, lib.syncSeq ?? 0, batch.map(toWire))
+    let res: SyncResponse
+    try {
+      res = await api.sync(lib.code!, lib.syncSeq ?? 0, batch.map(toWire))
+    } catch (e) {
+      // Код не найден: дальше не стучимся (иначе упрёмся в лимит попыток), ждём решения человека.
+      if (e instanceof CloudError && e.status === 404) {
+        await db.libraries.update(lib.id, { gone: true })
+        throw new CloudError(GONE_MESSAGE, 404)
+      }
+      throw e
+    }
     sent += batch.length
     await db.transaction('rw', db.games, db.libraries, async () => {
       // Отправленное больше не «грязное», если его не успели поменять за время запроса.
@@ -115,9 +131,9 @@ export async function shareLibrary(db: NastolkiDB, api: CloudApi, name: string):
   const me = cleanName(name)
   const lib = await ensureLibrary(db)
   if (lib.code) return lib.code
-  const { code } = await api.createLibrary(lib.id, lib.name)
+  const { code, admin } = await api.createLibrary(lib.id, lib.name)
   await db.transaction('rw', db.games, db.libraries, async () => {
-    await db.libraries.update(lib.id, { code, me, syncSeq: 0, updatedAt: Date.now() })
+    await db.libraries.update(lib.id, { code, admin, me, syncSeq: 0, gone: false, updatedAt: Date.now() })
     await db.games.where('libraryId').equals(lib.id).modify({ dirty: 1 })
     await claimLocal(db, lib.id, lib.deviceId!, me)
   })
@@ -159,4 +175,44 @@ export async function renameMe(db: NastolkiDB, name: string): Promise<void> {
       .filter((g) => g.ownerId === lib.deviceId && g.ownerName !== me)
       .modify({ ownerName: me, updatedAt: t, dirty: 1 })
   })
+}
+
+/**
+ * Отключить этот телефон от общей библиотеки. Все игры остаются на телефоне
+ * и становятся обычной библиотекой этого телефона (с новым id, чтобы её можно было выложить заново).
+ */
+export async function disconnectLibrary(db: NastolkiDB): Promise<Library> {
+  const old = await ensureLibrary(db)
+  const t = Date.now()
+  const lib: Library = {
+    id: crypto.randomUUID(),
+    name: old.name,
+    deviceId: old.deviceId,
+    me: old.me,
+    createdAt: old.createdAt,
+    updatedAt: t,
+  }
+  await db.transaction('rw', db.games, db.libraries, async () => {
+    await db.games.where('libraryId').equals(old.id).modify({ libraryId: lib.id, dirty: 1 })
+    await db.libraries.delete(old.id)
+    await db.libraries.put(lib)
+  })
+  return lib
+}
+
+/** Сменить код (только телефон-создатель). Остальным телефонам понадобится новый код. */
+export async function rekeyLibrary(db: NastolkiDB, api: CloudApi): Promise<string> {
+  const lib = await current(db)
+  if (!lib.code) throw new Error('Библиотека не в облаке')
+  const { code } = await api.rekey(lib.code, lib.admin)
+  await db.libraries.update(lib.id, { code, gone: false })
+  return code
+}
+
+/** Удалить библиотеку из облака для всех. На этом телефоне игры остаются. */
+export async function deleteCloudLibrary(db: NastolkiDB, api: CloudApi): Promise<void> {
+  const lib = await current(db)
+  if (!lib.code) return
+  await api.remove(lib.code, lib.admin)
+  await disconnectLibrary(db)
 }

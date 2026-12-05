@@ -4,7 +4,7 @@ import { handle } from '../server/api'
 import { memoryDb } from '../server/testDb'
 import { NastolkiDB } from './db'
 import { addGame, addGames, deleteGame, ensureLibrary, listGames, updateGame } from './library'
-import { type CloudApi, CloudError, joinLibrary, renameMe, shareLibrary, syncOnce } from './sync'
+import { type CloudApi, CloudError, deleteCloudLibrary, disconnectLibrary, joinLibrary, rekeyLibrary, renameMe, shareLibrary, syncOnce } from './sync'
 import { canRemove } from './types'
 
 /** Клиент, который ходит прямо в обработчик сервера поверх SQLite: настоящий протокол без сети. */
@@ -19,6 +19,8 @@ function localApi(server = memoryDb()): CloudApi {
     createLibrary: (id, name) => post('/api/libraries', { id, name }),
     join: (code) => post('/api/join', { code }),
     sync: (code, since, changes) => post('/api/sync', { code, since, changes }),
+    rekey: (code, admin) => post('/api/rekey', { code, admin }),
+    remove: (code, admin) => post('/api/delete', { code, admin }),
   }
 }
 
@@ -142,5 +144,42 @@ describe('cloud sync between two phones', () => {
     const a = phone()
     await ensureLibrary(a)
     await expect(shareLibrary(a, localApi(), '  ')).rejects.toThrow('подписать')
+  })
+
+  it('disconnects one phone, changes the code and deletes the library for everyone', async () => {
+    const api = localApi()
+    const a = phone()
+    const b = phone()
+    const c = phone()
+    await addGame(a, (await ensureLibrary(a)).id, { title: 'Азул' })
+    const code = await shareLibrary(a, api, 'Я')
+    await joinLibrary(b, api, code, 'Родители')
+    await joinLibrary(c, api, code, 'Брат')
+
+    // C отключается: игры остаются, обмена больше нет, остальные не заметили.
+    const libC = await disconnectLibrary(c)
+    expect(libC.code).toBeUndefined()
+    expect(await titles(c)).toEqual(['Азул'])
+    await addGame(c, libC.id, { title: 'Только у брата' })
+    await syncOnce(c, api)
+    await syncOnce(a, api)
+    expect(await titles(a)).toEqual(['Азул'])
+
+    // B не может сменить код, A может; B видит, что код больше не действует.
+    await expect(rekeyLibrary(b, api)).rejects.toThrow('только телефон')
+    const code2 = await rekeyLibrary(a, api)
+    expect(code2).not.toBe(code)
+    await expect(syncOnce(b, api)).rejects.toThrow('больше не действует')
+    expect((await ensureLibrary(b)).gone).toBe(true)
+    await syncOnce(b, api) // дальше молчит, не тратит попытки
+    await joinLibrary(b, api, code2, 'Родители')
+    expect((await ensureLibrary(b)).gone).toBeFalsy()
+
+    // A удаляет из облака: у A игры остались, у B код не действует.
+    await deleteCloudLibrary(a, api)
+    expect((await ensureLibrary(a)).code).toBeUndefined()
+    expect(await titles(a)).toEqual(['Азул'])
+    await expect(syncOnce(b, api)).rejects.toThrow('больше не действует')
+    expect(await titles(b)).toEqual(['Азул'])
   })
 })

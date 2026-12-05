@@ -217,3 +217,39 @@ header>*{position:absolute}
 #pbox.out{animation:plift .4s ease-in forwards}
 @keyframes pdrop{from{opacity:0;transform:translateY(-70px) scale(1.15)}to{opacity:1;transform:none}}
 @keyframes plift{from{opacity:1;transform:none}to{opacity:0;transform:translateY(-70px) scale(1.1)}}
+
+/* Профиль */
+.sheet.pf{display:flex;flex-direction:column;padding:60px 38px 50px}
+.sheet.pf>h2{margin:0;font-size:23px}
+.pf-sum{margin:2px 0 10px;text-align:center;font-size:13px;color:#6A4020}
+.pf-sum b{font-family:'Yeseva One';font-weight:400;color:#8A3416;font-size:15px}
+.pf .scroll{display:flex;flex-direction:column;gap:2px}
+.pf-code{display:block;width:100%;margin:0 0 4px;padding:8px 10px 6px;border-radius:8px;cursor:pointer;font:inherit;text-align:center;
+ background:linear-gradient(#5A3216,#3E200C);border:1px solid #C9973F;box-shadow:inset 0 0 0 2px rgba(0,0,0,.25),0 3px 6px rgba(0,0,0,.35)}
+.pf-code span{display:block;font-size:11px;color:#E8C27A;letter-spacing:.02em}
+.pf-code b{display:block;font-family:'Yeseva One';font-weight:400;font-size:26px;letter-spacing:.08em;color:#FFE3A3;text-shadow:0 2px 0 #1a0b03}
+.pf-code:active{transform:translateY(1px)}
+.pf-hint{font-size:12px;line-height:1.3;color:#6A4020;margin:2px 0 6px}
+.pf-hint.err{color:#9A2A10}
+.pf-me{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;margin:2px 0 8px;padding:7px 10px;border-radius:8px;background:rgba(255,248,230,.45);border:1px solid rgba(122,74,34,.3);font-size:13px;color:#6A4020}
+.pf-me b{font-family:'Yeseva One';font-weight:400;font-size:16px;color:#4A1E08}
+.pf-me .pf-link{margin-left:auto}
+.btn.pf-main{width:100%;margin:4px 0;padding:11px 14px;font-size:15px}
+.pf-field{display:block;margin:0 0 8px}
+.pf-field span{display:block;font-size:12px;color:#6A4020;margin-bottom:4px}
+.pf-field input{width:100%;box-sizing:border-box;padding:9px 12px;border-radius:8px;border:1px solid rgba(122,74,34,.55);background:rgba(255,250,236,.85);color:#3B2410;font-size:16px;box-shadow:inset 0 2px 3px rgba(90,50,20,.18)}
+.pf-field input:focus{outline:none;border-color:#8A3416;box-shadow:inset 0 2px 3px rgba(90,50,20,.18),0 0 0 2px rgba(201,151,63,.45)}
+.pf-field input.pf-codein{font-family:'Yeseva One';font-size:22px;letter-spacing:.08em;text-align:center;text-transform:uppercase}
+.pf-link{background:none;border:0;padding:6px 0;text-align:left;font-size:14px;color:#7A3A12;text-decoration:underline;text-decoration-color:rgba(122,58,18,.4);text-underline-offset:3px}
+.pf-link.red{color:#9A2A10}
+.pf-link.sure{font-weight:700;color:#9A2A10}
+.pf-link:disabled{opacity:.5}
+.pf-section{margin-top:12px;padding-top:8px;border-top:1px solid rgba(122,74,34,.35);display:flex;flex-direction:column}
+.pf-section h3{margin:0 0 2px;font-family:'Yeseva One';font-weight:400;font-size:16px;color:#4A1E08}
+.pf-gone{margin:0 0 6px;padding:10px 12px;border-radius:8px;background:rgba(154,42,16,.1);border:1px solid rgba(154,42,16,.4)}
+.pf-gone b{display:block;font-family:'Yeseva One';font-weight:400;font-size:16px;color:#9A2A10}
+.pf-gone span{display:block;font-size:12px;color:#6A4020;margin:2px 0 6px}
+.pf .choices{gap:8px;margin-top:0}
+.pf .choice{padding:10px 12px}
+.pf .choice b{font-size:15px}
+.pf .choice span{font-size:12px}

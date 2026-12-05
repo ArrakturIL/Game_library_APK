@@ -71,6 +71,19 @@ const fail = (status: number, error: string) => json({ error }, status)
 interface LibraryRow {
   id: string
   name: string
+  admin: string | null
+}
+
+async function sha256(text: string): Promise<string> {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+const newAdminKey = () => [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, '0')).join('')
+
+/** Менять код и удалять может только создатель (у него ключ). Библиотеки, выложенные до ключей, — любой с кодом. */
+async function isAdmin(lib: LibraryRow, key: unknown): Promise<boolean> {
+  if (lib.admin === null) return true
+  return typeof key === 'string' && key.length <= 100 && (await sha256(key)) === lib.admin
 }
 
 async function count(db: Db, key: string, hour: number): Promise<number> {
@@ -93,7 +106,7 @@ async function byCode(db: Db, raw: unknown, ip: string, hour: number): Promise<L
   const code = typeof raw === 'string' ? normalizeCode(raw) : ''
   const lib =
     code.length === CODE_LENGTH
-      ? await db.prepare('SELECT id, name FROM libraries WHERE code = ?').bind(code).first<LibraryRow>()
+      ? await db.prepare('SELECT id, name, admin FROM libraries WHERE code = ?').bind(code).first<LibraryRow>()
       : null
   if (lib) return lib
   await bump(db, key, hour)
@@ -144,10 +157,14 @@ export async function handle(req: Request, db: Db, ip: string, now = Date.now())
     if (await db.prepare('SELECT 1 AS x FROM libraries WHERE id = ?').bind(id).first()) return fail(409, 'Библиотека уже в облаке')
     for (let i = 0; i < 5; i++) {
       const code = makeCode()
+      const admin = newAdminKey()
       try {
-        await db.prepare('INSERT INTO libraries (id, code, name, created_at) VALUES (?, ?, ?, ?)').bind(id, code, name, now).run()
+        await db
+          .prepare('INSERT INTO libraries (id, code, name, created_at, admin) VALUES (?, ?, ?, ?, ?)')
+          .bind(id, code, name, now, await sha256(admin))
+          .run()
         await bump(db, key, hour)
-        return json({ code }, 201)
+        return json({ code, admin }, 201)
       } catch (e) {
         if (!String(e).includes('UNIQUE')) throw e
         // Совпал код (почти невероятно) — пробуем другой; совпал id — гонка двух запросов.
@@ -161,6 +178,27 @@ export async function handle(req: Request, db: Db, ip: string, now = Date.now())
     const lib = await byCode(db, body.code, ip, hour)
     if (lib instanceof Response) return lib
     return json({ id: lib.id, name: lib.name })
+  }
+
+  if (path === '/api/rekey' || path === '/api/delete') {
+    const lib = await byCode(db, body.code, ip, hour)
+    if (lib instanceof Response) return lib
+    if (!(await isAdmin(lib, body.admin))) return fail(403, 'Это может сделать только телефон, который выложил библиотеку')
+    if (path === '/api/delete') {
+      await db.prepare('DELETE FROM games WHERE library_id = ?').bind(lib.id).run()
+      await db.prepare('DELETE FROM libraries WHERE id = ?').bind(lib.id).run()
+      return json({ ok: true })
+    }
+    for (let i = 0; i < 5; i++) {
+      const code = makeCode()
+      try {
+        await db.prepare('UPDATE libraries SET code = ? WHERE id = ?').bind(code, lib.id).run()
+        return json({ code })
+      } catch (e) {
+        if (!String(e).includes('UNIQUE')) throw e
+      }
+    }
+    return fail(500, 'Не удалось выдать код')
   }
 
   if (path === '/api/sync') {
