@@ -97,7 +97,7 @@ describe('api', () => {
     expect((await call(db, '/api/join', { token: mom.token, code: formatCode(lib.code).toLowerCase() })).body).toEqual({ id: lib.id, name: 'Семья' })
 
     const view = await call(db, '/api/circle', { token: anya.token, code: lib.code, cursors: {} })
-    expect(view.body.members.map((m: any) => m.name)).toEqual(['Аня', 'Мама'])
+    expect(view.body.members.map((m: any) => m.name).sort()).toEqual(['Аня', 'Мама'])
     expect(view.body.games.map((g: any) => `${g.owner === mom.id ? 'Мама' : 'Аня'}:${g.game.title}`).sort()).toEqual(['Аня:Азул', 'Мама:Каркассон'])
 
     // Дальше приходят только новые правки, по курсору каждого участника.

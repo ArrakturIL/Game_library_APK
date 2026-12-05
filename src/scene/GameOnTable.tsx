@@ -24,8 +24,9 @@ interface Props {
   open: boolean
   leaving: boolean
   onBack: () => void
-  onTogglePlayed: () => void
-  onEdit: () => void
+  /** Нет у чужих игр (из общей библиотеки): их только смотрим */
+  onTogglePlayed?: () => void
+  onEdit?: () => void
   onAgain: () => void
   /** «чья» копия и у кого ещё есть такая же (только в общей библиотеке) */
   owner?: string
@@ -64,9 +65,9 @@ export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdi
         <span>{game.title}</span>
         {(game.year || owner) && <small>{[game.year && `${game.year} г.`, owner].filter(Boolean).join(' · ')}</small>}
       </div>
-      <button type="button" id="edit" aria-label="Править игру" onClick={onEdit}>
+      {onEdit && <button type="button" id="edit" aria-label="Править игру" onClick={onEdit}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></svg>
-      </button>
+      </button>}
       {onToggleFav && (
         <button type="button" id="favb" aria-pressed={!!fav} aria-label={fav ? 'Убрать из любимых' : 'В любимые'} onClick={onToggleFav}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill={fav ? '#D8402C' : 'none'} stroke={fav ? '#FFD9A0' : '#F6D58E'} strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0112 7.6 4.3 4.3 0 0119.5 10c0 5.4-7.5 10-7.5 10z" /></svg>
@@ -140,10 +141,10 @@ export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdi
           </span>
           <em>На полку</em>
         </button>
-        <button type="button" id="pl2" aria-pressed={!!game.played} onClick={onTogglePlayed}>
+        {onTogglePlayed && <button type="button" id="pl2" aria-pressed={!!game.played} onClick={onTogglePlayed}>
           <i>{game.played ? '✓' : ''}</i>
           <span>Уже играли</span>
-        </button>
+        </button>}
         <button type="button" className="rb" onClick={onAgain}>
           <span className="i"><img src={die} alt="" style={{ width: 30 }} /></span>
           <em>Ещё раз</em>
