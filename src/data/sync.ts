@@ -95,14 +95,31 @@ export async function syncOnce(db: NastolkiDB, api: CloudApi, now = Date.now): P
   return { sent, received }
 }
 
+const cleanName = (name: string) => {
+  const n = name.trim().slice(0, 30)
+  if (!n) throw new Error('Напиши, как тебя подписать')
+  return n
+}
+
+/** Игры этого телефона, у которых ещё нет хозяина, становятся «его» (подпись из me). */
+async function claimLocal(db: NastolkiDB, libraryId: string, deviceId: string, me: string) {
+  await db.games
+    .where('libraryId')
+    .equals(libraryId)
+    .filter((g) => !g.ownerId)
+    .modify({ ownerId: deviceId, ownerName: me, dirty: 1 })
+}
+
 /** Выложить библиотеку этого телефона в облако и получить код. */
-export async function shareLibrary(db: NastolkiDB, api: CloudApi): Promise<string> {
-  const lib = await current(db)
+export async function shareLibrary(db: NastolkiDB, api: CloudApi, name: string): Promise<string> {
+  const me = cleanName(name)
+  const lib = await ensureLibrary(db)
   if (lib.code) return lib.code
   const { code } = await api.createLibrary(lib.id, lib.name)
   await db.transaction('rw', db.games, db.libraries, async () => {
-    await db.libraries.update(lib.id, { code, syncSeq: 0, updatedAt: Date.now() })
+    await db.libraries.update(lib.id, { code, me, syncSeq: 0, updatedAt: Date.now() })
     await db.games.where('libraryId').equals(lib.id).modify({ dirty: 1 })
+    await claimLocal(db, lib.id, lib.deviceId!, me)
   })
   await syncOnce(db, api)
   return code
@@ -112,17 +129,34 @@ export async function shareLibrary(db: NastolkiDB, api: CloudApi): Promise<strin
  * Подключить телефон к общей библиотеке по коду.
  * Игры, которые уже были на этом телефоне, добавляются в общую библиотеку.
  */
-export async function joinLibrary(db: NastolkiDB, api: CloudApi, rawCode: string): Promise<Library> {
+export async function joinLibrary(db: NastolkiDB, api: CloudApi, rawCode: string, name: string): Promise<Library> {
+  const me = cleanName(name)
   const remote = await api.join(rawCode)
   const code = rawCode.toUpperCase().replace(/[^A-Z0-9]/g, '')
   const old = await ensureLibrary(db)
   const t = Date.now()
-  const lib: Library = { id: remote.id, name: remote.name, code, syncSeq: 0, createdAt: t, updatedAt: t }
+  const lib: Library = { id: remote.id, name: remote.name, code, me, deviceId: old.deviceId, syncSeq: 0, createdAt: t, updatedAt: t }
   await db.transaction('rw', db.games, db.libraries, async () => {
     await db.games.where('libraryId').equals(old.id).modify({ libraryId: lib.id, dirty: 1 })
+    await claimLocal(db, lib.id, old.deviceId!, me)
     await db.libraries.delete(old.id)
     await db.libraries.put(lib)
   })
   await syncOnce(db, api)
   return (await db.libraries.get(lib.id))!
+}
+
+/** Сменить подпись этого телефона: она же переписывается на всех его играх. */
+export async function renameMe(db: NastolkiDB, name: string): Promise<void> {
+  const me = cleanName(name)
+  const lib = await ensureLibrary(db)
+  const t = Date.now()
+  await db.transaction('rw', db.games, db.libraries, async () => {
+    await db.libraries.update(lib.id, { me })
+    await db.games
+      .where('libraryId')
+      .equals(lib.id)
+      .filter((g) => g.ownerId === lib.deviceId && g.ownerName !== me)
+      .modify({ ownerName: me, updatedAt: t, dirty: 1 })
+  })
 }

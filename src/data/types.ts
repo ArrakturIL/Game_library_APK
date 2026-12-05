@@ -45,6 +45,9 @@ export interface Game {
   updatedAt: number
   /** Мягкое удаление: запись остаётся, чтобы удаление дошло до других устройств */
   deletedAt?: number
+  /** Чья это копия в общей библиотеке: телефон, с которого игру добавили, и его подпись */
+  ownerId?: string
+  ownerName?: string
   /** Только на устройстве: 1 = изменение ещё не отправлено в облако */
   dirty?: 0 | 1
 }
@@ -54,6 +57,9 @@ export interface Library {
   name: string
   /** Код для входа в общую библиотеку. Пусто, пока библиотека не в облаке. */
   code?: string
+  /** Только на устройстве: постоянный id этого телефона и подпись «чьи игры» */
+  deviceId?: string
+  me?: string
   /** До какого номера изменений облака этот телефон уже получил */
   syncSeq?: number
   /** Когда последний раз удачно синхронизировались */
@@ -62,7 +68,7 @@ export interface Library {
   updatedAt: number
 }
 
-export type NewGame = Omit<Game, 'id' | 'libraryId' | 'createdAt' | 'updatedAt' | 'deletedAt' | 'dirty' | 'categories' | 'barcodes' | 'source'> &
+export type NewGame = Omit<Game, 'id' | 'libraryId' | 'createdAt' | 'updatedAt' | 'deletedAt' | 'dirty' | 'ownerId' | 'ownerName' | 'categories' | 'barcodes' | 'source'> &
   Partial<Pick<Game, 'categories' | 'barcodes' | 'source'>>
 
 /** Базовый список категорий. Тот же список пойдёт в промпт «Импорт через ИИ». */
@@ -81,3 +87,10 @@ export const BASE_CATEGORIES = [
 
 /** Какое число сложности сохранять, когда человек выбирает уровень руками. */
 export const complexityValue: Record<ComplexityLevel, number> = { easy: 1.5, medium: 2.8, hard: 4 }
+
+/** Название для сравнения: без регистра, ё = е, лишние пробелы не важны. */
+export const normTitle = (s: string) => s.trim().toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ')
+
+/** Убрать игру можно только со «своего» телефона. Игры без хозяина (до облака) может убрать любой. */
+export const canRemove = (g: Pick<Game, 'ownerId'>, lib: Pick<Library, 'deviceId'> | undefined) =>
+  !g.ownerId || g.ownerId === lib?.deviceId

@@ -13,6 +13,8 @@ interface Props {
   game?: Game
   onSave: (data: NewGame) => void
   onDelete?: () => void
+  /** почему убрать нельзя (чужая копия) */
+  deleteLock?: string
   onClose: () => void
 }
 
@@ -22,7 +24,7 @@ const num = (s: string): number | undefined => {
 }
 const str = (n: number | undefined) => (n === undefined ? '' : String(n))
 
-export function GameForm({ game, onSave, onDelete, onClose }: Props) {
+export function GameForm({ game, onSave, onDelete, deleteLock, onClose }: Props) {
   const [title, setTitle] = useState(game?.title ?? '')
   const [year, setYear] = useState(str(game?.year))
   const [minP, setMinP] = useState(str(game?.minPlayers))
@@ -113,6 +115,7 @@ export function GameForm({ game, onSave, onDelete, onClose }: Props) {
             <span>Заметка</span>
             <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
+          {deleteLock && <p className="lock">{deleteLock}</p>}
           {onDelete && (
             <button type="button" className={`del${confirmDelete ? ' sure' : ''}`} onClick={() => (confirmDelete ? onDelete() : setConfirmDelete(true))}>
               {confirmDelete ? 'Точно убрать? Нажми ещё раз' : 'Убрать из библиотеки'}

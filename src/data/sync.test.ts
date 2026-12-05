@@ -4,7 +4,8 @@ import { handle } from '../server/api'
 import { memoryDb } from '../server/testDb'
 import { NastolkiDB } from './db'
 import { addGame, addGames, deleteGame, ensureLibrary, listGames, updateGame } from './library'
-import { type CloudApi, CloudError, joinLibrary, shareLibrary, syncOnce } from './sync'
+import { type CloudApi, CloudError, joinLibrary, renameMe, shareLibrary, syncOnce } from './sync'
+import { canRemove } from './types'
 
 /** Клиент, который ходит прямо в обработчик сервера поверх SQLite: настоящий протокол без сети. */
 function localApi(server = memoryDb()): CloudApi {
@@ -42,9 +43,9 @@ describe('cloud sync between two phones', () => {
     await addGames(a, libA.id, [{ title: 'Каркассон' }, { title: 'Азул' }])
     await addGame(b, (await ensureLibrary(b)).id, { title: 'Мафия' })
 
-    const code = await shareLibrary(a, api)
+    const code = await shareLibrary(a, api, 'Я')
     expect(code).toHaveLength(10)
-    const libB = await joinLibrary(b, api, code.toLowerCase().replace(/(.{5})/, '$1-'))
+    const libB = await joinLibrary(b, api, code.toLowerCase().replace(/(.{5})/, '$1-'), 'Родители')
     expect(libB.id).toBe(libA.id)
     expect(await titles(b)).toEqual(['Азул', 'Каркассон', 'Мафия'])
 
@@ -59,7 +60,7 @@ describe('cloud sync between two phones', () => {
     const b = phone()
     const lib = await ensureLibrary(a)
     const g = await addGame(a, lib.id, { title: 'Азул' })
-    await joinLibrary(b, api, await shareLibrary(a, api))
+    await joinLibrary(b, api, await shareLibrary(a, api, 'Я'), 'Родители')
 
     await updateGame(b, g.id, { note: 'нет одной плитки' })
     await tick()
@@ -81,7 +82,7 @@ describe('cloud sync between two phones', () => {
     const lib = await ensureLibrary(a)
     await addGames(a, lib.id, Array.from({ length: 650 }, (_, i) => ({ title: `Игра ${i}` })))
     const b = phone()
-    await joinLibrary(b, api, await shareLibrary(a, api))
+    await joinLibrary(b, api, await shareLibrary(a, api, 'Я'), 'Родители')
     expect(await b.games.count()).toBe(650)
   })
 
@@ -89,7 +90,7 @@ describe('cloud sync between two phones', () => {
     const a = phone()
     const lib = await ensureLibrary(a)
     const api = localApi()
-    await shareLibrary(a, api)
+    await shareLibrary(a, api, 'Я')
     await addGame(a, lib.id, { title: 'Офлайн' })
     const down: CloudApi = { ...api, sync: () => Promise.reject(new CloudError('Нет связи с облаком', 0)) }
     await expect(syncOnce(a, down)).rejects.toThrow('Нет связи')
@@ -102,8 +103,44 @@ describe('cloud sync between two phones', () => {
     const a = phone()
     const lib = await ensureLibrary(a)
     await addGame(a, lib.id, { title: 'Своя' })
-    await expect(joinLibrary(a, localApi(), 'AAAAA-AAAAA')).rejects.toThrow('нет')
+    await expect(joinLibrary(a, localApi(), 'AAAAA-AAAAA', 'Я')).rejects.toThrow('нет')
     expect((await ensureLibrary(a)).id).toBe(lib.id)
     expect(await titles(a)).toEqual(['Своя'])
+  })
+
+  it('marks whose copy each game is, keeps duplicates apart and lets only the owner remove', async () => {
+    const api = localApi()
+    const a = phone()
+    const b = phone()
+    await addGame(a, (await ensureLibrary(a)).id, { title: 'Азул' })
+    await addGame(b, (await ensureLibrary(b)).id, { title: 'Азул' })
+    const libB = await joinLibrary(b, api, await shareLibrary(a, api, 'Я'), 'Родители')
+    await addGame(b, libB.id, { title: 'Мафия' })
+    await syncOnce(b, api)
+    await syncOnce(a, api)
+
+    const libA = await ensureLibrary(a)
+    const games = await listGames(a, libA.id)
+    expect(games.map((g) => `${g.title}:${g.ownerName}`).sort()).toEqual(['Азул:Родители', 'Азул:Я', 'Мафия:Родители'])
+    const theirs = games.find((g) => g.ownerName === 'Родители' && g.title === 'Азул')!
+    const mine = games.find((g) => g.ownerName === 'Я')!
+    expect(canRemove(mine, libA)).toBe(true)
+    expect(canRemove(theirs, libA)).toBe(false)
+
+    await deleteGame(a, mine.id)
+    await syncOnce(a, api)
+    await syncOnce(b, api)
+    expect(await titles(b)).toEqual(['Азул', 'Мафия'])
+
+    await renameMe(b, 'Мама и папа')
+    await syncOnce(b, api)
+    await syncOnce(a, api)
+    expect((await listGames(a, libA.id)).map((g) => g.ownerName)).toEqual(['Мама и папа', 'Мама и папа'])
+  })
+
+  it('needs a name before going to the cloud', async () => {
+    const a = phone()
+    await ensureLibrary(a)
+    await expect(shareLibrary(a, localApi(), '  ')).rejects.toThrow('подписать')
   })
 })

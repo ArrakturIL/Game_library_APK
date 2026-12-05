@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { db } from '../data/db'
 import { exportLibrary } from '../data/importExport'
-import { joinLibrary, shareLibrary } from '../data/sync'
+import { joinLibrary, renameMe, shareLibrary } from '../data/sync'
 import type { Game, Library } from '../data/types'
 import { findCode, formatCode, joinLink } from '../server/api'
 import { plural } from '../plural'
@@ -23,6 +23,15 @@ export function ProfileSheet({ library, games, sync, invite, onClose, onDone }: 
   const [joining, setJoining] = useState(!!invite)
   const [code, setCode] = useState(invite ? formatCode(invite) : '')
   const [copied, setCopied] = useState(false)
+  const [me, setMe] = useState(library.me ?? '')
+  const [renaming, setRenaming] = useState(!!library.code && !library.me)
+  const named = me.trim().length > 0
+  const nameField = (
+    <label className="fld me">
+      <span>Как тебя подписать? Это имя будет на твоих играх.</span>
+      <input value={me} onChange={(e) => setMe(e.target.value)} maxLength={30} placeholder="Например: Аня, Родители" />
+    </label>
+  )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const n = games.length
@@ -125,6 +134,30 @@ export function ProfileSheet({ library, games, sync, invite, onClose, onDone }: 
           </button>
           {error && <p className="hint err">{error}</p>}
           <p className={sync.error ? 'hint err' : 'hint'}>{status}</p>
+          {renaming ? (
+            <form
+              className="rename"
+              onSubmit={(e) => {
+                e.preventDefault()
+                void act(async () => {
+                  await renameMe(db, me)
+                  setRenaming(false)
+                  return 'Подпись изменена'
+                })
+              }}
+            >
+              {nameField}
+              <div className="row2">
+                <button type="button" className="btn ghost" onClick={() => { setMe(library.me ?? ''); setRenaming(false) }}>Отмена</button>
+                <button type="submit" className="btn" disabled={busy || !named}>Сохранить</button>
+              </div>
+            </form>
+          ) : (
+            <p className="hint">
+              Твои игры подписаны: <b>{library.me ?? '—'}</b>{' '}
+              <button type="button" className="link" onClick={() => setRenaming(true)}>изменить</button>
+            </p>
+          )}
           <div className="choices">
             <button type="button" className="choice" onClick={() => shareCode(library.code!)}>
               <b>Поделиться кодом</b>
@@ -152,11 +185,12 @@ export function ProfileSheet({ library, games, sync, invite, onClose, onDone }: 
               onSubmit={(e) => {
                 e.preventDefault()
                 void act(async () => {
-                  const lib = await joinLibrary(db, cloud, code)
+                  const lib = await joinLibrary(db, cloud, code, me)
                   return `Подключено: «${lib.name}»`
                 })
               }}
             >
+              {nameField}
               <input
                 value={code}
                 onChange={(e) => typeCode(e.target.value)}
@@ -173,18 +207,19 @@ export function ProfileSheet({ library, games, sync, invite, onClose, onDone }: 
               {error && <p className="hint err">{error}</p>}
               <div className="row2">
                 <button type="button" className="btn ghost" onClick={() => setJoining(false)}>Назад</button>
-                <button type="submit" className="btn" disabled={busy || code.replace(/[^a-z0-9]/gi, '').length < 10}>
+                <button type="submit" className="btn" disabled={busy || !named || code.replace(/[^a-z0-9]/gi, '').length < 10}>
                   {busy ? 'Подключаю…' : 'Подключиться'}
                 </button>
               </div>
             </form>
           ) : (
             <div className="choices">
+              {nameField}
               <button
                 type="button"
                 className="choice"
-                disabled={busy}
-                onClick={() => act(async () => `Готово! Код: ${formatCode(await shareLibrary(db, cloud))}`)}
+                disabled={busy || !named}
+                onClick={() => act(async () => `Готово! Код: ${formatCode(await shareLibrary(db, cloud, me))}`)}
               >
                 <b>{busy ? 'Выкладываю в облако…' : 'Открыть на других телефонах'}</b>
                 <span>Библиотека уйдёт в облако, ты получишь код. Вводишь его на другом телефоне — и там те же полки.</span>

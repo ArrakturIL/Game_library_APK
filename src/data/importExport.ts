@@ -1,4 +1,4 @@
-import { BASE_CATEGORIES, type Game, type NewGame } from './types'
+import { BASE_CATEGORIES, type Game, type NewGame, normTitle } from './types'
 
 /** Формат файла «Настолок». Его же пишет ИИ по нашему промпту и его же выдаёт экспорт. */
 export const FORMAT = 'nastolki-library'
@@ -18,7 +18,7 @@ export interface ImportResult {
 
 export class ImportError extends Error {}
 
-const norm = (s: string) => s.trim().toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ')
+const norm = normTitle
 
 const posInt = (v: unknown, max: number): number | undefined => {
   const n = typeof v === 'string' ? parseFloat(v) : v
@@ -110,7 +110,7 @@ export function parseImport(text: string, existing: Pick<Game, 'title'>[]): Impo
 /** Экспорт библиотеки в тот же формат (резервная копия, перенос на другой телефон). */
 export function exportLibrary(games: Game[], libraryName: string): string {
   const pick = (g: Game) => {
-    const { id: _id, libraryId: _l, createdAt: _c, updatedAt: _u, deletedAt: _d, source: _s, dirty: _x, ...rest } = g
+    const { id: _id, libraryId: _l, createdAt: _c, updatedAt: _u, deletedAt: _d, source: _s, dirty: _x, ownerId: _o, ownerName: _n, ...rest } = g
     return Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined && !(Array.isArray(v) && !v.length)))
   }
   return JSON.stringify({ format: FORMAT, version: VERSION, library: libraryName, exportedAt: new Date().toISOString(), games: games.map(pick) }, null, 2)
