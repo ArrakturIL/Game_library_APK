@@ -28,6 +28,8 @@ interface Props {
   onAgain: () => void
   /** «чья» копия и у кого ещё есть такая же (только в общей библиотеке) */
   owner?: string
+  fav?: boolean
+  onToggleFav?: () => void
 }
 
 /** Кегль названия в картуше коробки-заглушки: длинные названия мельче, в две строки. */
@@ -36,7 +38,7 @@ function placeholderFont(title: string): number {
   return n <= 10 ? 17 : n <= 18 ? 15 : n <= 26 ? 13 : 11.5
 }
 
-export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdit, onAgain, owner }: Props) {
+export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdit, onAgain, owner, fav, onToggleFav }: Props) {
   const [c, t] = boxColors(game)
   const [noteOpen, setNoteOpen] = useState(false)
   const lvl = complexityLevel(game.complexity)
@@ -64,6 +66,11 @@ export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdi
       <button type="button" id="edit" aria-label="Править игру" onClick={onEdit}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></svg>
       </button>
+      {onToggleFav && (
+        <button type="button" id="favb" aria-pressed={!!fav} aria-label={fav ? 'Убрать из любимых' : 'В любимые'} onClick={onToggleFav}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill={fav ? '#D8402C' : 'none'} stroke={fav ? '#FFD9A0' : '#F6D58E'} strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0112 7.6 4.3 4.3 0 0119.5 10c0 5.4-7.5 10-7.5 10z" /></svg>
+        </button>
+      )}
       <div id="lay">
         {!game.coverUrl ? (
           <div id="pbox" className={leaving ? 'out' : 'in'}>

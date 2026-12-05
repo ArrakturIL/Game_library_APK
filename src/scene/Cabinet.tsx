@@ -14,6 +14,48 @@ interface Props {
   /** сколько копий у игры с таким названием (общая библиотека); показываем «×2» на корешке */
   copies?: Map<string, number>
   onOpen: (game: Game, el: HTMLElement) => void
+  /** боковые полки: слева «Любимые», справа «Частые» (до 4 коробок лицом к нам) */
+  favs?: Game[]
+  freq?: Game[]
+}
+
+/** Низ ячеек боковых колонок (пол полки) в пикселях сцены */
+const SIDE_FLOORS = [121, 213, 304, 395]
+
+function FaceBox({ game, dim, hidden, onOpen }: { game: Game; dim: boolean; hidden: boolean; onOpen: (g: Game, el: HTMLElement) => void }) {
+  const [c, t] = boxColors(game)
+  return (
+    <button
+      type="button"
+      data-id={game.id}
+      className={`face${dim ? ' dim' : ''}${game.coverUrl ? ' cv' : ''}`}
+      aria-label={game.title}
+      style={{ ['--c' as string]: c, ['--t' as string]: t, backgroundImage: game.coverUrl ? `url("${game.coverUrl}")` : undefined, visibility: hidden ? 'hidden' : undefined }}
+      onClick={(e) => onOpen(game, e.currentTarget)}
+    >
+      {!game.coverUrl && <span>{game.title}</span>}
+    </button>
+  )
+}
+
+function SideColumn({ side, label, games, empty, matches, hiddenId, onOpen }: { side: 'l' | 'r'; label: string; games: Game[]; empty: string; matches?: Set<string>; hiddenId?: string; onOpen: (g: Game, el: HTMLElement) => void }) {
+  return (
+    <div className={`side ${side}`} aria-label={label}>
+      <div className="lbl">{label}</div>
+      {SIDE_FLOORS.map((floor, i) => {
+        const g = games[i]
+        return (
+          <div className="slot" key={i} style={{ top: floor - 52 }}>
+            {g ? (
+              <FaceBox game={g} dim={matches !== undefined && !matches.has(g.id)} hidden={g.id === hiddenId} onOpen={onOpen} />
+            ) : i === 0 && games.length === 0 ? (
+              <em className="hint">{empty}</em>
+            ) : null}
+          </div>
+        )
+      })}
+    </div>
+  )
 }
 
 /** Кегль надписи на корешке: самое длинное слово должно влезть в высоту корешка целиком, без переноса посреди слова. */
@@ -22,7 +64,7 @@ function spineFont(title: string): number {
   return Math.max(6, Math.min(9, 40 / (longest * 0.64)))
 }
 
-export function Cabinet({ games, matches, highlight, focusId, hiddenId, copies, onOpen }: Props) {
+export function Cabinet({ games, matches, highlight, focusId, hiddenId, copies, onOpen, favs = [], freq = [] }: Props) {
   const rows = useMemo(() => rowsOf(layoutCubbies(games)), [games])
   const win = useRef<HTMLDivElement>(null)
   const [rail, setRail] = useState(0)
@@ -76,6 +118,12 @@ export function Cabinet({ games, matches, highlight, focusId, hiddenId, copies, 
         ))}
       </div>
       <div id="shade" />
+      {games.length > 0 && (
+        <>
+          <SideColumn side="l" label="Любимые" games={favs} empty="♥ у игры на столе" matches={matches} hiddenId={hiddenId} onOpen={onOpen} />
+          <SideColumn side="r" label="Частые" games={freq} empty="встанут сами" matches={matches} hiddenId={hiddenId} onOpen={onOpen} />
+        </>
+      )}
       {games.length > 0 && <div id="rail" style={{ top: 52 + rail * 268 }} />}
       {games.length === 0 && (
         <div id="empty">

@@ -20,6 +20,8 @@ import { cleanProductName } from './data/bgg'
 import { dropLater } from './data/scanLater'
 import { useSync } from './useSync'
 import { findCode } from './server/api'
+import { CatalogSheet } from './scene/CatalogSheet'
+import { frequent, loadShelves, noteOpen, saveShelves, toggleFav, type ShelfState } from './data/shelves'
 
 type Form =
   | { mode: 'new'; draft?: Partial<NewGame> }
@@ -30,6 +32,7 @@ type Form =
   | { mode: 'choose' }
   | { mode: 'import'; withPrompt: boolean }
   | { mode: 'profile'; invite?: string }
+  | { mode: 'catalog' }
   | null
 
 export default function App() {
@@ -44,6 +47,11 @@ export default function App() {
   const [focusId, setFocusId] = useState<string>()
   const [rolling, setRolling] = useState(false)
   const toastTimer = useRef<number>(undefined)
+  const [shelves, setShelvesState] = useState<ShelfState>(() => loadShelves())
+  const setShelves = (s: ShelfState) => {
+    setShelvesState(s)
+    saveShelves(s)
+  }
 
   useEffect(() => {
     ensureLibrary(db).catch(console.error)
@@ -97,6 +105,17 @@ export default function App() {
     if (!library?.code || !g.ownerId) return undefined
     return `чья: ${g.ownerName ?? (g.ownerId === library.deviceId ? 'моя' : '?')}`
   }
+  // Боковые полки: любимые (сердце на столе) и частые (что открывают чаще) — свои на каждом телефоне.
+  const byId = useMemo(() => new Map(list.map((g) => [g.id, g])), [list])
+  const favGames = useMemo(() => shelves.fav.map((id) => byId.get(id)).filter((g): g is Game => !!g), [shelves.fav, byId])
+  const freqGames = useMemo(() => frequent(shelves, new Set(byId.keys())).map((id) => byId.get(id)!), [shelves, byId])
+  const favSet = useMemo(() => new Set(shelves.fav), [shelves.fav])
+  const flipFav = (g: Game) => {
+    const r = toggleFav(shelves, g.id)
+    setShelves(r.state)
+    const dropped = r.dropped && byId.get(r.dropped)
+    say(r.state.fav.includes(g.id) ? (dropped ? `В любимых. «${dropped.title}» уступила место` : 'В любимых — слева на полке') : 'Убрана из любимых')
+  }
   const categories = useMemo(() => [...new Set(list.flatMap((g) => g.categories))].sort((a, b) => a.localeCompare(b, 'ru')), [list])
 
   // Кубик: доехать до случайной подходящей игры, подсветить её и положить на стол.
@@ -124,6 +143,7 @@ export default function App() {
   }
 
   const openGame = (g: Game) => {
+    setShelves(noteOpen(loadShelves(), g.id))
     setSelId(g.id)
     setPhase('sel')
     history.pushState({ table: 1 }, '')
@@ -242,7 +262,7 @@ export default function App() {
       </header>
 
       <div id="world">
-        <Cabinet games={list} matches={matches} highlight={!!q} focusId={focusId} hiddenId={phase !== 'idle' ? selId : undefined} copies={copies} onOpen={(g) => openGame(g)} />
+        <Cabinet games={list} matches={matches} highlight={!!q} focusId={focusId} hiddenId={phase !== 'idle' ? selId : undefined} copies={copies} favs={favGames} freq={freqGames} onOpen={(g) => openGame(g)} />
         <section id="table" aria-label="Стол" />
         <FilterTable filters={filters} categories={categories} owners={owners} meId={library?.deviceId} onChange={setFilters} onRoll={() => roll()} rolling={rolling} />
         <div id="hits">
@@ -258,6 +278,8 @@ export default function App() {
       {selected && phase !== 'idle' && (
         <GameOnTable
           owner={ownerLabel(selected)}
+          fav={favSet.has(selected.id)}
+          onToggleFav={() => flipFav(selected)}
           game={selected}
           open={phase === 'open'}
           leaving={phase === 'leaving'}
@@ -272,7 +294,7 @@ export default function App() {
       )}
 
       <nav id="bar">
-        <button className="rb" type="button" onClick={() => say('Картотека — скоро')}>
+        <button className="rb" type="button" onClick={() => setForm({ mode: 'catalog' })}>
           <span className="dr" />
           <em>Картотека</em>
         </button>
@@ -376,6 +398,28 @@ export default function App() {
                 const n = await addGames(db, library.id, items)
                 setForm(null)
                 say(`На полки встало ${n} ${plural(n, ['игра', 'игры', 'игр'])}`)
+              }}
+              onClose={() => setForm(null)}
+            />
+          )}
+          {form.mode === 'catalog' && (
+            <CatalogSheet
+              games={list}
+              matches={matches}
+              favs={favSet}
+              onResetFilters={() => {
+                setFilters({})
+                setQuery('')
+                setSearching(false)
+              }}
+              onPick={(g) => {
+                // Сначала закрыть картотеку (её запись в истории уходит), потом шкаф доезжает до игры и она ложится на стол.
+                setForm(null)
+                setFocusId(g.id)
+                window.setTimeout(() => {
+                  setFocusId(undefined)
+                  openGame(g)
+                }, 650)
               }}
               onClose={() => setForm(null)}
             />
