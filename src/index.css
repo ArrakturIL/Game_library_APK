@@ -301,3 +301,48 @@ header>*{position:absolute}
 .choice b{font-size:16px}
 .choice span{font-size:12.5px}
 .sheet .scroll{-webkit-mask-image:linear-gradient(#000 calc(100% - 18px),transparent);mask-image:linear-gradient(#000 calc(100% - 18px),transparent);padding-bottom:14px}
+
+/* Боковые полки: «Любимые» слева, «Частые» справа — коробки стоят лицом (обложкой) */
+.side{position:absolute;top:0;width:54px;height:100%;pointer-events:none}
+.side.l{left:17.5px}.side.r{left:318.5px}
+.side .lbl{position:absolute;left:-6px;right:-6px;top:17px;text-align:center;font-family:'Yeseva One';font-size:9.5px;letter-spacing:.04em;color:#F3CF86;text-shadow:0 1px 0 #1a0b03,0 0 6px rgba(255,190,90,.35)}
+.side .slot{position:absolute;left:0;width:54px;height:52px;display:flex;align-items:flex-end;justify-content:center}
+.face{pointer-events:auto;position:relative;width:42px;height:42px;margin-bottom:1px;border-radius:1.5px;background:var(--c) center/cover no-repeat;color:var(--t);
+ box-shadow:3px 0 0 -0.5px color-mix(in srgb,var(--c) 60%,#000),0 2px 3px rgba(0,0,0,.7),inset 0 0 0 1px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;padding:3px;transition:filter .3s}
+.face::before{content:"";position:absolute;left:1px;right:-3px;top:-3px;height:3px;background:color-mix(in srgb,var(--c) 80%,#fff);transform:skewX(-45deg);transform-origin:bottom left}
+.face.cv::before{background:#2a1a0e}
+.face::after{content:"";position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,240,210,.18),rgba(0,0,0,0) 45%,rgba(0,0,0,.25));pointer-events:none}
+.face span{font-family:Philosopher;font-weight:700;font-size:7.5px;line-height:1.05;text-align:center;overflow:hidden;overflow-wrap:anywhere;max-height:100%}
+.face.dim{filter:brightness(.32) saturate(.4)}
+.side .hint{font-style:normal;font-size:8px;line-height:1.15;text-align:center;color:rgba(243,207,134,.55);padding:0 3px 10px}
+
+/* Картотека: кремовые карточки с вкладкой-буквой и линовкой (под будущую нарисованную карточку) */
+.sheet.kt{display:flex;flex-direction:column;padding:58px 34px 56px}
+.sheet.kt>h2{margin-bottom:2px}
+.kt-sub{text-align:center;font-size:12.5px;font-weight:700;color:#7A4A22;margin-bottom:8px}
+.lnk{color:#8A3416;font-weight:700;text-decoration:underline;text-underline-offset:2px}
+.kt-body{flex:1;min-height:0;display:flex;gap:4px}
+.kt-body .scroll{flex:1;overflow-y:auto;scrollbar-width:none;position:relative;padding:12px 2px 18px;-webkit-mask-image:linear-gradient(transparent,#000 10px,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(transparent,#000 10px,#000 calc(100% - 18px),transparent)}
+.kt-body .scroll::-webkit-scrollbar{display:none}
+.kt-empty{text-align:center;font-size:14px;color:#7A4A22;margin-top:40px;padding:0 10px}
+.kcard{position:relative;margin:0 0 2px;padding:29px 6px 14px;min-height:80px;box-sizing:border-box;
+ isolation:isolate;filter:drop-shadow(0 3px 4px rgba(40,20,5,.35))}
+.kcard::before,.kcard::after{content:"";position:absolute;left:0;right:0;z-index:-1;pointer-events:none}
+.kcard::before{top:44px;bottom:30px;background:url(./assets/scene/kcard_mid.webp) top/100% auto repeat-y}
+.kcard::after{top:0;bottom:0;background:url(./assets/scene/kcard_top.webp) top/100% auto no-repeat,url(./assets/scene/kcard_bot.webp) bottom/100% auto no-repeat}
+.kcard .tab{position:absolute;left:22.3%;width:14.9%;top:8px;height:15px;font-family:'Yeseva One';font-size:13px;line-height:15px;color:#4A2606;text-align:center;text-shadow:0 1px 0 rgba(255,236,170,.65)}
+.krow+.krow{border-top:1px dashed rgba(122,74,34,.28)}
+.krow{display:flex;align-items:baseline;gap:8px;width:100%;height:32px;padding:0 8px 0 10px;text-align:left;color:#3B2410}
+.krow b{flex:1;min-width:0;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:30px}
+.krow span{flex:none;font-size:11.5px;color:#7A4A22;line-height:30px}
+.krow:active{background:rgba(201,151,63,.25)}
+.krow .hrt{font-style:normal;color:#A3261A;margin-right:4px;font-size:12px}
+.kt-az{display:flex;flex-direction:column;justify-content:center;gap:1px;width:16px;overflow-y:auto;scrollbar-width:none}
+.kt-az button{font-family:'Yeseva One';font-size:11px;line-height:14px;color:#8A3416}
+
+
+/* «Любимая» на столе: круглая кнопка слева, напротив «править» */
+#favb{position:absolute;left:14px;top:150px;width:46px;height:46px;background:url(./assets/scene/roundbtn.webp) center/contain no-repeat;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 4px 4px rgba(0,0,0,.6));opacity:0;transition:opacity .4s .5s}
+#stage.open #favb{opacity:1}
+#favb svg{transition:transform .2s}
+#favb[aria-pressed="true"] svg{transform:scale(1.1)}
