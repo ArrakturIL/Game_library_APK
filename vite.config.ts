@@ -27,6 +27,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,webp,woff2,svg}'],
+        // API облака никогда не отдаём из кэша и не подменяем страницей приложения.
+        navigateFallbackDenylist: [/^\/api\//],
       },
     }),
   ],

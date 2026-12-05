@@ -1,15 +1,42 @@
+import { useState } from 'react'
+import { db } from '../data/db'
 import { exportLibrary } from '../data/importExport'
+import { joinLibrary, shareLibrary } from '../data/sync'
 import type { Game, Library } from '../data/types'
+import { formatCode } from '../server/api'
 import { plural } from '../plural'
+import { cloud, type SyncState } from '../useSync'
 
 interface Props {
   library: Library
   games: Game[]
+  sync: SyncState
   onClose: () => void
   onDone: (msg: string) => void
 }
 
-export function ProfileSheet({ library, games, onClose, onDone }: Props) {
+const time = (t: number) => new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+
+export function ProfileSheet({ library, games, sync, onClose, onDone }: Props) {
+  const [joining, setJoining] = useState(false)
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const n = games.length
+  const gamesText = `${n} ${plural(n, ['игра', 'игры', 'игр'])}`
+
+  const act = async (fn: () => Promise<string>) => {
+    setBusy(true)
+    setError('')
+    try {
+      onDone(await fn())
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const save = async () => {
     const name = `nastolki-${new Date().toISOString().slice(0, 10)}.json`
     const file = new File([exportLibrary(games, library.name)], name, { type: 'application/json' })
@@ -32,19 +59,112 @@ export function ProfileSheet({ library, games, onClose, onDone }: Props) {
     onDone('Файл скачан')
   }
 
+  const shareCode = async (c: string) => {
+    const text = `Код нашей библиотеки в «Настолках»: ${formatCode(c)}\n${location.origin}`
+    if (navigator.share) {
+      try {
+        await navigator.share({ text })
+        return
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') return
+      }
+    }
+    await navigator.clipboard?.writeText(formatCode(c))
+    onDone('Код скопирован')
+  }
+
+  const status = sync.busy
+    ? 'Синхронизирую…'
+    : sync.error
+      ? `Не получилось синхронизировать: ${sync.error}`
+      : library.syncedAt
+        ? `Синхронизировано в ${time(library.syncedAt)}`
+        : 'Ещё не синхронизировано'
+
   return (
     <div className="sheet small" role="dialog" aria-label="Профиль">
       <button type="button" className="pclose" aria-label="Закрыть" onClick={onClose}>×</button>
       <h2>{library.name}</h2>
-      <p className="sum">
-        В библиотеке <b>{games.length}</b> {plural(games.length, ['игра', 'игры', 'игр'])}. Игры хранятся на этом устройстве.
-      </p>
-      <div className="choices">
-        <button type="button" className="choice" onClick={save} disabled={!games.length}>
-          <b>Сохранить копию библиотеки</b>
-          <span>Файл со всеми играми: на всякий случай или чтобы перенести на другой телефон через «Добавить» → «Из файла»</span>
-        </button>
-      </div>
+      {library.code ? (
+        <>
+          <p className="sum">
+            В библиотеке <b>{n}</b> {plural(n, ['игра', 'игры', 'игр'])}. Она в облаке: на всех телефонах с этим кодом те же полки.
+          </p>
+          <div className="code">
+            <span>Код библиотеки</span>
+            <b>{formatCode(library.code)}</b>
+          </div>
+          <p className={sync.error ? 'hint err' : 'hint'}>{status}</p>
+          <div className="choices">
+            <button type="button" className="choice" onClick={() => shareCode(library.code!)}>
+              <b>Поделиться кодом</b>
+              <span>Код — ключ: кто его знает, тот видит и меняет игры. Давай только своим.</span>
+            </button>
+            <button type="button" className="choice" onClick={save} disabled={!n}>
+              <b>Сохранить копию библиотеки</b>
+              <span>Файл со всеми играми, на всякий случай</span>
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="sum">
+            В библиотеке <b>{n}</b> {plural(n, ['игра', 'игры', 'игр'])}. Пока они хранятся только на этом телефоне.
+          </p>
+          {joining ? (
+            <form
+              className="join"
+              onSubmit={(e) => {
+                e.preventDefault()
+                void act(async () => {
+                  const lib = await joinLibrary(db, cloud, code)
+                  return `Подключено: «${lib.name}»`
+                })
+              }}
+            >
+              <input
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                placeholder="ABCDE-FGHJK"
+                autoCapitalize="characters"
+                autoComplete="off"
+                spellCheck={false}
+                aria-label="Код библиотеки"
+                autoFocus
+              />
+              <p className="hint">{n ? `Игры с этого телефона (${gamesText}) добавятся в общую библиотеку.` : 'Полки заполнятся играми из общей библиотеки.'}</p>
+              {error && <p className="hint err">{error}</p>}
+              <div className="row2">
+                <button type="button" className="btn ghost" onClick={() => setJoining(false)}>Назад</button>
+                <button type="submit" className="btn" disabled={busy || code.replace(/[^a-z0-9]/gi, '').length < 10}>
+                  {busy ? 'Подключаю…' : 'Подключиться'}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div className="choices">
+              <button
+                type="button"
+                className="choice"
+                disabled={busy}
+                onClick={() => act(async () => `Готово! Код: ${formatCode(await shareLibrary(db, cloud))}`)}
+              >
+                <b>{busy ? 'Выкладываю в облако…' : 'Открыть на других телефонах'}</b>
+                <span>Библиотека уйдёт в облако, ты получишь код. Вводишь его на другом телефоне — и там те же полки.</span>
+              </button>
+              <button type="button" className="choice" onClick={() => setJoining(true)}>
+                <b>У меня есть код</b>
+                <span>Подключить этот телефон к уже общей библиотеке</span>
+              </button>
+              <button type="button" className="choice" onClick={save} disabled={!n}>
+                <b>Сохранить копию библиотеки</b>
+                <span>Файл со всеми играми: на всякий случай или чтобы перенести на другой телефон через «Добавить» → «Из файла»</span>
+              </button>
+              {error && <p className="hint err">{error}</p>}
+            </div>
+          )}
+        </>
+      )}
     </div>
   )
 }

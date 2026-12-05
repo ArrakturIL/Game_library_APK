@@ -45,6 +45,8 @@ export interface Game {
   updatedAt: number
   /** Мягкое удаление: запись остаётся, чтобы удаление дошло до других устройств */
   deletedAt?: number
+  /** Только на устройстве: 1 = изменение ещё не отправлено в облако */
+  dirty?: 0 | 1
 }
 
 export interface Library {
@@ -52,11 +54,15 @@ export interface Library {
   name: string
   /** Код для входа в общую библиотеку. Пусто, пока библиотека не в облаке. */
   code?: string
+  /** До какого номера изменений облака этот телефон уже получил */
+  syncSeq?: number
+  /** Когда последний раз удачно синхронизировались */
+  syncedAt?: number
   createdAt: number
   updatedAt: number
 }
 
-export type NewGame = Omit<Game, 'id' | 'libraryId' | 'createdAt' | 'updatedAt' | 'deletedAt' | 'categories' | 'barcodes' | 'source'> &
+export type NewGame = Omit<Game, 'id' | 'libraryId' | 'createdAt' | 'updatedAt' | 'deletedAt' | 'dirty' | 'categories' | 'barcodes' | 'source'> &
   Partial<Pick<Game, 'categories' | 'barcodes' | 'source'>>
 
 /** Базовый список категорий. Тот же список пойдёт в промпт «Импорт через ИИ». */

@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
-    "lint": "oxlint --deny-warnings src",
+    "lint": "oxlint --deny-warnings src functions",
     "test": "vitest run",
     "preview": "vite preview",
     "check": "npm run lint && npm run typecheck && npm test && npm run build"

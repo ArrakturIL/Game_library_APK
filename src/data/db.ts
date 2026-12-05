@@ -11,6 +11,10 @@ export class NastolkiDB extends Dexie {
       games: 'id, libraryId, title, updatedAt, bggId, *barcodes, *categories',
       libraries: 'id, code',
     })
+    // v2: облако. dirty = изменение ещё не отправлено; всё, что было до облака, считаем неотправленным.
+    this.version(2)
+      .stores({ games: 'id, libraryId, title, updatedAt, bggId, *barcodes, *categories, dirty' })
+      .upgrade((tx) => tx.table('games').toCollection().modify({ dirty: 1 }))
   }
 }
 
