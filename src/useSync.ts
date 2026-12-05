@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './data/db'
-import { claimOrphans, httpApi, syncOnce } from './data/sync'
+import { httpApi, syncAll } from './data/sync'
 import type { Library } from './data/types'
 
 export const cloud = httpApi()
@@ -12,14 +12,14 @@ export interface SyncState {
 }
 
 /**
- * Фоновая синхронизация общей библиотеки: при запуске, при возврате в приложение,
+ * Фоновая синхронизация (свои игры профиля и общие библиотеки): при запуске, при возврате в приложение,
  * при появлении сети, раз в минуту, пока приложение открыто, и вскоре после любой правки.
  */
 export function useSync(library: Library | undefined): SyncState & { run: () => void } {
   const [state, setState] = useState<SyncState>({ busy: false })
   const running = useRef(false)
   const again = useRef(false)
-  const code = library?.code
+  const signedIn = library?.token
 
   const run = useCallback(async () => {
     if (running.current) {
@@ -29,10 +29,9 @@ export function useSync(library: Library | undefined): SyncState & { run: () => 
     running.current = true
     setState((s) => ({ ...s, busy: true }))
     try {
-      await claimOrphans(db)
       do {
         again.current = false
-        await syncOnce(db, cloud)
+        await syncAll(db, cloud)
       } while (again.current)
       setState({ busy: false })
     } catch (e) {
@@ -43,7 +42,7 @@ export function useSync(library: Library | undefined): SyncState & { run: () => 
   }, [])
 
   useEffect(() => {
-    if (!code) return
+    if (!signedIn) return
     const visible = () => document.visibilityState === 'visible'
     const onVisible = () => visible() && void run()
     const onOnline = () => void run()
@@ -57,14 +56,14 @@ export function useSync(library: Library | undefined): SyncState & { run: () => 
       window.removeEventListener('online', onOnline)
       window.clearInterval(timer)
     }
-  }, [code, run])
+  }, [signedIn, run])
 
   const pending = useLiveQuery(() => db.games.where('dirty').equals(1).count(), [])
   useEffect(() => {
-    if (!code || !pending) return
+    if (!signedIn || !pending) return
     const t = window.setTimeout(() => void run(), 1500)
     return () => window.clearTimeout(t)
-  }, [code, pending, run])
+  }, [signedIn, pending, run])
 
   return { ...state, run }
 }

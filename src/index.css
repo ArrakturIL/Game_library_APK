@@ -347,3 +347,18 @@ header>*{position:absolute}
 #favb svg{transition:transform .2s}
 #favb[aria-pressed="true"] svg{transform:scale(1.1)}
 .kgroup:not(:last-child) .kc:last-child{margin-bottom:calc(30px - 52.5%)}
+
+/* табличка: какие полки на экране (свои или общей библиотеки) */
+#plaque{padding:0 34px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block;line-height:77px;text-align:center}
+#plaque:active{transform:translateY(1px)}
+#plaque::after{content:'▾';font-size:13px;margin-left:6px;opacity:.7;vertical-align:2px}
+.choice.on{border-color:#8A3416;background:rgba(255,236,190,.75);box-shadow:0 0 0 2px rgba(201,151,63,.45),0 2px 0 rgba(90,50,20,.25)}
+
+/* профиль: общие библиотеки */
+.pf-join,.pf-rename{display:flex;flex-direction:column;margin:4px 0}
+.pf-circle{margin:6px 0 4px;padding:8px 10px 6px;border-radius:10px;background:rgba(255,248,230,.45);border:1px solid rgba(122,74,34,.35)}
+.pf-circle-name{display:block;width:100%;text-align:left;margin-bottom:6px}
+.pf-circle-name b{display:block;font-family:'Yeseva One';font-weight:400;font-size:17px;color:#4A1E08}
+.pf-circle-name b::after{content:' →';font-size:13px;color:#8A3416}
+.pf-circle-name span{display:block;font-size:12px;color:#6A4020}
+.pf-circle-acts{display:flex;flex-wrap:wrap;gap:0 14px}

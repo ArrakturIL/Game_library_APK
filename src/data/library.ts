@@ -4,25 +4,58 @@ import type { Game, Library, NewGame } from './types'
 const now = () => Date.now()
 const uuid = () => crypto.randomUUID()
 
-/** Возвращает библиотеку этого устройства, создавая её при первом запуске. */
+/**
+ * «Мои игры» этого телефона (строка без кода). Создаётся при первом запуске.
+ * Телефон со старой схемой (его библиотека сама была общей, с кодом) переводится на новую:
+ * код становится отдельной общей библиотекой, свои игры остаются в «Моих играх»,
+ * чужие копии убираются — они вернутся из общей библиотеки от своих хозяев.
+ */
 export async function ensureLibrary(db: NastolkiDB): Promise<Library> {
-  const existing = await db.libraries.toCollection().first()
-  if (existing) {
-    if (existing.deviceId) return existing
-    const deviceId = uuid()
-    await db.libraries.update(existing.id, { deviceId })
-    return { ...existing, deviceId }
-  }
-  const t = now()
-  const lib: Library = { id: uuid(), name: 'Моя библиотека', deviceId: uuid(), createdAt: t, updatedAt: t }
-  await db.libraries.add(lib)
-  return lib
+  return db.transaction('rw', db.libraries, db.games, async () => {
+    const rows = await db.libraries.toArray()
+    let mine = rows.find((r) => !r.code)
+    const legacy = rows.find((r) => r.code && r.deviceId)
+    const t = now()
+    if (legacy) {
+      const deviceId = legacy.deviceId!
+      if (!mine) {
+        mine = { id: uuid(), name: 'Моя библиотека', deviceId, me: legacy.me, createdAt: legacy.createdAt, updatedAt: t }
+        await db.libraries.add(mine)
+      }
+      const games = await db.games.where('libraryId').equals(legacy.id).toArray()
+      for (const g of games) {
+        if (!g.ownerId || g.ownerId === deviceId) await db.games.update(g.id, { libraryId: mine.id, dirty: 1 })
+        else await db.games.delete(g.id)
+      }
+      await db.libraries.put({
+        id: legacy.id,
+        name: legacy.name === 'Моя библиотека' ? 'Общая библиотека' : legacy.name,
+        code: legacy.code,
+        admin: legacy.admin,
+        gone: legacy.gone,
+        members: [],
+        cursors: {},
+        joined: false,
+        createdAt: legacy.createdAt,
+        updatedAt: t,
+      })
+    }
+    if (mine) {
+      if (mine.deviceId) return mine
+      const deviceId = uuid()
+      await db.libraries.update(mine.id, { deviceId })
+      return { ...mine, deviceId }
+    }
+    const lib: Library = { id: uuid(), name: 'Моя библиотека', deviceId: uuid(), createdAt: t, updatedAt: t }
+    await db.libraries.add(lib)
+    return lib
+  })
 }
 
-/** Чьей считать новую игру: в общей библиотеке — этого телефона. */
+/** Подпись новой игры: профиль, если вошли. */
 async function ownerOf(db: NastolkiDB, libraryId: string): Promise<Pick<Game, 'ownerId' | 'ownerName'>> {
   const lib = await db.libraries.get(libraryId)
-  return lib?.code && lib.deviceId ? { ownerId: lib.deviceId, ownerName: lib.me } : {}
+  return lib?.accountId ? { ownerId: lib.accountId, ownerName: lib.me } : {}
 }
 
 export async function addGame(db: NastolkiDB, libraryId: string, input: NewGame): Promise<Game> {

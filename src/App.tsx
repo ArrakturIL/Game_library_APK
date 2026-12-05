@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './data/db'
 import { addGame, addGames, deleteGame, ensureLibrary, listGames, updateGame } from './data/library'
-import { canRemove, normTitle, type Game, type NewGame } from './data/types'
+import { isMine, normTitle, type Game, type NewGame } from './data/types'
+import { listCircles } from './data/sync'
+import { ViewsSheet } from './scene/ViewsSheet'
 import { applyFilters, isEmpty, pickRandom, type Filters } from './data/filters'
 import { plural } from './plural'
 import { useStageScale } from './useStageScale'
@@ -39,6 +41,7 @@ type Form =
   | { mode: 'import'; withPrompt: boolean }
   | { mode: 'profile'; invite?: string }
   | { mode: 'catalog' }
+  | { mode: 'views' }
   | null
 
 export default function App() {
@@ -80,11 +83,28 @@ export default function App() {
     }
   }, [])
   // Живой запрос: после входа по коду библиотека на телефоне меняется.
-  const library = useLiveQuery(() => db.libraries.toCollection().first())
+  // «Мои игры» (без кода) и общие библиотеки (с кодом).
+  const library = useLiveQuery(() => db.libraries.filter((l) => !l.code).first())
+  const circles = useLiveQuery(() => listCircles(db)) ?? []
   const sync = useSync(library)
 
+  // Какие полки на экране: свои или общей библиотеки (там мои игры + игры участников).
+  const [viewPref, setViewPref] = useState(() => localStorage.getItem('nastolki:view') ?? 'mine')
+  const circle = circles.find((c) => c.id === viewPref)
+  const view = circle ? circle.id : 'mine'
+  const pickView = (v: string) => {
+    setViewPref(v)
+    localStorage.setItem('nastolki:view', v)
+  }
+
   const games = useLiveQuery(() => (library ? listGames(db, library.id) : []), [library?.id])
-  const list = useMemo(() => games ?? [], [games])
+  const theirs = useLiveQuery(() => (circle ? listGames(db, circle.id) : []), [circle?.id])
+  const list = useMemo(() => {
+    const mine = games ?? []
+    if (!circle) return mine
+    return [...mine, ...(theirs ?? [])].sort((a, b) => a.title.localeCompare(b.title, 'ru', { numeric: true, sensitivity: 'base' }))
+  }, [games, theirs, circle])
+  const mineList = games ?? []
   const count = list.length
   const selected = list.find((g) => g.id === selId)
 
@@ -97,19 +117,21 @@ export default function App() {
   const matches = useMemo(() => (active ? new Set(filtered.map((g) => g.id)) : undefined), [active, filtered])
   // Общая библиотека: чьи копии и сколько одинаковых игр.
   const owners = useMemo(() => {
+    if (!circle) return []
     const m = new Map<string, string>()
     for (const g of list) if (g.ownerId) m.set(g.ownerId, g.ownerName ?? '?')
     return [...m].map(([id, name]) => ({ id, name }))
-  }, [list])
+  }, [list, circle])
   const copies = useMemo(() => {
     const m = new Map<string, number>()
-    for (const g of list) m.set(normTitle(g.title), (m.get(normTitle(g.title)) ?? 0) + 1)
+    if (circle) for (const g of list) m.set(normTitle(g.title), (m.get(normTitle(g.title)) ?? 0) + 1)
     return m
-  }, [list])
+  }, [list, circle])
   const ownerLabel = (g: Game) => {
-    // В общей библиотеке хозяин виден всегда, даже пока игры есть только у одного телефона.
-    if (!library?.code || !g.ownerId) return undefined
-    return `чья: ${g.ownerName ?? (g.ownerId === library.deviceId ? 'моя' : '?')}`
+    // В общей библиотеке хозяин виден всегда; на своих полках подпись не нужна.
+    if (!circle) return undefined
+    if (isMine(g, library)) return 'чья: моя'
+    return `чья: ${g.ownerName ?? '?'}`
   }
   // Боковые полки: любимые (сердце на столе) и частые (что открывают чаще) — свои на каждом телефоне.
   const byId = useMemo(() => new Map(list.map((g) => [g.id, g])), [list])
@@ -280,7 +302,7 @@ export default function App() {
   return (
     <div id="stage" className={stageClass} style={{ transform: `translate(-50%, -50%) scale(${scale})` }}>
       <header>
-        <div id="plaque" style={{ opacity: searching ? 0 : undefined }}>Библиотека</div>
+        <button type="button" id="plaque" style={{ opacity: searching ? 0 : undefined }} aria-label={`Полки: ${circle ? circle.name : 'Мои игры'}. Нажми, чтобы сменить`} onClick={() => setForm({ mode: 'views' })}>{circle ? circle.name : 'Мои игры'}</button>
         <div id="medal" aria-label={`Игр в библиотеке: ${count}`}>{count}</div>
         <div id="medalcap">{plural(count, ['игра', 'игры', 'игр'])}</div>
         <div id="search" className={searching ? 'on' : ''}>
@@ -301,7 +323,7 @@ export default function App() {
       <div id="world">
         <Cabinet games={list} matches={matches} highlight={!!q} focusId={focusId} hiddenId={phase !== 'idle' ? selId : undefined} copies={copies} favs={favGames} freq={freqGames} onOpen={(g) => openGame(g)} />
         <section id="table" aria-label="Стол" />
-        <FilterTable filters={filters} categories={categories} owners={owners} meId={library?.deviceId} onChange={setFilters} onRoll={() => roll()} rolling={rolling} />
+        <FilterTable filters={filters} categories={categories} owners={owners} meId={library?.accountId} onChange={setFilters} onRoll={() => roll()} rolling={rolling} />
         <div id="hits">
           {matches ? (
             <>
@@ -326,8 +348,8 @@ export default function App() {
           open={phase === 'open'}
           leaving={phase === 'leaving'}
           onBack={() => putBack()}
-          onTogglePlayed={() => updateGame(db, selected.id, { played: !selected.played })}
-          onEdit={() => setForm({ mode: 'edit', id: selected.id })}
+          onTogglePlayed={isMine(selected, library) ? () => updateGame(db, selected.id, { played: !selected.played }) : undefined}
+          onEdit={isMine(selected, library) ? () => setForm({ mode: 'edit', id: selected.id }) : undefined}
           onAgain={() => {
             putBack()
             window.setTimeout(() => roll(selected), 500)
@@ -368,8 +390,7 @@ export default function App() {
               draft={form.mode === 'new' ? form.draft : undefined}
               onSave={save}
               onClose={() => setForm(null)}
-              onDelete={editing && canRemove(editing, library) ? () => remove(editing.id) : undefined}
-              deleteLock={editing && !canRemove(editing, library) ? `Это копия: ${editing.ownerName ?? 'другого телефона'}. Убрать её можно только с того телефона.` : undefined}
+              onDelete={editing && isMine(editing, library) ? () => remove(editing.id) : undefined}
             />
           )}
           {form.mode === 'choose' && (
@@ -495,7 +516,36 @@ export default function App() {
             />
           )}
           {form.mode === 'profile' && library && (
-            <ProfileSheet library={library} games={list} sync={sync} invite={library.code === form.invite ? undefined : form.invite} onClose={() => setForm(null)} onDone={(m) => { setForm(null); say(m) }} />
+            <ProfileSheet
+              library={library}
+              circles={circles}
+              games={mineList}
+              sync={sync}
+              invite={circles.some((c) => c.code === form.invite) ? undefined : form.invite}
+              onOpenCircle={(id) => {
+                pickView(id)
+                setForm(null)
+              }}
+              onClose={() => setForm(null)}
+              onDone={(m) => {
+                setForm(null)
+                say(m)
+              }}
+            />
+          )}
+          {form.mode === 'views' && (
+            <ViewsSheet
+              view={view}
+              mineCount={mineList.length}
+              circles={circles}
+              signedIn={!!library?.token}
+              onPick={(v) => {
+                pickView(v)
+                setForm(null)
+              }}
+              onProfile={() => setForm({ mode: 'profile' })}
+              onClose={() => setForm(null)}
+            />
           )}
         </>
       )}

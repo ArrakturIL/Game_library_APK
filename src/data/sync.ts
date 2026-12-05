@@ -2,24 +2,53 @@ import type { NastolkiDB } from './db'
 import { ensureLibrary } from './library'
 import type { Game, Library } from './types'
 
+/**
+ * Облако «Настолок», вариант А (06.12.2026):
+ * - профиль (логин и пароль) хранит «Мои игры» — они одинаковые на всех телефонах этого профиля;
+ * - общая библиотека (код) — это полки её участников: свои игры туда не копируются,
+ *   а чужие приходят только для просмотра.
+ */
+
 /** Сколько игр отправлять одним запросом (сервер принимает до 200). */
 const CHUNK = 200
 
 type WireGame = Omit<Game, 'libraryId' | 'dirty'>
 
-export interface SyncResponse {
+export interface Session {
+  id: string
+  name: string
+  login: string
+  token: string
+}
+
+export interface ProfileSync {
   name: string
   seq: number
   more: boolean
   games: WireGame[]
 }
 
+export interface CircleSync {
+  id: string
+  name: string
+  members: { id: string; name: string }[]
+  cursors: Record<string, number>
+  more: boolean
+  games: { owner: string; game: WireGame }[]
+}
+
 export interface CloudApi {
-  createLibrary(id: string, name: string): Promise<{ code: string; admin?: string }>
+  register(login: string, password: string, name: string): Promise<Session>
+  login(login: string, password: string): Promise<Session>
+  logout(token: string): Promise<unknown>
+  rename(token: string, name: string): Promise<unknown>
+  profileSync(token: string, since: number, changes: WireGame[]): Promise<ProfileSync>
+  createLibrary(token: string, name: string): Promise<{ id: string; name: string; code: string; admin?: string }>
+  join(token: string, code: string): Promise<{ id: string; name: string }>
+  leave(token: string, code: string): Promise<unknown>
+  circle(token: string, code: string, cursors: Record<string, number>): Promise<CircleSync>
   rekey(code: string, admin?: string): Promise<{ code: string }>
   remove(code: string, admin?: string): Promise<{ ok: boolean }>
-  join(code: string): Promise<{ id: string; name: string }>
-  sync(code: string, since: number, changes: WireGame[]): Promise<SyncResponse>
 }
 
 export class CloudError extends Error {
@@ -48,187 +77,259 @@ export function httpApi(base = ''): CloudApi {
     return data as T
   }
   return {
-    createLibrary: (id, name) => post('/api/libraries', { id, name }),
-    join: (code) => post('/api/join', { code }),
-    sync: (code, since, changes) => post('/api/sync', { code, since, changes }),
+    register: (login, password, name) => post('/api/register', { login, password, name }),
+    login: (login, password) => post('/api/login', { login, password }),
+    logout: (token) => post('/api/logout', { token }),
+    rename: (token, name) => post('/api/profile', { token, name }),
+    profileSync: (token, since, changes) => post('/api/profile/sync', { token, since, changes }),
+    createLibrary: (token, name) => post('/api/libraries', { token, name }),
+    join: (token, code) => post('/api/join', { token, code }),
+    leave: (token, code) => post('/api/leave', { token, code }),
+    circle: (token, code, cursors) => post('/api/circle', { token, code, cursors }),
     rekey: (code, admin) => post('/api/rekey', { code, admin }),
     remove: (code, admin) => post('/api/delete', { code, admin }),
   }
 }
 
-export const GONE_MESSAGE = 'Код больше не действует: библиотеку удалили из облака или сменили код'
+export const GONE_MESSAGE = 'Код больше не действует: библиотеку удалили или сменили код'
+export const RELOGIN_MESSAGE = 'Вход устарел — войди в профиль ещё раз'
 
 const toWire = ({ libraryId: _l, dirty: _d, ...rest }: Game): WireGame => rest
-
-async function current(db: NastolkiDB): Promise<Library> {
-  const lib = await db.libraries.toCollection().first()
-  if (!lib) throw new Error('Библиотека не создана')
-  return lib
-}
-
-/**
- * Один обмен с облаком: отправить неотправленное, забрать чужие изменения.
- * Правило конфликтов — побеждает более поздняя правка (updatedAt).
- */
-export async function syncOnce(db: NastolkiDB, api: CloudApi, now = Date.now): Promise<{ sent: number; received: number }> {
-  let lib = await current(db)
-  if (!lib.code || lib.gone) return { sent: 0, received: 0 }
-  let sent = 0
-  let received = 0
-  for (let guard = 0; guard < 1000; guard++) {
-    const batch = await db.games.where('dirty').equals(1).limit(CHUNK).toArray()
-    let res: SyncResponse
-    try {
-      res = await api.sync(lib.code!, lib.syncSeq ?? 0, batch.map(toWire))
-    } catch (e) {
-      // Код не найден: дальше не стучимся (иначе упрёмся в лимит попыток), ждём решения человека.
-      if (e instanceof CloudError && e.status === 404) {
-        await db.libraries.update(lib.id, { gone: true })
-        throw new CloudError(GONE_MESSAGE, 404)
-      }
-      throw e
-    }
-    sent += batch.length
-    await db.transaction('rw', db.games, db.libraries, async () => {
-      // Отправленное больше не «грязное», если его не успели поменять за время запроса.
-      for (const g of batch) {
-        const now = await db.games.get(g.id)
-        if (now && now.updatedAt === g.updatedAt) await db.games.update(g.id, { dirty: 0 })
-      }
-      for (const remote of res.games) {
-        const local = await db.games.get(remote.id)
-        if (local && local.updatedAt >= remote.updatedAt) continue
-        await db.games.put({ ...remote, libraryId: lib.id, dirty: 0 })
-        received++
-      }
-      await db.libraries.update(lib.id, { syncSeq: res.seq, name: res.name })
-    })
-    lib = { ...lib, syncSeq: res.seq, name: res.name }
-    const left = await db.games.where('dirty').equals(1).count()
-    if (!res.more && (left === 0 || batch.length === 0)) break
-  }
-  await db.libraries.update(lib.id, { syncedAt: now() })
-  return { sent, received }
-}
-
 const cleanName = (name: string) => {
   const n = name.trim().slice(0, 30)
   if (!n) throw new Error('Напиши, как тебя подписать')
   return n
 }
 
-/** Игры этого телефона, у которых ещё нет хозяина, становятся «его» (подпись из me). */
-async function claimLocal(db: NastolkiDB, libraryId: string, deviceId: string, me: string) {
-  await db.games
-    .where('libraryId')
-    .equals(libraryId)
-    .filter((g) => !g.ownerId)
-    .modify({ ownerId: deviceId, ownerName: me, dirty: 1 })
+/** Общие библиотеки этого телефона. */
+export const listCircles = (db: NastolkiDB) => db.libraries.filter((l) => !!l.code).toArray()
+
+async function signedIn(db: NastolkiDB): Promise<Library & { token: string; accountId: string }> {
+  const mine = await ensureLibrary(db)
+  if (!mine.token || !mine.accountId) throw new Error('Сначала войди в профиль')
+  return mine as Library & { token: string; accountId: string }
 }
 
-/** Выложить библиотеку этого телефона в облако и получить код. */
-export async function shareLibrary(db: NastolkiDB, api: CloudApi, name: string): Promise<string> {
-  const me = cleanName(name)
-  const lib = await ensureLibrary(db)
-  if (lib.code) return lib.code
-  const { code, admin } = await api.createLibrary(lib.id, lib.name)
+/** Профиль на этом телефоне: свои игры подписываются им и уходят в облако. */
+async function attach(db: NastolkiDB, s: Session) {
+  const mine = await ensureLibrary(db)
   await db.transaction('rw', db.games, db.libraries, async () => {
-    await db.libraries.update(lib.id, { code, admin, me, syncSeq: 0, gone: false, updatedAt: Date.now() })
-    await db.games.where('libraryId').equals(lib.id).modify({ dirty: 1 })
-    await claimLocal(db, lib.id, lib.deviceId!, me)
+    await db.libraries.update(mine.id, { accountId: s.id, login: s.login, token: s.token, me: s.name, seq: 0, updatedAt: Date.now() })
+    await db.games.where('libraryId').equals(mine.id).modify({ ownerId: s.id, ownerName: s.name, dirty: 1 })
   })
-  await syncOnce(db, api)
-  return code
+}
+
+export async function register(db: NastolkiDB, api: CloudApi, login: string, password: string, name: string): Promise<void> {
+  await attach(db, await api.register(login.trim(), password, cleanName(name)))
+  await syncAll(db, api)
+}
+
+/** Войти в существующий профиль. Игры, которые уже были на телефоне, добавятся в профиль. */
+export async function logIn(db: NastolkiDB, api: CloudApi, login: string, password: string): Promise<void> {
+  await attach(db, await api.login(login.trim(), password))
+  await syncAll(db, api)
 }
 
 /**
- * Подключить телефон к общей библиотеке по коду.
- * Игры, которые уже были на этом телефоне, добавляются в общую библиотеку.
+ * Выйти из профиля на этом телефоне: сначала всё неотправленное уходит в облако,
+ * потом игры профиля и общие библиотеки убираются с телефона (в облаке всё остаётся).
  */
-export async function joinLibrary(db: NastolkiDB, api: CloudApi, rawCode: string, name: string): Promise<Library> {
-  const me = cleanName(name)
-  const remote = await api.join(rawCode)
-  const code = rawCode.toUpperCase().replace(/[^A-Z0-9]/g, '')
-  const old = await ensureLibrary(db)
-  const t = Date.now()
-  const lib: Library = { id: remote.id, name: remote.name, code, me, deviceId: old.deviceId, syncSeq: 0, createdAt: t, updatedAt: t }
+export async function logOut(db: NastolkiDB, api: CloudApi): Promise<void> {
+  const mine = await signedIn(db)
+  await syncProfile(db, api)
+  if (await db.games.where('libraryId').equals(mine.id).filter((g) => g.dirty === 1).count())
+    throw new Error('Не все изменения ушли в облако. Проверь интернет и попробуй ещё раз.')
+  await api.logout(mine.token).catch(() => undefined)
+  const circles = await listCircles(db)
   await db.transaction('rw', db.games, db.libraries, async () => {
-    await db.games.where('libraryId').equals(old.id).modify({ libraryId: lib.id, dirty: 1 })
-    await claimLocal(db, lib.id, old.deviceId!, me)
-    await db.libraries.delete(old.id)
-    await db.libraries.put(lib)
-  })
-  await syncOnce(db, api)
-  return (await db.libraries.get(lib.id))!
-}
-
-/** Сменить подпись этого телефона: она же переписывается на всех его играх. */
-export async function renameMe(db: NastolkiDB, name: string): Promise<void> {
-  const me = cleanName(name)
-  const lib = await ensureLibrary(db)
-  const t = Date.now()
-  await db.transaction('rw', db.games, db.libraries, async () => {
-    await db.libraries.update(lib.id, { me })
-    await db.games
-      .where('libraryId')
-      .equals(lib.id)
-      // Свои игры + игры без хозяина (попали в облако до подписей) — их считаем своими.
-      .filter((g) => (g.ownerId === lib.deviceId && g.ownerName !== me) || !g.ownerId)
-      .modify({ ownerId: lib.deviceId, ownerName: me, updatedAt: t, dirty: 1 })
+    for (const lib of [mine, ...circles]) await db.games.where('libraryId').equals(lib.id).delete()
+    for (const c of circles) await db.libraries.delete(c.id)
+    await db.libraries.put({ id: mine.id, name: mine.name, deviceId: mine.deviceId, createdAt: mine.createdAt, updatedAt: Date.now() })
   })
 }
 
-/**
- * Отключить этот телефон от общей библиотеки. Все игры остаются на телефоне
- * и становятся обычной библиотекой этого телефона (с новым id, чтобы её можно было выложить заново).
- */
-export async function disconnectLibrary(db: NastolkiDB): Promise<Library> {
-  const old = await ensureLibrary(db)
-  const t = Date.now()
-  const lib: Library = {
-    id: crypto.randomUUID(),
-    name: old.name,
-    deviceId: old.deviceId,
-    me: old.me,
-    createdAt: old.createdAt,
-    updatedAt: t,
+/** Сменить имя, которым подписаны мои игры (у всех участников общих библиотек тоже). */
+export async function renameMe(db: NastolkiDB, api: CloudApi, name: string): Promise<void> {
+  const me = cleanName(name)
+  const mine = await signedIn(db)
+  await api.rename(mine.token, me)
+  await db.transaction('rw', db.games, db.libraries, async () => {
+    await db.libraries.update(mine.id, { me })
+    await db.games.where('libraryId').equals(mine.id).modify({ ownerName: me })
+  })
+}
+
+const relogin = async (db: NastolkiDB, mine: Library, e: unknown) => {
+  if (e instanceof CloudError && e.status === 401) {
+    await db.libraries.update(mine.id, { token: undefined })
+    throw new CloudError(RELOGIN_MESSAGE, 401)
   }
-  await db.transaction('rw', db.games, db.libraries, async () => {
-    await db.games.where('libraryId').equals(old.id).modify({ libraryId: lib.id, dirty: 1 })
-    await db.libraries.delete(old.id)
-    await db.libraries.put(lib)
-  })
-  return lib
+  throw e
 }
 
-/** Сменить код (только телефон-создатель). Остальным телефонам понадобится новый код. */
-export async function rekeyLibrary(db: NastolkiDB, api: CloudApi): Promise<string> {
-  const lib = await current(db)
-  if (!lib.code) throw new Error('Библиотека не в облаке')
-  const { code } = await api.rekey(lib.code, lib.admin)
-  await db.libraries.update(lib.id, { code, gone: false })
+/** «Мои игры» ↔ профиль: отправить свои правки, забрать сделанные на других телефонах. */
+export async function syncProfile(db: NastolkiDB, api: CloudApi): Promise<{ sent: number; received: number }> {
+  let mine = await ensureLibrary(db)
+  if (!mine.token || !mine.accountId) return { sent: 0, received: 0 }
+  let sent = 0
+  let received = 0
+  for (let guard = 0; guard < 1000; guard++) {
+    const batch = await db.games
+      .where('libraryId')
+      .equals(mine.id)
+      .filter((g) => g.dirty === 1)
+      .limit(CHUNK)
+      .toArray()
+    let res: ProfileSync
+    try {
+      res = await api.profileSync(mine.token!, mine.seq ?? 0, batch.map(toWire))
+    } catch (e) {
+      return relogin(db, mine, e)
+    }
+    sent += batch.length
+    await db.transaction('rw', db.games, db.libraries, async () => {
+      // Отправленное больше не «грязное», если его не успели поменять за время запроса.
+      for (const g of batch) {
+        const cur = await db.games.get(g.id)
+        if (cur && cur.updatedAt === g.updatedAt) await db.games.update(g.id, { dirty: 0 })
+      }
+      for (const remote of res.games) {
+        const local = await db.games.get(remote.id)
+        if (local && local.updatedAt >= remote.updatedAt) continue
+        await db.games.put({ ...remote, libraryId: mine.id, ownerId: mine.accountId, ownerName: res.name, dirty: 0 })
+        received++
+      }
+      await db.libraries.update(mine.id, { seq: res.seq, me: res.name, syncedAt: Date.now() })
+    })
+    mine = { ...mine, seq: res.seq, me: res.name }
+    const left = await db.games.where('libraryId').equals(mine.id).filter((g) => g.dirty === 1).count()
+    if (!res.more && (left === 0 || batch.length === 0)) break
+  }
+  return { sent, received }
+}
+
+/** Локальный id чужой игры: одна и та же игра может быть видна в нескольких общих библиотеках. */
+export const foreignId = (circleId: string, owner: string, gameId: string) => `${circleId}/${owner}/${gameId}`
+
+/** Полки общей библиотеки: забрать новые игры участников, убрать игры тех, кто вышел. */
+export async function syncCircle(db: NastolkiDB, api: CloudApi, circle: Library): Promise<number> {
+  const mine = await signedIn(db)
+  if (!circle.code || circle.gone) return 0
+  let cur = circle
+  let received = 0
+  try {
+    if (!cur.joined) {
+      await api.join(mine.token, cur.code!)
+      await db.libraries.update(cur.id, { joined: true })
+      cur = { ...cur, joined: true }
+    }
+    for (let guard = 0; guard < 1000; guard++) {
+      const res = await api.circle(mine.token, cur.code!, cur.cursors ?? {})
+      const names = new Map(res.members.map((m) => [m.id, m.name]))
+      await db.transaction('rw', db.games, db.libraries, async () => {
+        for (const { owner, game } of res.games) {
+          if (owner === mine.accountId) continue // свои игры и так в «Моих играх»
+          const id = foreignId(cur.id, owner, game.id)
+          const local = await db.games.get(id)
+          if (local && local.updatedAt >= game.updatedAt) continue
+          await db.games.put({ ...game, id, libraryId: cur.id, ownerId: owner, ownerName: names.get(owner), dirty: 0 })
+          received++
+        }
+        // Вышел участник — его полки исчезают; сменил имя — подпись меняется.
+        const theirs = await db.games.where('libraryId').equals(cur.id).toArray()
+        for (const g of theirs) {
+          if (!g.ownerId || !names.has(g.ownerId)) await db.games.delete(g.id)
+          else if (g.ownerName !== names.get(g.ownerId)) await db.games.update(g.id, { ownerName: names.get(g.ownerId) })
+        }
+        await db.libraries.update(cur.id, { name: res.name, members: res.members, cursors: res.cursors, syncedAt: Date.now() })
+      })
+      cur = { ...cur, cursors: res.cursors }
+      if (!res.more) break
+    }
+  } catch (e) {
+    if (e instanceof CloudError && (e.status === 404 || e.status === 403)) {
+      await db.libraries.update(cur.id, { gone: true })
+      throw new CloudError(e.status === 404 ? GONE_MESSAGE : e.message, e.status)
+    }
+    return relogin(db, mine, e)
+  }
+  return received
+}
+
+/** Всё сразу: свои игры, потом каждая общая библиотека. Ошибка одной библиотеки не мешает остальным. */
+export async function syncAll(db: NastolkiDB, api: CloudApi): Promise<void> {
+  const mine = await ensureLibrary(db)
+  if (!mine.token) return
+  await syncProfile(db, api)
+  let first: unknown
+  for (const c of await listCircles(db)) {
+    if (c.gone) continue
+    await syncCircle(db, api, c).catch((e) => {
+      first ??= e
+    })
+  }
+  if (first) throw first
+}
+
+/** Новая общая библиотека («Семья», «Друзья»…): получаем код, мои игры сразу на её полках. */
+export async function createCircle(db: NastolkiDB, api: CloudApi, name: string): Promise<Library> {
+  const mine = await signedIn(db)
+  const n = name.trim().slice(0, 40) || 'Общая библиотека'
+  await syncProfile(db, api) // мои игры должны быть в облаке, чтобы появиться на общих полках
+  const res = await api.createLibrary(mine.token, n)
+  const t = Date.now()
+  const circle: Library = { id: res.id, name: res.name, code: res.code, admin: res.admin, members: [], cursors: {}, joined: true, createdAt: t, updatedAt: t }
+  await db.libraries.put(circle)
+  await syncCircle(db, api, circle)
+  return (await db.libraries.get(circle.id))!
+}
+
+/** Войти в общую библиотеку по коду. */
+export async function joinCircle(db: NastolkiDB, api: CloudApi, rawCode: string): Promise<Library> {
+  const mine = await signedIn(db)
+  const code = rawCode.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  await syncProfile(db, api)
+  const res = await api.join(mine.token, code)
+  const t = Date.now()
+  const old = await db.libraries.get(res.id)
+  const circle: Library = { ...old, id: res.id, name: res.name, code, members: old?.members ?? [], cursors: old?.cursors ?? {}, joined: true, gone: false, createdAt: old?.createdAt ?? t, updatedAt: t }
+  await db.libraries.put(circle)
+  await syncCircle(db, api, circle)
+  return (await db.libraries.get(circle.id))!
+}
+
+async function forget(db: NastolkiDB, circle: Library) {
+  await db.transaction('rw', db.games, db.libraries, async () => {
+    await db.games.where('libraryId').equals(circle.id).delete()
+    await db.libraries.delete(circle.id)
+  })
+}
+
+/** Выйти из общей библиотеки: мои игры пропадают с её полок у остальных, их игры — с этого телефона. */
+export async function leaveCircle(db: NastolkiDB, api: CloudApi, circle: Library): Promise<void> {
+  const mine = await ensureLibrary(db)
+  if (mine.token && circle.code && !circle.gone) {
+    try {
+      await api.leave(mine.token, circle.code)
+    } catch (e) {
+      // Библиотеки уже нет — выходить не из чего; нет связи — пусть человек повторит.
+      if (!(e instanceof CloudError && (e.status === 404 || e.status === 401))) throw e
+    }
+  }
+  await forget(db, circle)
+}
+
+/** Сменить код (только создатель). Остальным понадобится новый код. */
+export async function rekeyCircle(db: NastolkiDB, api: CloudApi, circle: Library): Promise<string> {
+  if (!circle.code) throw new Error('Это не общая библиотека')
+  const { code } = await api.rekey(circle.code, circle.admin)
+  await db.libraries.update(circle.id, { code, gone: false })
   return code
 }
 
-/** Удалить библиотеку из облака для всех. На этом телефоне игры остаются. */
-export async function deleteCloudLibrary(db: NastolkiDB, api: CloudApi): Promise<void> {
-  const lib = await current(db)
-  if (!lib.code) return
-  await api.remove(lib.code, lib.admin)
-  await disconnectLibrary(db)
-}
-
-/**
- * Подпись на играх, оставшихся без хозяина (добавлены до подписей или до смены имени).
- * Безопасно звать часто: трогает только такие игры.
- */
-export async function claimOrphans(db: NastolkiDB): Promise<number> {
-  const lib = await ensureLibrary(db)
-  if (!lib.code || !lib.me || !lib.deviceId) return 0
-  const t = Date.now()
-  return db.games
-    .where('libraryId')
-    .equals(lib.id)
-    .filter((g) => !g.ownerId || (g.ownerId === lib.deviceId && g.ownerName !== lib.me))
-    .modify({ ownerId: lib.deviceId, ownerName: lib.me, updatedAt: t, dirty: 1 })
+/** Удалить общую библиотеку для всех (только создатель). Свои игры у каждого остаются. */
+export async function deleteCircle(db: NastolkiDB, api: CloudApi, circle: Library): Promise<void> {
+  if (!circle.code) return
+  await api.remove(circle.code, circle.admin)
+  await forget(db, circle)
 }

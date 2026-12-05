@@ -1,6 +1,7 @@
 /**
  * Облачный API «Настолок» (Cloudflare Pages Functions + D1).
- * Код библиотеки — единственный ключ: у кого он есть, тот видит и меняет игры.
+ * Игры принадлежат профилю (телефон знает ключ профиля). Общая библиотека — код + список участников:
+ * её полки — это игры всех участников. Править игру может только её профиль.
  * Модуль не зависит от Cloudflare: тесты гоняют его на node:sqlite.
  */
 
@@ -137,6 +138,92 @@ function cleanGames(raw: unknown): WireGame[] | string {
   return out
 }
 
+const newToken = () => {
+  const b = crypto.getRandomValues(new Uint8Array(32))
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+const PBKDF2_ITER = 100_000 // предел PBKDF2 в Cloudflare Workers
+const hex = (b: ArrayBuffer | Uint8Array) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('')
+async function pbkdf2(password: string, salt: Uint8Array<ArrayBuffer>, iter: number): Promise<string> {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits'])
+  return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, key, 256))
+}
+export async function hashPassword(password: string): Promise<string> {
+  const salt = crypto.getRandomValues(new Uint8Array(16))
+  return ['pbkdf2', PBKDF2_ITER, hex(salt), await pbkdf2(password, salt, PBKDF2_ITER)].join(':')
+}
+export async function checkPassword(password: string, stored: string): Promise<boolean> {
+  const [kind, iter, salt, want] = stored.split(':')
+  if (kind !== 'pbkdf2' || !salt || !want) return false
+  const bytes = new Uint8Array((salt.match(/../g) ?? []).map((h) => parseInt(h, 16)))
+  const got = await pbkdf2(password, bytes, Number(iter))
+  // Сравнение без раннего выхода.
+  let diff = got.length ^ want.length
+  for (let i = 0; i < Math.min(got.length, want.length); i++) diff |= got.charCodeAt(i) ^ want.charCodeAt(i)
+  return diff === 0
+}
+
+/** Логин: 3–30 символов, буквы (любые), цифры, точка, дефис, подчёркивание. Хранится в нижнем регистре. */
+export function normalizeLogin(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined
+  const v = raw.normalize('NFKC').trim().toLowerCase()
+  return /^[\p{L}\p{N}][\p{L}\p{N}._-]{2,29}$/u.test(v) ? v : undefined
+}
+export const MIN_PASSWORD = 6
+
+async function newSession(db: Db, accountId: string, now: number): Promise<string> {
+  const token = newToken()
+  await db.prepare('INSERT INTO sessions (token_hash, account_id, created_at) VALUES (?, ?, ?)').bind(await sha256(token), accountId, now).run()
+  return token
+}
+
+interface AccountRow {
+  id: string
+  name: string
+}
+
+async function accountOf(db: Db, token: unknown): Promise<AccountRow | Response> {
+  if (typeof token !== 'string' || token.length < 20 || token.length > 100) return fail(401, 'Профиль не найден')
+  const row = await db
+    .prepare('SELECT a.id AS id, a.name AS name FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE s.token_hash = ?')
+    .bind(await sha256(token))
+    .first<AccountRow>()
+  return row ?? fail(401, 'Профиль не найден')
+}
+
+const isMember = async (db: Db, libraryId: string, accountId: string) =>
+  !!(await db.prepare('SELECT 1 AS x FROM members WHERE library_id = ? AND account_id = ?').bind(libraryId, accountId).first())
+
+/** Записать изменения игр профиля: последняя правка побеждает. */
+async function upsertProfileGames(db: Db, accountId: string, changes: WireGame[]) {
+  if (!changes.length) return
+  await db
+    .prepare(
+      `INSERT INTO profile_games (account_id, id, seq, updated_at, data)
+       SELECT ?1, json_extract(j.value, '$.id'),
+              (SELECT COALESCE(MAX(seq), 0) FROM profile_games WHERE account_id = ?1) + j.key + 1,
+              json_extract(j.value, '$.updatedAt'), json(j.value)
+       FROM json_each(?2) AS j WHERE true
+       ON CONFLICT (account_id, id) DO UPDATE SET seq = excluded.seq, updated_at = excluded.updated_at, data = excluded.data
+       WHERE excluded.updated_at > profile_games.updated_at`,
+    )
+    .bind(accountId, JSON.stringify(changes))
+    .run()
+}
+
+async function pullProfile(db: Db, accountId: string, since: number, limit: number) {
+  const { results } = await db
+    .prepare('SELECT seq, data FROM profile_games WHERE account_id = ? AND seq > ? ORDER BY seq LIMIT ?')
+    .bind(accountId, since, limit + 1)
+    .all<{ seq: number; data: string }>()
+  const more = results.length > limit
+  const page = more ? results.slice(0, limit) : results
+  return { seq: page.length ? page[page.length - 1].seq : since, more, games: page.map((r) => JSON.parse(r.data) as WireGame) }
+}
+
+const cursorOf = (v: unknown) => (Number.isSafeInteger(v) && (v as number) >= 0 ? (v as number) : 0)
+
 export async function handle(req: Request, db: Db, ip: string, now = Date.now()): Promise<Response> {
   const path = new URL(req.url).pathname.replace(/\/+$/, '')
   if (req.method !== 'POST') return fail(405, 'Только POST')
@@ -149,13 +236,76 @@ export async function handle(req: Request, db: Db, ip: string, now = Date.now())
   }
   const hour = Math.floor(now / 3_600_000)
 
+  // Новый профиль с логином и паролем (почта не нужна).
+  if (path === '/api/register') {
+    const login = normalizeLogin(body.login)
+    if (!login) return fail(400, 'Логин: от 3 до 30 знаков — буквы, цифры, точка, дефис или подчёркивание')
+    const password = typeof body.password === 'string' ? body.password : ''
+    if (password.length < MIN_PASSWORD || password.length > 200) return fail(400, `Пароль — хотя бы ${MIN_PASSWORD} знаков`)
+    const name = str(body.name, 30) ?? (typeof body.login === 'string' ? body.login.trim().slice(0, 30) : login)
+    const key = `profile:${ip}`
+    if ((await count(db, key, hour)) >= MAX_CREATED_PER_HOUR) return fail(429, 'Слишком много новых профилей. Попробуй через час.')
+    if (await db.prepare('SELECT 1 AS x FROM accounts WHERE login = ?').bind(login).first()) return fail(409, 'Такой логин уже занят')
+    const id = crypto.randomUUID()
+    try {
+      await db
+        .prepare('INSERT INTO accounts (id, name, created_at, login, pass_hash) VALUES (?, ?, ?, ?, ?)')
+        .bind(id, name, now, login, await hashPassword(password))
+        .run()
+    } catch (e) {
+      if (String(e).includes('UNIQUE')) return fail(409, 'Такой логин уже занят')
+      throw e
+    }
+    await bump(db, key, hour)
+    return json({ id, name, login, token: await newSession(db, id, now) }, 201)
+  }
+
+  if (path === '/api/login') {
+    const key = `login:${ip}`
+    if ((await count(db, key, hour)) >= MAX_FAILED_PER_HOUR) return fail(429, 'Слишком много неудачных попыток. Попробуй через час.')
+    const login = normalizeLogin(body.login)
+    const row = login
+      ? await db.prepare('SELECT id, name, login, pass_hash FROM accounts WHERE login = ?').bind(login).first<{ id: string; name: string; login: string; pass_hash: string }>()
+      : null
+    if (!row || typeof body.password !== 'string' || !(await checkPassword(body.password, row.pass_hash))) {
+      await bump(db, key, hour)
+      return fail(401, 'Неверный логин или пароль')
+    }
+    return json({ id: row.id, name: row.name, login: row.login, token: await newSession(db, row.id, now) })
+  }
+
+  if (path === '/api/logout') {
+    if (typeof body.token === 'string') await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(body.token)).run()
+    return json({ ok: true })
+  }
+
+  // Сменить имя, которым подписаны игры профиля.
+  if (path === '/api/profile') {
+    const name = str(body.name, 30)
+    if (!name) return fail(400, 'Напиши, как тебя подписать')
+    const acc = await accountOf(db, body.token)
+    if (acc instanceof Response) return acc
+    await db.prepare('UPDATE accounts SET name = ? WHERE id = ?').bind(name, acc.id).run()
+    return json({ id: acc.id, name })
+  }
+
+  // Свои игры профиля: отправить изменения, забрать сделанные с других телефонов этого профиля.
+  if (path === '/api/profile/sync') {
+    const acc = await accountOf(db, body.token)
+    if (acc instanceof Response) return acc
+    const changes = cleanGames(body.changes ?? [])
+    if (typeof changes === 'string') return fail(400, changes)
+    await upsertProfileGames(db, acc.id, changes)
+    return json({ name: acc.name, ...(await pullProfile(db, acc.id, cursorOf(body.since), PULL_LIMIT)) })
+  }
+
   if (path === '/api/libraries') {
-    const id = str(body.id, 64)
-    const name = str(body.name, 80) ?? 'Моя библиотека'
-    if (!id) return fail(400, 'Нет id библиотеки')
+    const acc = await accountOf(db, body.token)
+    if (acc instanceof Response) return acc
+    const name = str(body.name, 80) ?? 'Общая библиотека'
     const key = `create:${ip}`
     if ((await count(db, key, hour)) >= MAX_CREATED_PER_HOUR) return fail(429, 'Слишком много новых библиотек. Попробуй через час.')
-    if (await db.prepare('SELECT 1 AS x FROM libraries WHERE id = ?').bind(id).first()) return fail(409, 'Библиотека уже в облаке')
+    const id = crypto.randomUUID()
     for (let i = 0; i < 5; i++) {
       const code = makeCode()
       const admin = newAdminKey()
@@ -164,28 +314,74 @@ export async function handle(req: Request, db: Db, ip: string, now = Date.now())
           .prepare('INSERT INTO libraries (id, code, name, created_at, admin) VALUES (?, ?, ?, ?, ?)')
           .bind(id, code, name, now, await sha256(admin))
           .run()
+        await db.prepare('INSERT INTO members (library_id, account_id, joined_at) VALUES (?, ?, ?)').bind(id, acc.id, now).run()
         await bump(db, key, hour)
-        return json({ code, admin }, 201)
+        return json({ id, name, code, admin }, 201)
       } catch (e) {
         if (!String(e).includes('UNIQUE')) throw e
-        // Совпал код (почти невероятно) — пробуем другой; совпал id — гонка двух запросов.
-        if (await db.prepare('SELECT 1 AS x FROM libraries WHERE id = ?').bind(id).first()) return fail(409, 'Библиотека уже в облаке')
       }
     }
     return fail(500, 'Не удалось выдать код')
   }
 
   if (path === '/api/join') {
+    const acc = await accountOf(db, body.token)
+    if (acc instanceof Response) return acc
     const lib = await byCode(db, body.code, ip, hour)
     if (lib instanceof Response) return lib
+    await db
+      .prepare('INSERT INTO members (library_id, account_id, joined_at) VALUES (?, ?, ?) ON CONFLICT (library_id, account_id) DO NOTHING')
+      .bind(lib.id, acc.id, now)
+      .run()
     return json({ id: lib.id, name: lib.name })
+  }
+
+  if (path === '/api/leave') {
+    const acc = await accountOf(db, body.token)
+    if (acc instanceof Response) return acc
+    const lib = await byCode(db, body.code, ip, hour)
+    if (lib instanceof Response) return lib
+    await db.prepare('DELETE FROM members WHERE library_id = ? AND account_id = ?').bind(lib.id, acc.id).run()
+    return json({ ok: true })
+  }
+
+  // Полки общей библиотеки: игры всех участников, у каждого участника свой курсор.
+  if (path === '/api/circle') {
+    const acc = await accountOf(db, body.token)
+    if (acc instanceof Response) return acc
+    const lib = await byCode(db, body.code, ip, hour)
+    if (lib instanceof Response) return lib
+    if (!(await isMember(db, lib.id, acc.id))) return fail(403, 'Тебя нет в этой библиотеке. Войди по коду ещё раз.')
+    const { results: members } = await db
+      .prepare('SELECT a.id AS id, a.name AS name FROM members m JOIN accounts a ON a.id = m.account_id WHERE m.library_id = ? ORDER BY m.joined_at, a.id')
+      .bind(lib.id)
+      .all<AccountRow>()
+    const asked = body.cursors && typeof body.cursors === 'object' ? (body.cursors as Record<string, unknown>) : {}
+    const cursors: Record<string, number> = {}
+    const games: { owner: string; game: WireGame }[] = []
+    let more = false
+    for (const m of members) {
+      const since = cursorOf(asked[m.id])
+      const left = PULL_LIMIT - games.length
+      if (left <= 0) {
+        cursors[m.id] = since
+        more = true
+        continue
+      }
+      const page = await pullProfile(db, m.id, since, left)
+      cursors[m.id] = page.seq
+      more ||= page.more
+      for (const g of page.games) games.push({ owner: m.id, game: g })
+    }
+    return json({ id: lib.id, name: lib.name, members, cursors, more, games })
   }
 
   if (path === '/api/rekey' || path === '/api/delete') {
     const lib = await byCode(db, body.code, ip, hour)
     if (lib instanceof Response) return lib
-    if (!(await isAdmin(lib, body.admin))) return fail(403, 'Это может сделать только телефон, который выложил библиотеку')
+    if (!(await isAdmin(lib, body.admin))) return fail(403, 'Это может сделать только тот, кто создал библиотеку')
     if (path === '/api/delete') {
+      await db.prepare('DELETE FROM members WHERE library_id = ?').bind(lib.id).run()
       await db.prepare('DELETE FROM games WHERE library_id = ?').bind(lib.id).run()
       await db.prepare('DELETE FROM libraries WHERE id = ?').bind(lib.id).run()
       return json({ ok: true })
@@ -200,43 +396,6 @@ export async function handle(req: Request, db: Db, ip: string, now = Date.now())
       }
     }
     return fail(500, 'Не удалось выдать код')
-  }
-
-  if (path === '/api/sync') {
-    const lib = await byCode(db, body.code, ip, hour)
-    if (lib instanceof Response) return lib
-    const since = Number.isSafeInteger(body.since) ? (body.since as number) : 0
-    const changes = cleanGames(body.changes ?? [])
-    if (typeof changes === 'string') return fail(400, changes)
-
-    if (changes.length) {
-      // Одним запросом: последняя правка побеждает (по updatedAt), чужие библиотеки не трогаем.
-      await db
-        .prepare(
-          `INSERT INTO games (id, library_id, seq, updated_at, data)
-           SELECT json_extract(j.value, '$.id'), ?1,
-                  (SELECT COALESCE(MAX(seq), 0) FROM games WHERE library_id = ?1) + j.key + 1,
-                  json_extract(j.value, '$.updatedAt'), json(j.value)
-           FROM json_each(?2) AS j WHERE true
-           ON CONFLICT (id) DO UPDATE SET seq = excluded.seq, updated_at = excluded.updated_at, data = excluded.data
-           WHERE games.library_id = excluded.library_id AND excluded.updated_at > games.updated_at`,
-        )
-        .bind(lib.id, JSON.stringify(changes))
-        .run()
-    }
-
-    const { results } = await db
-      .prepare('SELECT seq, data FROM games WHERE library_id = ? AND seq > ? ORDER BY seq LIMIT ?')
-      .bind(lib.id, since, PULL_LIMIT + 1)
-      .all<{ seq: number; data: string }>()
-    const more = results.length > PULL_LIMIT
-    const page = more ? results.slice(0, PULL_LIMIT) : results
-    return json({
-      name: lib.name,
-      seq: page.length ? page[page.length - 1].seq : since,
-      more,
-      games: page.map((r) => JSON.parse(r.data) as WireGame),
-    })
   }
 
   return fail(404, 'Нет такого адреса')

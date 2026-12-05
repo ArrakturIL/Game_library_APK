@@ -1,57 +1,79 @@
 import { useState, type ReactNode } from 'react'
 import { db } from '../data/db'
 import { exportLibrary } from '../data/importExport'
-import { deleteCloudLibrary, disconnectLibrary, joinLibrary, rekeyLibrary, renameMe, shareLibrary } from '../data/sync'
+import { createCircle, deleteCircle, joinCircle, leaveCircle, logIn, logOut, register, rekeyCircle, renameMe } from '../data/sync'
 import type { Game, Library } from '../data/types'
 import { findCode, formatCode, joinLink } from '../server/api'
 import { plural } from '../plural'
 import { cloud, type SyncState } from '../useSync'
 
 interface Props {
+  /** «Мои игры» и профиль этого телефона */
   library: Library
+  circles: Library[]
+  /** мои игры (для копии в файл и счётчика) */
   games: Game[]
   sync: SyncState
-  /** Код из ссылки-приглашения: форма входа открывается сразу и уже заполнена */
+  /** Код из ссылки-приглашения: форма входа по коду открывается сразу и уже заполнена */
   invite?: string
+  onOpenCircle: (id: string) => void
   onClose: () => void
   onDone: (msg: string) => void
 }
 
-type Confirm = 'leave' | 'rekey' | 'delete' | null
+type Form = 'login' | 'register' | 'create' | 'join' | 'rename' | null
 
 const time = (t: number) => new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
 const gamesWord = (n: number) => plural(n, ['игра', 'игры', 'игр'])
 
-export function ProfileSheet({ library, games, sync, invite, onClose, onDone }: Props) {
-  const [joining, setJoining] = useState(!!invite)
-  const [code, setCode] = useState(invite ? formatCode(invite) : '')
+/**
+ * Профиль (как кабинет в «Избе»): своё отдельно от общего.
+ * Не вошёл — вход или новый профиль. Вошёл — подпись, общие библиотеки, выход.
+ * Внешний вид — временный, в стиле остальных панелей; окончательный рисуем после «ок» владельца.
+ */
+export function ProfileSheet({ library, circles, games, sync, invite, onOpenCircle, onClose, onDone }: Props) {
+  const signed = !!library.token
+  const [form, setForm] = useState<Form>(invite ? (signed ? 'join' : 'login') : null)
+  const [login, setLogin] = useState('')
+  const [password, setPassword] = useState('')
   const [me, setMe] = useState(library.me ?? '')
-  const [renaming, setRenaming] = useState(!!library.code && !library.me)
-  const [confirm, setConfirm] = useState<Confirm>(null)
-  const [copied, setCopied] = useState(false)
+  const [circleName, setCircleName] = useState('Семья')
+  const [code, setCode] = useState(invite ? formatCode(invite) : '')
+  const [confirm, setConfirm] = useState('')
+  const [copied, setCopied] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const n = games.length
-  const named = me.trim().length > 0
-  const shared = !!library.code && !joining
 
-  const act = async (fn: () => Promise<string>) => {
+  const act = async (fn: () => Promise<string | undefined>) => {
     setBusy(true)
     setError('')
     try {
-      onDone(await fn())
+      const msg = await fn()
+      if (msg) onDone(msg)
     } catch (e) {
       setError((e as Error).message)
     } finally {
       setBusy(false)
-      setConfirm(null)
+      setConfirm('')
     }
+  }
+
+  /** После входа: если пришли по приглашению — сразу в эту библиотеку. */
+  const afterAuth = async (hello: string) => {
+    if (code.replace(/[^a-z0-9]/gi, '').length >= 10) {
+      const c = await joinCircle(db, cloud, code)
+      onOpenCircle(c.id)
+      return `${hello} Ты в библиотеке «${c.name}»`
+    }
+    setForm(null)
+    setPassword('')
+    return hello
   }
 
   const save = async () => {
     const name = `nastolki-${new Date().toISOString().slice(0, 10)}.json`
     const file = new File([exportLibrary(games, library.name)], name, { type: 'application/json' })
-    // На телефоне удобнее «Поделиться» (сохранить в Файлы, отправить себе); иначе обычное скачивание.
     if (navigator.canShare?.({ files: [file] })) {
       try {
         await navigator.share({ files: [file], title: 'Копия библиотеки «Настолки»' })
@@ -73,15 +95,15 @@ export function ProfileSheet({ library, games, sync, invite, onClose, onDone }: 
   const copyCode = async (c: string) => {
     try {
       await navigator.clipboard.writeText(formatCode(c))
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 2000)
+      setCopied(c)
+      window.setTimeout(() => setCopied(''), 2000)
     } catch {
       setError('Не получилось скопировать. Нажми «Поделиться кодом».')
     }
   }
 
-  const shareCode = async (c: string) => {
-    const text = `Подключайся к нашей библиотеке в «Настолках».\nКод: ${formatCode(c)}\n${joinLink(location.origin, c)}`
+  const shareCode = async (c: Library) => {
+    const text = `Заходи в нашу библиотеку «${c.name}» в «Настолках».\nКод: ${formatCode(c.code!)}\n${joinLink(location.origin, c.code!)}`
     if (navigator.share) {
       try {
         await navigator.share({ text })
@@ -90,7 +112,7 @@ export function ProfileSheet({ library, games, sync, invite, onClose, onDone }: 
         if ((e as Error).name === 'AbortError') return
       }
     }
-    await copyCode(c)
+    await copyCode(c.code!)
   }
 
   const pasteCode = async () => {
@@ -110,15 +132,8 @@ export function ProfileSheet({ library, games, sync, invite, onClose, onDone }: 
     setError('')
   }
 
-  const nameField = (
-    <label className="pf-field">
-      <span>Как тебя подписать? Это имя будет на твоих играх</span>
-      <input value={me} onChange={(e) => setMe(e.target.value)} maxLength={30} placeholder="Например: Аня, Родители" />
-    </label>
-  )
-
   /** Опасное действие: первый тап спрашивает, второй выполняет. */
-  const danger = (kind: Exclude<Confirm, null>, label: string, ask: string, run: () => Promise<string>, red = false): ReactNode => (
+  const danger = (kind: string, label: string, ask: string, run: () => Promise<string>, red = false): ReactNode => (
     <button
       type="button"
       className={`pf-link${red ? ' red' : ''}${confirm === kind ? ' sure' : ''}`}
@@ -129,164 +144,219 @@ export function ProfileSheet({ library, games, sync, invite, onClose, onDone }: 
     </button>
   )
 
-  const status = library.gone
+  const field = (label: string, value: string, set: (v: string) => void, extra: Partial<React.InputHTMLAttributes<HTMLInputElement>> = {}) => (
+    <label className="pf-field">
+      <span>{label}</span>
+      <input value={value} onChange={(e) => { set(e.target.value); setError('') }} {...extra} />
+    </label>
+  )
+
+  const back = (
+    <button type="button" className="btn ghost" onClick={() => { setForm(null); setError('') }}>Назад</button>
+  )
+
+  const codeForm = (
+    <form
+      className="pf-join"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void act(async () => {
+          const c = await joinCircle(db, cloud, code)
+          setForm(null)
+          onOpenCircle(c.id)
+          return `Ты в библиотеке «${c.name}»`
+        })
+      }}
+    >
+      <label className="pf-field">
+        <span>Код общей библиотеки</span>
+        <input className="pf-codein" value={code} onChange={(e) => typeCode(e.target.value)} placeholder="ABCDE-FGHJK" autoCapitalize="characters" autoComplete="off" spellCheck={false} aria-label="Код библиотеки" />
+      </label>
+      <button type="button" className="pf-link" onClick={pasteCode}>Вставить из буфера</button>
+      <p className="pf-hint">Можно вставить всё сообщение с кодом — код найдётся сам. Твои игры появятся на её полках, чужие — у тебя.</p>
+      <div className="row2">
+        {back}
+        <button type="submit" className="btn" disabled={busy || code.replace(/[^a-z0-9]/gi, '').length < 10}>{busy ? 'Вхожу…' : 'Войти'}</button>
+      </div>
+    </form>
+  )
+
+  const status = !signed
     ? null
     : sync.busy
       ? 'Синхронизирую…'
       : sync.error
         ? `Не получилось синхронизировать: ${sync.error}`
         : library.syncedAt
-          ? `Синхронизировано в ${time(library.syncedAt)}`
+          ? `Всё в облаке · ${time(library.syncedAt)}`
           : 'Ещё не синхронизировано'
 
   return (
     <div className="sheet pf" role="dialog" aria-label="Профиль">
       <button type="button" className="pclose" aria-label="Закрыть" onClick={onClose}>×</button>
-      <h2>{library.name}</h2>
+      <h2>{signed ? library.me : 'Профиль'}</h2>
       <p className="pf-sum">
-        <b>{n}</b> {gamesWord(n)} · {library.code ? 'общая библиотека' : 'только на этом телефоне'}
+        {signed && <>{library.login} · </>}
+        <b>{n}</b> {gamesWord(n)} · {signed ? 'в профиле' : 'только на этом телефоне'}
       </p>
       <div className="scroll">
-        {shared && library.code && (
+        {!signed && (
           <>
-            {library.gone ? (
+            {circles.length > 0 && !form && (
               <div className="pf-gone">
-                <b>Код больше не действует</b>
-                <span>Библиотеку удалили из облака или сменили код. Игры на этом телефоне на месте.</span>
+                <b>Общая библиотека ждёт</b>
+                <span>«{circles[0].name}» теперь живёт в профилях. Войди или создай профиль — и она снова заработает.</span>
+              </div>
+            )}
+            {invite && <p className="pf-hint">Чтобы войти в общую библиотеку по коду, сначала войди в профиль.</p>}
+
+            {form === 'login' || form === 'register' ? (
+              <form
+                className="pf-join"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  void act(async () => {
+                    if (form === 'login') {
+                      await logIn(db, cloud, login, password)
+                      return afterAuth('С возвращением!')
+                    }
+                    await register(db, cloud, login, password, me || login)
+                    return afterAuth('Профиль создан.')
+                  })
+                }}
+              >
+                {form === 'register' && field('Имя на твоих играх', me, setMe, { maxLength: 30, placeholder: 'Например: Аня, Родители' })}
+                {field('Логин', login, setLogin, { autoCapitalize: 'none', autoComplete: 'username', spellCheck: false, maxLength: 30 })}
+                {field('Пароль', password, setPassword, { type: 'password', autoComplete: form === 'login' ? 'current-password' : 'new-password' })}
+                {form === 'register' && <p className="pf-hint">Почта не нужна. Пароль запомни или запиши: восстановить его нельзя.</p>}
                 <div className="row2">
-                  <button type="button" className="btn ghost" onClick={() => setJoining(true)}>Ввести новый код</button>
-                  <button type="button" className="btn" disabled={busy} onClick={() => act(async () => (await disconnectLibrary(db), 'Телефон отключён от облака'))}>
-                    Отключиться
+                  {back}
+                  <button type="submit" className="btn" disabled={busy || login.trim().length < 3 || password.length < (form === 'register' ? 6 : 1)}>
+                    {busy ? '…' : form === 'login' ? 'Войти' : 'Создать'}
                   </button>
                 </div>
-              </div>
+              </form>
             ) : (
-              <button type="button" className="pf-code" onClick={() => copyCode(library.code!)}>
-                <span>{copied ? 'Скопировано ✓' : 'Код библиотеки · нажми, чтобы скопировать'}</span>
-                <b>{formatCode(library.code)}</b>
-              </button>
+              <div className="choices">
+                <button type="button" className="choice" onClick={() => setForm('login')}>
+                  <b>Войти</b>
+                  <span>У меня уже есть профиль — игры подтянутся с других телефонов</span>
+                </button>
+                <button type="button" className="choice" onClick={() => setForm('register')}>
+                  <b>Создать профиль</b>
+                  <span>Логин и пароль. Твои игры будут в облаке, на любом твоём телефоне, и ими можно делиться</span>
+                </button>
+                <button type="button" className="choice" onClick={save} disabled={!n}>
+                  <b>Сохранить копию в файл</b>
+                  <span>Все игры одним файлом: на всякий случай или чтобы перенести через «Добавить» → «Из файла»</span>
+                </button>
+              </div>
             )}
-            {status && <p className={sync.error ? 'pf-hint err' : 'pf-hint'}>{status}</p>}
+          </>
+        )}
 
-            {renaming ? (
+        {signed && (
+          <>
+            {status && <p className={sync.error ? 'pf-hint err' : 'pf-hint'}>{status}</p>}
+            {form === 'rename' ? (
               <form
                 className="pf-rename"
                 onSubmit={(e) => {
                   e.preventDefault()
                   void act(async () => {
-                    await renameMe(db, me)
-                    setRenaming(false)
+                    await renameMe(db, cloud, me)
+                    setForm(null)
                     return 'Подпись сохранена'
                   })
                 }}
               >
-                {nameField}
+                {field('Имя на твоих играх', me, setMe, { maxLength: 30 })}
                 <div className="row2">
-                  {library.me && <button type="button" className="btn ghost" onClick={() => { setMe(library.me ?? ''); setRenaming(false) }}>Отмена</button>}
-                  <button type="submit" className="btn" disabled={busy || !named}>Сохранить</button>
+                  {back}
+                  <button type="submit" className="btn" disabled={busy || !me.trim()}>Сохранить</button>
                 </div>
               </form>
             ) : (
               <div className="pf-me">
                 <span>Твои игры подписаны</span>
                 <b>{library.me}</b>
-                <button type="button" className="pf-link" onClick={() => setRenaming(true)}>изменить</button>
+                <button type="button" className="pf-link" onClick={() => setForm('rename')}>изменить</button>
               </div>
             )}
 
-            {!library.gone && (
-              <button type="button" className="btn pf-main" onClick={() => shareCode(library.code!)}>Поделиться кодом</button>
-            )}
-            <p className="pf-hint">Код — ключ: кто его знает, тот видит и меняет игры. Давай только своим.</p>
-            <button type="button" className="btn ghost pf-main" onClick={save} disabled={!n}>Сохранить копию в файл</button>
+            <div className="pf-section">
+              <h3>Общие библиотеки</h3>
+              {circles.length === 0 && !form && <p className="pf-hint">Семья, друзья, клуб: у каждой библиотеки свой код. На её полках — игры всех, кто в ней.</p>}
+              {circles.map((c) => (
+                <div className="pf-circle" key={c.id}>
+                  <button type="button" className="pf-circle-name" onClick={() => onOpenCircle(c.id)}>
+                    <b>{c.name}</b>
+                    <span>{c.members?.length ? c.members.map((m) => m.name).join(', ') : 'участники появятся после обмена'}</span>
+                  </button>
+                  {c.gone ? (
+                    <p className="pf-hint err">Код больше не действует: библиотеку удалили или сменили код.</p>
+                  ) : (
+                    <button type="button" className="pf-code" onClick={() => copyCode(c.code!)}>
+                      <span>{copied === c.code ? 'Скопировано ✓' : 'Код · нажми, чтобы скопировать'}</span>
+                      <b>{formatCode(c.code!)}</b>
+                    </button>
+                  )}
+                  <div className="pf-circle-acts">
+                    {!c.gone && <button type="button" className="pf-link" onClick={() => shareCode(c)}>Поделиться кодом</button>}
+                    {danger(`leave:${c.id}`, 'Выйти', 'Точно выйти? Нажми ещё раз', async () => (await leaveCircle(db, cloud, c), `Ты вышел из «${c.name}». Твои игры на месте`))}
+                    {c.admin && !c.gone && danger(`rekey:${c.id}`, 'Сменить код', 'Старый перестанет работать. Ещё раз', async () => `Новый код: ${formatCode(await rekeyCircle(db, cloud, c))}`)}
+                    {c.admin && danger(`delete:${c.id}`, 'Удалить для всех', 'Удалить для всех? Нажми ещё раз', async () => (await deleteCircle(db, cloud, c), `«${c.name}» удалена. Свои игры у всех на месте`), true)}
+                  </div>
+                  {confirm.endsWith(c.id) && (
+                    <p className="pf-hint">
+                      {confirm.startsWith('leave')
+                        ? 'Твои игры пропадут с её полок у остальных, их игры — с этого телефона. Твои игры останутся у тебя.'
+                        : confirm.startsWith('rekey')
+                          ? 'Остальным нужно будет ввести новый код.'
+                          : 'Библиотека и код исчезнут. Свои игры у каждого останутся.'}
+                    </p>
+                  )}
+                </div>
+              ))}
+
+              {form === 'create' ? (
+                <form
+                  className="pf-join"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    void act(async () => {
+                      const c = await createCircle(db, cloud, circleName)
+                      setForm(null)
+                      return `«${c.name}» готова. Код: ${formatCode(c.code!)}`
+                    })
+                  }}
+                >
+                  {field('Название', circleName, setCircleName, { maxLength: 40, placeholder: 'Семья, Друзья, Клуб…' })}
+                  <div className="row2">
+                    {back}
+                    <button type="submit" className="btn" disabled={busy}>{busy ? 'Создаю…' : 'Создать'}</button>
+                  </div>
+                </form>
+              ) : form === 'join' ? (
+                codeForm
+              ) : (
+                <div className="row2">
+                  <button type="button" className="btn ghost" onClick={() => setForm('create')}>Создать</button>
+                  <button type="button" className="btn ghost" onClick={() => setForm('join')}>Войти по коду</button>
+                </div>
+              )}
+            </div>
 
             <div className="pf-section">
-              <h3>Облако</h3>
-              <button type="button" className="pf-link" onClick={() => setJoining(true)}>Подключиться к другой библиотеке</button>
-              {danger('leave', 'Отключить этот телефон', 'Точно отключить? Нажми ещё раз', async () => (await disconnectLibrary(db), 'Телефон отключён, игры остались на нём'))}
-              {/* Сервер сам проверит, что это телефон-создатель; у библиотек, выложенных до ключей, — любой с кодом. */}
-              {(
-                <>
-                  {danger('rekey', 'Сменить код', 'Старый код перестанет работать. Нажми ещё раз', async () => `Новый код: ${formatCode(await rekeyLibrary(db, cloud))}`)}
-                  {danger('delete', 'Удалить из облака для всех', 'Удалить для всех? Нажми ещё раз', async () => (await deleteCloudLibrary(db, cloud), 'Библиотека удалена из облака, игры на телефоне остались'), true)}
-                </>
-              )}
-              {confirm && <p className="pf-hint">{confirmHint[confirm]}</p>}
+              <button type="button" className="pf-link" onClick={save} disabled={!n}>Сохранить копию в файл</button>
+              {danger('logout', 'Выйти из профиля на этом телефоне', 'Точно выйти? Нажми ещё раз', async () => (await logOut(db, cloud), 'Ты вышел. Игры ждут в профиле'))}
+              {confirm === 'logout' && <p className="pf-hint">Игры профиля и общие библиотеки уберутся с этого телефона. В облаке всё останется — войдёшь, и они вернутся.</p>}
             </div>
           </>
-        )}
-
-        {joining && (
-          <form
-            className="pf-join"
-            onSubmit={(e) => {
-              e.preventDefault()
-              void act(async () => {
-                const lib = await joinLibrary(db, cloud, code, me)
-                setJoining(false)
-                return `Подключено: «${lib.name}»`
-              })
-            }}
-          >
-            {nameField}
-            <label className="pf-field">
-              <span>Код библиотеки</span>
-              <input
-                className="pf-codein"
-                value={code}
-                onChange={(e) => typeCode(e.target.value)}
-                placeholder="ABCDE-FGHJK"
-                autoCapitalize="characters"
-                autoComplete="off"
-                spellCheck={false}
-                aria-label="Код библиотеки"
-              />
-            </label>
-            <button type="button" className="pf-link" onClick={pasteCode}>Вставить из буфера</button>
-            <p className="pf-hint">
-              Можно вставить всё сообщение с кодом — код найдётся сам.{' '}
-              {n ? `Игры с этого телефона (${n}) добавятся в общую библиотеку.` : 'Полки заполнятся играми из общей библиотеки.'}
-            </p>
-            <div className="row2">
-              <button type="button" className="btn ghost" onClick={() => setJoining(false)}>Назад</button>
-              <button type="submit" className="btn" disabled={busy || !named || code.replace(/[^a-z0-9]/gi, '').length < 10}>
-                {busy ? 'Подключаю…' : 'Подключиться'}
-              </button>
-            </div>
-          </form>
-        )}
-
-        {!library.code && !joining && (
-          <div className="choices">
-            {nameField}
-            <button
-              type="button"
-              className="choice"
-              disabled={busy || !named}
-              onClick={() => act(async () => `Готово! Код: ${formatCode(await shareLibrary(db, cloud, me))}`)}
-            >
-              <b>{busy ? 'Выкладываю в облако…' : 'Открыть на других телефонах'}</b>
-              <span>Библиотека уйдёт в облако, ты получишь код. На другом телефоне вводишь код — и там те же полки.</span>
-            </button>
-            <button type="button" className="choice" onClick={() => setJoining(true)}>
-              <b>У меня есть код</b>
-              <span>Подключить этот телефон к уже общей библиотеке</span>
-            </button>
-            <button type="button" className="choice" onClick={save} disabled={!n}>
-              <b>Сохранить копию в файл</b>
-              <span>Все игры одним файлом: на всякий случай или чтобы перенести через «Добавить» → «Из файла»</span>
-            </button>
-          </div>
         )}
         {error && <p className="pf-hint err">{error}</p>}
         <p className="pf-ver">Версия от {new Date(__BUILD__).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</p>
       </div>
     </div>
   )
-}
-
-const confirmHint: Record<Exclude<Confirm, null>, string> = {
-  leave: 'Игры останутся на этом телефоне, но перестанут обмениваться. У остальных ничего не изменится.',
-  rekey: 'Остальным телефонам нужно будет ввести новый код.',
-  delete: 'Библиотека и код исчезнут из облака. На каждом телефоне игры останутся, но обмен прекратится.',
 }

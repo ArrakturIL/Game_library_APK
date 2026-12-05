@@ -31,87 +31,113 @@ describe('library codes', () => {
   })
 })
 
+let n = 0
+const profile = async (db: ReturnType<typeof memoryDb>, name: string) =>
+  (await call(db, '/api/register', { login: `user${++n}`, password: 'secret1', name }, `9.9.9.${n}`)).body as { id: string; token: string }
+
 describe('api', () => {
-  it('creates a library once and lets another phone join by code', async () => {
+  it('registers with login and password, logs in from another phone, renames, logs out', async () => {
     const db = memoryDb()
-    const created = await call(db, '/api/libraries', { id: 'lib-1', name: 'Полка' })
-    expect(created.status).toBe(201)
-    expect((await call(db, '/api/libraries', { id: 'lib-1' })).status).toBe(409)
-    const joined = await call(db, '/api/join', { code: formatCode(created.body.code).toLowerCase() })
-    expect(joined.body).toEqual({ id: 'lib-1', name: 'Полка' })
+    const reg = await call(db, '/api/register', { login: '  Master ', password: 'secret1', name: 'Мастер' })
+    expect(reg.status).toBe(201)
+    expect(reg.body).toMatchObject({ login: 'master', name: 'Мастер' })
+    expect((await call(db, '/api/register', { login: 'MASTER', password: 'другой1' })).status).toBe(409)
+    expect((await call(db, '/api/register', { login: 'ab', password: 'secret1' })).status).toBe(400)
+    expect((await call(db, '/api/register', { login: 'abc', password: '123' })).status).toBe(400)
+
+    expect((await call(db, '/api/login', { login: 'master', password: 'неверно' })).status).toBe(401)
+    const other = await call(db, '/api/login', { login: 'Master', password: 'secret1' })
+    expect(other.body).toMatchObject({ id: reg.body.id, name: 'Мастер' })
+    expect(other.body.token).not.toBe(reg.body.token)
+
+    expect((await call(db, '/api/profile', { name: 'Мастер К.', token: other.body.token })).body).toEqual({ id: reg.body.id, name: 'Мастер К.' })
+    await call(db, '/api/logout', { token: other.body.token })
+    expect((await call(db, '/api/profile/sync', { token: other.body.token })).status).toBe(401)
+    expect((await call(db, '/api/profile/sync', { token: reg.body.token })).status).toBe(200)
+  })
+
+  it('limits failed logins per IP', async () => {
+    const db = memoryDb()
+    await call(db, '/api/register', { login: 'master', password: 'secret1' })
+    for (let i = 0; i < MAX_FAILED_PER_HOUR; i++) expect((await call(db, '/api/login', { login: 'master', password: 'x' })).status).toBe(401)
+    expect((await call(db, '/api/login', { login: 'master', password: 'secret1' })).status).toBe(429)
+  })
+
+  it('keeps a profile\'s games: last edit wins, deletions travel, pull is paged', async () => {
+    const db = memoryDb()
+    const { token } = await profile(db, 'Аня')
+    const first = await call(db, '/api/profile/sync', { token, since: 0, changes: [game('g1', 'Каркассон', 10), game('g2', 'Азул', 10)] })
+    expect(first.body.games.map((g: any) => g.title)).toEqual(['Каркассон', 'Азул'])
+    await call(db, '/api/profile/sync', { token, since: first.body.seq, changes: [game('g1', 'Старое', 5), game('g2', 'Азул', 20, { deletedAt: 20 })] })
+    const after = await call(db, '/api/profile/sync', { token, since: first.body.seq })
+    expect(after.body.games).toEqual([game('g2', 'Азул', 20, { deletedAt: 20 })])
+
+    for (let k = 0; k < 3; k++) {
+      const batch = Array.from({ length: 200 }, (_, i) => game(`b${k}-${i}`, `Игра ${k}-${i}`, 10))
+      expect((await call(db, '/api/profile/sync', { token, since: 0, changes: batch })).status).toBe(200)
+    }
+    const p1 = await call(db, '/api/profile/sync', { token, since: 0 })
+    expect(p1.body.games).toHaveLength(PULL_LIMIT)
+    expect(p1.body.more).toBe(true)
+    expect((await call(db, '/api/profile/sync', { token, since: p1.body.seq })).body.more).toBe(false)
+  })
+
+  it('a shared library shows the games of its members; leaving takes them away', async () => {
+    const db = memoryDb()
+    const anya = await profile(db, 'Аня')
+    const mom = await profile(db, 'Мама')
+    const stranger = await profile(db, 'Чужой')
+    await call(db, '/api/profile/sync', { token: anya.token, changes: [game('a1', 'Азул', 10)] })
+    await call(db, '/api/profile/sync', { token: mom.token, changes: [game('m1', 'Каркассон', 10)] })
+    await call(db, '/api/profile/sync', { token: stranger.token, changes: [game('s1', 'Секрет', 10)] })
+
+    const lib = (await call(db, '/api/libraries', { token: anya.token, name: 'Семья' })).body
+    expect(lib.code).toHaveLength(10)
+    expect((await call(db, '/api/circle', { token: mom.token, code: lib.code })).status).toBe(403)
+    expect((await call(db, '/api/join', { token: mom.token, code: formatCode(lib.code).toLowerCase() })).body).toEqual({ id: lib.id, name: 'Семья' })
+
+    const view = await call(db, '/api/circle', { token: anya.token, code: lib.code, cursors: {} })
+    expect(view.body.members.map((m: any) => m.name).sort()).toEqual(['Аня', 'Мама'])
+    expect(view.body.games.map((g: any) => `${g.owner === mom.id ? 'Мама' : 'Аня'}:${g.game.title}`).sort()).toEqual(['Аня:Азул', 'Мама:Каркассон'])
+
+    // Дальше приходят только новые правки, по курсору каждого участника.
+    await call(db, '/api/profile/sync', { token: mom.token, changes: [game('m2', 'Брасс', 11)] })
+    const next = await call(db, '/api/circle', { token: anya.token, code: lib.code, cursors: view.body.cursors })
+    expect(next.body.games.map((g: any) => g.game.title)).toEqual(['Брасс'])
+
+    // Мама вышла: её больше нет среди участников, и чужие полки ей не видны.
+    await call(db, '/api/leave', { token: mom.token, code: lib.code })
+    expect((await call(db, '/api/circle', { token: anya.token, code: lib.code })).body.members.map((m: any) => m.name)).toEqual(['Аня'])
+    expect((await call(db, '/api/circle', { token: mom.token, code: lib.code })).status).toBe(403)
   })
 
   it('limits wrong codes per IP per hour', async () => {
     const db = memoryDb()
-    for (let i = 0; i < MAX_FAILED_PER_HOUR; i++) expect((await call(db, '/api/join', { code: 'AAAAAAAAAA' })).status).toBe(404)
-    expect((await call(db, '/api/join', { code: 'AAAAAAAAAA' })).status).toBe(429)
-    expect((await call(db, '/api/join', { code: 'AAAAAAAAAA' }, '2.2.2.2')).status).toBe(404)
-    expect((await call(db, '/api/join', { code: 'AAAAAAAAAA' }, '1.1.1.1', 1_000_000 + 3_600_000)).status).toBe(404)
-  })
-
-  it('syncs changes: last edit wins, deletions travel, pull is paged by seq', async () => {
-    const db = memoryDb()
-    const { code } = (await call(db, '/api/libraries', { id: 'lib-1' })).body
-    const first = await call(db, '/api/sync', { code, since: 0, changes: [game('g1', 'Каркассон', 10), game('g2', 'Азул', 10)] })
-    expect(first.body.games.map((g: any) => g.title)).toEqual(['Каркассон', 'Азул'])
-    const since = first.body.seq
-
-    // Старая правка не перетирает новую, новая проходит.
-    await call(db, '/api/sync', { code, since, changes: [game('g1', 'Старое', 5), game('g2', 'Азул', 20, { deletedAt: 20 })] })
-    const after = await call(db, '/api/sync', { code, since })
-    expect(after.body.games).toEqual([game('g2', 'Азул', 20, { deletedAt: 20 })])
-    expect((await call(db, '/api/sync', { code, since: after.body.seq })).body.games).toEqual([])
-  })
-
-  it('never lets one library overwrite a game of another', async () => {
-    const db = memoryDb()
-    const a = (await call(db, '/api/libraries', { id: 'A' })).body.code
-    const b = (await call(db, '/api/libraries', { id: 'B' })).body.code
-    await call(db, '/api/sync', { code: a, since: 0, changes: [game('g1', 'Моя', 10)] })
-    await call(db, '/api/sync', { code: b, since: 0, changes: [game('g1', 'Чужая', 99)] })
-    const pulled = await call(db, '/api/sync', { code: a, since: 0 })
-    expect(pulled.body.games.map((g: any) => g.title)).toEqual(['Моя'])
-    expect((await call(db, '/api/sync', { code: b, since: 0 })).body.games).toEqual([])
-  })
-
-  it('pages big pulls', async () => {
-    const db = memoryDb()
-    const { code } = (await call(db, '/api/libraries', { id: 'L' })).body
-    for (let k = 0; k < 3; k++) {
-      const batch = Array.from({ length: 200 }, (_, i) => game(`g${k}-${i}`, `Игра ${k}-${i}`, 10))
-      expect((await call(db, '/api/sync', { code, since: 0, changes: batch })).status).toBe(200)
-    }
-    const p1 = await call(db, '/api/sync', { code, since: 0 })
-    expect(p1.body.games).toHaveLength(PULL_LIMIT)
-    expect(p1.body.more).toBe(true)
-    const p2 = await call(db, '/api/sync', { code, since: p1.body.seq })
-    expect(p2.body.games).toHaveLength(600 - PULL_LIMIT)
-    expect(p2.body.more).toBe(false)
+    const { token } = await profile(db, 'Аня')
+    for (let i = 0; i < MAX_FAILED_PER_HOUR; i++) expect((await call(db, '/api/join', { token, code: 'AAAAAAAAAA' })).status).toBe(404)
+    expect((await call(db, '/api/join', { token, code: 'AAAAAAAAAA' })).status).toBe(429)
+    expect((await call(db, '/api/join', { token, code: 'AAAAAAAAAA' }, '2.2.2.2')).status).toBe(404)
   })
 
   it('rejects bad input', async () => {
     const db = memoryDb()
-    const { code } = (await call(db, '/api/libraries', { id: 'L' })).body
-    expect((await call(db, '/api/sync', { code, changes: [{ title: 'без id' }] })).status).toBe(400)
-    expect((await call(db, '/api/sync', { code, changes: Array(201).fill(game('x', 'x', 1)) })).status).toBe(400)
+    const { token } = await profile(db, 'Аня')
+    expect((await call(db, '/api/profile/sync', { token, changes: [{ title: 'без id' }] })).status).toBe(400)
+    expect((await call(db, '/api/profile/sync', { token, changes: Array(201).fill(game('x', 'x', 1)) })).status).toBe(400)
     expect((await call(db, '/api/nope', {})).status).toBe(404)
   })
 
   it('lets only the creator change the code or delete the library', async () => {
     const db = memoryDb()
-    const { code, admin } = (await call(db, '/api/libraries', { id: 'L' })).body
-    await call(db, '/api/sync', { code, since: 0, changes: [game('g1', 'Азул', 1)] })
+    const { token } = await profile(db, 'Аня')
+    const { code, admin } = (await call(db, '/api/libraries', { token, name: 'Семья' })).body
     expect((await call(db, '/api/rekey', { code, admin: 'чужой' })).status).toBe(403)
     expect((await call(db, '/api/delete', { code })).status).toBe(403)
-
     const { code: code2 } = (await call(db, '/api/rekey', { code, admin })).body
     expect(code2).not.toBe(code)
-    expect((await call(db, '/api/sync', { code, since: 0 })).status).toBe(404)
-    expect((await call(db, '/api/sync', { code: code2, since: 0 })).body.games).toHaveLength(1)
-
+    expect((await call(db, '/api/circle', { token, code })).status).toBe(404)
+    expect((await call(db, '/api/circle', { token, code: code2 })).status).toBe(200)
     expect((await call(db, '/api/delete', { code: code2, admin })).status).toBe(200)
-    expect((await call(db, '/api/join', { code: code2 })).status).toBe(404)
-    // id освободился: телефон может выложить библиотеку снова
-    expect((await call(db, '/api/libraries', { id: 'L' })).status).toBe(201)
+    expect((await call(db, '/api/join', { token, code: code2 })).status).toBe(404)
   })
 })
