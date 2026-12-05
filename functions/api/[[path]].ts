@@ -1,9 +1,10 @@
 import { type Db, handle } from '../../src/server/api'
 import { handleLookup } from '../../src/server/lookup'
+import { type Ai, handleTitles } from '../../src/server/titles'
 
 interface Ctx {
   request: Request
-  env: { DB: Db; BGG_TOKEN?: string; GAMEUPC_URL?: string; GAMEUPC_KEY?: string }
+  env: { DB: Db; AI?: Ai; BGG_TOKEN?: string; GAMEUPC_URL?: string; GAMEUPC_KEY?: string }
 }
 
 /**
@@ -14,6 +15,7 @@ export const onRequest = async ({ request, env }: Ctx): Promise<Response> => {
   const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown'
   try {
     const path = new URL(request.url).pathname
+    if (path === '/api/titles') return await handleTitles(request, env, ip)
     if (path.startsWith('/api/bgg/') || path === '/api/barcode') return await handleLookup(request, env, ip)
     return await handle(request, env.DB, ip)
   } catch (e) {

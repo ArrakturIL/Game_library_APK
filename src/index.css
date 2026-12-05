@@ -280,6 +280,13 @@ header>*{position:absolute}
 .coverpic{flex:none;width:76px;height:76px;border-radius:4px;background:rgba(255,248,230,.55) center/cover;border:1px solid rgba(122,74,34,.45);box-shadow:0 3px 6px rgba(60,30,10,.35);display:flex;align-items:center;justify-content:center;color:#9C7A50}
 .coverrow .btn{margin:0 0 6px;width:100%}
 .fld.cover .hint{display:block;margin:4px 0 0;font-size:12px}
+.preview.typos li{align-items:center}
+.typos .fix{display:flex;flex-direction:column;min-width:0}
+.typos .fix s{font-weight:400;font-size:13px;color:#8A5A30}
+.typos .fix b{font-size:15px;color:#3B2410}
+.typos .acts{display:flex;gap:6px;flex:none}
+.typos .acts .btn{margin:0;padding:7px 10px;font-size:13px}
+#hits .typo{margin-left:8px;font-size:12px;font-weight:700;color:#F6D58E;text-decoration:underline;text-underline-offset:3px}
 
 /* Единый вид панелей (как в Профиле): поля, подписи, кнопки, плавный край прокрутки */
 .fld>span,.fld>legend,.pf-field span{font-size:12px;font-weight:700;color:#7A4A22;letter-spacing:.01em}
