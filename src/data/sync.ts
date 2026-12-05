@@ -217,3 +217,18 @@ export async function deleteCloudLibrary(db: NastolkiDB, api: CloudApi): Promise
   await api.remove(lib.code, lib.admin)
   await disconnectLibrary(db)
 }
+
+/**
+ * Подпись на играх, оставшихся без хозяина (добавлены до подписей или до смены имени).
+ * Безопасно звать часто: трогает только такие игры.
+ */
+export async function claimOrphans(db: NastolkiDB): Promise<number> {
+  const lib = await ensureLibrary(db)
+  if (!lib.code || !lib.me || !lib.deviceId) return 0
+  const t = Date.now()
+  return db.games
+    .where('libraryId')
+    .equals(lib.id)
+    .filter((g) => !g.ownerId || (g.ownerId === lib.deviceId && g.ownerName !== lib.me))
+    .modify({ ownerId: lib.deviceId, ownerName: lib.me, updatedAt: t, dirty: 1 })
+}

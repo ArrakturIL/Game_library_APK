@@ -4,7 +4,7 @@ import { handle } from '../server/api'
 import { memoryDb } from '../server/testDb'
 import { NastolkiDB } from './db'
 import { addGame, addGames, deleteGame, ensureLibrary, listGames, updateGame } from './library'
-import { type CloudApi, CloudError, deleteCloudLibrary, disconnectLibrary, joinLibrary, rekeyLibrary, renameMe, shareLibrary, syncOnce } from './sync'
+import { type CloudApi, CloudError, claimOrphans, deleteCloudLibrary, disconnectLibrary, joinLibrary, rekeyLibrary, renameMe, shareLibrary, syncOnce } from './sync'
 import { canRemove } from './types'
 
 /** Клиент, который ходит прямо в обработчик сервера поверх SQLite: настоящий протокол без сети. */
@@ -191,5 +191,16 @@ describe('cloud sync between two phones', () => {
     await a.games.add({ id: 'old', libraryId: lib.id, title: 'Старая', categories: [], barcodes: [], source: 'manual', createdAt: 1, updatedAt: 1 })
     await renameMe(a, 'Мастер')
     expect((await a.games.get('old'))?.ownerName).toBe('Мастер')
+  })
+
+  it('signs games that were left without an owner', async () => {
+    const api = localApi()
+    const a = phone()
+    const lib = await ensureLibrary(a)
+    await shareLibrary(a, api, 'Мастер')
+    await a.games.add({ id: 'x', libraryId: lib.id, title: 'Без хозяина', categories: [], barcodes: [], source: 'manual', createdAt: 1, updatedAt: 1 })
+    expect(await claimOrphans(a)).toBe(1)
+    expect((await a.games.get('x'))?.ownerName).toBe('Мастер')
+    expect(await claimOrphans(a)).toBe(0)
   })
 })

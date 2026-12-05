@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './data/db'
-import { httpApi, syncOnce } from './data/sync'
+import { claimOrphans, httpApi, syncOnce } from './data/sync'
 import type { Library } from './data/types'
 
 export const cloud = httpApi()
@@ -29,6 +29,7 @@ export function useSync(library: Library | undefined): SyncState & { run: () => 
     running.current = true
     setState((s) => ({ ...s, busy: true }))
     try {
+      await claimOrphans(db)
       do {
         again.current = false
         await syncOnce(db, cloud)
