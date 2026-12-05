@@ -107,14 +107,40 @@ export default function App() {
     }, 450)
   }, [])
 
-  // Системная кнопка «назад» возвращает коробку на полку.
+  // Системная кнопка «назад»: сначала закрывает открытую панель, потом возвращает коробку на полку.
+  // Каждая панель кладёт в историю свою запись; закрытие панели кнопкой эту запись убирает.
+  const ignorePops = useRef(0)
+  const skipFormBack = useRef(false)
+  const formOpen = !!form
+  useEffect(() => {
+    if (formOpen) {
+      if (!history.state?.sheet) history.pushState({ sheet: 1 }, '')
+      return
+    }
+    if (skipFormBack.current) {
+      skipFormBack.current = false
+      return
+    }
+    if (history.state?.sheet) {
+      ignorePops.current++
+      history.back()
+    }
+  }, [formOpen])
+
   useEffect(() => {
     const onPop = () => {
-      if (selId) putBack(true)
+      if (ignorePops.current > 0) {
+        ignorePops.current--
+        return
+      }
+      if (form) {
+        skipFormBack.current = true
+        setForm(null)
+      } else if (selId) putBack(true)
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
-  }, [selId, putBack])
+  }, [form, selId, putBack])
 
   const save = async (data: NewGame) => {
     if (!library) return
@@ -130,8 +156,14 @@ export default function App() {
 
   const remove = async (id: string) => {
     await deleteGame(db, id)
+    // Убираем из истории сразу две записи: панель правки и открытую игру.
+    skipFormBack.current = true
     setForm(null)
-    putBack()
+    if (history.state?.sheet) {
+      ignorePops.current++
+      history.go(-2)
+      putBack(true)
+    } else putBack()
     say('Игра убрана')
   }
 
