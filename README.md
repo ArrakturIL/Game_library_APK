@@ -17,8 +17,12 @@ npm run build      # сборка PWA в dist/
 npm run preview    # посмотреть собранную PWA
 ```
 
+## Выкладка
+Каждый пуш в `main` после проверок выкладывается на Cloudflare Pages (проект `nastolki`, отдельный аккаунт «Настолок»):
+https://nastolki-6kv.pages.dev. Нужен секрет репозитория `CLOUDFLARE_API_TOKEN` (права: Cloudflare Pages — Edit).
+
 ## PWA на iPhone
-Открыть адрес приложения в Safari → «Поделиться» → «На экран „Домой“».
+Открыть https://nastolki-6kv.pages.dev в Safari → «Поделиться» → «На экран „Домой“».
 
 ## APK для Android
 Будет добавлено на этапе сборки APK (Capacitor).
