@@ -32,13 +32,17 @@ header>*{position:absolute}
 .row{position:relative;height:91.93px;background:url(./assets/scene/cab_row.webp) top/100% 100% no-repeat;scroll-snap-align:start}
 .cub{position:absolute;bottom:10.5px;width:99px;height:72px;display:flex;align-items:flex-end;justify-content:center}
 .cub.l{left:10px}.cub.r{left:121.5px}
-.stack{display:flex;flex-direction:column-reverse;align-items:center;width:100%}
-.stand{display:flex;align-items:flex-end;gap:1px}
-.box{position:relative;font-family:Philosopher;font-weight:700;color:var(--t);white-space:nowrap;overflow:hidden;text-overflow:clip;
- background:linear-gradient(180deg,rgba(255,225,170,.38),rgba(255,255,255,.05) 22%,rgba(0,0,0,0) 55%,rgba(0,0,0,.3)),var(--c);
- box-shadow:inset 0 0 0 .5px rgba(0,0,0,.6),0 1.5px 2.5px rgba(0,0,0,.6);border-radius:1.5px;transition:filter .3s,box-shadow .3s}
-.stack .box{text-align:left;padding:0 6px;font-size:10px;display:flex;align-items:center}
-.stand .box{writing-mode:vertical-rl;padding:5px 0;font-size:9.5px;display:flex;align-items:center}
+.stand{display:flex;align-items:flex-end;justify-content:flex-start;gap:1px;width:100%;padding:0 2px}
+/* Коробка, стоящая корешком к нам: плоский бок, верхняя грань, шов крышки, тёмные рёбра. Не книга. */
+.box{position:relative;flex:none;color:var(--t);border-radius:1px;overflow:visible;
+ background:
+  linear-gradient(180deg,rgba(0,0,0,0) 74%,rgba(0,0,0,.45) 74%,rgba(0,0,0,.45) calc(74% + 1px),rgba(255,235,200,.10) calc(74% + 1px),rgba(0,0,0,.18)),
+  linear-gradient(90deg,rgba(0,0,0,.35),rgba(255,255,255,.06) 14%,rgba(0,0,0,0) 50%,rgba(255,255,255,.04) 86%,rgba(0,0,0,.4)),
+  var(--c);
+ box-shadow:0 1.5px 2px rgba(0,0,0,.65);transition:filter .3s,box-shadow .3s}
+.box::before{content:"";position:absolute;left:0;right:0;top:-3px;height:3px;background:var(--c);filter:brightness(1.35);transform:skewX(-35deg);transform-origin:bottom;box-shadow:inset 0 1px 0 rgba(255,240,210,.35)}
+.box .sp{position:absolute;left:1px;right:1px;top:3px;bottom:17px;display:flex;align-items:safe center;justify-content:center;writing-mode:vertical-rl;transform:rotate(180deg);
+ font-family:Philosopher;font-weight:700;font-size:9px;line-height:1.05;text-align:center;white-space:normal;overflow-wrap:anywhere;overflow:hidden}
 .box.dim{filter:brightness(.32) saturate(.4)}
 .box.hit{box-shadow:0 0 0 1.5px #FFD47A,0 0 10px rgba(255,200,100,.85);z-index:2}
 #rail{position:absolute;left:311.5px;width:3px;height:40px;border-radius:2px;background:linear-gradient(180deg,#FCE3A8,#B88A3E);box-shadow:0 0 6px rgba(255,210,140,.8)}

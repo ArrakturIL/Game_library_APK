@@ -18,11 +18,11 @@ describe('layoutCubbies', () => {
     expect(layoutCubbies(games)).toEqual(layoutCubbies(games))
   })
 
-  it('keeps boxes inside the cubby', () => {
+  it('keeps boxes inside the cubby, all standing at one height', () => {
     const cubbies = layoutCubbies(Array.from({ length: 80 }, (_, i) => g(`y${i}`)))
     for (const c of cubbies) {
-      if (c.kind === 'stack') expect(c.boxes.reduce((s, b) => s + b.h, 0)).toBeLessThanOrEqual(70)
-      else expect(c.boxes.reduce((s, b) => s + b.w + 1, 0)).toBeLessThanOrEqual(96)
+      expect(c.boxes.reduce((s, b) => s + b.w + 1, 0)).toBeLessThanOrEqual(96)
+      expect(new Set(c.boxes.map((b) => b.h)).size).toBe(1)
     }
   })
 
