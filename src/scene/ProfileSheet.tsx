@@ -134,6 +134,10 @@ export function ProfileSheet({ library, games, sync, invite, onClose, onDone }: 
               <b>Сохранить копию библиотеки</b>
               <span>Файл со всеми играми, на всякий случай</span>
             </button>
+            <button type="button" className="choice" onClick={() => setJoining(true)}>
+              <b>Подключиться к другой библиотеке</b>
+              <span>Если тебе дали другой код. Игры с этого телефона перейдут туда же.</span>
+            </button>
           </div>
         </>
       ) : (
