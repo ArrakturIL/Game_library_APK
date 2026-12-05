@@ -279,6 +279,7 @@ export function ProfileSheet({ library, games, sync, invite, onClose, onDone }: 
           </div>
         )}
         {error && <p className="pf-hint err">{error}</p>}
+        <p className="pf-ver">Версия от {new Date(__BUILD__).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</p>
       </div>
     </div>
   )
