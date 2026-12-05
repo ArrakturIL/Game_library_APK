@@ -13,11 +13,19 @@ import { FilterTable } from './scene/FilterTable'
 import { AddChooser } from './scene/AddChooser'
 import { ImportSheet } from './scene/ImportSheet'
 import { ProfileSheet } from './scene/ProfileSheet'
+import { ScanSheet } from './scene/ScanSheet'
+import { BggSearchSheet } from './scene/BggSearchSheet'
+import { CollectionSheet } from './scene/CollectionSheet'
+import { cleanProductName } from './data/bgg'
+import { dropLater } from './data/scanLater'
 import { useSync } from './useSync'
 import { findCode } from './server/api'
 
 type Form =
-  | { mode: 'new' }
+  | { mode: 'new'; draft?: Partial<NewGame> }
+  | { mode: 'scan' }
+  | { mode: 'search'; query?: string; barcode?: string; note?: string }
+  | { mode: 'collection' }
   | { mode: 'edit'; id: string }
   | { mode: 'choose' }
   | { mode: 'import'; withPrompt: boolean }
@@ -172,10 +180,20 @@ export default function App() {
       await updateGame(db, form.id, data)
       say('Сохранено')
     } else {
-      await addGame(db, library.id, data)
+      const draft = form?.mode === 'new' ? form.draft : undefined
+      await addGame(db, library.id, { ...draft, ...data })
+      if (draft?.barcodes?.length) dropLater(draft.barcodes)
       say(`«${data.title}» на полке`)
     }
     setForm(null)
+  }
+
+  /** Код с коробки привязать к игре, которая уже стоит на полке. */
+  const attachCode = async (g: Game, code: string) => {
+    if (!g.barcodes.includes(code)) await updateGame(db, g.id, { barcodes: [...g.barcodes, code] })
+    dropLater([code])
+    setForm(null)
+    say(`Код запомнен за «${g.title}»`)
   }
 
   const remove = async (id: string) => {
@@ -275,6 +293,7 @@ export default function App() {
             <GameForm
               key={form.mode === 'edit' ? form.id : 'new'}
               game={editing}
+              draft={form.mode === 'new' ? form.draft : undefined}
               onSave={save}
               onClose={() => setForm(null)}
               onDelete={editing && canRemove(editing, library) ? () => remove(editing.id) : undefined}
@@ -286,6 +305,55 @@ export default function App() {
               onManual={() => setForm({ mode: 'new' })}
               onAi={() => setForm({ mode: 'import', withPrompt: true })}
               onFile={() => setForm({ mode: 'import', withPrompt: false })}
+              onScan={() => setForm({ mode: 'scan' })}
+              onSearch={() => setForm({ mode: 'search' })}
+              onCollection={() => setForm({ mode: 'collection' })}
+              onClose={() => setForm(null)}
+            />
+          )}
+          {form.mode === 'scan' && (
+            <ScanSheet
+              existing={list}
+              onResolved={(r) => {
+                if (r.kind === 'have') {
+                  setForm(null)
+                  say(`«${r.game.title}» уже на полке`)
+                  window.setTimeout(() => openGame(r.game), 80)
+                } else if (r.kind === 'found') setForm({ mode: 'new', draft: r.draft })
+                else if (r.kind === 'name') setForm({ mode: 'search', query: cleanProductName(r.name), barcode: r.code, note: 'По коду нашлось только название. Выбери игру из списка.' })
+                else setForm({ mode: 'search', barcode: r.code, note: 'Этого кода нет в базах. Найди игру по названию — код запомнится за ней.' })
+              }}
+              onAdd={async (draft) => {
+                if (!library) return
+                await addGame(db, library.id, draft)
+                if (draft.barcodes?.length) dropLater(draft.barcodes)
+              }}
+              onLater={(item) => setForm({ mode: 'search', query: item.name ? cleanProductName(item.name) : '', barcode: item.code })}
+              onClose={() => setForm(null)}
+            />
+          )}
+          {form.mode === 'search' && (
+            <BggSearchSheet
+              key={form.barcode ?? 'search'}
+              initialQuery={form.query}
+              barcode={form.barcode}
+              note={form.note}
+              existing={list}
+              onPick={(draft) => setForm({ mode: 'new', draft })}
+              onAttach={attachCode}
+              onManual={(draft) => setForm({ mode: 'new', draft })}
+              onClose={() => setForm(null)}
+            />
+          )}
+          {form.mode === 'collection' && (
+            <CollectionSheet
+              existing={list}
+              onImport={async (items) => {
+                if (!library) return
+                const n = await addGames(db, library.id, items)
+                setForm(null)
+                say(`На полки встало ${n} ${plural(n, ['игра', 'игры', 'игр'])}`)
+              }}
               onClose={() => setForm(null)}
             />
           )}

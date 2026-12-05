@@ -27,6 +27,22 @@ API живёт рядом с сайтом: Cloudflare Pages Functions (`function
 применяем к D1 вручную (через API или `wrangler d1 execute nastolki --remote --file ...`), затем выкладываем код.
 Локально с облаком: `npx wrangler pages dev` с временным `wrangler.toml` (привязка D1 `DB`, `pages_build_output_dir = "dist"`).
 
+## BoardGameGeek и штрихкоды
+`/api/bgg/*` (поиск, игры по номеру, коллекция по нику) и `/api/barcode` — в `src/server/lookup.ts`, ответы кэшируются
+в D1 (`lookup_cache`, миграция 0003). Штрихкоды: GameUPC → UPCitemdb, ключи не нужны. Для BGG нужен токен —
+секрет `BGG_TOKEN` в проекте Pages. Пока его нет, `/api/bgg/*` отвечает 503 `{ off: true }`, приложение это понимает.
+
+### Как получить токен BGG (делает владелец, бесплатно)
+1. Войти на https://boardgamegeek.com (или зарегистрироваться).
+2. Открыть https://boardgamegeek.com/applications → зарегистрировать приложение:
+   название «Nastolki», тип — **некоммерческое** (non-commercial), описание: «Personal board game catalog (PWA):
+   search games by name and import a user's own collection. Requests go through a server with caching.»
+3. Дождаться одобрения (BGG проверяет вручную, может занять несколько дней).
+4. В одобренном приложении создать токен (Tokens → Create) и скопировать его.
+5. Cloudflare, аккаунт «Настолок» → Workers & Pages → `nastolki` → Settings → Variables and Secrets → Add:
+   тип **Secret**, имя `BGG_TOKEN`, значение — токен, окружение Production → Save.
+6. Сказать Claude: он перевыложит сайт (переменные подхватываются только новой выкладкой) и проверит поиск.
+
 ## PWA на iPhone
 Открыть https://nastolki-6kv.pages.dev в Safari → «Поделиться» → «На экран „Домой“».
 
