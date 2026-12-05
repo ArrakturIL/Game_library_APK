@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { useState, type CSSProperties } from 'react'
 import type { Game } from '../data/types'
 import { complexityLabel, complexityLevel } from '../data/types'
 import { boxColors } from './layout'
@@ -29,6 +29,7 @@ interface Props {
 
 export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdit, onAgain }: Props) {
   const [c, t] = boxColors(game)
+  const [noteOpen, setNoteOpen] = useState(false)
   const lvl = complexityLevel(game.complexity)
   const stats: [string, string, string, number, number][] = [
     [meeple, range(game.minPlayers, game.maxPlayers), 'игроков', 14, 365],
@@ -47,7 +48,10 @@ export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdi
         if (open && !(e.target as HTMLElement).closest('button')) onBack()
       }}
     >
-      <div id="ttl"><span>{game.title}</span></div>
+      <div id="ttl">
+        <span>{game.title}</span>
+        {game.year && <small>{game.year} г.</small>}
+      </div>
       <button type="button" id="edit" aria-label="Править игру" onClick={onEdit}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></svg>
       </button>
@@ -79,6 +83,18 @@ export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdi
           </div>
         )}
       </div>
+      {game.note && (
+        <button
+          type="button"
+          id="note"
+          className={noteOpen ? 'big' : ''}
+          aria-expanded={noteOpen}
+          aria-label={noteOpen ? 'Свернуть заметку' : 'Открыть заметку'}
+          onClick={() => setNoteOpen(!noteOpen)}
+        >
+          <span>{game.note}</span>
+        </button>
+      )}
       <div id="sbar">
         <button type="button" className="rb" onClick={onBack}>
           <span className="i">
