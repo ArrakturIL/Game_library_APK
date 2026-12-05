@@ -6,7 +6,7 @@ import type { Db, Stmt } from './api'
 
 export function memoryDb(): Db {
   const raw = new DatabaseSync(':memory:')
-  for (const f of ['0001_init.sql', '0002_admin.sql']) raw.exec(readFileSync(new URL(`../../migrations/${f}`, import.meta.url), 'utf8'))
+  for (const f of ['0001_init.sql', '0002_admin.sql', '0003_lookup.sql']) raw.exec(readFileSync(new URL(`../../migrations/${f}`, import.meta.url), 'utf8'))
   const stmt = (sql: string, params: unknown[] = []): Stmt => {
     const p = () => params as (string | number | null)[]
     return {

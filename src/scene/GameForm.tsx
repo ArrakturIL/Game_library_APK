@@ -11,6 +11,8 @@ import {
 
 interface Props {
   game?: Game
+  /** новая игра с уже заполненными полями (из BGG или по штрихкоду) */
+  draft?: Partial<NewGame>
   onSave: (data: NewGame) => void
   onDelete?: () => void
   /** почему убрать нельзя (чужая копия) */
@@ -24,17 +26,18 @@ const num = (s: string): number | undefined => {
 }
 const str = (n: number | undefined) => (n === undefined ? '' : String(n))
 
-export function GameForm({ game, onSave, onDelete, deleteLock, onClose }: Props) {
-  const [title, setTitle] = useState(game?.title ?? '')
-  const [year, setYear] = useState(str(game?.year))
-  const [minP, setMinP] = useState(str(game?.minPlayers))
-  const [maxP, setMaxP] = useState(str(game?.maxPlayers))
-  const [minM, setMinM] = useState(str(game?.minMinutes))
-  const [maxM, setMaxM] = useState(str(game?.maxMinutes))
-  const [age, setAge] = useState(str(game?.minAge))
-  const [level, setLevel] = useState<ComplexityLevel | ''>(complexityLevel(game?.complexity) ?? '')
-  const [cats, setCats] = useState<string[]>(game?.categories ?? [])
-  const [note, setNote] = useState(game?.note ?? '')
+export function GameForm({ game, draft, onSave, onDelete, deleteLock, onClose }: Props) {
+  const src = game ?? draft
+  const [title, setTitle] = useState(src?.title ?? '')
+  const [year, setYear] = useState(str(src?.year))
+  const [minP, setMinP] = useState(str(src?.minPlayers))
+  const [maxP, setMaxP] = useState(str(src?.maxPlayers))
+  const [minM, setMinM] = useState(str(src?.minMinutes))
+  const [maxM, setMaxM] = useState(str(src?.maxMinutes))
+  const [age, setAge] = useState(str(src?.minAge))
+  const [level, setLevel] = useState<ComplexityLevel | ''>(complexityLevel(src?.complexity) ?? '')
+  const [cats, setCats] = useState<string[]>(src?.categories ?? [])
+  const [note, setNote] = useState(src?.note ?? '')
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [error, setError] = useState('')
 
@@ -53,7 +56,7 @@ export function GameForm({ game, onSave, onDelete, deleteLock, onClose }: Props)
     let maxMinutes = num(maxM)
     if (minMinutes && maxMinutes && minMinutes > maxMinutes) [minMinutes, maxMinutes] = [maxMinutes, minMinutes]
     // Если человек не менял уровень, сохраняем исходное число сложности (например, точное из BGG).
-    const keepComplexity = game && complexityLevel(game.complexity) === (level || undefined)
+    const keepComplexity = src && complexityLevel(src.complexity) === (level || undefined)
     onSave({
       title: title.trim(),
       year: num(year),
@@ -62,7 +65,7 @@ export function GameForm({ game, onSave, onDelete, deleteLock, onClose }: Props)
       minMinutes,
       maxMinutes,
       minAge: num(age),
-      complexity: keepComplexity ? game.complexity : level ? complexityValue[level] : undefined,
+      complexity: keepComplexity ? src.complexity : level ? complexityValue[level] : undefined,
       categories: cats,
       note: note.trim() || undefined,
     })
@@ -76,8 +79,10 @@ export function GameForm({ game, onSave, onDelete, deleteLock, onClose }: Props)
         <div className="scroll">
           <label className="fld">
             <span>Название</span>
-            <input value={title} onChange={(e) => { setTitle(e.target.value); setError('') }} autoFocus={!game} enterKeyHint="next" />
+            <input value={title} onChange={(e) => { setTitle(e.target.value); setError('') }} autoFocus={!src?.title} enterKeyHint="next" />
           </label>
+          {!game && draft?.bggId && <p className="hint">Из BoardGameGeek: поправь, если что-то не так.</p>}
+          {!game && draft?.barcodes?.length ? <p className="hint">Код {draft.barcodes.join(', ')} запомнится за этой игрой.</p> : null}
           {error && <p className="err" role="alert">{error}</p>}
           <div className="pair">
             <label className="fld"><span>Игроков от</span><input inputMode="numeric" value={minP} onChange={(e) => setMinP(e.target.value)} /></label>

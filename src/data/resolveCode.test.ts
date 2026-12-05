@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest'
+import { resolveCode, type ResolveDeps } from './resolveCode'
+import type { BggThing } from '../server/bggXml'
+import type { Game } from './types'
+
+const thing: BggThing = { id: 13, name: 'CATAN', altNames: ['Колонизаторы'], minPlayers: 3, maxPlayers: 4, categories: [], mechanics: [], subdomains: [], isExpansion: false }
+const deps = (info: Partial<Awaited<ReturnType<ResolveDeps['lookupBarcode']>>>, things: () => Promise<BggThing[]> = async () => [thing]): ResolveDeps => ({
+  lookupBarcode: async (code) => ({ code, candidates: [], verified: false, ...info }),
+  thingsBgg: things,
+})
+
+describe('resolveCode', () => {
+  it('finds the game on our own shelf first', async () => {
+    const games = [{ id: 'g', title: 'Азул', barcodes: ['111'] }] as Game[]
+    const r = await resolveCode('111', games, deps({}, async () => { throw new Error('should not be called') }))
+    expect(r).toMatchObject({ kind: 'have', game: { id: 'g' } })
+  })
+  it('builds a full card from BGG when the code is known', async () => {
+    const r = await resolveCode('222', [], deps({ verified: true, candidates: [{ id: 13, name: 'Catan' }] }))
+    expect(r).toMatchObject({ kind: 'found', sure: true, draft: { title: 'Колонизаторы', bggId: 13, minPlayers: 3, barcodes: ['222'], source: 'barcode' } })
+  })
+  it('still gives a card when BGG is not connected', async () => {
+    const r = await resolveCode('222', [], deps({ candidates: [{ id: 13, name: 'Catan', year: 1995, image: 'https://i', confidence: 60 }, { id: 5, name: 'X' }] }, async () => { throw new Error('off') }))
+    expect(r).toMatchObject({ kind: 'found', sure: false, draft: { title: 'Catan', year: 1995, bggId: 13, coverUrl: 'https://i' } })
+  })
+  it('falls back to a name, then to nothing', async () => {
+    expect(await resolveCode('333', [], deps({ name: 'Codenames Board Game' }))).toEqual({ kind: 'name', code: '333', name: 'Codenames Board Game' })
+    expect(await resolveCode('444', [], deps({}))).toEqual({ kind: 'none', code: '444' })
+  })
+})

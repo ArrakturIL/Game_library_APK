@@ -1,14 +1,21 @@
 import { type Db, handle } from '../../src/server/api'
+import { handleLookup } from '../../src/server/lookup'
 
 interface Ctx {
   request: Request
-  env: { DB: Db }
+  env: { DB: Db; BGG_TOKEN?: string; GAMEUPC_URL?: string; GAMEUPC_KEY?: string }
 }
 
-/** Cloudflare Pages Function: все /api/* идут в общий обработчик, база — привязка D1 «DB». */
+/**
+ * Cloudflare Pages Function: все /api/* идут сюда, база — привязка D1 «DB».
+ * /api/bgg/* и /api/barcode — поиск игр снаружи (токен BGG — секрет проекта Pages), остальное — облако библиотек.
+ */
 export const onRequest = async ({ request, env }: Ctx): Promise<Response> => {
+  const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown'
   try {
-    return await handle(request, env.DB, request.headers.get('CF-Connecting-IP') ?? 'unknown')
+    const path = new URL(request.url).pathname
+    if (path.startsWith('/api/bgg/') || path === '/api/barcode') return await handleLookup(request, env, ip)
+    return await handle(request, env.DB, ip)
   } catch (e) {
     console.error(e)
     return new Response(JSON.stringify({ error: 'Ошибка сервера' }), {
