@@ -1,7 +1,7 @@
 # Настолки
 
 Библиотека настольных игр: каталог своей коллекции, поиск, фильтры и случайный выбор игры.
-Одна кодовая база: PWA для iPhone и APK для Android (Capacitor).
+PWA: ставится на экран «Домой» на iPhone и Android. APK отложен.
 
 Статус и планы: [docs/STATUS.md](docs/STATUS.md). Решения: [docs/DECISIONS.md](docs/DECISIONS.md). Дизайн: [docs/DESIGN.md](docs/DESIGN.md).
 
@@ -24,5 +24,5 @@ https://nastolki-6kv.pages.dev. Нужен секрет репозитория `
 ## PWA на iPhone
 Открыть https://nastolki-6kv.pages.dev в Safari → «Поделиться» → «На экран „Домой“».
 
-## APK для Android
-Будет добавлено на этапе сборки APK (Capacitor).
+## Android
+Открыть https://nastolki-6kv.pages.dev в Chrome → меню → «Установить приложение».
