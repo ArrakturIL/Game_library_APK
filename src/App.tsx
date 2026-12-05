@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './data/db'
 import { addGame, addGames, deleteGame, ensureLibrary, listGames, updateGame } from './data/library'
-import type { Game, Library, NewGame } from './data/types'
+import type { Game, NewGame } from './data/types'
 import { applyFilters, isEmpty, pickRandom, type Filters } from './data/filters'
 import { plural } from './plural'
 import { useStageScale } from './useStageScale'
@@ -13,6 +13,7 @@ import { FilterTable } from './scene/FilterTable'
 import { AddChooser } from './scene/AddChooser'
 import { ImportSheet } from './scene/ImportSheet'
 import { ProfileSheet } from './scene/ProfileSheet'
+import { useSync } from './useSync'
 
 type Form =
   | { mode: 'new' }
@@ -24,7 +25,6 @@ type Form =
 
 export default function App() {
   const scale = useStageScale()
-  const [library, setLibrary] = useState<Library>()
   const [selId, setSelId] = useState<string>()
   const [phase, setPhase] = useState<'idle' | 'sel' | 'open' | 'leaving'>('idle')
   const [form, setForm] = useState<Form>(null)
@@ -37,10 +37,13 @@ export default function App() {
   const toastTimer = useRef<number>(undefined)
 
   useEffect(() => {
-    ensureLibrary(db).then(setLibrary).catch(console.error)
+    ensureLibrary(db).catch(console.error)
   }, [])
+  // Живой запрос: после входа по коду библиотека на телефоне меняется.
+  const library = useLiveQuery(() => db.libraries.toCollection().first())
+  const sync = useSync(library)
 
-  const games = useLiveQuery(() => (library ? listGames(db, library.id) : []), [library])
+  const games = useLiveQuery(() => (library ? listGames(db, library.id) : []), [library?.id])
   const list = useMemo(() => games ?? [], [games])
   const count = list.length
   const selected = list.find((g) => g.id === selId)
@@ -232,7 +235,7 @@ export default function App() {
             />
           )}
           {form.mode === 'profile' && library && (
-            <ProfileSheet library={library} games={list} onClose={() => setForm(null)} onDone={(m) => { setForm(null); say(m) }} />
+            <ProfileSheet library={library} games={list} sync={sync} onClose={() => setForm(null)} onDone={(m) => { setForm(null); say(m) }} />
           )}
         </>
       )}

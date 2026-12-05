@@ -110,7 +110,7 @@ export function parseImport(text: string, existing: Pick<Game, 'title'>[]): Impo
 /** Экспорт библиотеки в тот же формат (резервная копия, перенос на другой телефон). */
 export function exportLibrary(games: Game[], libraryName: string): string {
   const pick = (g: Game) => {
-    const { id: _id, libraryId: _l, createdAt: _c, updatedAt: _u, deletedAt: _d, source: _s, ...rest } = g
+    const { id: _id, libraryId: _l, createdAt: _c, updatedAt: _u, deletedAt: _d, source: _s, dirty: _x, ...rest } = g
     return Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined && !(Array.isArray(v) && !v.length)))
   }
   return JSON.stringify({ format: FORMAT, version: VERSION, library: libraryName, exportedAt: new Date().toISOString(), games: games.map(pick) }, null, 2)

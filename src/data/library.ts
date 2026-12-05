@@ -28,6 +28,7 @@ export async function addGame(db: NastolkiDB, libraryId: string, input: NewGame)
     source: input.source ?? 'manual',
     createdAt: t,
     updatedAt: t,
+    dirty: 1,
   }
   await db.games.add(game)
   return game
@@ -48,6 +49,7 @@ export async function addGames(db: NastolkiDB, libraryId: string, inputs: NewGam
       source: input.source ?? 'manual',
       createdAt: t,
       updatedAt: t,
+      dirty: 1 as const,
     }))
   await db.games.bulkAdd(games)
   return games.length
@@ -56,15 +58,15 @@ export async function addGames(db: NastolkiDB, libraryId: string, inputs: NewGam
 export async function updateGame(
   db: NastolkiDB,
   id: string,
-  patch: Partial<Omit<Game, 'id' | 'libraryId' | 'createdAt'>>,
+  patch: Partial<Omit<Game, 'id' | 'libraryId' | 'createdAt' | 'dirty'>>,
 ): Promise<void> {
-  const changed = await db.games.update(id, { ...patch, updatedAt: now() })
+  const changed = await db.games.update(id, { ...patch, updatedAt: now(), dirty: 1 })
   if (!changed) throw new Error(`Игра не найдена: ${id}`)
 }
 
 export async function deleteGame(db: NastolkiDB, id: string): Promise<void> {
   const t = now()
-  await db.games.update(id, { deletedAt: t, updatedAt: t })
+  await db.games.update(id, { deletedAt: t, updatedAt: t, dirty: 1 })
 }
 
 /** Живые (не удалённые) игры библиотеки, по алфавиту. */
