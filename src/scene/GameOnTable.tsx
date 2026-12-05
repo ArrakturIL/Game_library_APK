@@ -7,6 +7,7 @@ import hourglass from '../assets/scene/hourglass.webp'
 import weight from '../assets/scene/weight.webp'
 import tile from '../assets/scene/tile.webp'
 import cards from '../assets/scene/cards.webp'
+import die from '../assets/scene/die.webp'
 
 const range = (a?: number, b?: number) => (a && b ? (a === b ? `${a}` : `${a}–${b}`) : a ? `${a}+` : b ? `до ${b}` : '—')
 
@@ -23,9 +24,10 @@ interface Props {
   onBack: () => void
   onTogglePlayed: () => void
   onEdit: () => void
+  onAgain: () => void
 }
 
-export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdit }: Props) {
+export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdit, onAgain }: Props) {
   const [c, t] = boxColors(game)
   const lvl = complexityLevel(game.complexity)
   const stats: [string, string, string, number, number][] = [
@@ -46,6 +48,9 @@ export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdi
       }}
     >
       <div id="ttl"><span>{game.title}</span></div>
+      <button type="button" id="edit" aria-label="Править игру" onClick={onEdit}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></svg>
+      </button>
       <div id="lay">
         <div id="cube" className={leaving ? 'out' : 'in'}>
           <div className="sh" />
@@ -85,11 +90,9 @@ export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdi
           <i>{game.played ? '✓' : ''}</i>
           <span>Уже играли</span>
         </button>
-        <button type="button" className="rb" onClick={onEdit}>
-          <span className="i">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></svg>
-          </span>
-          <em>Править</em>
+        <button type="button" className="rb" onClick={onAgain}>
+          <span className="i"><img src={die} alt="" style={{ width: 30 }} /></span>
+          <em>Ещё раз</em>
         </button>
       </div>
     </div>

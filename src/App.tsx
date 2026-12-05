@@ -3,11 +3,13 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './data/db'
 import { addGame, deleteGame, ensureLibrary, listGames, updateGame } from './data/library'
 import type { Game, Library, NewGame } from './data/types'
+import { applyFilters, isEmpty, pickRandom, type Filters } from './data/filters'
 import { plural } from './plural'
 import { useStageScale } from './useStageScale'
 import { Cabinet } from './scene/Cabinet'
 import { GameForm } from './scene/GameForm'
 import { GameOnTable } from './scene/GameOnTable'
+import { FilterTable } from './scene/FilterTable'
 
 type Form = { mode: 'new' } | { mode: 'edit'; id: string } | null
 
@@ -20,6 +22,9 @@ export default function App() {
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
   const [toast, setToast] = useState('')
+  const [filters, setFilters] = useState<Filters>({})
+  const [focusId, setFocusId] = useState<string>()
+  const [rolling, setRolling] = useState(false)
   const toastTimer = useRef<number>(undefined)
 
   useEffect(() => {
@@ -32,7 +37,31 @@ export default function App() {
   const selected = list.find((g) => g.id === selId)
 
   const q = query.trim().toLowerCase()
-  const matches = useMemo(() => (q ? new Set(list.filter((g) => g.title.toLowerCase().includes(q)).map((g) => g.id)) : undefined), [list, q])
+  const filtered = useMemo(() => {
+    const byFilters = applyFilters(list, filters)
+    return q ? byFilters.filter((g) => g.title.toLowerCase().includes(q)) : byFilters
+  }, [list, filters, q])
+  const active = !!q || !isEmpty(filters)
+  const matches = useMemo(() => (active ? new Set(filtered.map((g) => g.id)) : undefined), [active, filtered])
+  const categories = useMemo(() => [...new Set(list.flatMap((g) => g.categories))].sort((a, b) => a.localeCompare(b, 'ru')), [list])
+
+  // Кубик: доехать до случайной подходящей игры, подсветить её и положить на стол.
+  const roll = (avoid?: Game) => {
+    const g = pickRandom(filtered, Math.random, avoid)
+    if (!g) {
+      say(list.length ? 'Под фильтры ничего не подходит' : 'Сначала добавь игры')
+      return
+    }
+    setRolling(true)
+    window.setTimeout(() => {
+      setRolling(false)
+      setFocusId(g.id)
+      window.setTimeout(() => {
+        setFocusId(undefined)
+        openGame(g)
+      }, 800)
+    }, 600)
+  }
 
   const say = (t: string) => {
     setToast(t)
@@ -109,10 +138,16 @@ export default function App() {
       </header>
 
       <div id="world">
-        <Cabinet games={list} matches={matches} hiddenId={phase !== 'idle' ? selId : undefined} onOpen={(g) => openGame(g)} />
+        <Cabinet games={list} matches={matches} highlight={!!q} focusId={focusId} hiddenId={phase !== 'idle' ? selId : undefined} onOpen={(g) => openGame(g)} />
         <section id="table" aria-label="Стол" />
+        <FilterTable filters={filters} categories={categories} onChange={setFilters} onRoll={() => roll()} rolling={rolling} />
         <div id="hits">
-          {matches ? <>Подходит <b>{matches.size}</b> {plural(matches.size, ['игра', 'игры', 'игр'])}</> : count > 0 ? <>На полках <b>{count}</b> {plural(count, ['игра', 'игры', 'игр'])}</> : null}
+          {matches ? (
+            <>
+              Подходит <b>{matches.size}</b> {plural(matches.size, ['игра', 'игры', 'игр'])}
+              {!isEmpty(filters) && <button type="button" className="reset" onClick={() => setFilters({})}>сбросить</button>}
+            </>
+          ) : count > 0 ? <>На полках <b>{count}</b> {plural(count, ['игра', 'игры', 'игр'])}</> : null}
         </div>
       </div>
 
@@ -124,6 +159,10 @@ export default function App() {
           onBack={() => putBack()}
           onTogglePlayed={() => updateGame(db, selected.id, { played: !selected.played })}
           onEdit={() => setForm({ mode: 'edit', id: selected.id })}
+          onAgain={() => {
+            putBack()
+            window.setTimeout(() => roll(selected), 500)
+          }}
         />
       )}
 
