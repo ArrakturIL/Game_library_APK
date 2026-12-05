@@ -24,7 +24,8 @@ export function CatalogSheet({ games, matches, favs, onPick, onResetFilters, onC
 
   const jump = (l: string) => {
     const el = scroll.current?.querySelector<HTMLElement>(`[data-letter="${l}"]`)
-    if (el && scroll.current) scroll.current.scrollTo({ top: el.offsetTop - 4, behavior: 'smooth' })
+    const box = scroll.current
+    if (el && box) box.scrollTo({ top: box.scrollTop + el.getBoundingClientRect().top - box.getBoundingClientRect().top - 6, behavior: 'smooth' })
   }
 
   return (
@@ -44,21 +45,21 @@ export function CatalogSheet({ games, matches, favs, onPick, onResetFilters, onC
       <div className="kt-body">
         <div className="scroll" ref={scroll}>
           {groups.length === 0 && <p className="kt-empty">{games.length ? 'Под фильтры ничего не подходит.' : 'Картотека пуста. Добавь игры — карточки появятся здесь.'}</p>}
+          {/* Ящик картотеки: карточки стоят друг за другом, видна верхняя кромка каждой. Перед каждой буквой — разделитель с вкладкой. */}
           {groups.map(([l, list]) => (
-            <section className="kcard" key={l} data-letter={l}>
-              <div className="tab">{l}</div>
-              {list.map((g) => {
-                const meta = gameMeta(g)
-                return (
-                  <button type="button" key={g.id} className="krow" onClick={() => onPick(g)}>
-                    <b>
-                      {favs.has(g.id) && <i className="hrt" aria-label="любимая">♥</i>}
-                      {g.title}
-                    </b>
-                    <span>{meta}</span>
-                  </button>
-                )
-              })}
+            <section className="kgroup" key={l}>
+              <div className="kdiv" data-letter={l}>
+                <span className="tab">{l}</span>
+              </div>
+              {list.map((g) => (
+                <button type="button" key={g.id} className="kc" onClick={() => onPick(g)}>
+                  <b>
+                    {favs.has(g.id) && <i className="hrt" aria-label="любимая">♥</i>}
+                    {g.title}
+                  </b>
+                  <span>{gameMeta(g)}</span>
+                </button>
+              ))}
             </section>
           ))}
         </div>
