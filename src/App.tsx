@@ -1,56 +1,169 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './data/db'
-import { ensureLibrary, listGames } from './data/library'
-import type { Library } from './data/types'
+import { addGame, deleteGame, ensureLibrary, listGames, updateGame } from './data/library'
+import type { Game, Library, NewGame } from './data/types'
 import { plural } from './plural'
 import { useStageScale } from './useStageScale'
+import { Cabinet } from './scene/Cabinet'
+import { GameForm } from './scene/GameForm'
+import { GameOnTable } from './scene/GameOnTable'
+
+type Form = { mode: 'new' } | { mode: 'edit'; id: string } | null
 
 export default function App() {
   const scale = useStageScale()
   const [library, setLibrary] = useState<Library>()
+  const [selId, setSelId] = useState<string>()
+  const [phase, setPhase] = useState<'idle' | 'sel' | 'open' | 'leaving'>('idle')
+  const [form, setForm] = useState<Form>(null)
+  const [searching, setSearching] = useState(false)
+  const [query, setQuery] = useState('')
+  const [toast, setToast] = useState('')
+  const toastTimer = useRef<number>(undefined)
 
   useEffect(() => {
     ensureLibrary(db).then(setLibrary).catch(console.error)
   }, [])
 
   const games = useLiveQuery(() => (library ? listGames(db, library.id) : []), [library])
-  const count = games?.length ?? 0
+  const list = useMemo(() => games ?? [], [games])
+  const count = list.length
+  const selected = list.find((g) => g.id === selId)
+
+  const q = query.trim().toLowerCase()
+  const matches = useMemo(() => (q ? new Set(list.filter((g) => g.title.toLowerCase().includes(q)).map((g) => g.id)) : undefined), [list, q])
+
+  const say = (t: string) => {
+    setToast(t)
+    window.clearTimeout(toastTimer.current)
+    toastTimer.current = window.setTimeout(() => setToast(''), 1800)
+  }
+
+  const openGame = (g: Game) => {
+    setSelId(g.id)
+    setPhase('sel')
+    history.pushState({ table: 1 }, '')
+    window.setTimeout(() => setPhase('open'), 600)
+  }
+
+  const putBack = useCallback((fromHistory = false) => {
+    if (!fromHistory && history.state?.table) history.back()
+    setPhase('leaving')
+    window.setTimeout(() => {
+      setPhase('idle')
+      setSelId(undefined)
+    }, 450)
+  }, [])
+
+  // Системная кнопка «назад» возвращает коробку на полку.
+  useEffect(() => {
+    const onPop = () => {
+      if (selId) putBack(true)
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [selId, putBack])
+
+  const save = async (data: NewGame) => {
+    if (!library) return
+    if (form?.mode === 'edit') {
+      await updateGame(db, form.id, data)
+      say('Сохранено')
+    } else {
+      await addGame(db, library.id, data)
+      say(`«${data.title}» на полке`)
+    }
+    setForm(null)
+  }
+
+  const remove = async (id: string) => {
+    await deleteGame(db, id)
+    setForm(null)
+    putBack()
+    say('Игра убрана')
+  }
+
+  const stageClass = [phase !== 'idle' && 'sel', phase === 'open' && 'open'].filter(Boolean).join(' ')
+  const editing = form?.mode === 'edit' ? list.find((g) => g.id === form.id) : undefined
 
   return (
-    <div id="stage" style={{ transform: `translate(-50%, -50%) scale(${scale})` }}>
+    <div id="stage" className={stageClass} style={{ transform: `translate(-50%, -50%) scale(${scale})` }}>
       <header>
-        <div id="plaque">Библиотека</div>
+        <div id="plaque" style={{ opacity: searching ? 0 : undefined }}>Библиотека</div>
         <div id="medal" aria-label={`Игр в библиотеке: ${count}`}>{count}</div>
         <div id="medalcap">{plural(count, ['игра', 'игры', 'игр'])}</div>
+        <div id="search" className={searching ? 'on' : ''}>
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Название игры…"
+            autoComplete="off"
+            aria-label="Поиск по названию"
+            ref={(el) => {
+              if (el && searching) el.focus()
+            }}
+          />
+          <button type="button" className="x" aria-label="Закрыть поиск" onClick={() => { setQuery(''); setSearching(false) }}>×</button>
+        </div>
       </header>
 
-      <section id="cab" aria-label="Шкаф с играми">
-        {games && count === 0 && (
-          <div id="empty">
-            <p>Полки пока пусты.</p>
-            <p>Нажми «Добавить», чтобы поставить первую игру.</p>
-          </div>
-        )}
-      </section>
+      <div id="world">
+        <Cabinet games={list} matches={matches} hiddenId={phase !== 'idle' ? selId : undefined} onOpen={(g) => openGame(g)} />
+        <section id="table" aria-label="Стол" />
+        <div id="hits">
+          {matches ? <>Подходит <b>{matches.size}</b> {plural(matches.size, ['игра', 'игры', 'игр'])}</> : count > 0 ? <>На полках <b>{count}</b> {plural(count, ['игра', 'игры', 'игр'])}</> : null}
+        </div>
+      </div>
 
-      <section id="table" aria-label="Стол с фильтрами" />
+      {selected && phase !== 'idle' && (
+        <GameOnTable
+          game={selected}
+          open={phase === 'open'}
+          leaving={phase === 'leaving'}
+          onBack={() => putBack()}
+          onTogglePlayed={() => updateGame(db, selected.id, { played: !selected.played })}
+          onEdit={() => setForm({ mode: 'edit', id: selected.id })}
+        />
+      )}
 
       <nav id="bar">
-        <button className="rb" type="button" disabled>
+        <button className="rb" type="button" onClick={() => say('Картотека — скоро')}>
           <span className="dr" />
           <em>Картотека</em>
         </button>
-        <button className="rb" type="button" disabled>
-          <span className="i">＋</span>
+        <button className="rb" type="button" onClick={() => setForm({ mode: 'new' })}>
+          <span className="i">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          </span>
           <em>Добавить</em>
         </button>
-        <button id="find" type="button" disabled>Найти</button>
-        <button className="rb" type="button" disabled>
-          <span className="i">☰</span>
+        <button id="find" type="button" onClick={() => setSearching(true)}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFF1CF" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4-4" /></svg>
+          Найти
+        </button>
+        <button className="rb" type="button" onClick={() => say('Профиль — скоро')}>
+          <span className="i">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4.5 20c1.5-4 4.5-5 7.5-5s6 1 7.5 5" /></svg>
+          </span>
           <em>Профиль</em>
         </button>
       </nav>
+
+      {form && (
+        <>
+          <div id="veil" className="on" onClick={() => setForm(null)} />
+          <GameForm
+            key={form.mode === 'edit' ? form.id : 'new'}
+            game={editing}
+            onSave={save}
+            onClose={() => setForm(null)}
+            onDelete={editing ? () => remove(editing.id) : undefined}
+          />
+        </>
+      )}
+
+      <div id="toast" style={{ opacity: toast ? 1 : 0 }} role="status">{toast}</div>
     </div>
   )
 }

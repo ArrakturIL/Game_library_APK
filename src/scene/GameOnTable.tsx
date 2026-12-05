@@ -1,0 +1,97 @@
+import type { CSSProperties } from 'react'
+import type { Game } from '../data/types'
+import { complexityLabel, complexityLevel } from '../data/types'
+import { boxColors } from './layout'
+import meeple from '../assets/scene/meeple.webp'
+import hourglass from '../assets/scene/hourglass.webp'
+import weight from '../assets/scene/weight.webp'
+import tile from '../assets/scene/tile.webp'
+import cards from '../assets/scene/cards.webp'
+
+const range = (a?: number, b?: number) => (a && b ? (a === b ? `${a}` : `${a}–${b}`) : a ? `${a}+` : b ? `до ${b}` : '—')
+
+function shade(c: string, k: number) {
+  const n = parseInt(c.slice(1), 16)
+  const f = (x: number) => Math.max(0, Math.min(255, Math.round(x * k)))
+  return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`
+}
+
+interface Props {
+  game: Game
+  open: boolean
+  leaving: boolean
+  onBack: () => void
+  onTogglePlayed: () => void
+  onEdit: () => void
+}
+
+export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdit }: Props) {
+  const [c, t] = boxColors(game)
+  const lvl = complexityLevel(game.complexity)
+  const stats: [string, string, string, number, number][] = [
+    [meeple, range(game.minPlayers, game.maxPlayers), 'игроков', 14, 365],
+    [hourglass, range(game.minMinutes, game.maxMinutes), 'минут', 14, 460],
+    [weight, lvl ? complexityLabel[lvl].slice(0, 4) : '—', 'сложность', 262, 365],
+    [tile, game.minAge ? `${game.minAge}+` : '—', 'возраст', 262, 460],
+  ]
+  const top: CSSProperties = game.coverUrl
+    ? { backgroundImage: `url(${game.coverUrl})` }
+    : { backgroundImage: `radial-gradient(circle at 35% 30%,${shade(c, 1.35)},${c} 55%,${shade(c, 0.6)})` }
+
+  return (
+    <div
+      id="sel"
+      onClick={(e) => {
+        if (open && !(e.target as HTMLElement).closest('button')) onBack()
+      }}
+    >
+      <div id="ttl"><span>{game.title}</span></div>
+      <div id="lay">
+        <div id="cube" className={leaving ? 'out' : 'in'}>
+          <div className="sh" />
+          <div className="fr" style={{ background: c, color: t }}>{game.title}</div>
+          <div className="sd" style={{ background: c }} />
+          <div className="tp" style={top}>
+            {game.coverUrl ? <div className="cvt">{game.title}</div> : <div className="gen" style={{ color: t }}>{game.title}</div>}
+          </div>
+        </div>
+      </div>
+      <div id="stats">
+        {stats.map(([img, v, lb, x, y], i) => (
+          <div
+            key={lb}
+            className="st"
+            style={{ left: x, top: y, transitionDelay: `${0.05 * i}s`, ['--fx' as string]: `${145 - x}px`, ['--fy' as string]: `${415 - y}px` }}
+          >
+            {x > 200 ? <><span className="m">{v}</span><img src={img} alt="" /></> : <><img src={img} alt="" /><span className="m">{v}</span></>}
+            <span className="lb">{lb}</span>
+          </div>
+        ))}
+        {game.categories.length > 0 && (
+          <div className="st cats" style={{ ['--fx' as string]: '0px', ['--fy' as string]: '-100px', transitionDelay: '.25s' }}>
+            <img src={cards} alt="" />
+            <span>{game.categories.join(' · ')}</span>
+          </div>
+        )}
+      </div>
+      <div id="sbar">
+        <button type="button" className="rb" onClick={onBack}>
+          <span className="i">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 010 12h-3" /></svg>
+          </span>
+          <em>На полку</em>
+        </button>
+        <button type="button" id="pl2" aria-pressed={!!game.played} onClick={onTogglePlayed}>
+          <i>{game.played ? '✓' : ''}</i>
+          <span>Уже играли</span>
+        </button>
+        <button type="button" className="rb" onClick={onEdit}>
+          <span className="i">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></svg>
+          </span>
+          <em>Править</em>
+        </button>
+      </div>
+    </div>
+  )
+}

@@ -1,27 +1,121 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body,#root{margin:0;height:100%;background:#070403;overflow:hidden;font-family:Philosopher,serif;color:#FFE9BC;user-select:none;-webkit-user-select:none}
 button{font-family:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
-button:disabled{cursor:default}
+input,textarea{user-select:text;-webkit-user-select:text}
 
 #stage{position:absolute;left:50%;top:50%;width:390px;height:844px;transform-origin:50% 50%;overflow:hidden;
  background:radial-gradient(ellipse 80% 35% at 50% 0%,rgba(255,170,90,.30),rgba(0,0,0,0) 70%),radial-gradient(ellipse 130% 75% at 50% 45%,#3a2416,#1b0f09 62%,#0a0604)}
 #stage>*{position:absolute}
+#world{inset:0;transform-origin:195px 580px;transition:transform .75s cubic-bezier(.55,0,.2,1)}
+#world>*{position:absolute}
+#stage.sel #world{transform:translateY(-140px) scale(2)}
 
-#plaque{left:75px;top:6px;width:240px;height:77px;background:url(./assets/scene/plaque.webp) center/contain no-repeat;display:flex;align-items:center;justify-content:center;font-family:'Yeseva One';font-size:23px;color:#FFE3A3;text-shadow:0 2px 0 #1a0b03,0 0 12px rgba(255,190,90,.5)}
-#medal{position:absolute;right:8px;top:18px;width:50px;height:48px;background:url(./assets/scene/medal.webp) center/contain no-repeat;display:flex;align-items:center;justify-content:center;font-family:'Yeseva One';font-size:15px;color:#3A1D06;text-shadow:0 1px 0 rgba(255,240,200,.6)}
-#medalcap{position:absolute;right:4px;top:66px;width:58px;text-align:center;font-size:10px;color:#D9B77A}
-header{inset:0 0 auto 0;height:84px}
-header>#plaque{position:absolute}
+/* шапка */
+header{inset:0 0 auto 0;height:84px;z-index:3;transition:opacity .4s}
+header>*{position:absolute}
+#stage.sel header{opacity:0;pointer-events:none}
+#plaque{left:75px;top:6px;width:240px;height:77px;background:url(./assets/scene/plaque.webp) center/contain no-repeat;display:flex;align-items:center;justify-content:center;font-family:'Yeseva One';font-size:23px;color:#FFE3A3;text-shadow:0 2px 0 #1a0b03,0 0 12px rgba(255,190,90,.5);transition:opacity .25s}
+#medal{right:8px;top:18px;width:50px;height:48px;background:url(./assets/scene/medal.webp) center/contain no-repeat;display:flex;align-items:center;justify-content:center;font-family:'Yeseva One';font-size:15px;color:#3A1D06;text-shadow:0 1px 0 rgba(255,240,200,.6)}
+#medalcap{right:4px;top:66px;width:58px;text-align:center;font-size:10px;color:#D9B77A}
+#search{left:20px;top:14px;width:300px;height:57px;background:url(./assets/scene/nameplate.webp) center/100% 100% no-repeat;display:flex;align-items:center;padding:0 18px 0 28px;opacity:0;pointer-events:none;transform:translateY(-10px);transition:all .25s}
+#search.on{opacity:1;pointer-events:auto;transform:none}
+#search input{flex:1;min-width:0;background:none;border:0;outline:0;font-family:Philosopher;font-weight:700;font-size:18px;color:#FFE3A3;caret-color:#FFD47A}
+#search input::placeholder{color:rgba(255,227,163,.45)}
+#search .x{width:30px;height:30px;font-size:22px;color:#F6D58E}
 
-#cab{left:0;top:84px;width:390px;height:416.6px;background:url(./assets/scene/cab_frame.webp) top/100% auto no-repeat;filter:drop-shadow(0 18px 26px rgba(0,0,0,.85))}
-#empty{position:absolute;left:80px;top:42px;width:231px;height:353px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 18px;font-size:15px;font-weight:700;color:#F2E3C2;text-shadow:0 1px 3px #000}
+/* шкаф */
+#cab{left:0;top:84px;width:390px;height:416.6px;background:url(./assets/scene/cab_frame.webp) top/100% auto no-repeat;filter:drop-shadow(0 18px 26px rgba(0,0,0,.85));transition:filter .6s}
+#stage.sel #cab{filter:brightness(.4) blur(1px) drop-shadow(0 18px 26px rgba(0,0,0,.85))}
+#win{position:absolute;left:79.7px;top:41.65px;width:230.9px;height:353.4px;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;overscroll-behavior:contain}
+#win::-webkit-scrollbar{display:none}
+#shade{position:absolute;left:79.7px;top:41.65px;width:230.9px;height:353.4px;pointer-events:none;box-shadow:inset 0 12px 12px -9px rgba(0,0,0,.9),inset 0 -12px 12px -9px rgba(0,0,0,.9)}
+.row{position:relative;height:91.93px;background:url(./assets/scene/cab_row.webp) top/100% 100% no-repeat;scroll-snap-align:start}
+.cub{position:absolute;bottom:10.5px;width:99px;height:72px;display:flex;align-items:flex-end;justify-content:center}
+.cub.l{left:10px}.cub.r{left:121.5px}
+.stack{display:flex;flex-direction:column-reverse;align-items:center;width:100%}
+.stand{display:flex;align-items:flex-end;gap:1px}
+.box{position:relative;font-family:Philosopher;font-weight:700;color:var(--t);white-space:nowrap;overflow:hidden;text-overflow:clip;
+ background:linear-gradient(180deg,rgba(255,225,170,.38),rgba(255,255,255,.05) 22%,rgba(0,0,0,0) 55%,rgba(0,0,0,.3)),var(--c);
+ box-shadow:inset 0 0 0 .5px rgba(0,0,0,.6),0 1.5px 2.5px rgba(0,0,0,.6);border-radius:1.5px;transition:filter .3s,box-shadow .3s}
+.stack .box{text-align:left;padding:0 6px;font-size:10px;display:flex;align-items:center}
+.stand .box{writing-mode:vertical-rl;padding:5px 0;font-size:9.5px;display:flex;align-items:center}
+.box.dim{filter:brightness(.32) saturate(.4)}
+.box.hit{box-shadow:0 0 0 1.5px #FFD47A,0 0 10px rgba(255,200,100,.85);z-index:2}
+#rail{position:absolute;left:311.5px;width:3px;height:40px;border-radius:2px;background:linear-gradient(180deg,#FCE3A8,#B88A3E);box-shadow:0 0 6px rgba(255,210,140,.8)}
+#empty{position:absolute;left:80px;top:42px;width:231px;height:353px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 18px;font-size:15px;font-weight:700;color:#F2E3C2;text-shadow:0 1px 3px #000,0 0 8px #000;pointer-events:none}
 #empty p{margin:4px 0}
 
+/* стол */
 #table{left:-85px;top:512px;width:560px;height:191.2px;background:url(./assets/scene/table_cut.webp) center/100% 100% no-repeat;filter:drop-shadow(0 -4px 16px rgba(0,0,0,.6))}
+#hits{left:0;right:0;top:716px;text-align:center;font-size:13px;font-weight:700;color:#F2E3C2;text-shadow:0 1px 3px #000;transition:opacity .4s}
+#hits b{font-family:'Yeseva One';font-weight:400;color:#FFD47A}
+#stage.sel #hits{opacity:0}
 
-#bar{left:8px;right:8px;bottom:14px;height:86px;display:flex;align-items:flex-end;justify-content:space-between}
+/* нижняя панель */
+#bar{left:8px;right:8px;bottom:14px;height:86px;display:flex;align-items:flex-end;justify-content:space-between;transition:opacity .4s}
+#stage.sel #bar{opacity:0;pointer-events:none}
 .rb{display:flex;flex-direction:column;align-items:center;width:62px}
-.rb .i{width:54px;height:54px;background:url(./assets/scene/roundbtn.webp) center/contain no-repeat;display:flex;align-items:center;justify-content:center;font-size:22px;color:#F6D58E;filter:drop-shadow(0 5px 6px rgba(0,0,0,.7))}
+.rb .i{width:54px;height:54px;background:url(./assets/scene/roundbtn.webp) center/contain no-repeat;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 5px 6px rgba(0,0,0,.7))}
 .rb .dr{width:64px;height:49px;background:url(./assets/scene/drawer.webp) center/contain no-repeat;filter:drop-shadow(0 5px 6px rgba(0,0,0,.7))}
 .rb em{margin-top:2px;font-style:normal;font-size:11px;font-weight:700;color:#F6D58E;text-shadow:0 1px 2px #000}
-#find{width:176px;height:59px;background:url(./assets/scene/redbtn.webp) center/100% 100% no-repeat;display:flex;align-items:center;justify-content:center;font-family:'Yeseva One';font-size:20px;color:#FFF1CF;text-shadow:0 2px 0 #4A0E04;filter:drop-shadow(0 8px 8px rgba(0,0,0,.75));margin-bottom:14px}
+#find{width:176px;height:59px;background:url(./assets/scene/redbtn.webp) center/100% 100% no-repeat;display:flex;align-items:center;justify-content:center;gap:8px;font-family:'Yeseva One';font-size:20px;color:#FFF1CF;text-shadow:0 2px 0 #4A0E04;filter:drop-shadow(0 8px 8px rgba(0,0,0,.75));margin-bottom:14px}
+#find:active,.rb:active,#pl2:active{transform:scale(.95)}
+
+/* игра на столе */
+#sel{inset:0}
+#ttl{left:20px;top:228px;width:350px;height:64px;background:url(./assets/scene/nameplate.webp) center/100% 100% no-repeat;display:flex;align-items:center;justify-content:center;padding:0 34px;opacity:0;transform:translateY(-20px) scale(.9);transition:all .45s .35s cubic-bezier(.2,1.3,.4,1)}
+#ttl span{font-family:'Yeseva One';font-size:22px;color:#FFE3A3;text-shadow:0 2px 0 #1a0b03,0 0 10px rgba(255,190,90,.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stage.sel #ttl{opacity:1;transform:none}
+#sel>div{position:absolute}
+#lay{left:95px;top:350px;width:200px;height:170px;perspective:520px;perspective-origin:50% -40%}
+#cube{position:absolute;left:30px;top:10px;width:140px;height:140px;transform-style:preserve-3d;transform:rotateX(50deg) rotateZ(-8deg);opacity:0}
+#cube.in{animation:drop .55s .25s cubic-bezier(.3,1.4,.5,1) forwards}
+#cube.out{animation:lift .4s ease-in forwards}
+@keyframes drop{0%{opacity:0;transform:rotateX(50deg) rotateZ(-30deg) translateZ(140px) scale(.6)}60%{opacity:1}100%{opacity:1;transform:rotateX(50deg) rotateZ(-8deg) translateZ(0) scale(1)}}
+@keyframes lift{0%{opacity:1;transform:rotateX(50deg) rotateZ(-8deg) translateZ(0)}100%{opacity:0;transform:rotateX(50deg) rotateZ(-30deg) translateZ(160px) scale(.6)}}
+#cube>div{position:absolute}
+#cube .sh{left:-6px;top:-2px;width:152px;height:152px;background:rgba(0,0,0,.6);filter:blur(9px);transform:translate(8px,10px);border-radius:6px}
+#cube .tp{left:0;top:0;width:140px;height:140px;transform:translateZ(24px);border-radius:3px;overflow:hidden;background-size:cover;background-position:center;box-shadow:inset 0 0 0 1px rgba(0,0,0,.4),inset 0 0 18px rgba(0,0,0,.35)}
+#cube .tp:after{content:"";position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,240,210,.35),rgba(255,255,255,0) 40%,rgba(0,0,0,.15))}
+#cube .tp .gen{position:absolute;inset:8px;border:2px solid rgba(255,220,150,.7);border-radius:2px;display:flex;align-items:center;justify-content:center;text-align:center;padding:6px;font-family:'Yeseva One';font-size:19px;line-height:1.05;overflow:hidden;word-break:break-word}
+#cube .tp .cvt{position:absolute;left:0;right:0;top:8px;text-align:center;font-family:'Yeseva One';font-size:16px;color:#FFF3D6;text-shadow:0 2px 4px #000,0 0 8px rgba(0,0,0,.8)}
+#cube .fr{left:0;top:116px;width:140px;height:24px;transform-origin:50% 100%;transform:rotateX(-90deg);font-weight:700;font-size:11px;display:flex;align-items:center;padding:0 8px;filter:brightness(.85);white-space:nowrap;overflow:hidden}
+#cube .sd{left:116px;top:0;width:24px;height:140px;transform-origin:100% 50%;transform:rotateY(90deg);filter:brightness(.55)}
+#stats{inset:0;pointer-events:none}
+.st{position:absolute;display:flex;align-items:center;gap:6px;opacity:0;transform:translate(var(--fx),var(--fy)) scale(.3);transition:all .5s cubic-bezier(.2,1.35,.4,1)}
+#stage.open .st{opacity:1;transform:none}
+.st img{height:46px;filter:drop-shadow(0 5px 4px rgba(0,0,0,.65))}
+.st .m{min-width:44px;height:44px;padding:0 6px;background:url(./assets/scene/medal.webp) center/contain no-repeat;display:flex;align-items:center;justify-content:center;font-family:'Yeseva One';font-size:13px;color:#3A1D06;text-shadow:0 1px 0 rgba(255,240,200,.6);white-space:nowrap}
+.st .lb{position:absolute;left:0;right:0;top:100%;margin-top:1px;text-align:center;font-size:11px;font-weight:700;color:#EAF3DC;text-shadow:0 1px 2px #000,0 0 5px #000;white-space:nowrap}
+.st.cats{left:30px;right:30px;top:548px;justify-content:center}
+.st.cats img{height:38px}
+.st.cats span{font-family:'Yeseva One';font-size:15px;color:#FFE3A3;text-shadow:0 1px 3px #000;text-align:center}
+#sbar{left:10px;right:10px;bottom:16px;display:flex;align-items:flex-end;justify-content:space-between;opacity:0;transform:translateY(20px);transition:all .4s .5s}
+#stage.sel #sbar{opacity:1;transform:none}
+#pl2{width:176px;height:59px;background:url(./assets/scene/redbtn.webp) center/100% 100% no-repeat;display:flex;align-items:center;justify-content:center;gap:10px;font-family:'Yeseva One';font-size:18px;color:#FFF1CF;text-shadow:0 2px 0 #4A0E04;filter:drop-shadow(0 8px 8px rgba(0,0,0,.75));margin-bottom:14px}
+#pl2 i{width:24px;height:24px;border-radius:5px;border:2px solid #F6D58E;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:16px;color:#FFE3A3;background:rgba(0,0,0,.25)}
+
+/* форма игры на пергаменте */
+#veil{inset:0;background:rgba(5,3,2,.6);z-index:10}
+.sheet{position:absolute;left:16px;right:16px;top:40px;bottom:30px;z-index:11;background:url(./assets/scene/panel.webp) center/100% 100% no-repeat;padding:64px 42px 52px;color:#3B2410;filter:drop-shadow(0 20px 30px rgba(0,0,0,.8));animation:sheetIn .3s cubic-bezier(.2,1.2,.4,1)}
+@keyframes sheetIn{from{opacity:0;transform:translateY(40px) scale(.95)}}
+.sheet form{height:100%;display:flex;flex-direction:column}
+.sheet h2{margin:0 0 8px;font-family:'Yeseva One';font-weight:400;font-size:24px;color:#4A1E08;text-align:center}
+.sheet .scroll{flex:1;overflow-y:auto;scrollbar-width:none;padding:0 2px}
+.sheet .scroll::-webkit-scrollbar{display:none}
+.pclose{position:absolute;right:-2px;top:-4px;width:44px;height:44px;background:url(./assets/scene/roundbtn.webp) center/contain no-repeat;font-size:22px;color:#F6D58E;filter:drop-shadow(0 4px 4px rgba(0,0,0,.6));z-index:2}
+.fld{display:block;margin:0 0 10px;border:0;padding:0;min-width:0}
+.fld>span,.fld>legend{display:block;font-size:12px;font-weight:700;color:#7A4A22;margin-bottom:3px;padding:0}
+.fld input,.fld textarea{width:100%;font-family:Philosopher;font-weight:700;font-size:16px;color:#3B2410;background:rgba(255,248,230,.55);border:1px solid rgba(122,74,34,.45);border-radius:6px;padding:7px 9px;outline:0;resize:none}
+.fld input:focus,.fld textarea:focus{border-color:#9C6A1C;box-shadow:0 0 0 2px rgba(232,182,76,.45)}
+.pair{display:flex;gap:10px}.pair .fld{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:5px 10px;border-radius:14px;border:1px solid rgba(122,74,34,.5);font-size:13px;font-weight:700;color:#5A3416;background:rgba(255,248,230,.4)}
+.chip.on{background:#7A4A22;color:#FFE9BC;border-color:#5A3416}
+.err{margin:-6px 0 8px;font-size:13px;font-weight:700;color:#8A1F10}
+.del{width:100%;margin:6px 0 4px;padding:8px;border-radius:8px;border:1px dashed rgba(138,31,16,.6);font-size:14px;font-weight:700;color:#8A1F10}
+.del.sure{background:#8A1F10;color:#FFF1CF;border-style:solid}
+.save{margin-top:10px;align-self:center;width:230px;height:52px;background:url(./assets/scene/redbtn.webp) center/100% 100% no-repeat;font-family:'Yeseva One';font-size:18px;color:#FFF1CF;text-shadow:0 2px 0 #4A0E04;filter:drop-shadow(0 6px 6px rgba(0,0,0,.5))}
+
+#toast{left:50%;bottom:120px;transform:translateX(-50%);padding:8px 14px;border-radius:8px;background:rgba(20,10,4,.92);border:1px solid #D9A443;font-size:13px;transition:opacity .3s;pointer-events:none;white-space:nowrap;z-index:20}
+@media (prefers-reduced-motion:reduce){*{transition-duration:.01s!important;animation-duration:.01s!important}}
