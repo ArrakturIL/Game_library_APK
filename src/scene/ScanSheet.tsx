@@ -22,13 +22,13 @@ interface Props {
   onAdd: (draft: NewGame) => Promise<void>
   /** разобрать отложенный код */
   onLater: (item: LaterItem) => void
-  /** у игры на полке не было обложки, а база кодов её знает */
-  onCover: (game: Game, url: string) => void
+  /** коробка уже на полке: привязать код и подставить обложку, если её не было */
+  onHave: (game: Game, code: string, cover?: string) => void
   onClose: () => void
 }
 
 /** Скан штрихкода камерой: одной коробки или подряд. */
-export function ScanSheet({ existing, onResolved, onAdd, onLater, onCover, onClose }: Props) {
+export function ScanSheet({ existing, onResolved, onAdd, onLater, onHave, onClose }: Props) {
   const [mode, setMode] = useState<Mode>('one')
   const [camError, setCamError] = useState('')
   const [ready, setReady] = useState(false)
@@ -64,7 +64,7 @@ export function ScanSheet({ existing, onResolved, onAdd, onLater, onCover, onClo
       try {
         const r = await resolveCode(code, live.current.existing)
         if (r.kind === 'have') {
-          if (r.cover) onCover(r.game, r.cover)
+          onHave(r.game, code, r.cover)
           set({ state: 'have', title: r.game.title })
         }
         else if (r.kind === 'found' && r.sure) {

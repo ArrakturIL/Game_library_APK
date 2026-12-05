@@ -2,7 +2,7 @@
  * Цепочка «что это за коробка» по штрихкоду:
  * своя библиотека → база кодов (GameUPC знает номер игры в BGG, UPCitemdb — хотя бы название) → BGG → человек.
  */
-import { findByBarcode, lookupBarcode, thingsBgg, toNewGame, type BarcodeInfo, type BggThing } from './bgg'
+import { findByBarcode, findExisting, lookupBarcode, thingsBgg, toNewGame, type BarcodeInfo, type BggThing } from './bgg'
 import type { Game, NewGame } from './types'
 
 /** Ниже этой уверенности GameUPC вариант считаем догадкой и предлагаем выбрать из поиска. */
@@ -39,14 +39,20 @@ export async function resolveCode(code: string, games: Game[], deps: ResolveDeps
     // Уверены, если код подтверждён или вариант один и с высокой уверенностью.
     const sure = info.verified || (info.candidates.length === 1 && (best.confidence ?? 0) >= 80)
     let draft: NewGame
+    let alt: string[] = [best.name]
     try {
       const [t] = await deps.thingsBgg([best.id])
       if (!t) throw new Error('no thing')
       draft = toNewGame(t, { barcode: code, source: 'barcode' })
+      alt = [best.name, t.name, ...t.altNames]
     } catch {
       // BGG недоступен (или ещё не подключён) — карточка из того, что знает база кодов.
       draft = { title: best.name, year: best.year, bggId: best.id, coverUrl: best.image ?? best.thumbnail, barcodes: [code], source: 'barcode', categories: [] }
     }
+    // Игра уже стоит на полке, только без этого кода (добавили вручную или через ИИ) — не дублируем,
+    // а привязываем код к ней. Совпадение — по номеру BGG или по одному из её названий.
+    const same = findExisting(games, { bggId: draft.bggId, title: draft.title, altTitles: alt })
+    if (same) return { kind: 'have', code, game: same, cover: same.coverUrl ? undefined : draft.coverUrl }
     return { kind: 'found', code, draft, sure }
   }
   const name = info.name ?? best?.name
