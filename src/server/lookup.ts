@@ -170,6 +170,7 @@ async function fromGameUpc(env: LookupEnv, fetcher: Fetch, code: string): Promis
       confidence: b.confidence,
     }))
     .sort((a, b) => (b.confidence ?? 0) - (a.confidence ?? 0))
+    .slice(0, 5)
   if (!candidates.length && !j.name) return undefined
   return { name: j.name || undefined, candidates, verified: j.bgg_info_status === 'verified' }
 }
