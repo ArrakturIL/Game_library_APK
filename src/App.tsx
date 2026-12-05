@@ -14,13 +14,14 @@ import { AddChooser } from './scene/AddChooser'
 import { ImportSheet } from './scene/ImportSheet'
 import { ProfileSheet } from './scene/ProfileSheet'
 import { useSync } from './useSync'
+import { findCode } from './server/api'
 
 type Form =
   | { mode: 'new' }
   | { mode: 'edit'; id: string }
   | { mode: 'choose' }
   | { mode: 'import'; withPrompt: boolean }
-  | { mode: 'profile' }
+  | { mode: 'profile'; invite?: string }
   | null
 
 export default function App() {
@@ -39,6 +40,15 @@ export default function App() {
   useEffect(() => {
     ensureLibrary(db).catch(console.error)
   }, [])
+
+  // Ссылка-приглашение …/#join=ABCDE-FGHJK: сразу открываем вход по коду, код уже подставлен.
+  const [invite] = useState(() => findCode(location.hash))
+  useEffect(() => {
+    if (!invite) return
+    history.replaceState(null, '', location.pathname + location.search)
+    const t = window.setTimeout(() => setForm({ mode: 'profile', invite }), 0)
+    return () => window.clearTimeout(t)
+  }, [invite])
   // Живой запрос: после входа по коду библиотека на телефоне меняется.
   const library = useLiveQuery(() => db.libraries.toCollection().first())
   const sync = useSync(library)
@@ -235,7 +245,7 @@ export default function App() {
             />
           )}
           {form.mode === 'profile' && library && (
-            <ProfileSheet library={library} games={list} sync={sync} onClose={() => setForm(null)} onDone={(m) => { setForm(null); say(m) }} />
+            <ProfileSheet library={library} games={list} sync={sync} invite={library.code === form.invite ? undefined : form.invite} onClose={() => setForm(null)} onDone={(m) => { setForm(null); say(m) }} />
           )}
         </>
       )}

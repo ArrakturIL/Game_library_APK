@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CODE_ALPHABET, CODE_LENGTH, MAX_FAILED_PER_HOUR, PULL_LIMIT, formatCode, handle, makeCode, normalizeCode } from './api'
+import { CODE_ALPHABET, CODE_LENGTH, MAX_FAILED_PER_HOUR, PULL_LIMIT, findCode, formatCode, handle, joinLink, makeCode, normalizeCode } from './api'
 import { memoryDb } from './testDb'
 
 const call = async (db: ReturnType<typeof memoryDb>, path: string, body: unknown, ip = '1.1.1.1', now = 1_000_000) => {
@@ -19,6 +19,15 @@ describe('library codes', () => {
   it('accepts codes typed in any case and with separators', () => {
     expect(normalizeCode(' abcde-fghjk ')).toBe('ABCDEFGHJK')
     expect(formatCode('ABCDEFGHJK')).toBe('ABCDE-FGHJK')
+  })
+  it('finds the code in whatever was pasted', () => {
+    const msg = `Код нашей библиотеки в «Настолках»: FJNWS-XZPEF\n${joinLink('https://nastolki-6kv.pages.dev', 'FJNWSXZPEF')}`
+    expect(findCode(msg)).toBe('FJNWSXZPEF')
+    expect(findCode('Код: fjnws xzpef')).toBe('FJNWSXZPEF')
+    expect(findCode('FJNWSXZPEF')).toBe('FJNWSXZPEF')
+    expect(findCode('https://nastolki-6kv.pages.dev/#join=FJNWS-XZPEF')).toBe('FJNWSXZPEF')
+    expect(findCode('https://nastolki-6kv.pages.dev')).toBeUndefined()
+    expect(findCode('привет')).toBeUndefined()
   })
 })
 
