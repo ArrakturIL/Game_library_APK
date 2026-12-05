@@ -39,6 +39,24 @@ export function normalizeCode(raw: string): string {
   return raw.toUpperCase().replace(/[^A-Z0-9]/g, '')
 }
 
+/**
+ * Достаёт код из чего угодно, что человек вставил: сам код, ссылку с #join=…
+ * или целое сообщение «Код нашей библиотеки: ABCDE-FGHJK».
+ */
+export function findCode(text: string): string | undefined {
+  const link = /[#&?]join=([A-Za-z0-9-]+)/.exec(text)
+  if (link) {
+    const c = normalizeCode(link[1])
+    if (c.length === CODE_LENGTH) return c
+  }
+  const m = /(?<![A-Za-z0-9])([A-HJKMNP-Za-hjkmnp-z2-9]{5})[\s-]?([A-HJKMNP-Za-hjkmnp-z2-9]{5})(?![A-Za-z0-9])/.exec(text)
+  return m ? (m[1] + m[2]).toUpperCase() : undefined
+}
+
+export function joinLink(origin: string, code: string): string {
+  return `${origin}/#join=${formatCode(code)}`
+}
+
 export function formatCode(code: string): string {
   return code.length === CODE_LENGTH ? `${code.slice(0, 5)}-${code.slice(5)}` : code
 }
