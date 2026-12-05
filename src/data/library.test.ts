@@ -31,6 +31,12 @@ describe('library', () => {
     expect(games[1]).toMatchObject({ categories: [], barcodes: [], source: 'manual' })
   })
 
+  it('sorts numbers inside titles naturally: 2 before 10', async () => {
+    const lib = await ensureLibrary(db)
+    for (const t of ['Игра 10', 'Игра 2', 'игра 1']) await addGame(db, lib.id, { title: t })
+    expect((await listGames(db, lib.id)).map((g) => g.title)).toEqual(['игра 1', 'Игра 2', 'Игра 10'])
+  })
+
   it('rejects a game without a title', async () => {
     const lib = await ensureLibrary(db)
     await expect(addGame(db, lib.id, { title: '   ' })).rejects.toThrow()

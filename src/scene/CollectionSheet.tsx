@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { gameMeta } from '../data/format'
 import { LookupError, collectionBgg, findExisting, thingsBgg, toNewGame } from '../data/bgg'
 import type { Game, NewGame } from '../data/types'
 import { plural } from '../plural'
@@ -105,10 +106,7 @@ export function CollectionSheet({ existing, onImport, onClose }: Props) {
                   <small>
                     {it.duplicate
                       ? 'уже есть'
-                      : [
-                          it.game.minPlayers && `${it.game.minPlayers}${it.game.maxPlayers && it.game.maxPlayers !== it.game.minPlayers ? `–${it.game.maxPlayers}` : ''} игр.`,
-                          it.game.minMinutes && `${it.game.minMinutes} мин`,
-                        ].filter(Boolean).join(' · ')}
+                      : gameMeta(it.game)}
                   </small>
                 </li>
               ))}

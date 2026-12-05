@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { gameMeta } from '../data/format'
 import { brokenCovers } from '../data/coverPhoto'
 import { AI_PROMPT } from '../data/aiPrompt'
 import { ImportError, parseImport, type ImportResult } from '../data/importExport'
@@ -122,10 +123,7 @@ export function ImportSheet({ withPrompt, existing, onImport, onClose }: Props) 
                   <small>
                     {it.duplicate
                       ? 'уже есть'
-                      : [
-                          it.game.minPlayers && `${it.game.minPlayers}${it.game.maxPlayers && it.game.maxPlayers !== it.game.minPlayers ? `–${it.game.maxPlayers}` : ''} игр.`,
-                          it.game.minMinutes && `${it.game.minMinutes} мин`,
-                        ].filter(Boolean).join(' · ')}
+                      : gameMeta(it.game)}
                   </small>
                 </li>
               ))}
