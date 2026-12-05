@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react'
 import type { Game } from '../data/types'
 import { plural } from '../plural'
 import { byLetter } from '../data/catalog'
+import { gameMeta } from '../data/format'
 
 interface Props {
   /** все игры по алфавиту */
@@ -14,7 +15,6 @@ interface Props {
   onClose: () => void
 }
 
-const range = (a?: number, b?: number) => (a && b ? (a === b ? `${a}` : `${a}–${b}`) : a ? `${a}+` : b ? `до ${b}` : '')
 
 /** Картотека: быстрый список игр по алфавиту, разложенный по карточкам с буквой на вкладке. */
 export function CatalogSheet({ games, matches, favs, onPick, onResetFilters, onClose }: Props) {
@@ -48,9 +48,7 @@ export function CatalogSheet({ games, matches, favs, onPick, onResetFilters, onC
             <section className="kcard" key={l} data-letter={l}>
               <div className="tab">{l}</div>
               {list.map((g) => {
-                const meta = [range(g.minPlayers, g.maxPlayers) && `${range(g.minPlayers, g.maxPlayers)} игр.`, range(g.minMinutes, g.maxMinutes) && `${range(g.minMinutes, g.maxMinutes)} мин`]
-                  .filter(Boolean)
-                  .join(' · ')
+                const meta = gameMeta(g)
                 return (
                   <button type="button" key={g.id} className="krow" onClick={() => onPick(g)}>
                     <b>

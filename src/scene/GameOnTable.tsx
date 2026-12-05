@@ -1,6 +1,7 @@
 import boxBlank from '../assets/scene/box_blank.webp'
 import { useState, type CSSProperties } from 'react'
 import type { Game } from '../data/types'
+import { rangeText } from '../data/format'
 import { complexityLabel, complexityLevel } from '../data/types'
 import { boxColors } from './layout'
 import meeple from '../assets/scene/meeple.webp'
@@ -10,7 +11,7 @@ import tile from '../assets/scene/tile.webp'
 import cards from '../assets/scene/cards.webp'
 import die from '../assets/scene/die.webp'
 
-const range = (a?: number, b?: number) => (a && b ? (a === b ? `${a}` : `${a}–${b}`) : a ? `${a}+` : b ? `до ${b}` : '—')
+const range = (a?: number, b?: number) => rangeText(a, b) || '—'
 
 function shade(c: string, k: number) {
   const n = parseInt(c.slice(1), 16)

@@ -89,5 +89,5 @@ export async function listGames(db: NastolkiDB, libraryId: string): Promise<Game
   const all = await db.games.where('libraryId').equals(libraryId).toArray()
   return all
     .filter((g) => g.deletedAt === undefined)
-    .sort((a, b) => a.title.localeCompare(b.title, 'ru'))
+    .sort((a, b) => a.title.localeCompare(b.title, 'ru', { numeric: true, sensitivity: 'base' }))
 }

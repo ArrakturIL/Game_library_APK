@@ -121,7 +121,7 @@ header>*{position:absolute}
 .del.sure{background:#8A1F10;color:#FFF1CF;border-style:solid}
 .save{margin-top:10px;align-self:center;width:230px;height:52px;background:url(./assets/scene/redbtn.webp) center/100% 100% no-repeat;font-family:'Yeseva One';font-size:18px;color:#FFF1CF;text-shadow:0 2px 0 #4A0E04;filter:drop-shadow(0 6px 6px rgba(0,0,0,.5))}
 
-#toast{left:50%;bottom:120px;transform:translateX(-50%);padding:8px 14px;border-radius:8px;background:rgba(20,10,4,.92);border:1px solid #D9A443;font-size:13px;transition:opacity .3s;pointer-events:none;white-space:nowrap;z-index:20}
+#toast{left:50%;bottom:142px;transform:translateX(-50%);padding:8px 14px;border-radius:8px;background:rgba(20,10,4,.92);border:1px solid #D9A443;font-size:13px;transition:opacity .3s;pointer-events:none;max-width:330px;width:max-content;text-align:center;z-index:20}
 @media (prefers-reduced-motion:reduce){*{transition-duration:.01s!important;animation-duration:.01s!important}}
 
 /* фильтры на сукне */
@@ -341,8 +341,8 @@ header>*{position:absolute}
 .kt-az button{font-family:'Yeseva One';font-size:11px;line-height:14px;color:#8A3416}
 
 
-/* «Любимая» на столе: круглая кнопка слева, напротив «править» */
-#favb{position:absolute;left:14px;top:150px;width:46px;height:46px;background:url(./assets/scene/roundbtn.webp) center/contain no-repeat;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 4px 4px rgba(0,0,0,.6));opacity:0;transition:opacity .4s .5s}
+/* «Любимая» на столе: круглая кнопка справа над «править» (слева её закрывала заметка) */
+#favb{position:absolute;right:14px;top:94px;width:46px;height:46px;background:url(./assets/scene/roundbtn.webp) center/contain no-repeat;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 4px 4px rgba(0,0,0,.6));opacity:0;transition:opacity .4s .5s}
 #stage.open #favb{opacity:1}
 #favb svg{transition:transform .2s}
 #favb[aria-pressed="true"] svg{transform:scale(1.1)}
