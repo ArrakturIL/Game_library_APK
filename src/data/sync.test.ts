@@ -182,4 +182,14 @@ describe('cloud sync between two phones', () => {
     await expect(syncOnce(b, api)).rejects.toThrow('больше не действует')
     expect(await titles(b)).toEqual(['Азул'])
   })
+
+  it('renaming claims games that went to the cloud before names existed', async () => {
+    const api = localApi()
+    const a = phone()
+    const lib = await ensureLibrary(a)
+    await shareLibrary(a, api, 'Я')
+    await a.games.add({ id: 'old', libraryId: lib.id, title: 'Старая', categories: [], barcodes: [], source: 'manual', createdAt: 1, updatedAt: 1 })
+    await renameMe(a, 'Мастер')
+    expect((await a.games.get('old'))?.ownerName).toBe('Мастер')
+  })
 })
