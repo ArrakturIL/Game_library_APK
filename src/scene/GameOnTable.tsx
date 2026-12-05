@@ -84,16 +84,27 @@ export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdi
         )}
       </div>
       {game.note && (
-        <button
-          type="button"
-          id="note"
-          className={noteOpen ? 'big' : ''}
-          aria-expanded={noteOpen}
-          aria-label={noteOpen ? 'Свернуть заметку' : 'Открыть заметку'}
-          onClick={() => setNoteOpen(!noteOpen)}
-        >
+        <button type="button" id="note" aria-label="Открыть заметку" onClick={() => setNoteOpen(true)}>
           <span>{game.note}</span>
+          <em>читать</em>
         </button>
+      )}
+      {game.note && noteOpen && (
+        <div
+          id="notebig"
+          role="dialog"
+          aria-label="Заметка"
+          onClick={(e) => {
+            e.stopPropagation()
+            setNoteOpen(false)
+          }}
+        >
+          <div className="paper" onClick={(e) => e.stopPropagation()}>
+            <h3>Заметка</h3>
+            <div className="txt">{game.note}</div>
+            <button type="button" className="btn ghost" onClick={() => setNoteOpen(false)}>Закрыть</button>
+          </div>
+        </div>
       )}
       <div id="sbar">
         <button type="button" className="rb" onClick={onBack}>
