@@ -5,7 +5,7 @@ import { complexityLevel, type ComplexityLevel, type Game } from './types'
  * Игры, у которых нужное поле не заполнено, НЕ скрываются: лучше показать лишнее, чем потерять игру.
  */
 export interface Filters {
-  /** сколько человек будет играть */
+  /** сколько человек будет играть; 5 означает «5 и больше» */
   players?: number
   /** сколько минут есть на партию */
   minutes?: number
@@ -16,12 +16,23 @@ export interface Filters {
   played?: boolean
 }
 
+/** Значения фильтров на столе. Подобраны по 2000 самых популярных игр BGG (см. DECISIONS.md). */
+export const MANY_PLAYERS = 5
+export const PLAYER_STEPS = [1, 2, 3, 4, MANY_PLAYERS]
+export const MINUTE_STEPS = [20, 45, 90]
+export const AGE_STEPS = [8, 10, 12]
+
 export const isEmpty = (f: Filters) => Object.values(f).every((v) => v === undefined)
 
 export function matches(g: Game, f: Filters): boolean {
   if (f.players !== undefined) {
-    if (g.minPlayers !== undefined && g.minPlayers > f.players) return false
-    if (g.maxPlayers !== undefined && g.maxPlayers < f.players) return false
+    if (f.players >= MANY_PLAYERS) {
+      // «5+»: большая компания, игра должна вмещать хотя бы пятерых.
+      if (g.maxPlayers !== undefined && g.maxPlayers < MANY_PLAYERS) return false
+    } else {
+      if (g.minPlayers !== undefined && g.minPlayers > f.players) return false
+      if (g.maxPlayers !== undefined && g.maxPlayers < f.players) return false
+    }
   }
   if (f.minutes !== undefined) {
     const t = g.minMinutes ?? g.maxMinutes

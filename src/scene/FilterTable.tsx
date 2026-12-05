@@ -1,4 +1,4 @@
-import type { Filters } from '../data/filters'
+import { AGE_STEPS, MANY_PLAYERS, MINUTE_STEPS, PLAYER_STEPS, type Filters } from '../data/filters'
 import { complexityLabel, type ComplexityLevel } from '../data/types'
 import meeple from '../assets/scene/meeple.webp'
 import hourglass from '../assets/scene/hourglass.webp'
@@ -27,13 +27,13 @@ export function FilterTable({ filters: f, categories, onChange, onRoll, rolling 
   const items: { key: keyof Filters; img: string; cap: string; value: string | undefined; label: string; step: () => Filters }[] = [
     {
       key: 'players', img: meeple, cap: 'игроки', label: 'Сколько игроков',
-      value: f.players === undefined ? undefined : String(f.players),
-      step: () => ({ ...f, players: next([1, 2, 3, 4, 5, 6], f.players) }),
+      value: f.players === undefined ? undefined : f.players >= MANY_PLAYERS ? `${MANY_PLAYERS}+` : String(f.players),
+      step: () => ({ ...f, players: next(PLAYER_STEPS, f.players) }),
     },
     {
       key: 'minutes', img: hourglass, cap: 'время', label: 'Сколько есть времени',
       value: f.minutes === undefined ? undefined : `≤${f.minutes}`,
-      step: () => ({ ...f, minutes: next([30, 60, 90, 120], f.minutes) }),
+      step: () => ({ ...f, minutes: next(MINUTE_STEPS, f.minutes) }),
     },
     {
       key: 'complexity', img: weight, cap: 'сложность', label: 'Сложность',
@@ -43,7 +43,7 @@ export function FilterTable({ filters: f, categories, onChange, onRoll, rolling 
     {
       key: 'age', img: tile, cap: 'возраст', label: 'Возраст самого младшего',
       value: f.age === undefined ? undefined : `${f.age}+`,
-      step: () => ({ ...f, age: next([6, 8, 10, 12, 14], f.age) }),
+      step: () => ({ ...f, age: next(AGE_STEPS, f.age) }),
     },
     {
       key: 'category', img: cards, cap: f.category ?? 'категория', label: 'Категория',

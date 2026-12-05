@@ -11,7 +11,13 @@ describe('matches', () => {
     const c = g({ minPlayers: 2, maxPlayers: 5 })
     expect(matches(c, { players: 1 })).toBe(false)
     expect(matches(c, { players: 2 })).toBe(true)
-    expect(matches(c, { players: 6 })).toBe(false)
+    expect(matches(c, { players: 4 })).toBe(true)
+    expect(matches(g({ minPlayers: 2, maxPlayers: 3 }), { players: 4 })).toBe(false)
+  })
+  it('players 5+ means a big company', () => {
+    expect(matches(g({ minPlayers: 6, maxPlayers: 10 }), { players: 5 })).toBe(true)
+    expect(matches(g({ minPlayers: 2, maxPlayers: 5 }), { players: 5 })).toBe(true)
+    expect(matches(g({ minPlayers: 2, maxPlayers: 4 }), { players: 5 })).toBe(false)
   })
   it('time: shortest play must fit', () => {
     expect(matches(g({ minMinutes: 45, maxMinutes: 90 }), { minutes: 60 })).toBe(true)
