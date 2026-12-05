@@ -5,6 +5,9 @@
 import { findByBarcode, lookupBarcode, thingsBgg, toNewGame, type BarcodeInfo, type BggThing } from './bgg'
 import type { Game, NewGame } from './types'
 
+/** Ниже этой уверенности GameUPC вариант считаем догадкой и предлагаем выбрать из поиска. */
+export const MIN_CONFIDENCE = 50
+
 export type Resolved =
   | { kind: 'have'; code: string; game: Game }
   | { kind: 'found'; code: string; draft: NewGame; sure: boolean }
@@ -23,8 +26,9 @@ export async function resolveCode(code: string, games: Game[], deps: ResolveDeps
   const have = findByBarcode(games, code)
   if (have) return { kind: 'have', code, game: have }
   const info = await deps.lookupBarcode(code)
+  // GameUPC на незнакомый код отвечает догадками по похожему названию (уверенность 2–40%) — это не находка.
   const best = info.candidates[0]
-  if (best) {
+  if (best && (info.verified || (best.confidence ?? 0) >= MIN_CONFIDENCE)) {
     // Уверены, если код подтверждён или вариант один и с высокой уверенностью.
     const sure = info.verified || (info.candidates.length === 1 && (best.confidence ?? 0) >= 80)
     let draft: NewGame
@@ -38,6 +42,7 @@ export async function resolveCode(code: string, games: Game[], deps: ResolveDeps
     }
     return { kind: 'found', code, draft, sure }
   }
-  if (info.name) return { kind: 'name', code, name: info.name }
+  const name = info.name ?? best?.name
+  if (name) return { kind: 'name', code, name }
   return { kind: 'none', code }
 }

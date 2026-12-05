@@ -20,8 +20,12 @@ describe('resolveCode', () => {
     expect(r).toMatchObject({ kind: 'found', sure: true, draft: { title: 'Колонизаторы', bggId: 13, minPlayers: 3, barcodes: ['222'], source: 'barcode' } })
   })
   it('still gives a card when BGG is not connected', async () => {
-    const r = await resolveCode('222', [], deps({ candidates: [{ id: 13, name: 'Catan', year: 1995, image: 'https://i', confidence: 60 }, { id: 5, name: 'X' }] }, async () => { throw new Error('off') }))
+    const r = await resolveCode('222', [], deps({ candidates: [{ id: 13, name: 'Catan', year: 1995, image: 'https://i', confidence: 70 }, { id: 5, name: 'X' }] }, async () => { throw new Error('off') }))
     expect(r).toMatchObject({ kind: 'found', sure: false, draft: { title: 'Catan', year: 1995, bggId: 13, coverUrl: 'https://i' } })
+  })
+  it('treats weak GameUPC guesses as a name to search, not a find', async () => {
+    const r = await resolveCode('555', [], deps({ name: 'Twitch', candidates: [{ id: 207, name: 'Twitch', confidence: 36 }, { id: 9, name: 'Drops', confidence: 8 }] }))
+    expect(r).toEqual({ kind: 'name', code: '555', name: 'Twitch' })
   })
   it('falls back to a name, then to nothing', async () => {
     expect(await resolveCode('333', [], deps({ name: 'Codenames Board Game' }))).toEqual({ kind: 'name', code: '333', name: 'Codenames Board Game' })
