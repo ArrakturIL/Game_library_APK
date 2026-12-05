@@ -58,3 +58,20 @@ export interface Library {
 
 export type NewGame = Omit<Game, 'id' | 'libraryId' | 'createdAt' | 'updatedAt' | 'deletedAt' | 'categories' | 'barcodes' | 'source'> &
   Partial<Pick<Game, 'categories' | 'barcodes' | 'source'>>
+
+/** Базовый список категорий. Тот же список пойдёт в промпт «Импорт через ИИ». */
+export const BASE_CATEGORIES = [
+  'Семейные',
+  'Пати',
+  'Стратегии',
+  'Кооперативы',
+  'Дуэльные',
+  'Детские',
+  'Карточные',
+  'Абстрактные',
+  'Приключения',
+  'Детективы',
+] as const
+
+/** Какое число сложности сохранять, когда человек выбирает уровень руками. */
+export const complexityValue: Record<ComplexityLevel, number> = { easy: 1.5, medium: 2.8, hard: 4 }
