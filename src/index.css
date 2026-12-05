@@ -4,7 +4,7 @@ button{font-family:inherit;color:inherit;background:none;border:0;padding:0;curs
 input,textarea{user-select:text;-webkit-user-select:text}
 
 #stage{position:absolute;left:50%;top:50%;width:390px;height:844px;transform-origin:50% 50%;overflow:hidden;overflow:clip;
- background:radial-gradient(ellipse 80% 35% at 50% 0%,rgba(255,170,90,.30),rgba(0,0,0,0) 70%),radial-gradient(ellipse 130% 75% at 50% 45%,#3a2416,#1b0f09 62%,#0a0604)}
+ background:radial-gradient(ellipse 120% 70% at 50% 45%,rgba(0,0,0,0) 55%,rgba(0,0,0,.55)),url(./assets/scene/room.webp) center top/auto 100% no-repeat,#0a0604}
 #stage>*{position:absolute}
 #world{inset:0;transform-origin:195px 580px;transition:transform .75s cubic-bezier(.55,0,.2,1)}
 #world>*{position:absolute}
@@ -280,3 +280,17 @@ header>*{position:absolute}
 .coverpic{flex:none;width:76px;height:76px;border-radius:4px;background:rgba(255,248,230,.55) center/cover;border:1px solid rgba(122,74,34,.45);box-shadow:0 3px 6px rgba(60,30,10,.35);display:flex;align-items:center;justify-content:center;color:#9C7A50}
 .coverrow .btn{margin:0 0 6px;width:100%}
 .fld.cover .hint{display:block;margin:4px 0 0;font-size:12px}
+
+/* Единый вид панелей (как в Профиле): поля, подписи, кнопки, плавный край прокрутки */
+.fld>span,.fld>legend,.pf-field span{font-size:12px;font-weight:700;color:#7A4A22;letter-spacing:.01em}
+.fld input,.fld textarea,.typed input,.pf-field input,.prompt{box-sizing:border-box;border-radius:8px;border:1px solid rgba(122,74,34,.55);background:rgba(255,250,236,.85);color:#3B2410;box-shadow:inset 0 2px 3px rgba(90,50,20,.18)}
+.fld input,.fld textarea,.typed input{padding:9px 11px;font-size:16px}
+.fld input:focus,.fld textarea:focus,.typed input:focus,.pf-field input:focus{outline:none;border-color:#8A3416;box-shadow:inset 0 2px 3px rgba(90,50,20,.18),0 0 0 2px rgba(201,151,63,.45)}
+.fld input::placeholder,.typed input::placeholder,.pf-field input::placeholder{color:rgba(106,64,32,.5);font-weight:400}
+.chip{padding:6px 11px;border-radius:16px;background:rgba(255,250,236,.6)}
+.chip.on{box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
+.btn{border-radius:8px;padding:10px 14px}
+.choice{padding:11px 13px;border-radius:10px;background:rgba(255,250,236,.6)}
+.choice b{font-size:16px}
+.choice span{font-size:12.5px}
+.sheet .scroll{-webkit-mask-image:linear-gradient(#000 calc(100% - 18px),transparent);mask-image:linear-gradient(#000 calc(100% - 18px),transparent);padding-bottom:14px}
