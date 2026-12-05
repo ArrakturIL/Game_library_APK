@@ -47,7 +47,7 @@ export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdi
     [tile, game.minAge ? `${game.minAge}+` : '—', 'возраст', 262, 460],
   ]
   const top: CSSProperties = game.coverUrl
-    ? { backgroundImage: `url(${game.coverUrl})` }
+    ? { backgroundImage: `url("${game.coverUrl}")` }
     : { backgroundImage: `radial-gradient(circle at 35% 30%,${shade(c, 1.35)},${c} 55%,${shade(c, 0.6)})` }
 
   return (

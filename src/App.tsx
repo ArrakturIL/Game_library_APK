@@ -316,6 +316,7 @@ export default function App() {
               existing={list}
               onResolved={(r) => {
                 if (r.kind === 'have') {
+                  if (r.cover) updateGame(db, r.game.id, { coverUrl: r.cover }).catch(console.error)
                   setForm(null)
                   say(`«${r.game.title}» уже на полке`)
                   window.setTimeout(() => openGame(r.game), 80)
@@ -328,6 +329,7 @@ export default function App() {
                 await addGame(db, library.id, draft)
                 if (draft.barcodes?.length) dropLater(draft.barcodes)
               }}
+              onCover={(g, url) => updateGame(db, g.id, { coverUrl: url }).catch(console.error)}
               onLater={(item) => setForm({ mode: 'search', query: item.name ? cleanProductName(item.name) : '', barcode: item.code })}
               onClose={() => setForm(null)}
             />

@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
+import { photoToCover } from '../data/coverPhoto'
 import {
   BASE_CATEGORIES,
   complexityLevel,
@@ -38,6 +39,9 @@ export function GameForm({ game, draft, onSave, onDelete, deleteLock, onClose }:
   const [level, setLevel] = useState<ComplexityLevel | ''>(complexityLevel(src?.complexity) ?? '')
   const [cats, setCats] = useState<string[]>(src?.categories ?? [])
   const [note, setNote] = useState(src?.note ?? '')
+  const [cover, setCover] = useState(src?.coverUrl)
+  const [coverBusy, setCoverBusy] = useState(false)
+  const photo = useRef<HTMLInputElement>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [error, setError] = useState('')
 
@@ -68,6 +72,7 @@ export function GameForm({ game, draft, onSave, onDelete, deleteLock, onClose }:
       complexity: keepComplexity ? src.complexity : level ? complexityValue[level] : undefined,
       categories: cats,
       note: note.trim() || undefined,
+      coverUrl: cover,
     })
   }
 
@@ -116,6 +121,39 @@ export function GameForm({ game, draft, onSave, onDelete, deleteLock, onClose }:
               ))}
             </div>
           </fieldset>
+          <div className="fld cover">
+            <span>Обложка</span>
+            <div className="coverrow">
+              <div className="coverpic" style={cover ? { backgroundImage: `url("${cover}")` } : undefined}>{!cover && '—'}</div>
+              <div>
+                <button type="button" className="btn" disabled={coverBusy} onClick={() => photo.current?.click()}>
+                  {coverBusy ? 'Обрабатываю…' : cover ? 'Переснять' : 'Сфотографировать'}
+                </button>
+                {cover && <button type="button" className="btn ghost" onClick={() => setCover(undefined)}>Убрать</button>}
+              </div>
+            </div>
+            <input
+              ref={photo}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              hidden
+              onChange={async (e) => {
+                const f = e.target.files?.[0]
+                e.target.value = ''
+                if (!f) return
+                setCoverBusy(true)
+                try {
+                  setCover(await photoToCover(f))
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : 'Не получилось обработать фото')
+                } finally {
+                  setCoverBusy(false)
+                }
+              }}
+            />
+            <small className="hint">Сними крышку коробки сверху: возьмётся квадрат из середины кадра.</small>
+          </div>
           <label className="fld">
             <span>Заметка</span>
             <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
