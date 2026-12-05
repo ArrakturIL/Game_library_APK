@@ -14,6 +14,8 @@ export interface Filters {
   age?: number
   category?: string
   played?: boolean
+  /** чьи игры: ownerId телефона */
+  owner?: string
 }
 
 /** Значения фильтров на столе. Подобраны по 2000 самых популярных игр BGG (см. DECISIONS.md). */
@@ -45,6 +47,7 @@ export function matches(g: Game, f: Filters): boolean {
   if (f.age !== undefined && g.minAge !== undefined && g.minAge > f.age) return false
   if (f.category !== undefined && !g.categories.includes(f.category)) return false
   if (f.played !== undefined && !!g.played !== f.played) return false
+  if (f.owner !== undefined && g.ownerId !== f.owner) return false
   return true
 }
 

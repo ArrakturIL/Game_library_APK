@@ -25,9 +25,11 @@ interface Props {
   onTogglePlayed: () => void
   onEdit: () => void
   onAgain: () => void
+  /** «чья» копия и у кого ещё есть такая же (только в общей библиотеке) */
+  owner?: string
 }
 
-export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdit, onAgain }: Props) {
+export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdit, onAgain, owner }: Props) {
   const [c, t] = boxColors(game)
   const [noteOpen, setNoteOpen] = useState(false)
   const lvl = complexityLevel(game.complexity)
@@ -50,7 +52,7 @@ export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdi
     >
       <div id="ttl">
         <span>{game.title}</span>
-        {game.year && <small>{game.year} г.</small>}
+        {(game.year || owner) && <small>{[game.year && `${game.year} г.`, owner].filter(Boolean).join(' · ')}</small>}
       </div>
       <button type="button" id="edit" aria-label="Править игру" onClick={onEdit}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></svg>

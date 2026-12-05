@@ -10,6 +10,9 @@ import die from '../assets/scene/die.webp'
 interface Props {
   filters: Filters
   categories: string[]
+  /** хозяева копий в общей библиотеке; фильтр «чьи» появляется, когда их больше одного */
+  owners: { id: string; name: string }[]
+  meId?: string
   onChange: (f: Filters) => void
   onRoll: () => void
   rolling: boolean
@@ -23,7 +26,8 @@ function next<T>(values: T[], cur: T | undefined): T | undefined {
 
 const LEVELS: ComplexityLevel[] = ['easy', 'medium', 'hard']
 
-export function FilterTable({ filters: f, categories, onChange, onRoll, rolling }: Props) {
+export function FilterTable({ filters: f, categories, owners, meId, onChange, onRoll, rolling }: Props) {
+  const ownerName = (id: string) => (id === meId ? 'мои' : owners.find((o) => o.id === id)?.name ?? '?')
   const items: { key: keyof Filters; img: string; cap: string; value: string | undefined; label: string; step: () => Filters }[] = [
     {
       key: 'players', img: meeple, cap: 'игроки', label: 'Сколько игроков',
@@ -56,9 +60,17 @@ export function FilterTable({ filters: f, categories, onChange, onRoll, rolling 
       step: () => ({ ...f, played: next([false, true], f.played) }),
     },
   ]
+  if (owners.length > 1) {
+    const ids = [...owners].sort((a, b) => (a.id === meId ? -1 : b.id === meId ? 1 : a.name.localeCompare(b.name, 'ru'))).map((o) => o.id)
+    items.push({
+      key: 'owner', img: '', cap: f.owner ? ownerName(f.owner) : 'чьи', label: 'Чьи игры',
+      value: f.owner && ownerName(f.owner).slice(0, 4).toLowerCase(),
+      step: () => ({ ...f, owner: next(ids, f.owner) }),
+    })
+  }
 
   return (
-    <div id="felt">
+    <div id="felt" className={items.length > 6 ? 'many' : undefined}>
       {items.map((it) => (
         <button
           key={it.key}
@@ -67,7 +79,7 @@ export function FilterTable({ filters: f, categories, onChange, onRoll, rolling 
           aria-label={`${it.label}: ${it.value ?? 'любое'}`}
           onClick={() => onChange(it.step())}
         >
-          {it.img ? <img src={it.img} alt="" /> : <span className="tok">✓</span>}
+          {it.img ? <img src={it.img} alt="" /> : <span className="tok">{it.key === 'owner' ? '☺' : '✓'}</span>}
           <span className={`v${it.value === undefined ? ' any' : ''}`}>{it.value}</span>
           <span className="c">{it.cap}</span>
         </button>

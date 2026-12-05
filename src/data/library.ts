@@ -7,19 +7,32 @@ const uuid = () => crypto.randomUUID()
 /** Возвращает библиотеку этого устройства, создавая её при первом запуске. */
 export async function ensureLibrary(db: NastolkiDB): Promise<Library> {
   const existing = await db.libraries.toCollection().first()
-  if (existing) return existing
+  if (existing) {
+    if (existing.deviceId) return existing
+    const deviceId = uuid()
+    await db.libraries.update(existing.id, { deviceId })
+    return { ...existing, deviceId }
+  }
   const t = now()
-  const lib: Library = { id: uuid(), name: 'Моя библиотека', createdAt: t, updatedAt: t }
+  const lib: Library = { id: uuid(), name: 'Моя библиотека', deviceId: uuid(), createdAt: t, updatedAt: t }
   await db.libraries.add(lib)
   return lib
 }
 
+/** Чьей считать новую игру: в общей библиотеке — этого телефона. */
+async function ownerOf(db: NastolkiDB, libraryId: string): Promise<Pick<Game, 'ownerId' | 'ownerName'>> {
+  const lib = await db.libraries.get(libraryId)
+  return lib?.code && lib.deviceId ? { ownerId: lib.deviceId, ownerName: lib.me } : {}
+}
+
 export async function addGame(db: NastolkiDB, libraryId: string, input: NewGame): Promise<Game> {
+  const owner = await ownerOf(db, libraryId)
   const title = input.title.trim()
   if (!title) throw new Error('У игры должно быть название')
   const t = now()
   const game: Game = {
     ...input,
+    ...owner,
     title,
     id: uuid(),
     libraryId,
@@ -36,11 +49,13 @@ export async function addGame(db: NastolkiDB, libraryId: string, input: NewGame)
 
 /** Массовое добавление (импорт): одной транзакцией. */
 export async function addGames(db: NastolkiDB, libraryId: string, inputs: NewGame[]): Promise<number> {
+  const owner = await ownerOf(db, libraryId)
   const t = now()
   const games: Game[] = inputs
     .filter((i) => i.title.trim())
     .map((input) => ({
       ...input,
+      ...owner,
       title: input.title.trim(),
       id: uuid(),
       libraryId,
@@ -58,7 +73,7 @@ export async function addGames(db: NastolkiDB, libraryId: string, inputs: NewGam
 export async function updateGame(
   db: NastolkiDB,
   id: string,
-  patch: Partial<Omit<Game, 'id' | 'libraryId' | 'createdAt' | 'dirty'>>,
+  patch: Partial<Omit<Game, 'id' | 'libraryId' | 'createdAt' | 'dirty' | 'ownerId' | 'ownerName'>>,
 ): Promise<void> {
   const changed = await db.games.update(id, { ...patch, updatedAt: now(), dirty: 1 })
   if (!changed) throw new Error(`Игра не найдена: ${id}`)

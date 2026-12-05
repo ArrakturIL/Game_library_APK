@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Game } from '../data/types'
+import { type Game, normTitle } from '../data/types'
 import { boxColors, layoutCubbies, rowsOf } from './layout'
 
 interface Props {
@@ -11,6 +11,8 @@ interface Props {
   /** доехать до этой игры и подсветить её (кубик) */
   focusId?: string
   hiddenId?: string
+  /** сколько копий у игры с таким названием (общая библиотека); показываем «×2» на корешке */
+  copies?: Map<string, number>
   onOpen: (game: Game, el: HTMLElement) => void
 }
 
@@ -20,7 +22,7 @@ function spineFont(title: string): number {
   return Math.max(6, Math.min(9, 40 / (longest * 0.64)))
 }
 
-export function Cabinet({ games, matches, highlight, focusId, hiddenId, onOpen }: Props) {
+export function Cabinet({ games, matches, highlight, focusId, hiddenId, copies, onOpen }: Props) {
   const rows = useMemo(() => rowsOf(layoutCubbies(games)), [games])
   const win = useRef<HTMLDivElement>(null)
   const [rail, setRail] = useState(0)
@@ -63,6 +65,7 @@ export function Cabinet({ games, matches, highlight, focusId, hiddenId, onOpen }
                         onClick={(e) => onOpen(game, e.currentTarget)}
                       >
                         <span className="sp" style={{ fontSize: spineFont(game.title) }}>{game.title}</span>
+                        {(copies?.get(normTitle(game.title)) ?? 1) > 1 && <i className="dup">×{copies!.get(normTitle(game.title))}</i>}
                       </button>
                     )
                   })}

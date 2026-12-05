@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './data/db'
 import { addGame, addGames, deleteGame, ensureLibrary, listGames, updateGame } from './data/library'
-import type { Game, NewGame } from './data/types'
+import { canRemove, normTitle, type Game, type NewGame } from './data/types'
 import { applyFilters, isEmpty, pickRandom, type Filters } from './data/filters'
 import { plural } from './plural'
 import { useStageScale } from './useStageScale'
@@ -42,13 +42,21 @@ export default function App() {
   }, [])
 
   // Ссылка-приглашение …/#join=ABCDE-FGHJK: сразу открываем вход по коду, код уже подставлен.
-  const [invite] = useState(() => findCode(location.hash))
+  // Ловим и при запуске, и если ссылку открыли, когда приложение уже открыто.
   useEffect(() => {
-    if (!invite) return
-    history.replaceState(null, '', location.pathname + location.search)
-    const t = window.setTimeout(() => setForm({ mode: 'profile', invite }), 0)
-    return () => window.clearTimeout(t)
-  }, [invite])
+    const check = () => {
+      const invite = findCode(location.hash)
+      if (!invite) return
+      history.replaceState(history.state, '', location.pathname + location.search)
+      setForm({ mode: 'profile', invite })
+    }
+    const t = window.setTimeout(check, 0)
+    window.addEventListener('hashchange', check)
+    return () => {
+      window.clearTimeout(t)
+      window.removeEventListener('hashchange', check)
+    }
+  }, [])
   // Живой запрос: после входа по коду библиотека на телефоне меняется.
   const library = useLiveQuery(() => db.libraries.toCollection().first())
   const sync = useSync(library)
@@ -65,6 +73,21 @@ export default function App() {
   }, [list, filters, q])
   const active = !!q || !isEmpty(filters)
   const matches = useMemo(() => (active ? new Set(filtered.map((g) => g.id)) : undefined), [active, filtered])
+  // Общая библиотека: чьи копии и сколько одинаковых игр.
+  const owners = useMemo(() => {
+    const m = new Map<string, string>()
+    for (const g of list) if (g.ownerId) m.set(g.ownerId, g.ownerName ?? '?')
+    return [...m].map(([id, name]) => ({ id, name }))
+  }, [list])
+  const copies = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const g of list) m.set(normTitle(g.title), (m.get(normTitle(g.title)) ?? 0) + 1)
+    return m
+  }, [list])
+  const ownerLabel = (g: Game) => {
+    if (owners.length < 2 || !g.ownerId) return undefined
+    return g.ownerId === library?.deviceId ? 'моя' : `у: ${g.ownerName ?? '?'}`
+  }
   const categories = useMemo(() => [...new Set(list.flatMap((g) => g.categories))].sort((a, b) => a.localeCompare(b, 'ru')), [list])
 
   // Кубик: доехать до случайной подходящей игры, подсветить её и положить на стол.
@@ -192,9 +215,9 @@ export default function App() {
       </header>
 
       <div id="world">
-        <Cabinet games={list} matches={matches} highlight={!!q} focusId={focusId} hiddenId={phase !== 'idle' ? selId : undefined} onOpen={(g) => openGame(g)} />
+        <Cabinet games={list} matches={matches} highlight={!!q} focusId={focusId} hiddenId={phase !== 'idle' ? selId : undefined} copies={copies} onOpen={(g) => openGame(g)} />
         <section id="table" aria-label="Стол" />
-        <FilterTable filters={filters} categories={categories} onChange={setFilters} onRoll={() => roll()} rolling={rolling} />
+        <FilterTable filters={filters} categories={categories} owners={owners} meId={library?.deviceId} onChange={setFilters} onRoll={() => roll()} rolling={rolling} />
         <div id="hits">
           {matches ? (
             <>
@@ -207,6 +230,7 @@ export default function App() {
 
       {selected && phase !== 'idle' && (
         <GameOnTable
+          owner={ownerLabel(selected)}
           game={selected}
           open={phase === 'open'}
           leaving={phase === 'leaving'}
@@ -252,7 +276,8 @@ export default function App() {
               game={editing}
               onSave={save}
               onClose={() => setForm(null)}
-              onDelete={editing ? () => remove(editing.id) : undefined}
+              onDelete={editing && canRemove(editing, library) ? () => remove(editing.id) : undefined}
+              deleteLock={editing && !canRemove(editing, library) ? `Это копия: ${editing.ownerName ?? 'другого телефона'}. Убрать её можно только с того телефона.` : undefined}
             />
           )}
           {form.mode === 'choose' && (
