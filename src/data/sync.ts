@@ -1,6 +1,6 @@
 import type { NastolkiDB } from './db'
 import { ensureLibrary } from './library'
-import type { Game, Library } from './types'
+import { canRemove, type Game, type Library } from './types'
 
 /** Сколько игр отправлять одним запросом (сервер принимает до 200). */
 const CHUNK = 200
@@ -126,6 +126,29 @@ async function claimLocal(db: NastolkiDB, libraryId: string, deviceId: string, m
     .modify({ ownerId: deviceId, ownerName: me, dirty: 1 })
 }
 
+/**
+ * Перенести игры телефона в другую библиотеку. keep = 'mine' — чужие копии остаются в старой (с телефона уходят).
+ * Оставшиеся становятся играми этого телефона. Игры, которые уже лежали в облаке, получают новые id:
+ * в облаке id игры привязан к её библиотеке, со старым id новая библиотека её не примет.
+ */
+async function moveGames(db: NastolkiDB, old: Library, libraryId: string, keep: 'all' | 'mine') {
+  const games = await db.games.where('libraryId').equals(old.id).toArray()
+  await db.games.bulkDelete(games.map((g) => g.id))
+  const moved = games
+    .filter((g) => g.deletedAt === undefined && (keep === 'all' || canRemove(g, old)))
+    .map((g): Game => {
+      const own = !g.ownerId || !old.deviceId || g.ownerId === old.deviceId
+      return {
+        ...g,
+        id: old.code ? crypto.randomUUID() : g.id,
+        libraryId,
+        dirty: 1,
+        ...(own ? {} : { ownerId: old.deviceId, ownerName: old.me }),
+      }
+    })
+  await db.games.bulkPut(moved)
+}
+
 /** Выложить библиотеку этого телефона в облако и получить код. */
 export async function shareLibrary(db: NastolkiDB, api: CloudApi, name: string): Promise<string> {
   const me = cleanName(name)
@@ -153,7 +176,8 @@ export async function joinLibrary(db: NastolkiDB, api: CloudApi, rawCode: string
   const t = Date.now()
   const lib: Library = { id: remote.id, name: remote.name, code, me, deviceId: old.deviceId, syncSeq: 0, createdAt: t, updatedAt: t }
   await db.transaction('rw', db.games, db.libraries, async () => {
-    await db.games.where('libraryId').equals(old.id).modify({ libraryId: lib.id, dirty: 1 })
+    // Переход из одной общей библиотеки в другую: чужие копии остаются там, с собой берём только свои игры.
+    await moveGames(db, old, lib.id, 'mine')
     await claimLocal(db, lib.id, old.deviceId!, me)
     await db.libraries.delete(old.id)
     await db.libraries.put(lib)
@@ -182,7 +206,7 @@ export async function renameMe(db: NastolkiDB, name: string): Promise<void> {
  * Отключить этот телефон от общей библиотеки. Все игры остаются на телефоне
  * и становятся обычной библиотекой этого телефона (с новым id, чтобы её можно было выложить заново).
  */
-export async function disconnectLibrary(db: NastolkiDB): Promise<Library> {
+export async function disconnectLibrary(db: NastolkiDB, keep: 'all' | 'mine' = 'all'): Promise<Library> {
   const old = await ensureLibrary(db)
   const t = Date.now()
   const lib: Library = {
@@ -194,7 +218,7 @@ export async function disconnectLibrary(db: NastolkiDB): Promise<Library> {
     updatedAt: t,
   }
   await db.transaction('rw', db.games, db.libraries, async () => {
-    await db.games.where('libraryId').equals(old.id).modify({ libraryId: lib.id, dirty: 1 })
+    await moveGames(db, old, lib.id, keep)
     await db.libraries.delete(old.id)
     await db.libraries.put(lib)
   })
