@@ -1,0 +1,49 @@
+import { complexityLevel, type ComplexityLevel, type Game } from './types'
+
+/**
+ * Состояние фильтров на столе. undefined = фильтр не задан.
+ * Игры, у которых нужное поле не заполнено, НЕ скрываются: лучше показать лишнее, чем потерять игру.
+ */
+export interface Filters {
+  /** сколько человек будет играть */
+  players?: number
+  /** сколько минут есть на партию */
+  minutes?: number
+  complexity?: ComplexityLevel
+  /** возраст самого младшего игрока */
+  age?: number
+  category?: string
+  played?: boolean
+}
+
+export const isEmpty = (f: Filters) => Object.values(f).every((v) => v === undefined)
+
+export function matches(g: Game, f: Filters): boolean {
+  if (f.players !== undefined) {
+    if (g.minPlayers !== undefined && g.minPlayers > f.players) return false
+    if (g.maxPlayers !== undefined && g.maxPlayers < f.players) return false
+  }
+  if (f.minutes !== undefined) {
+    const t = g.minMinutes ?? g.maxMinutes
+    if (t !== undefined && t > f.minutes) return false
+  }
+  if (f.complexity !== undefined) {
+    const lvl = complexityLevel(g.complexity)
+    if (lvl !== undefined && lvl !== f.complexity) return false
+  }
+  if (f.age !== undefined && g.minAge !== undefined && g.minAge > f.age) return false
+  if (f.category !== undefined && !g.categories.includes(f.category)) return false
+  if (f.played !== undefined && !!g.played !== f.played) return false
+  return true
+}
+
+export function applyFilters(games: Game[], f: Filters): Game[] {
+  return isEmpty(f) ? games : games.filter((g) => matches(g, f))
+}
+
+/** Случайная игра среди подходящих. rnd можно подменить в тестах. */
+export function pickRandom<T>(pool: T[], rnd: () => number = Math.random, avoid?: T): T | undefined {
+  if (!pool.length) return undefined
+  const options = pool.length > 1 && avoid !== undefined ? pool.filter((x) => x !== avoid) : pool
+  return options[Math.floor(rnd() * options.length)]
+}

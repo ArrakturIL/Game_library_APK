@@ -119,3 +119,21 @@ header>*{position:absolute}
 
 #toast{left:50%;bottom:120px;transform:translateX(-50%);padding:8px 14px;border-radius:8px;background:rgba(20,10,4,.92);border:1px solid #D9A443;font-size:13px;transition:opacity .3s;pointer-events:none;white-space:nowrap;z-index:20}
 @media (prefers-reduced-motion:reduce){*{transition-duration:.01s!important;animation-duration:.01s!important}}
+
+/* фильтры на сукне */
+#felt{left:8px;right:8px;top:536px;height:92px;display:flex;justify-content:space-around;align-items:flex-end;padding-bottom:12px;transition:opacity .4s}
+#stage.sel #felt{opacity:0;pointer-events:none}
+.f{position:relative;display:flex;flex-direction:column;align-items:center;width:50px}
+.f img{height:40px;filter:drop-shadow(0 5px 4px rgba(0,0,0,.6));transition:transform .2s}
+.f:active img{transform:scale(.9)}
+.f .tok{width:36px;height:36px;margin:2px 0;border-radius:50%;background:url(./assets/scene/medal.webp) center/contain no-repeat;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;color:#3A1D06;filter:drop-shadow(0 5px 4px rgba(0,0,0,.6))}
+.f .v{position:absolute;right:-4px;top:-10px;min-width:26px;height:26px;padding:0 3px;background:url(./assets/scene/medal.webp) center/contain no-repeat;display:flex;align-items:center;justify-content:center;font-family:'Yeseva One';font-size:9.5px;color:#3A1D06;white-space:nowrap}
+.f .v.any{opacity:0}
+.f span.c{margin-top:2px;max-width:64px;overflow:hidden;text-overflow:ellipsis;font-size:10px;font-weight:700;color:#EAF3DC;text-shadow:0 1px 2px #000,0 0 4px #000;white-space:nowrap}
+.f.on span.c{color:#FFD47A}
+.f.die img{height:34px}
+.f.die.roll img{animation:roll .6s ease-out}
+@keyframes roll{0%{transform:rotate(0) scale(1)}50%{transform:rotate(540deg) scale(1.35)}100%{transform:rotate(1080deg) scale(1)}}
+#hits .reset{margin-left:8px;font-size:12px;font-weight:700;color:#F6D58E;text-decoration:underline;text-underline-offset:3px}
+#edit{position:absolute;right:14px;top:150px;width:46px;height:46px;background:url(./assets/scene/roundbtn.webp) center/contain no-repeat;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 4px 4px rgba(0,0,0,.6));opacity:0;transition:opacity .4s .5s}
+#stage.open #edit{opacity:1}

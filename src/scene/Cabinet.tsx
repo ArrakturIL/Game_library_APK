@@ -4,25 +4,30 @@ import { boxColors, layoutCubbies, rowsOf } from './layout'
 
 interface Props {
   games: Game[]
-  /** id игр, которые подходят под поиск; undefined = поиска нет */
+  /** id подходящих игр (поиск и фильтры); undefined = всё подходит */
   matches?: Set<string>
+  /** подсвечивать подходящие рамкой (при поиске) */
+  highlight?: boolean
+  /** доехать до этой игры и подсветить её (кубик) */
+  focusId?: string
   hiddenId?: string
   onOpen: (game: Game, el: HTMLElement) => void
 }
 
-export function Cabinet({ games, matches, hiddenId, onOpen }: Props) {
+export function Cabinet({ games, matches, highlight, focusId, hiddenId, onOpen }: Props) {
   const rows = useMemo(() => rowsOf(layoutCubbies(games)), [games])
   const win = useRef<HTMLDivElement>(null)
   const [rail, setRail] = useState(0)
 
-  // Поиск: шкаф сам доезжает до первой подходящей игры.
+  // Поиск и фильтры: шкаф сам доезжает до первой подходящей игры, кубик — до выпавшей.
   useEffect(() => {
-    if (!matches || !matches.size || !win.current) return
-    const first = games.find((g) => matches.has(g.id))
-    const el = first && win.current.querySelector<HTMLElement>(`[data-id="${first.id}"]`)
+    if (!win.current) return
+    const target = focusId ?? (matches && games.find((g) => matches.has(g.id))?.id)
+    if (!target) return
+    const el = win.current.querySelector<HTMLElement>(`[data-id="${target}"]`)
     const row = el?.closest<HTMLElement>('.row')
     if (row) win.current.scrollTo({ top: row.offsetTop, behavior: 'smooth' })
-  }, [matches, games])
+  }, [matches, games, focusId])
 
   const onScroll = () => {
     const w = win.current
@@ -41,7 +46,7 @@ export function Cabinet({ games, matches, hiddenId, onOpen }: Props) {
                   {cubby.boxes.map(({ game, w, h }) => {
                     const [c, t] = boxColors(game)
                     const dim = matches !== undefined && !matches.has(game.id)
-                    const hit = matches !== undefined && matches.has(game.id)
+                    const hit = game.id === focusId || (!!highlight && matches !== undefined && matches.has(game.id))
                     return (
                       <button
                         key={game.id}
