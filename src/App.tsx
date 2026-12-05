@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './data/db'
-import { addGame, deleteGame, ensureLibrary, listGames, updateGame } from './data/library'
+import { addGame, addGames, deleteGame, ensureLibrary, listGames, updateGame } from './data/library'
 import type { Game, Library, NewGame } from './data/types'
 import { applyFilters, isEmpty, pickRandom, type Filters } from './data/filters'
 import { plural } from './plural'
@@ -10,8 +10,17 @@ import { Cabinet } from './scene/Cabinet'
 import { GameForm } from './scene/GameForm'
 import { GameOnTable } from './scene/GameOnTable'
 import { FilterTable } from './scene/FilterTable'
+import { AddChooser } from './scene/AddChooser'
+import { ImportSheet } from './scene/ImportSheet'
+import { ProfileSheet } from './scene/ProfileSheet'
 
-type Form = { mode: 'new' } | { mode: 'edit'; id: string } | null
+type Form =
+  | { mode: 'new' }
+  | { mode: 'edit'; id: string }
+  | { mode: 'choose' }
+  | { mode: 'import'; withPrompt: boolean }
+  | { mode: 'profile' }
+  | null
 
 export default function App() {
   const scale = useStageScale()
@@ -171,7 +180,7 @@ export default function App() {
           <span className="dr" />
           <em>Картотека</em>
         </button>
-        <button className="rb" type="button" onClick={() => setForm({ mode: 'new' })}>
+        <button className="rb" type="button" onClick={() => setForm({ mode: 'choose' })}>
           <span className="i">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           </span>
@@ -181,7 +190,7 @@ export default function App() {
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFF1CF" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4-4" /></svg>
           Найти
         </button>
-        <button className="rb" type="button" onClick={() => say('Профиль — скоро')}>
+        <button className="rb" type="button" onClick={() => setForm({ mode: 'profile' })}>
           <span className="i">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4.5 20c1.5-4 4.5-5 7.5-5s6 1 7.5 5" /></svg>
           </span>
@@ -192,13 +201,39 @@ export default function App() {
       {form && (
         <>
           <div id="veil" className="on" onClick={() => setForm(null)} />
-          <GameForm
-            key={form.mode === 'edit' ? form.id : 'new'}
-            game={editing}
-            onSave={save}
-            onClose={() => setForm(null)}
-            onDelete={editing ? () => remove(editing.id) : undefined}
-          />
+          {(form.mode === 'new' || form.mode === 'edit') && (
+            <GameForm
+              key={form.mode === 'edit' ? form.id : 'new'}
+              game={editing}
+              onSave={save}
+              onClose={() => setForm(null)}
+              onDelete={editing ? () => remove(editing.id) : undefined}
+            />
+          )}
+          {form.mode === 'choose' && (
+            <AddChooser
+              onManual={() => setForm({ mode: 'new' })}
+              onAi={() => setForm({ mode: 'import', withPrompt: true })}
+              onFile={() => setForm({ mode: 'import', withPrompt: false })}
+              onClose={() => setForm(null)}
+            />
+          )}
+          {form.mode === 'import' && (
+            <ImportSheet
+              withPrompt={form.withPrompt}
+              existing={list}
+              onImport={async (items) => {
+                if (!library) return
+                const n = await addGames(db, library.id, items)
+                setForm(null)
+                say(`На полки встало ${n} ${plural(n, ['игра', 'игры', 'игр'])}`)
+              }}
+              onClose={() => setForm(null)}
+            />
+          )}
+          {form.mode === 'profile' && library && (
+            <ProfileSheet library={library} games={list} onClose={() => setForm(null)} onDone={(m) => { setForm(null); say(m) }} />
+          )}
         </>
       )}
 
