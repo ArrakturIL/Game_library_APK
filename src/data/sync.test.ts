@@ -146,6 +146,51 @@ describe('cloud sync between two phones', () => {
     await expect(shareLibrary(a, localApi(), '  ')).rejects.toThrow('подписать')
   })
 
+  it('leaving with «only mine» removes other people\'s copies from this phone only', async () => {
+    const api = localApi()
+    const a = phone()
+    const b = phone()
+    await addGame(a, (await ensureLibrary(a)).id, { title: 'Азул' })
+    const code = await shareLibrary(a, api, 'Я')
+    await addGame(b, (await ensureLibrary(b)).id, { title: 'Свой у B' })
+    await joinLibrary(b, api, code, 'Гость')
+    await syncOnce(a, api)
+    expect(await titles(b)).toEqual(['Азул', 'Свой у B'])
+
+    const lib = await disconnectLibrary(b, 'mine')
+    expect(lib.code).toBeUndefined()
+    expect(await titles(b)).toEqual(['Свой у B'])
+    // У хозяина и в облаке всё на месте
+    await syncOnce(a, api)
+    expect(await titles(a)).toEqual(['Азул', 'Свой у B'])
+  })
+
+  it('«keep all» makes the kept copies this phone\'s own; switching libraries leaves other people\'s copies behind', async () => {
+    const api = localApi()
+    const a = phone()
+    const b = phone()
+    const c = phone()
+    await addGame(a, (await ensureLibrary(a)).id, { title: 'Азул' })
+    const code = await shareLibrary(a, api, 'Я')
+    await joinLibrary(b, api, code, 'Гость')
+    const kept = await disconnectLibrary(b, 'all')
+    const [g] = await listGames(b, kept.id)
+    expect(g.title).toBe('Азул')
+    expect(canRemove(g, kept)).toBe(true)
+
+    // C состоит в A, потом переходит в другую библиотеку D: «Азул» хозяина A с собой не берёт.
+    await addGame(c, (await ensureLibrary(c)).id, { title: 'Своя у C' })
+    await joinLibrary(c, api, code, 'Брат')
+    expect(await titles(c)).toEqual(['Азул', 'Своя у C'])
+    const d = phone()
+    await addGame(d, (await ensureLibrary(d)).id, { title: 'Игра D' })
+    const codeD = await shareLibrary(d, api, 'Друг')
+    await joinLibrary(c, api, codeD, 'Брат')
+    expect(await titles(c)).toEqual(['Игра D', 'Своя у C'])
+    await syncOnce(d, api)
+    expect(await titles(d)).toEqual(['Игра D', 'Своя у C'])
+  })
+
   it('disconnects one phone, changes the code and deletes the library for everyone', async () => {
     const api = localApi()
     const a = phone()

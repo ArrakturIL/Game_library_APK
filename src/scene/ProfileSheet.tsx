@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { db } from '../data/db'
 import { exportLibrary } from '../data/importExport'
 import { deleteCloudLibrary, disconnectLibrary, joinLibrary, rekeyLibrary, renameMe, shareLibrary } from '../data/sync'
-import type { Game, Library } from '../data/types'
+import { canRemove, type Game, type Library } from '../data/types'
 import { findCode, formatCode, joinLink } from '../server/api'
 import { plural } from '../plural'
 import { cloud, type SyncState } from '../useSync'
@@ -17,7 +17,7 @@ interface Props {
   onDone: (msg: string) => void
 }
 
-type Confirm = 'leave' | 'rekey' | 'delete' | null
+type Confirm = 'rekey' | 'delete' | null
 
 const time = (t: number) => new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
 const gamesWord = (n: number) => plural(n, ['игра', 'игры', 'игр'])
@@ -32,6 +32,9 @@ export function ProfileSheet({ library, games, sync, invite, onClose, onDone }: 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const n = games.length
+  const mine = games.filter((g) => canRemove(g, library)).length
+  const theirs = n - mine
+  const [leaving, setLeaving] = useState(false)
   const named = me.trim().length > 0
   const shared = !!library.code && !joining
 
@@ -129,6 +132,32 @@ export function ProfileSheet({ library, games, sync, invite, onClose, onDone }: 
     </button>
   )
 
+  const leave = (keep: 'all' | 'mine') =>
+    act(async () => {
+      await disconnectLibrary(db, keep)
+      return keep === 'mine' ? `Телефон отключён. Остались твои игры: ${mine}` : 'Телефон отключён, все игры остались на нём'
+    })
+
+  /** Отключение: если на телефоне есть чужие копии — спросить, оставить их или убрать. */
+  const leaveBlock = (
+    <div className="pf-leave">
+      <b>Отключить этот телефон от общей библиотеки?</b>
+      {theirs > 0 ? (
+        <>
+          <span>На телефоне {theirs} {gamesWord(theirs)} других людей. В облаке и у них ничего не пропадёт.</span>
+          <button type="button" className="btn" disabled={busy} onClick={() => leave('mine')}>Оставить только мои ({mine})</button>
+          <button type="button" className="btn ghost" disabled={busy} onClick={() => leave('all')}>Оставить все ({n})</button>
+        </>
+      ) : (
+        <>
+          <span>Твои игры останутся на телефоне, обмен прекратится. У остальных ничего не изменится.</span>
+          <button type="button" className="btn" disabled={busy} onClick={() => leave('all')}>Отключить</button>
+        </>
+      )}
+      <button type="button" className="pf-link" onClick={() => setLeaving(false)}>Отмена</button>
+    </div>
+  )
+
   const status = library.gone
     ? null
     : sync.busy
@@ -153,12 +182,14 @@ export function ProfileSheet({ library, games, sync, invite, onClose, onDone }: 
               <div className="pf-gone">
                 <b>Код больше не действует</b>
                 <span>Библиотеку удалили из облака или сменили код. Игры на этом телефоне на месте.</span>
+                {leaving ? leaveBlock : (
                 <div className="row2">
                   <button type="button" className="btn ghost" onClick={() => setJoining(true)}>Ввести новый код</button>
-                  <button type="button" className="btn" disabled={busy} onClick={() => act(async () => (await disconnectLibrary(db), 'Телефон отключён от облака'))}>
+                  <button type="button" className="btn" disabled={busy} onClick={() => setLeaving(true)}>
                     Отключиться
                   </button>
                 </div>
+                )}
               </div>
             ) : (
               <button type="button" className="pf-code" onClick={() => copyCode(library.code!)}>
@@ -203,7 +234,9 @@ export function ProfileSheet({ library, games, sync, invite, onClose, onDone }: 
             <div className="pf-section">
               <h3>Облако</h3>
               <button type="button" className="pf-link" onClick={() => setJoining(true)}>Подключиться к другой библиотеке</button>
-              {danger('leave', 'Отключить этот телефон', 'Точно отключить? Нажми ещё раз', async () => (await disconnectLibrary(db), 'Телефон отключён, игры остались на нём'))}
+              {leaving && !library.gone ? leaveBlock : (
+                <button type="button" className="pf-link" onClick={() => { setConfirm(null); setLeaving(true) }}>Отключить этот телефон</button>
+              )}
               {/* Сервер сам проверит, что это телефон-создатель; у библиотек, выложенных до ключей, — любой с кодом. */}
               {(
                 <>
@@ -286,7 +319,6 @@ export function ProfileSheet({ library, games, sync, invite, onClose, onDone }: 
 }
 
 const confirmHint: Record<Exclude<Confirm, null>, string> = {
-  leave: 'Игры останутся на этом телефоне, но перестанут обмениваться. У остальных ничего не изменится.',
   rekey: 'Остальным телефонам нужно будет ввести новый код.',
   delete: 'Библиотека и код исчезнут из облака. На каждом телефоне игры останутся, но обмен прекратится.',
 }
