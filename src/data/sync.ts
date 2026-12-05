@@ -172,8 +172,9 @@ export async function renameMe(db: NastolkiDB, name: string): Promise<void> {
     await db.games
       .where('libraryId')
       .equals(lib.id)
-      .filter((g) => g.ownerId === lib.deviceId && g.ownerName !== me)
-      .modify({ ownerName: me, updatedAt: t, dirty: 1 })
+      // Свои игры + игры без хозяина (попали в облако до подписей) — их считаем своими.
+      .filter((g) => (g.ownerId === lib.deviceId && g.ownerName !== me) || !g.ownerId)
+      .modify({ ownerId: lib.deviceId, ownerName: me, updatedAt: t, dirty: 1 })
   })
 }
 

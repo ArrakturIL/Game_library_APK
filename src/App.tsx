@@ -85,8 +85,9 @@ export default function App() {
     return m
   }, [list])
   const ownerLabel = (g: Game) => {
-    if (owners.length < 2 || !g.ownerId) return undefined
-    return g.ownerId === library?.deviceId ? 'моя' : `у: ${g.ownerName ?? '?'}`
+    // В общей библиотеке хозяин виден всегда, даже пока игры есть только у одного телефона.
+    if (!library?.code || !g.ownerId) return undefined
+    return `чья: ${g.ownerName ?? (g.ownerId === library.deviceId ? 'моя' : '?')}`
   }
   const categories = useMemo(() => [...new Set(list.flatMap((g) => g.categories))].sort((a, b) => a.localeCompare(b, 'ru')), [list])
 
