@@ -13,7 +13,7 @@ export interface SyncState {
 
 /**
  * Фоновая синхронизация (свои игры профиля и общие библиотеки): при запуске, при возврате в приложение,
- * при появлении сети, каждые 20 секунд, пока приложение на экране, и вскоре после любой правки.
+ * при появлении сети, вскоре после любой правки и для подстраховки раз в 5 минут, пока приложение на экране.
  * Ещё — по просьбе: тап по медали со счётом, «Обновить» в профиле, открытие списка полок.
  * Фоновая идёт молча; медаль мерцает только после тапа по ней или по «Обновить».
  */
@@ -51,7 +51,7 @@ export function useSync(library: Library | undefined): SyncState & { run: (manua
     const onOnline = () => void run()
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('online', onOnline)
-    const timer = window.setInterval(onVisible, 20_000)
+    const timer = window.setInterval(onVisible, 5 * 60_000)
     const first = window.setTimeout(onOnline, 0)
     return () => {
       window.clearTimeout(first)
