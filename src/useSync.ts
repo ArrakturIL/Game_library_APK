@@ -15,20 +15,22 @@ export interface SyncState {
  * Фоновая синхронизация (свои игры профиля и общие библиотеки): при запуске, при возврате в приложение,
  * при появлении сети, каждые 20 секунд, пока приложение на экране, и вскоре после любой правки.
  * Ещё — по просьбе: тап по медали со счётом, «Обновить» в профиле, открытие списка полок.
+ * Фоновая идёт молча; медаль мерцает только после тапа по ней или по «Обновить».
  */
-export function useSync(library: Library | undefined): SyncState & { run: () => void } {
+export function useSync(library: Library | undefined): SyncState & { run: (manual?: boolean) => void } {
   const [state, setState] = useState<SyncState>({ busy: false })
   const running = useRef(false)
   const again = useRef(false)
   const signedIn = library?.token
 
-  const run = useCallback(async () => {
+  // busy (мерцание медали, «обновляю…») — только когда обновить попросил человек; фоновая синхронизация идёт тихо.
+  const run = useCallback(async (manual = false) => {
+    if (manual) setState((s) => ({ ...s, busy: true }))
     if (running.current) {
       again.current = true
       return
     }
     running.current = true
-    setState((s) => ({ ...s, busy: true }))
     try {
       do {
         again.current = false
