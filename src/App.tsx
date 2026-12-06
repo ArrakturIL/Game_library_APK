@@ -306,7 +306,7 @@ export default function App() {
     <div id="stage" className={stageClass} style={{ transform: `translate(-50%, -50%) scale(${scale})` }}>
       <header>
         <button type="button" id="plaque" style={{ opacity: searching ? 0 : undefined }} aria-label={`Полки: ${circle ? circle.name : 'Мои игры'}. Нажми, чтобы сменить`} onClick={() => setForm({ mode: 'views' })}>
-          <span className="pq-name" style={{ fontSize: plaqueSize(circle ? circle.name : 'Мои игры') }}>{circle ? circle.name : 'Мои игры'}</span>
+          <span className="pq-name" style={{ '--pq': `${plaqueSize(circle ? circle.name : 'Мои игры')}px` } as React.CSSProperties}>{circle ? circle.name : 'Мои игры'}</span>
           <span className="pq-knob" aria-hidden="true">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
           </span>
