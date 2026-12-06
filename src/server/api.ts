@@ -22,6 +22,10 @@ export const MAX_FAILED_PER_HOUR = 10
 export const MAX_CREATED_PER_HOUR = 10
 export const PUSH_LIMIT = 200
 export const PULL_LIMIT = 500
+/** Сколько байт игр отдавать в одном ответе: с фото обложек 500 игр — это десятки МБ. Остальное — следующей страницей. */
+export const PULL_BYTES = 3_000_000
+/** Сколько общих библиотек телефон может проверить одним запросом /api/sync. */
+export const SYNC_CIRCLES = 20
 // С фото обложки (до ~60 КБ в data:-ссылке) запись игры заметно тяжелее.
 const MAX_GAME_BYTES = 80_000
 
@@ -212,14 +216,57 @@ async function upsertProfileGames(db: Db, accountId: string, changes: WireGame[]
     .run()
 }
 
-async function pullProfile(db: Db, accountId: string, since: number, limit: number) {
+/** Бюджет одного ответа: игры набираются, пока не кончится место (но хотя бы одна, чтобы курсор двигался). */
+interface Budget {
+  games: number
+  bytes: number
+}
+const newBudget = (): Budget => ({ games: PULL_LIMIT, bytes: PULL_BYTES })
+
+async function pullProfile(db: Db, accountId: string, since: number, budget: Budget) {
+  if (budget.games <= 0 || budget.bytes <= 0) return { seq: since, more: true, games: [] as WireGame[] }
   const { results } = await db
     .prepare('SELECT seq, data FROM profile_games WHERE account_id = ? AND seq > ? ORDER BY seq LIMIT ?')
-    .bind(accountId, since, limit + 1)
+    .bind(accountId, since, budget.games + 1)
     .all<{ seq: number; data: string }>()
-  const more = results.length > limit
-  const page = more ? results.slice(0, limit) : results
+  const page: typeof results = []
+  const limit = budget.games
+  for (const r of results) {
+    if (page.length >= limit || (page.length && r.data.length > budget.bytes)) break
+    page.push(r)
+    budget.games--
+    budget.bytes -= r.data.length
+  }
+  const more = page.length < results.length
   return { seq: page.length ? page[page.length - 1].seq : since, more, games: page.map((r) => JSON.parse(r.data) as WireGame) }
+}
+
+/** Полки одной общей библиотеки для участника: игры всех участников, у каждого участника свой курсор. */
+async function circleSync(db: Db, acc: AccountRow, code: unknown, rawCursors: unknown, ip: string, hour: number, budget: Budget) {
+  const lib = await byCode(db, code, ip, hour)
+  if (lib instanceof Response) return lib
+  if (!(await isMember(db, lib.id, acc.id))) return fail(403, 'Тебя нет в этой библиотеке. Войди по коду ещё раз.')
+  const { results: members } = await db
+    .prepare('SELECT a.id AS id, a.name AS name FROM members m JOIN accounts a ON a.id = m.account_id WHERE m.library_id = ? ORDER BY m.joined_at, a.id')
+    .bind(lib.id)
+    .all<AccountRow>()
+  const asked = rawCursors && typeof rawCursors === 'object' ? (rawCursors as Record<string, unknown>) : {}
+  const cursors: Record<string, number> = {}
+  const games: { owner: string; game: WireGame }[] = []
+  let more = false
+  for (const m of members) {
+    const since = cursorOf(asked[m.id])
+    // Свои игры участник и так получает в «Моих играх» — не гоняем их второй раз.
+    if (m.id === acc.id) {
+      cursors[m.id] = since
+      continue
+    }
+    const page = await pullProfile(db, m.id, since, budget)
+    cursors[m.id] = page.seq
+    more ||= page.more
+    for (const g of page.games) games.push({ owner: m.id, game: g })
+  }
+  return { id: lib.id, name: lib.name, members, cursors, more, games }
 }
 
 const cursorOf = (v: unknown) => (Number.isSafeInteger(v) && (v as number) >= 0 ? (v as number) : 0)
@@ -296,7 +343,32 @@ export async function handle(req: Request, db: Db, ip: string, now = Date.now())
     const changes = cleanGames(body.changes ?? [])
     if (typeof changes === 'string') return fail(400, changes)
     await upsertProfileGames(db, acc.id, changes)
-    return json({ name: acc.name, ...(await pullProfile(db, acc.id, cursorOf(body.since), PULL_LIMIT)) })
+    return json({ name: acc.name, ...(await pullProfile(db, acc.id, cursorOf(body.since), newBudget())) })
+  }
+
+  // Всё за один запрос: свои игры (отправить и забрать) и полки всех общих библиотек телефона.
+  // Каждый запрос к Functions на счету (бесплатно 100 тыс. в сутки), поэтому фоновая синхронизация ходит только сюда.
+  if (path === '/api/sync') {
+    const acc = await accountOf(db, body.token)
+    if (acc instanceof Response) return acc
+    const changes = cleanGames(body.changes ?? [])
+    if (typeof changes === 'string') return fail(400, changes)
+    const asked = Array.isArray(body.circles) ? body.circles : []
+    if (asked.length > SYNC_CIRCLES) return fail(400, `Не больше ${SYNC_CIRCLES} общих библиотек за раз`)
+    await upsertProfileGames(db, acc.id, changes)
+    const budget = newBudget()
+    const profile = await pullProfile(db, acc.id, cursorOf(body.since), budget)
+    const circles: unknown[] = []
+    for (const c of asked as { code?: unknown; cursors?: unknown }[]) {
+      const code = c && typeof c === 'object' ? c.code : undefined
+      const res = await circleSync(db, acc, code, c?.cursors, ip, hour, budget)
+      if (res instanceof Response) {
+        const { error } = (await res.json()) as { error: string }
+        circles.push({ code, status: res.status, error })
+        if (res.status === 429) break
+      } else circles.push({ code, ...res })
+    }
+    return json({ name: acc.name, ...profile, circles })
   }
 
   if (path === '/api/libraries') {
@@ -345,35 +417,12 @@ export async function handle(req: Request, db: Db, ip: string, now = Date.now())
     return json({ ok: true })
   }
 
-  // Полки общей библиотеки: игры всех участников, у каждого участника свой курсор.
+  // Полки одной общей библиотеки (сразу после входа по коду; фон ходит в /api/sync).
   if (path === '/api/circle') {
     const acc = await accountOf(db, body.token)
     if (acc instanceof Response) return acc
-    const lib = await byCode(db, body.code, ip, hour)
-    if (lib instanceof Response) return lib
-    if (!(await isMember(db, lib.id, acc.id))) return fail(403, 'Тебя нет в этой библиотеке. Войди по коду ещё раз.')
-    const { results: members } = await db
-      .prepare('SELECT a.id AS id, a.name AS name FROM members m JOIN accounts a ON a.id = m.account_id WHERE m.library_id = ? ORDER BY m.joined_at, a.id')
-      .bind(lib.id)
-      .all<AccountRow>()
-    const asked = body.cursors && typeof body.cursors === 'object' ? (body.cursors as Record<string, unknown>) : {}
-    const cursors: Record<string, number> = {}
-    const games: { owner: string; game: WireGame }[] = []
-    let more = false
-    for (const m of members) {
-      const since = cursorOf(asked[m.id])
-      const left = PULL_LIMIT - games.length
-      if (left <= 0) {
-        cursors[m.id] = since
-        more = true
-        continue
-      }
-      const page = await pullProfile(db, m.id, since, left)
-      cursors[m.id] = page.seq
-      more ||= page.more
-      for (const g of page.games) games.push({ owner: m.id, game: g })
-    }
-    return json({ id: lib.id, name: lib.name, members, cursors, more, games })
+    const res = await circleSync(db, acc, body.code, body.cursors, ip, hour, newBudget())
+    return res instanceof Response ? res : json(res)
   }
 
   if (path === '/api/rekey' || path === '/api/delete') {

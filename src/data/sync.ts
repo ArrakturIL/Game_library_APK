@@ -50,7 +50,16 @@ export interface CircleSync {
   games: { owner: string; game: WireGame }[]
 }
 
+/** Ответ /api/sync по одной общей библиотеке: полки или ошибка (код сменили, тебя убрали…). */
+export type CircleResult = { code: string } & (CircleSync | { status: number; error: string })
+
+export interface FullSync extends ProfileSync {
+  circles: CircleResult[]
+}
+
 export interface CloudApi {
+  /** Всё за один запрос: свои игры и полки общих библиотек. */
+  sync(token: string, since: number, changes: WireGame[], circles: { code: string; cursors: Record<string, number> }[]): Promise<FullSync>
   register(login: string, password: string, name: string): Promise<Session>
   login(login: string, password: string): Promise<Session>
   logout(token: string): Promise<unknown>
@@ -95,6 +104,7 @@ export function httpApi(base = ''): CloudApi {
     logout: (token) => post('/api/logout', { token }),
     rename: (token, name) => post('/api/profile', { token, name }),
     profileSync: (token, since, changes) => post('/api/profile/sync', { token, since, changes }),
+    sync: (token, since, changes, circles) => post('/api/sync', { token, since, changes, circles }),
     createLibrary: (token, name) => post('/api/libraries', { token, name }),
     join: (token, code) => post('/api/join', { token, code }),
     leave: (token, code) => post('/api/leave', { token, code }),
@@ -180,6 +190,39 @@ const relogin = async (db: NastolkiDB, mine: Library, e: unknown) => {
   throw e
 }
 
+const dirtyMine = (db: NastolkiDB, mine: Library) =>
+  db.games
+    .where('libraryId')
+    .equals(mine.id)
+    .filter((g) => g.dirty === 1)
+
+/** Партия своих правок для отправки. */
+const nextBatch = (db: NastolkiDB, mine: Library) =>
+  dirtyMine(db, mine)
+    .limit(CHUNK)
+    .toArray()
+    .then((all) => bySize(all))
+
+/** Разложить ответ облака по «Моим играм». Возвращает, сколько игр пришло. */
+async function applyProfile(db: NastolkiDB, mine: Library & { accountId: string }, sent: Game[], res: ProfileSync): Promise<number> {
+  let received = 0
+  await db.transaction('rw', db.games, db.libraries, async () => {
+    // Отправленное больше не «грязное», если его не успели поменять за время запроса.
+    for (const g of sent) {
+      const cur = await db.games.get(g.id)
+      if (cur && cur.updatedAt === g.updatedAt) await db.games.update(g.id, { dirty: 0 })
+    }
+    for (const remote of res.games) {
+      const local = await db.games.get(remote.id)
+      if (local && local.updatedAt >= remote.updatedAt) continue
+      await db.games.put({ ...remote, libraryId: mine.id, ownerId: mine.accountId, ownerName: res.name, dirty: 0 })
+      received++
+    }
+    await db.libraries.update(mine.id, { seq: res.seq, me: res.name, syncedAt: Date.now() })
+  })
+  return received
+}
+
 /** «Мои игры» ↔ профиль: отправить свои правки, забрать сделанные на других телефонах. */
 export async function syncProfile(db: NastolkiDB, api: CloudApi): Promise<{ sent: number; received: number }> {
   let mine = await ensureLibrary(db)
@@ -187,13 +230,7 @@ export async function syncProfile(db: NastolkiDB, api: CloudApi): Promise<{ sent
   let sent = 0
   let received = 0
   for (let guard = 0; guard < 1000; guard++) {
-    const batch = await db.games
-      .where('libraryId')
-      .equals(mine.id)
-      .filter((g) => g.dirty === 1)
-      .limit(CHUNK)
-      .toArray()
-      .then((all) => bySize(all))
+    const batch = await nextBatch(db, mine)
     let res: ProfileSync
     try {
       res = await api.profileSync(mine.token!, mine.seq ?? 0, batch.map(toWire))
@@ -201,22 +238,9 @@ export async function syncProfile(db: NastolkiDB, api: CloudApi): Promise<{ sent
       return relogin(db, mine, e)
     }
     sent += batch.length
-    await db.transaction('rw', db.games, db.libraries, async () => {
-      // Отправленное больше не «грязное», если его не успели поменять за время запроса.
-      for (const g of batch) {
-        const cur = await db.games.get(g.id)
-        if (cur && cur.updatedAt === g.updatedAt) await db.games.update(g.id, { dirty: 0 })
-      }
-      for (const remote of res.games) {
-        const local = await db.games.get(remote.id)
-        if (local && local.updatedAt >= remote.updatedAt) continue
-        await db.games.put({ ...remote, libraryId: mine.id, ownerId: mine.accountId, ownerName: res.name, dirty: 0 })
-        received++
-      }
-      await db.libraries.update(mine.id, { seq: res.seq, me: res.name, syncedAt: Date.now() })
-    })
+    received += await applyProfile(db, mine as Library & { accountId: string }, batch, res)
     mine = { ...mine, seq: res.seq, me: res.name }
-    const left = await db.games.where('libraryId').equals(mine.id).filter((g) => g.dirty === 1).count()
+    const left = await dirtyMine(db, mine).count()
     if (!res.more && (left === 0 || batch.length === 0)) break
   }
   return { sent, received }
@@ -239,48 +263,84 @@ export async function syncCircle(db: NastolkiDB, api: CloudApi, circle: Library)
     }
     for (let guard = 0; guard < 1000; guard++) {
       const res = await api.circle(mine.token, cur.code!, cur.cursors ?? {})
-      const names = new Map(res.members.map((m) => [m.id, m.name]))
-      await db.transaction('rw', db.games, db.libraries, async () => {
-        for (const { owner, game } of res.games) {
-          if (owner === mine.accountId) continue // свои игры и так в «Моих играх»
-          const id = foreignId(cur.id, owner, game.id)
-          const local = await db.games.get(id)
-          if (local && local.updatedAt >= game.updatedAt) continue
-          await db.games.put({ ...game, id, libraryId: cur.id, ownerId: owner, ownerName: names.get(owner), dirty: 0 })
-          received++
-        }
-        // Вышел участник — его полки исчезают; сменил имя — подпись меняется.
-        const theirs = await db.games.where('libraryId').equals(cur.id).toArray()
-        for (const g of theirs) {
-          if (!g.ownerId || !names.has(g.ownerId)) await db.games.delete(g.id)
-          else if (g.ownerName !== names.get(g.ownerId)) await db.games.update(g.id, { ownerName: names.get(g.ownerId) })
-        }
-        await db.libraries.update(cur.id, { name: res.name, members: res.members, cursors: res.cursors, syncedAt: Date.now() })
-      })
+      received += await applyCircle(db, mine.accountId, cur, res)
       cur = { ...cur, cursors: res.cursors }
       if (!res.more) break
     }
   } catch (e) {
-    if (e instanceof CloudError && (e.status === 404 || e.status === 403)) {
-      await db.libraries.update(cur.id, { gone: true })
-      throw new CloudError(e.status === 404 ? GONE_MESSAGE : e.message, e.status)
-    }
+    if (e instanceof CloudError && (e.status === 404 || e.status === 403)) return circleGone(db, cur, e)
     return relogin(db, mine, e)
   }
   return received
 }
 
-/** Всё сразу: свои игры, потом каждая общая библиотека. Ошибка одной библиотеки не мешает остальным. */
+async function circleGone(db: NastolkiDB, circle: Library, e: CloudError): Promise<never> {
+  await db.libraries.update(circle.id, { gone: true })
+  throw new CloudError(e.status === 404 ? GONE_MESSAGE : e.message, e.status)
+}
+
+/** Разложить полки общей библиотеки: новые игры участников, ушедшие участники пропадают. */
+async function applyCircle(db: NastolkiDB, me: string, circle: Library, res: CircleSync): Promise<number> {
+  let received = 0
+  const names = new Map(res.members.map((m) => [m.id, m.name]))
+  await db.transaction('rw', db.games, db.libraries, async () => {
+    for (const { owner, game } of res.games) {
+      if (owner === me) continue // свои игры и так в «Моих играх»
+      const id = foreignId(circle.id, owner, game.id)
+      const local = await db.games.get(id)
+      if (local && local.updatedAt >= game.updatedAt) continue
+      await db.games.put({ ...game, id, libraryId: circle.id, ownerId: owner, ownerName: names.get(owner), dirty: 0 })
+      received++
+    }
+    // Вышел участник — его полки исчезают; сменил имя — подпись меняется.
+    const theirs = await db.games.where('libraryId').equals(circle.id).toArray()
+    for (const g of theirs) {
+      if (!g.ownerId || !names.has(g.ownerId)) await db.games.delete(g.id)
+      else if (g.ownerName !== names.get(g.ownerId)) await db.games.update(g.id, { ownerName: names.get(g.ownerId) })
+    }
+    await db.libraries.update(circle.id, { name: res.name, members: res.members, cursors: res.cursors, syncedAt: Date.now() })
+  })
+  return received
+}
+
+/**
+ * Всё сразу и одним запросом: свои игры и полки всех общих библиотек.
+ * Ошибка одной библиотеки не мешает остальным. Новые (ещё не вошедшие) библиотеки сначала входят по коду.
+ */
 export async function syncAll(db: NastolkiDB, api: CloudApi): Promise<void> {
-  const mine = await ensureLibrary(db)
-  if (!mine.token) return
-  await syncProfile(db, api)
+  let mine = await ensureLibrary(db)
+  if (!mine.token || !mine.accountId) return
+  const me = mine as Library & { token: string; accountId: string }
   let first: unknown
-  for (const c of await listCircles(db)) {
-    if (c.gone) continue
-    await syncCircle(db, api, c).catch((e) => {
-      first ??= e
-    })
+  const fresh = (await listCircles(db)).filter((c) => !c.gone && !c.joined)
+  for (const c of fresh) await syncCircle(db, api, c).catch((e) => void (first ??= e))
+
+  for (let guard = 0; guard < 1000; guard++) {
+    const circles = (await listCircles(db)).filter((c) => !c.gone && c.joined && c.code)
+    const batch = await nextBatch(db, mine)
+    let res: FullSync
+    try {
+      res = await api.sync(me.token, mine.seq ?? 0, batch.map(toWire), circles.map((c) => ({ code: c.code!, cursors: c.cursors ?? {} })))
+    } catch (e) {
+      return relogin(db, mine, e)
+    }
+    await applyProfile(db, me, batch, res)
+    mine = { ...mine, seq: res.seq, me: res.name }
+    let more = res.more
+    for (const r of res.circles) {
+      const circle = circles.find((c) => c.code === r.code)
+      if (!circle) continue
+      if ('error' in r) {
+        const err = new CloudError(r.error, r.status)
+        if (r.status === 404 || r.status === 403) await circleGone(db, circle, err).catch((e) => void (first ??= e))
+        else first ??= err
+        continue
+      }
+      await applyCircle(db, me.accountId, circle, r)
+      more ||= r.more
+    }
+    const left = await dirtyMine(db, mine).count()
+    if (!more && (left === 0 || batch.length === 0)) break
   }
   if (first) throw first
 }

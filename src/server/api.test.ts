@@ -98,7 +98,8 @@ describe('api', () => {
 
     const view = await call(db, '/api/circle', { token: anya.token, code: lib.code, cursors: {} })
     expect(view.body.members.map((m: any) => m.name).sort()).toEqual(['Аня', 'Мама'])
-    expect(view.body.games.map((g: any) => `${g.owner === mom.id ? 'Мама' : 'Аня'}:${g.game.title}`).sort()).toEqual(['Аня:Азул', 'Мама:Каркассон'])
+    // Свои игры Аня получает в «Моих играх» — в полки общей библиотеки они второй раз не приходят.
+    expect(view.body.games.map((g: any) => `${g.owner === mom.id ? 'Мама' : 'Аня'}:${g.game.title}`).sort()).toEqual(['Мама:Каркассон'])
 
     // Дальше приходят только новые правки, по курсору каждого участника.
     await call(db, '/api/profile/sync', { token: mom.token, changes: [game('m2', 'Брасс', 11)] })
@@ -139,5 +140,48 @@ describe('api', () => {
     expect((await call(db, '/api/circle', { token, code: code2 })).status).toBe(200)
     expect((await call(db, '/api/delete', { code: code2, admin })).status).toBe(200)
     expect((await call(db, '/api/join', { token, code: code2 })).status).toBe(404)
+  })
+
+  it('/api/sync: own games and every shared library in one request; a wrong code fails only its own part', async () => {
+    const db = memoryDb()
+    const anya = await profile(db, 'Аня')
+    const mom = await profile(db, 'Мама')
+    await call(db, '/api/profile/sync', { token: mom.token, changes: [game('m1', 'Каркассон', 10)] })
+    const lib = (await call(db, '/api/libraries', { token: anya.token, name: 'Семья' })).body
+    await call(db, '/api/join', { token: mom.token, code: lib.code })
+
+    const res = await call(db, '/api/sync', {
+      token: anya.token,
+      since: 0,
+      changes: [game('a1', 'Азул', 10)],
+      circles: [{ code: lib.code, cursors: {} }, { code: 'ZZZZZZZZZZ', cursors: {} }],
+    })
+    expect(res.status).toBe(200)
+    expect(res.body.games.map((g: any) => g.title)).toEqual(['Азул'])
+    expect(res.body.circles[0].games.map((g: any) => g.game.title)).toEqual(['Каркассон'])
+    expect(res.body.circles[1]).toMatchObject({ code: 'ZZZZZZZZZZ', status: 404 })
+
+    // Ничего не поменялось — приходит пусто, курсоры те же.
+    const idle = await call(db, '/api/sync', { token: anya.token, since: res.body.seq, circles: [{ code: lib.code, cursors: res.body.circles[0].cursors }] })
+    expect(idle.body.games).toEqual([])
+    expect(idle.body.circles[0].games).toEqual([])
+    expect(idle.body.circles[0].cursors).toEqual(res.body.circles[0].cursors)
+  })
+
+  it('pages by size: heavy cover photos do not blow up one response', async () => {
+    const db = memoryDb()
+    const { token } = await profile(db, 'Аня')
+    const photo = 'data:image/jpeg;base64,' + 'A'.repeat(70_000)
+    for (let k = 0; k < 3; k++) {
+      const batch = Array.from({ length: 20 }, (_, i) => game(`p${k}-${i}`, `Фото ${k}-${i}`, 10, { coverUrl: photo }))
+      expect((await call(db, '/api/profile/sync', { token, changes: batch })).status).toBe(200)
+    }
+    const p1 = await call(db, '/api/sync', { token, since: 0 })
+    expect(p1.body.games.length).toBeLessThan(60)
+    expect(JSON.stringify(p1.body).length).toBeLessThan(3_200_000)
+    expect(p1.body.more).toBe(true)
+    const p2 = await call(db, '/api/sync', { token, since: p1.body.seq })
+    expect(p1.body.games.length + p2.body.games.length).toBe(60)
+    expect(p2.body.more).toBe(false)
   })
 })

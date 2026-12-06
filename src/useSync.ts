@@ -6,6 +6,11 @@ import type { Library } from './data/types'
 
 export const cloud = httpApi()
 
+/** Фоновая синхронизация не чаще раза в минуту: переключение между приложениями не должно каждый раз дёргать облако. */
+const QUIET_MS = 60_000
+/** Через сколько после правки отправлять: несколько правок подряд уходят одним запросом. */
+const AFTER_EDIT_MS = 3000
+
 export interface SyncState {
   busy: boolean
   error?: string
@@ -16,11 +21,14 @@ export interface SyncState {
  * при появлении сети, вскоре после любой правки и для подстраховки раз в 5 минут, пока приложение на экране.
  * Ещё — по просьбе: тап по медали со счётом, «Обновить» в профиле, открытие списка полок.
  * Фоновая идёт молча; медаль мерцает только после тапа по ней или по «Обновить».
+ * Каждый заход в облако — запрос к Functions (бесплатно 100 тыс. в сутки на всех), поэтому фоновые поводы
+ * (возврат в приложение, сеть, таймер) пропускаются, если облако спрашивали меньше минуты назад. Правки и ручное — всегда.
  */
 export function useSync(library: Library | undefined): SyncState & { run: (manual?: boolean) => void } {
   const [state, setState] = useState<SyncState>({ busy: false })
   const running = useRef(false)
   const again = useRef(false)
+  const lastOk = useRef(0)
   const signedIn = library?.token
 
   // busy (мерцание медали, «обновляю…») — только когда обновить попросил человек; фоновая синхронизация идёт тихо.
@@ -36,6 +44,7 @@ export function useSync(library: Library | undefined): SyncState & { run: (manua
         again.current = false
         await syncAll(db, cloud)
       } while (again.current)
+      lastOk.current = Date.now()
       setState({ busy: false })
     } catch (e) {
       setState({ busy: false, error: (e as Error).message })
@@ -47,8 +56,9 @@ export function useSync(library: Library | undefined): SyncState & { run: (manua
   useEffect(() => {
     if (!signedIn) return
     const visible = () => document.visibilityState === 'visible'
-    const onVisible = () => visible() && void run()
-    const onOnline = () => void run()
+    const due = () => Date.now() - lastOk.current >= QUIET_MS
+    const onVisible = () => visible() && due() && void run()
+    const onOnline = () => due() && void run()
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('online', onOnline)
     const timer = window.setInterval(onVisible, 5 * 60_000)
@@ -64,7 +74,7 @@ export function useSync(library: Library | undefined): SyncState & { run: (manua
   const pending = useLiveQuery(() => db.games.where('dirty').equals(1).count(), [])
   useEffect(() => {
     if (!signedIn || !pending) return
-    const t = window.setTimeout(() => void run(), 1500)
+    const t = window.setTimeout(() => void run(), AFTER_EDIT_MS)
     return () => window.clearTimeout(t)
   }, [signedIn, pending, run])
 
