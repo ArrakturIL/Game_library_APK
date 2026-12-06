@@ -16,10 +16,7 @@ interface Props {
 }
 
 
-/** Вариант раскладки для показа владельцу: ?kt=a | ?kt=b (временно, до выбора). */
-const variant = new URLSearchParams(location.search).get('kt') === 'b' ? 'vb' : 'va'
-
-/** Ужать шрифт названия, пока оно не влезет в отведённые строки (не меньше min px). */
+/** Ужать шрифт названия, пока оно не влезет в свои две строки (не меньше 11.5px). */
 function fitTitles(root: HTMLElement | null) {
   root?.querySelectorAll<HTMLElement>('.kc b').forEach((el) => {
     const t = el.querySelector<HTMLElement>('.kt-t')
@@ -56,7 +53,7 @@ export function CatalogSheet({ games, matches, favs, onPick, onResetFilters, onC
   }
 
   return (
-    <div className={`sheet kt ${variant}`} role="dialog" aria-label="Картотека">
+    <div className="sheet kt" role="dialog" aria-label="Картотека">
       <button type="button" className="pclose" aria-label="Закрыть" onClick={onClose}>×</button>
       <h2>Картотека</h2>
       <div className="kt-sub">
@@ -100,7 +97,6 @@ export function CatalogSheet({ games, matches, favs, onPick, onResetFilters, onC
                   <span className="km">
                     <Val v={rangeText(g.minPlayers, g.maxPlayers)} unit=" игр." />
                     <Val v={rangeText(g.minMinutes, g.maxMinutes)} unit=" мин" />
-                    {variant === 'va' && <i>{g.minAge ? `${g.minAge}+` : '—'}</i>}
                   </span>
                 </button>
               ))}
