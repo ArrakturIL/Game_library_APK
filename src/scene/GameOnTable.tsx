@@ -64,16 +64,20 @@ export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdi
   // Название целиком: на табличке и на коробке шрифт ужимается под рамку, а не обрезается многоточием.
   const plate = useRef<HTMLSpanElement>(null)
   const boxTtl = useRef<HTMLSpanElement>(null)
+  const sel = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const run = () => {
-      fitFont(plate.current, 12)
+      fitFont(plate.current, 14, plate.current, undefined, { height: false })
+      // число на медали — внутри золотого круга (≈31px из 46); длинные — чуть сжаты по ширине, чтобы не мельчить, а не по краю
+      sel.current?.querySelectorAll<HTMLElement>('#stats .m b').forEach((b) =>
+        fitFont(b, 8, b, medalFont(b.textContent ?? ''), { maxW: b.classList.contains('narrow') ? 34 : 31, height: false }))
       fitFont(boxTtl.current, 9, boxTtl.current?.parentElement ?? null, placeholderFont(game.title))
     }
     run()
     let alive = true
     void document.fonts?.ready.then(() => alive && run())
     return () => { alive = false }
-  }, [game.title])
+  }, [game])
   const lvl = complexityLevel(game.complexity)
   const time = timeStat(game.minMinutes, game.maxMinutes)
   // [картинка, значение на медали, подпись, слева?, верх]
@@ -90,6 +94,7 @@ export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdi
   return (
     <div
       id="sel"
+      ref={sel}
       onClick={(e) => {
         if (open && !(e.target as HTMLElement).closest('button')) onBack()
       }}
@@ -121,7 +126,8 @@ export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdi
           <div className="fr" style={{ background: c, color: t }}>{game.title}</div>
           <div className="sd" style={{ background: c }} />
           <div className="tp" style={top}>
-            {game.coverUrl ? <div className="cvt">{game.title}</div> : <div className="gen" style={{ color: t }}>{game.title}</div>}
+            {/* поверх настоящей обложки ничего не пишем: название уже на табличке */}
+            {!game.coverUrl && <div className="gen" style={{ color: t }}>{game.title}</div>}
           </div>
         </div>
         )}
@@ -135,7 +141,7 @@ export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdi
           >
             <img src={img} alt="" />
             <span className="mc">
-              <span className="m" style={{ fontSize: medalFont(v) }}>{v}</span>
+              <span className="m"><b className={v.length >= 5 ? 'narrow' : undefined} style={{ fontSize: medalFont(v) }}>{v}</b></span>
               <span className="lb">{lb}</span>
             </span>
           </div>

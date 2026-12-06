@@ -3,9 +3,11 @@
  * почти белое и почти чёрное не считаем). Считается один раз на телефоне и запоминается по адресу обложки.
  * Если картинку нельзя прочитать (чужой сайт не разрешает) — остаётся цвет из палитры.
  */
-const KEY = 'nastolki:coverColors'
+// coverColors2: прежние «не прочитать» (BGG без разрешения) пересчитываем через наш сервер
+const KEY = 'nastolki:coverColors2'
 let cache: Record<string, string> = {}
 try {
+  localStorage.removeItem('nastolki:coverColors')
   cache = JSON.parse(localStorage.getItem(KEY) ?? '{}')
 } catch {
   cache = {}
@@ -95,6 +97,11 @@ function colorOf(url: string): Promise<string | undefined> {
     }
     img.onerror = () => resolve(undefined)
     setTimeout(() => resolve(undefined), 8000)
-    img.src = url
+    img.src = readableUrl(url)
   })
+}
+
+/** Картинку с чужого сайта читаем через /api/img (там разрешено), data: и свои — как есть. */
+export function readableUrl(url: string): string {
+  return /^https?:/i.test(url) && !url.startsWith(location.origin) ? `/api/img?u=${encodeURIComponent(url)}` : url
 }

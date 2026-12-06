@@ -553,3 +553,11 @@ html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjus
 #empty p{margin:3px 0;font-size:14px;line-height:1.3}
 #empty p+p{font-weight:400}
 #plaque .pq-name{line-height:1.15!important;padding-bottom:.05em}
+/* Стол: число на медали — inline-block, чтобы ужималось по ширине круга; жанр по центру своей плашки (у остальных медалей flex-start); год не налезает на хвосты букв названия */
+#stats .st .m b{display:inline-block;font-weight:inherit;white-space:nowrap}
+#stats .st.cats{align-items:center}
+#stats .st.cats img{margin-top:0}
+#ttl small{margin-top:2px}
+#ttl span{line-height:1;font-size:24px}
+#ttl{padding-bottom:4px}
+#stats .st .m b.narrow{transform:scaleX(.84)}
