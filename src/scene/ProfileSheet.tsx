@@ -202,10 +202,11 @@ export function ProfileSheet({ library, circles, games, sync, invite, onOpenCirc
       <div className="scroll">
         {!signed && (
           <>
-            {circles.length > 0 && !form && (
-              <div className="pf-gone">
-                <b>Общая библиотека ждёт</b>
-                <span>«{circles[0].name}» теперь живёт в профилях. Войди или создай профиль — и она снова заработает.</span>
+            {!form && (
+              <div className="pf-about">
+                <b>Как это устроено</b>
+                <span>Профиль хранит твои игры в облаке: войдёшь с любого телефона — они на месте.</span>
+                <span>Общая библиотека (семья, друзья) — отдельно, по коду. На её полках игры всех, кто в ней, а твои остаются твоими.</span>
               </div>
             )}
             {invite && <p className="pf-hint">Чтобы войти в общую библиотеку по коду, сначала войди в профиль.</p>}
