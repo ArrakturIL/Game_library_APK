@@ -482,3 +482,4 @@ header>*{position:absolute}
 .st .lb{font-size:12.5px}
 .st.cats span{font-size:17px}
 .typos .fix small{white-space:normal;font-size:12px;color:#6A4020;line-height:1.25;margin-top:2px}
+.rb em.me{display:block;max-width:64px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
