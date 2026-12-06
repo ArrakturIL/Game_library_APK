@@ -41,3 +41,24 @@ export function findSimilar<G extends { title: string; bggId?: number }>(games: 
   }
   return best?.g
 }
+
+/** Название для сравнения: без регистра, ё=е, без скобок «(игра)», пунктуации и лишних пробелов. */
+export function normName(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/ё/g, 'е')
+    .replace(/\s*\([^)]*\)\s*$/g, '')
+    .replace(/[«»"'’`:;,.!?–—-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/**
+ * Номер BGG не от этой игры (ИИ ошибся: у «Alias» номер «UNO»)? Проверяем только латинские названия:
+ * у русских изданий русского имени в BGG часто нет, и там номеру приходится верить.
+ */
+export function wrongBggId(title: string, names: string[]): boolean {
+  if (/[а-яё]/i.test(title) || !names.length) return false
+  return !names.some((n) => normName(n) === normName(title) || isTypoOf(n, title) || normName(n).startsWith(normName(title) + ' ') || normName(title).startsWith(normName(n) + ' '))
+}
+
