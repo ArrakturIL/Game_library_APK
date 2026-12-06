@@ -145,9 +145,11 @@ export function Cabinet({ games, matches, highlight, focusId, hiddenId, copies, 
       {games.length > 0 && <div id="rail" style={{ top: 52 + rail * 268 }} />}
       {games.length === 0 && (
         <div id="empty">
-          {(emptyText ?? ['Полки пока пусты.', 'Нажми «Добавить», чтобы поставить первую игру.']).map((t) => (
-            <p key={t}>{t}</p>
-          ))}
+          <div className="eplate">
+            {(emptyText ?? ['Полки пока пусты.', 'Нажми «Добавить», чтобы поставить первую игру.']).map((t) => (
+              <p key={t}>{t}</p>
+            ))}
+          </div>
         </div>
       )}
     </section>
