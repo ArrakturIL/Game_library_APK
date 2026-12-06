@@ -2,6 +2,7 @@ import { type Db, handle } from '../../src/server/api'
 import { handleLookup } from '../../src/server/lookup'
 import { type Ai, handleTitles } from '../../src/server/titles'
 import { handleGameInfo } from '../../src/server/gameInfo'
+import { handleCover } from '../../src/server/covers'
 
 interface Ctx {
   request: Request
@@ -17,6 +18,7 @@ export const onRequest = async ({ request, env }: Ctx): Promise<Response> => {
   try {
     const path = new URL(request.url).pathname
     if (path === '/api/gameinfo') return await handleGameInfo(request, env, ip)
+    if (path === '/api/cover') return await handleCover(request, env, ip)
     if (path === '/api/titles') return await handleTitles(request, env, ip)
     if (path.startsWith('/api/bgg/') || path === '/api/barcode') return await handleLookup(request, env, ip)
     return await handle(request, env.DB, ip)
