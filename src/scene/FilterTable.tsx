@@ -1,5 +1,6 @@
+import { useEffect, useState } from 'react'
 import { AGE_STEPS, MANY_PLAYERS, MINUTE_STEPS, PLAYER_STEPS, type Filters } from '../data/filters'
-import { complexityLabel, type ComplexityLevel } from '../data/types'
+import type { ComplexityLevel, Game } from '../data/types'
 import meeple from '../assets/scene/meeple.webp'
 import hourglass from '../assets/scene/hourglass.webp'
 import weight from '../assets/scene/weight.webp'
@@ -16,78 +17,175 @@ interface Props {
   onChange: (f: Filters) => void
   onRoll: () => void
   rolling: boolean
+  /** игры полки — для счётчиков у категорий */
+  games: Game[]
 }
 
-/** Следующее значение по кругу; undefined = «любое». */
-function next<T>(values: T[], cur: T | undefined): T | undefined {
-  const i = cur === undefined ? -1 : values.indexOf(cur)
-  return i + 1 < values.length ? values[i + 1] : undefined
-}
+type Key = 'players' | 'minutes' | 'complexity' | 'age' | 'categories' | 'played' | 'owner'
+type Opt = { label: string; on: boolean; pick: () => void; n?: number }
 
 const LEVELS: ComplexityLevel[] = ['easy', 'medium', 'hard']
+const LEVEL_WORD: Record<ComplexityLevel, string> = { easy: 'лёгкие', medium: 'средние', hard: 'сложные' }
+const TITLE: Record<Key, string> = {
+  players: 'Сколько игроков', minutes: 'Сколько есть времени', complexity: 'Сложность',
+  age: 'Младшему игроку', categories: 'Категории', played: 'Играли?', owner: 'Чьи игры',
+}
+const CAP: Record<Key, string> = {
+  players: 'игроки', minutes: 'время', complexity: 'сложность', age: 'возраст', categories: 'категории', played: 'играли', owner: 'чьи',
+}
 
-export function FilterTable({ filters: f, categories, owners, meId, onChange, onRoll, rolling }: Props) {
+const plural = (n: number, one: string, few: string, many: string) => {
+  const d = n % 10, h = n % 100
+  return d === 1 && h !== 11 ? one : d >= 2 && d <= 4 && (h < 12 || h > 14) ? few : many
+}
+
+/**
+ * Фильтры на столе. Тап по предмету — над ним «поднос» со всеми вариантами этого фильтра
+ * (категории — карточками, можно несколько). Выбранный предмет подсвечен, под ним золотая плашка со значением.
+ */
+export function FilterTable({ filters: f, categories, owners, meId, onChange, onRoll, rolling, games }: Props) {
+  const [open, setOpen] = useState<{ key: Key; x: number } | null>(null)
   const ownerName = (id: string) => (id === meId ? 'мои' : owners.find((o) => o.id === id)?.name ?? '?')
-  const items: { key: keyof Filters; img: string; cap: string; value: string | undefined; label: string; step: () => Filters }[] = [
-    {
-      key: 'players', img: meeple, cap: 'игроки', label: 'Сколько игроков',
-      value: f.players === undefined ? undefined : f.players >= MANY_PLAYERS ? `${MANY_PLAYERS}+` : String(f.players),
-      step: () => ({ ...f, players: next(PLAYER_STEPS, f.players) }),
-    },
-    {
-      key: 'minutes', img: hourglass, cap: 'время', label: 'Сколько есть времени',
-      value: f.minutes === undefined ? undefined : `≤${f.minutes}`,
-      step: () => ({ ...f, minutes: next(MINUTE_STEPS, f.minutes) }),
-    },
-    {
-      key: 'complexity', img: weight, cap: 'сложность', label: 'Сложность',
-      value: f.complexity && complexityLabel[f.complexity].slice(0, 4).toLowerCase(),
-      step: () => ({ ...f, complexity: next(LEVELS, f.complexity) }),
-    },
-    {
-      key: 'age', img: tile, cap: 'возраст', label: 'Возраст самого младшего',
-      value: f.age === undefined ? undefined : `${f.age}+`,
-      step: () => ({ ...f, age: next(AGE_STEPS, f.age) }),
-    },
-    {
-      key: 'category', img: cards, cap: f.category ?? 'категория', label: 'Категория',
-      value: f.category?.slice(0, 4).toLowerCase(),
-      step: () => ({ ...f, category: next(categories, f.category) }),
-    },
-    {
-      key: 'played', img: '', cap: 'играли', label: 'Играли или нет',
-      value: f.played === undefined ? undefined : f.played ? 'да' : 'нет',
-      step: () => ({ ...f, played: next([false, true], f.played) }),
-    },
-  ]
-  if (owners.length > 1) {
-    const ids = [...owners].sort((a, b) => (a.id === meId ? -1 : b.id === meId ? 1 : a.name.localeCompare(b.name, 'ru'))).map((o) => o.id)
-    items.push({
-      key: 'owner', img: '', cap: f.owner ? ownerName(f.owner) : 'чьи', label: 'Чьи игры',
-      value: f.owner && ownerName(f.owner).slice(0, 4).toLowerCase(),
-      step: () => ({ ...f, owner: next(ids, f.owner) }),
-    })
+  const cats = f.categories ?? []
+  const setCats = (l: string[]) => onChange({ ...f, categories: l.length ? l : undefined })
+
+  const one = <K extends Key & keyof Filters>(k: K, vals: Filters[K][], lab: (v: NonNullable<Filters[K]>) => string): Opt[] =>
+    vals.map((v) => ({ label: lab(v as NonNullable<Filters[K]>), on: f[k] === v, pick: () => onChange({ ...f, [k]: f[k] === v ? undefined : v }) }))
+
+  const opts = (key: Key): Opt[] => {
+    switch (key) {
+      case 'players': return one('players', PLAYER_STEPS, (v) => (v >= MANY_PLAYERS ? `${MANY_PLAYERS}+` : String(v)))
+      case 'minutes': return one('minutes', MINUTE_STEPS, (v) => `до ${v} мин`)
+      case 'complexity': return one('complexity', LEVELS, (v) => LEVEL_WORD[v])
+      case 'age': return one('age', AGE_STEPS, (v) => `${v}+`)
+      case 'played': return one('played', [true, false], (v) => (v ? 'играли' : 'не играли'))
+      case 'owner': {
+        const ids = [...owners].sort((a, b) => (a.id === meId ? -1 : b.id === meId ? 1 : a.name.localeCompare(b.name, 'ru'))).map((o) => o.id)
+        return one('owner', ids, ownerName)
+      }
+      case 'categories':
+        return categories.map((c) => ({
+          label: c,
+          n: games.filter((g) => g.categories.includes(c)).length,
+          on: cats.includes(c),
+          pick: () => setCats(cats.includes(c) ? cats.filter((x) => x !== c) : [...cats, c]),
+        }))
+    }
   }
 
+  /** Значение целиком для золотой плашки; undefined — фильтр не задан. */
+  const value = (key: Key): string | undefined => {
+    switch (key) {
+      case 'players': return f.players === undefined ? undefined : f.players >= MANY_PLAYERS ? `${MANY_PLAYERS}+ игроков` : `${f.players} ${plural(f.players, 'игрок', 'игрока', 'игроков')}`
+      case 'minutes': return f.minutes === undefined ? undefined : `до ${f.minutes} мин`
+      case 'complexity': return f.complexity && LEVEL_WORD[f.complexity]
+      case 'age': return f.age === undefined ? undefined : `с ${f.age} лет`
+      case 'categories': return !cats.length ? undefined : cats.length === 1 ? cats[0] : `${cats.length} ${plural(cats.length, 'категория', 'категории', 'категорий')}`
+      case 'played': return f.played === undefined ? undefined : f.played ? 'играли' : 'не играли'
+      case 'owner': return f.owner && ownerName(f.owner)
+    }
+  }
+
+  const items: { key: Key; img: string }[] = [
+    { key: 'players', img: meeple },
+    { key: 'minutes', img: hourglass },
+    { key: 'complexity', img: weight },
+    { key: 'age', img: tile },
+    { key: 'categories', img: cards },
+    { key: 'played', img: '' },
+  ]
+  if (owners.length > 1) items.push({ key: 'owner', img: '' })
+  const anyOn = items.some((it) => value(it.key) !== undefined)
+  const close = () => setOpen(null)
+  // Системное «назад» закрывает поднос (как и остальные панели).
+  const isOpen = !!open
+  useEffect(() => {
+    if (!isOpen) return
+    history.pushState({ tray: 1 }, '')
+    let popped = false
+    const onPop = () => {
+      popped = true
+      setOpen(null)
+    }
+    window.addEventListener('popstate', onPop)
+    return () => {
+      window.removeEventListener('popstate', onPop)
+      if (!popped && history.state?.tray) history.back()
+    }
+  }, [isOpen])
+
   return (
-    <div id="felt" className={items.length > 6 ? 'many' : undefined}>
-      {items.map((it) => (
-        <button
-          key={it.key}
-          type="button"
-          className={`f${it.value !== undefined ? ' on' : ''}`}
-          aria-label={`${it.label}: ${it.value ?? 'любое'}`}
-          onClick={() => onChange(it.step())}
-        >
-          {it.img ? <img src={it.img} alt="" /> : <span className="tok">{it.key === 'owner' ? '☺' : '✓'}</span>}
-          <span className={`v${it.value === undefined ? ' any' : ''}`}>{it.value}</span>
-          <span className="c">{it.cap}</span>
+    <>
+      <div id="felt" className={[items.length > 6 ? 'many' : '', anyOn ? 'dimrest' : ''].join(' ').trim() || undefined}>
+        {items.map((it) => {
+          const v = value(it.key)
+          return (
+            <button
+              key={it.key}
+              type="button"
+              className={`f${v !== undefined ? ' on lit' : ''}`}
+              aria-label={`${TITLE[it.key]}: ${v ?? 'любые'}`}
+              aria-expanded={open?.key === it.key}
+              onClick={(e) => {
+                const b = e.currentTarget
+                setOpen(open?.key === it.key ? null : { key: it.key, x: b.offsetLeft + b.offsetWidth / 2 + (b.offsetParent as HTMLElement | null ?? b).offsetLeft })
+              }}
+            >
+              {it.img ? <img src={it.img} alt="" /> : <span className="tok">{it.key === 'owner' ? '☺' : '✓'}</span>}
+              {v !== undefined ? <span className="c lv">{v}</span> : <span className="c">{CAP[it.key]}</span>}
+            </button>
+          )
+        })}
+        <button type="button" className={`f die${rolling ? ' roll' : ''}`} aria-label="Случайная игра" onClick={onRoll}>
+          <img src={die} alt="" />
+          <span className="c">случайно</span>
         </button>
-      ))}
-      <button type="button" className={`f die${rolling ? ' roll' : ''}`} aria-label="Случайная игра" onClick={onRoll}>
-        <img src={die} alt="" />
-        <span className="c">случайно</span>
-      </button>
-    </div>
+      </div>
+      {open && (
+        <>
+          <div id="ftray-veil" onClick={close} />
+          <div
+            id="ftray"
+            role="dialog"
+            aria-label={TITLE[open.key]}
+            className={open.key === 'categories' ? 'cat' : undefined}
+            style={{ ['--ax' as string]: `${Math.max(30, Math.min(330, open.x - 14))}px` }}
+          >
+            <h4>{TITLE[open.key]}</h4>
+            <div className="opts">
+              {opts(open.key).map((o) => (
+                <button
+                  key={o.label}
+                  type="button"
+                  className={o.on ? 'on' : undefined}
+                  aria-pressed={o.on}
+                  onClick={() => {
+                    o.pick()
+                    if (open.key !== 'categories') close()
+                  }}
+                >
+                  {open.key === 'categories' && <i>{o.on ? '✓' : ''}</i>}
+                  <b>{o.label}</b>
+                  {o.n !== undefined && <small>{o.n}</small>}
+                </button>
+              ))}
+            </div>
+            <div className="fbtns">
+              <button
+                type="button"
+                className="fany"
+                onClick={() => {
+                  onChange({ ...f, [open.key]: undefined })
+                  close()
+                }}
+              >
+                любые
+              </button>
+              <button type="button" className="fok" onClick={close}>готово</button>
+            </div>
+          </div>
+        </>
+      )}
+    </>
   )
 }
