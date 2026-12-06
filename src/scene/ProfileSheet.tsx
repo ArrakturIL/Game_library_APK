@@ -24,6 +24,8 @@ interface Props {
 type Form = 'login' | 'register' | 'create' | 'join' | 'rename' | null
 
 const time = (t: number) => new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+/** Имя на табличке: длинное — мельче, чтобы влезло. */
+const plateSize = (t: string) => (t.length <= 11 ? 17 : t.length <= 15 ? 14.5 : t.length <= 20 ? 12.5 : 11)
 const gamesWord = (n: number) => plural(n, ['игра', 'игры', 'игр'])
 
 /**
@@ -258,7 +260,8 @@ export function ProfileSheet({ library, circles, games, sync, invite, onOpenCirc
           {/* Левая страница: я */}
           <section className="fpage l" aria-label="Мой профиль">
             <button type="button" className="fplate" disabled={!signed} onClick={() => setForm('rename')} aria-label={signed ? 'Изменить подпись' : undefined}>
-              {signed ? library.me : 'Профиль'}
+              <span style={{ fontSize: plateSize(signed ? library.me ?? '' : 'Профиль') }}>{signed ? library.me : 'Профиль'}</span>
+              {signed && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5A2C0A" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /></svg>}
             </button>
             <div className="fbody">
               {signed ? (
@@ -339,20 +342,27 @@ export function ProfileSheet({ library, circles, games, sync, invite, onOpenCirc
               return (
                 <div className="fslot" key={c.id}>
                   <div className="fcard">
-                    <button type="button" className="fname" onClick={() => onOpenCircle(c.id)}>
-                      <b>{c.name}</b>
-                      <span>{c.members?.length ? c.members.map((m) => m.name).join(', ') : 'участники появятся после обмена'}</span>
-                    </button>
-                    {c.gone ? (
-                      <p className="pf-hint err">Код больше не действует</p>
-                    ) : (
-                      <button type="button" className="fcode" onClick={() => copyCode(c.code!)} aria-label="Скопировать код">
-                        {copied === c.code ? 'Скопировано ✓' : formatCode(c.code!)}
+                    <div className="fhead">
+                      <button type="button" className="fname" onClick={() => onOpenCircle(c.id)}>
+                        <b>{c.name}</b>
+                        <span>{c.members?.length ? c.members.map((m) => m.name).join(', ') : 'участники появятся после обмена'}</span>
                       </button>
-                    )}
+                      <button type="button" className="pf-link fopen" onClick={() => onOpenCircle(c.id)}>Полки ›</button>
+                    </div>
                     <div className="facts inline">
-                      {!c.gone && <button type="button" className="pf-link" onClick={() => shareCode(c)}>Поделиться</button>}
-                      {danger(`leave:${c.id}`, 'Выйти', 'Точно?', async () => (await leaveCircle(db, cloud, c), `Ты вышел из «${c.name}». Твои игры на месте`))}
+                      {c.gone ? (
+                        <p className="pf-hint err">Код больше не действует</p>
+                      ) : (
+                        <>
+                          <button type="button" className="fcode" onClick={() => copyCode(c.code!)} aria-label="Скопировать код">
+                            {copied === c.code ? 'Скопировано ✓' : formatCode(c.code!)}
+                          </button>
+                          <button type="button" className="pf-link" onClick={() => shareCode(c)}>Поделиться</button>
+                        </>
+                      )}
+                    </div>
+                    <div className="facts inline">
+                      {danger(`leave:${c.id}`, 'Выйти', 'Точно выйти?', async () => (await leaveCircle(db, cloud, c), `Ты вышел из «${c.name}». Твои игры на месте`))}
                       {c.admin && !c.gone && danger(`rekey:${c.id}`, 'Новый код', 'Точно?', async () => `Новый код: ${formatCode(await rekeyCircle(db, cloud, c))}`)}
                       {c.admin && danger(`delete:${c.id}`, 'Удалить', 'Удалить для всех?', async () => (await deleteCircle(db, cloud, c), `«${c.name}» удалена. Свои игры у всех на месте`), true)}
                     </div>

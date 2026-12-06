@@ -138,7 +138,7 @@ header>*{position:absolute}
 .f.die img{height:34px}
 .f.die.roll img{animation:roll .6s ease-out}
 @keyframes roll{0%{transform:rotate(0) scale(1)}50%{transform:rotate(540deg) scale(1.35)}100%{transform:rotate(1080deg) scale(1)}}
-#hits .reset{margin-left:8px;font-size:12px;font-weight:700;color:#F6D58E;text-decoration:underline;text-underline-offset:3px}
+#hits .reset{margin-left:8px;background:linear-gradient(#F2D08A,#C9973F);border:1px solid #8A5A1E;border-radius:14px;padding:2px 10px;font-size:12px;font-weight:700;color:#3A1D06;text-decoration:none;text-align:center;box-shadow:inset 0 1px 0 rgba(255,245,210,.8),0 2px 0 rgba(70,35,10,.45)}
 #edit{position:absolute;right:14px;top:150px;width:46px;height:46px;background:url(./assets/scene/roundbtn.webp) center/contain no-repeat;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 4px 4px rgba(0,0,0,.6));opacity:0;transition:opacity .4s .5s}
 #stage.open #edit{opacity:1}
 
@@ -205,7 +205,6 @@ header>*{position:absolute}
 .fld.me{display:block;margin:2px 0 8px}
 .fld.me span{display:block;font-size:13px;color:#6A4020;margin-bottom:4px}
 .fld.me input{width:100%;box-sizing:border-box;padding:9px 12px;border-radius:8px;border:1px solid rgba(122,74,34,.6);background:rgba(255,248,230,.8);color:#3B2410;font-size:16px}
-.hint .link{background:none;border:0;padding:0;color:#8A3416;text-decoration:underline;font-size:13px}
 
 /* Коробка-заглушка (нет обложки): нарисованная объёмная коробка, цвет игры лёгкой тонировкой, название в картуше */
 #pbox{position:absolute;left:0;top:-12px;width:200px;height:186px;opacity:0;filter:drop-shadow(0 14px 12px rgba(0,0,0,.6))}
@@ -234,15 +233,16 @@ header>*{position:absolute}
 .pf-me{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;margin:2px 0 8px;padding:7px 10px;border-radius:8px;background:rgba(255,248,230,.45);border:1px solid rgba(122,74,34,.3);font-size:13px;color:#6A4020}
 .pf-me b{font-family:'Yeseva One';font-weight:400;font-size:16px;color:#4A1E08}
 .pf-me .pf-link{margin-left:auto}
+.pf-link:active,.lnk:active,#hits .reset:active,#hits .typo:active{transform:translateY(1px)}
 .btn.pf-main{width:100%;margin:4px 0;padding:11px 14px;font-size:15px}
 .pf-field{display:block;margin:0 0 8px}
 .pf-field span{display:block;font-size:12px;color:#6A4020;margin-bottom:4px}
 .pf-field input{width:100%;box-sizing:border-box;padding:9px 12px;border-radius:8px;border:1px solid rgba(122,74,34,.55);background:rgba(255,250,236,.85);color:#3B2410;font-size:16px;box-shadow:inset 0 2px 3px rgba(90,50,20,.18)}
 .pf-field input:focus{outline:none;border-color:#8A3416;box-shadow:inset 0 2px 3px rgba(90,50,20,.18),0 0 0 2px rgba(201,151,63,.45)}
 .pf-field input.pf-codein{font-family:'Yeseva One';font-size:22px;letter-spacing:.08em;text-align:center;text-transform:uppercase}
-.pf-link{background:none;border:0;padding:6px 0;text-align:left;font-size:14px;color:#7A3A12;text-decoration:underline;text-decoration-color:rgba(122,58,18,.4);text-underline-offset:3px}
-.pf-link.red{color:#9A2A10}
-.pf-link.sure{font-weight:700;color:#9A2A10}
+.pf-link{background:linear-gradient(#F2D08A,#C9973F);border:1px solid #8A5A1E;border-radius:14px;padding:5px 12px;font-size:13px;font-weight:700;color:#3A1D06;text-decoration:none;text-align:center;box-shadow:inset 0 1px 0 rgba(255,245,210,.8),0 2px 0 rgba(70,35,10,.45);box-sizing:border-box;max-width:100%}
+.pf-link.red{background:linear-gradient(#B0412A,#7A1E10);border-color:#4A0E06;color:#FFE3A3;box-shadow:inset 0 1px 0 rgba(255,190,150,.5),0 2px 0 rgba(40,10,5,.5)}
+.pf-link.sure{background:linear-gradient(#D0502F,#8A2412);border-color:#4A0E06;color:#FFF1CF;box-shadow:0 0 0 2px rgba(255,170,120,.5),0 2px 0 rgba(40,10,5,.5)}
 .pf-link:disabled{opacity:.5}
 .pf-section{margin-top:12px;padding-top:8px;border-top:1px solid rgba(122,74,34,.35);display:flex;flex-direction:column}
 .pf-section h3{margin:0 0 2px;font-family:'Yeseva One';font-weight:400;font-size:16px;color:#4A1E08}
@@ -286,7 +286,7 @@ header>*{position:absolute}
 .typos .fix b{font-size:15px;color:#3B2410}
 .typos .acts{display:flex;gap:6px;flex:none}
 .typos .acts .btn{margin:0;padding:7px 10px;font-size:13px}
-#hits .typo{margin-left:8px;font-size:12px;font-weight:700;color:#F6D58E;text-decoration:underline;text-underline-offset:3px}
+#hits .typo{margin-left:8px;background:linear-gradient(#F2D08A,#C9973F);border:1px solid #8A5A1E;border-radius:14px;padding:2px 10px;font-size:12px;font-weight:700;color:#3A1D06;text-decoration:none;text-align:center;box-shadow:inset 0 1px 0 rgba(255,245,210,.8),0 2px 0 rgba(70,35,10,.45)}
 
 /* Единый вид панелей (как в Профиле): поля, подписи, кнопки, плавный край прокрутки */
 .fld>span,.fld>legend,.pf-field span{font-size:12px;font-weight:700;color:#7A4A22;letter-spacing:.01em}
@@ -320,7 +320,7 @@ header>*{position:absolute}
 .sheet.kt{display:flex;flex-direction:column;padding:58px 34px 56px}
 .sheet.kt>h2{margin-bottom:2px}
 .kt-sub{text-align:center;font-size:12.5px;font-weight:700;color:#7A4A22;margin-bottom:8px}
-.lnk{color:#8A3416;font-weight:700;text-decoration:underline;text-underline-offset:2px}
+.lnk{margin-left:8px;background:linear-gradient(#F2D08A,#C9973F);border:1px solid #8A5A1E;border-radius:14px;padding:2px 10px;font-size:12px;font-weight:700;color:#3A1D06;text-decoration:none;text-align:center;box-shadow:inset 0 1px 0 rgba(255,245,210,.8),0 2px 0 rgba(70,35,10,.45)}
 .kt-body{flex:1;min-height:0;display:flex;gap:4px}
 .kt-body .scroll{flex:1;overflow-y:auto;scrollbar-width:none;position:relative;padding:12px 2px 18px;-webkit-mask-image:linear-gradient(transparent,#000 10px,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(transparent,#000 10px,#000 calc(100% - 18px),transparent)}
 .kt-body .scroll::-webkit-scrollbar{display:none}
@@ -384,18 +384,19 @@ header>*{position:absolute}
 .fline{margin:0 0 4px;font-size:14px;color:#6A4020}
 .fline b{font-family:'Yeseva One';font-weight:400;font-size:16px;color:#4A1E08}
 .fabout{margin:0 0 8px;font-size:13px;line-height:1.35;color:#5A3416}
-.facts{display:flex;flex-direction:column;align-items:flex-start;margin-top:6px}
+.facts{display:flex;flex-direction:column;align-items:stretch;gap:8px;margin-top:10px}
 .facts.inline{flex-direction:row;flex-wrap:wrap;gap:0 12px;margin-top:2px}
-.facts.inline .pf-link{padding:2px 0;font-size:12.5px}
+.facts.inline{align-items:center;gap:6px}
+.facts.inline .pf-link{padding:3px 9px;font-size:12px}
+.facts.inline .fcode{margin:0}
 .fslot{position:absolute;left:11.4%;width:79.2%}
 .fslot:nth-child(1){top:8.3%;height:24.7%}
 .fslot:nth-child(2){top:35.9%;height:24.5%}
 .fslot:nth-child(3){top:63.1%;height:25%}
-.fcard{position:absolute;inset:0;padding:8px 12px 6px 14px;display:flex;flex-direction:column;overflow:hidden}
+.fcard{position:absolute;inset:0;padding:8px 12px 6px 14px;display:flex;flex-direction:column;gap:5px;overflow:hidden}
 .fcard form{display:flex;flex-direction:column;gap:6px}
 .fname{text-align:left;display:block;min-width:0}
 .fname b,.fcard.new>b{display:block;font-family:'Yeseva One';font-weight:400;font-size:17px;line-height:1.15;color:#4A1E08;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fname b::after{content:' →';font-size:13px;color:#8A3416}
 .fname span,.fcard.new>span{display:block;font-size:11.5px;color:#6A4020;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fcode{align-self:flex-start;margin:4px 0 0;padding:2px 10px;border-radius:5px;background:linear-gradient(#5a2c10,#3a1a08);font-family:'Yeseva One';font-size:16px;letter-spacing:.08em;color:#FFE3A3;box-shadow:inset 0 1px 2px rgba(0,0,0,.6),0 1px 0 rgba(255,240,200,.5)}
 .fcard.new .row2{margin-top:auto}
@@ -423,6 +424,14 @@ header>*{position:absolute}
 .fmsg{margin:6px 22px 0;text-align:center;font-size:13px;color:#F3D9A4}
 .fmsg.err{color:#FF9C80}
 .fmore{display:flex;flex-wrap:wrap;justify-content:center;gap:0 14px;margin:4px 22px 0}
-.fmore .pf-link{color:#F3D9A4}
+.fmore{gap:6px 8px}
 .fmore .fcard.new{position:relative;width:100%;margin-top:6px;border-radius:10px;background:rgba(255,240,205,.92)}
 .pfold .pf-ver{margin:10px 0 0;text-align:center;color:rgba(243,217,164,.45)}
+
+.fplate{gap:6px}
+.fplate span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.fplate svg{flex:none;opacity:.8}
+.fhead{display:flex;align-items:flex-start;gap:8px}
+.fhead .fname{flex:1;min-width:0}
+.fopen{flex:none;margin-top:1px;padding:3px 10px;font-size:12px}
+.fline b{overflow-wrap:anywhere}
