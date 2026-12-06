@@ -366,3 +366,56 @@ header>*{position:absolute}
 .pf-about{margin:0 0 8px;padding:10px 12px;border-radius:8px;background:rgba(255,248,230,.45);border:1px solid rgba(122,74,34,.3)}
 .pf-about b{display:block;font-family:'Yeseva One';font-weight:400;font-size:16px;color:#4A1E08;margin-bottom:2px}
 .pf-about span{display:block;font-size:12px;line-height:1.3;color:#6A4020;margin-top:3px}
+
+/* профиль: кожаная папка (рисунок 1457×940). На экране одна страница, вторая — свайпом. */
+.pfold{position:absolute;left:0;top:128px;width:390px;bottom:0;z-index:11;animation:sheetIn .3s cubic-bezier(.2,1.2,.4,1);color:#3B2410}
+.pfold>.pclose{right:4px;top:-30px}
+.fpager{width:390px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior:contain;filter:drop-shadow(0 18px 26px rgba(0,0,0,.85))}
+.fpager::-webkit-scrollbar{display:none}
+.fstrip{position:relative;width:780px;aspect-ratio:1457/940;background:url(./assets/scene/folder.webp) center/100% 100% no-repeat}
+.fpage{position:absolute;top:0;bottom:0;width:50%;scroll-snap-align:start}
+.fpage.l{left:0}
+.fpage.r{left:50%}
+.fplate{position:absolute;left:30.4%;width:40.4%;top:8.5%;height:6.7%;display:flex;align-items:center;justify-content:center;padding:0 10px;font-family:'Yeseva One';font-size:17px;color:#3A1D06;text-shadow:0 1px 0 rgba(255,240,200,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fplate:disabled{cursor:default;opacity:1}
+.fbody{position:absolute;left:11%;right:9%;top:18.5%;bottom:7%;overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:2px}
+.fbody::-webkit-scrollbar{display:none}
+.fbody form{display:flex;flex-direction:column}
+.fline{margin:0 0 4px;font-size:14px;color:#6A4020}
+.fline b{font-family:'Yeseva One';font-weight:400;font-size:16px;color:#4A1E08}
+.fabout{margin:0 0 8px;font-size:13px;line-height:1.35;color:#5A3416}
+.facts{display:flex;flex-direction:column;align-items:flex-start;margin-top:6px}
+.facts.inline{flex-direction:row;flex-wrap:wrap;gap:0 12px;margin-top:2px}
+.facts.inline .pf-link{padding:2px 0;font-size:12.5px}
+.fnext{margin-top:auto;align-self:flex-end;font-weight:700}
+.fslot{position:absolute;left:11.4%;width:79.2%}
+.fslot:nth-child(1){top:8.3%;height:24.7%}
+.fslot:nth-child(2){top:35.9%;height:24.5%}
+.fslot:nth-child(3){top:63.1%;height:25%}
+.fcard{position:absolute;inset:0;padding:8px 12px 6px 14px;display:flex;flex-direction:column;overflow:hidden}
+.fcard form{display:flex;flex-direction:column;gap:6px}
+.fname{text-align:left;display:block;min-width:0}
+.fname b,.fcard.new>b{display:block;font-family:'Yeseva One';font-weight:400;font-size:17px;line-height:1.15;color:#4A1E08;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fname b::after{content:' →';font-size:13px;color:#8A3416}
+.fname span,.fcard.new>span{display:block;font-size:11.5px;color:#6A4020;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fcode{align-self:flex-start;margin:4px 0 0;padding:2px 10px;border-radius:5px;background:linear-gradient(#5a2c10,#3a1a08);font-family:'Yeseva One';font-size:16px;letter-spacing:.08em;color:#FFE3A3;box-shadow:inset 0 1px 2px rgba(0,0,0,.6),0 1px 0 rgba(255,240,200,.5)}
+.fcard.new .row2{margin-top:auto}
+.pf-btn{flex:1;padding:7px 8px;border-radius:8px;border:1px solid #7A4A22;background:linear-gradient(#E8C27A,#B98A3E);color:#3A1D06;font-weight:700;font-size:13.5px;box-shadow:0 2px 0 rgba(70,35,10,.5),inset 0 1px 0 rgba(255,245,210,.7)}
+.pf-btn.ghost{background:rgba(255,248,230,.6);color:#6A4020}
+.pf-btn:disabled{opacity:.45}
+.pf-btn:active{transform:translateY(1px)}
+.fbody .row2,.fcard .row2{display:flex;gap:8px;margin:6px 0}
+.pf-in{width:100%;box-sizing:border-box;padding:6px 10px;border-radius:7px;border:1px solid rgba(122,74,34,.55);background:rgba(255,250,236,.9);color:#3B2410;font-size:16px;box-shadow:inset 0 2px 3px rgba(90,50,20,.18)}
+.pf-coderow{display:flex;align-items:center;gap:8px}
+.pf-coderow .pf-in{flex:1;font-family:'Yeseva One';letter-spacing:.06em;text-transform:uppercase;text-align:center}
+.fbody .pf-field{margin-bottom:6px}
+.fbody .pf-field input{padding:7px 10px}
+.ftabs{display:flex;justify-content:center;gap:18px;margin:8px 0 0}
+.ftabs button{font-family:'Yeseva One';font-size:15px;color:rgba(246,213,142,.55);padding:4px 2px;border-bottom:2px solid transparent}
+.ftabs button[aria-pressed=true]{color:#FFE3A3;border-bottom-color:#C9973F}
+.fmsg{margin:6px 22px 0;text-align:center;font-size:13px;color:#F3D9A4}
+.fmsg.err{color:#FF9C80}
+.fmore{display:flex;flex-wrap:wrap;justify-content:center;gap:0 14px;margin:4px 22px 0}
+.fmore .pf-link{color:#F3D9A4}
+.fmore .fcard.new{position:relative;width:100%;margin-top:6px;border-radius:10px;background:rgba(255,240,205,.92)}
+.pfold .pf-ver{margin:10px 0 0;text-align:center;color:rgba(243,217,164,.45)}
