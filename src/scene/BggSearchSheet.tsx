@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import bggLogo from '../assets/powered-by-bgg.png'
 import { LookupError, aiGameInfo, findExisting, searchBgg, thingsBgg, toNewGame, type BggHit } from '../data/bgg'
 import type { Game, NewGame } from '../data/types'
 
@@ -21,7 +22,7 @@ interface Props {
 export function BggCredit() {
   return (
     <a className="bggcredit" href="https://boardgamegeek.com" target="_blank" rel="noreferrer">
-      Powered by <b>BGG</b>
+      <img src={bggLogo} alt="Powered by BGG" width={152} height={38} />
     </a>
   )
 }
