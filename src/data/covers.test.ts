@@ -39,3 +39,11 @@ describe('cover search', () => {
     expect(coverCandidates(games, 0, s2)).toHaveLength(2) // не помечены — попробуем ещё
   })
 })
+
+describe('covers of other people’s games', () => {
+  it('shows a found cover only where the game has none', async () => {
+    const { withSeenCovers } = await import('./covers')
+    const g = [game('a'), game('b', { coverUrl: 'https://own' })]
+    expect(withSeenCovers(g, { a: 'https://found', b: 'https://found' }).map((x) => x.coverUrl)).toEqual(['https://found', 'https://own'])
+  })
+})
