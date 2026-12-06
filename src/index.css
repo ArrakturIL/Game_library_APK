@@ -262,8 +262,8 @@ header>*{position:absolute}
 .preview.hits li button{display:flex;width:100%;justify-content:space-between;align-items:baseline;gap:8px;padding:8px 2px;text-align:left;font:inherit;font-weight:700;color:#3B2410;background:none}
 .preview.hits li button:disabled{opacity:.6}
 .preview.hits li button:active{background:rgba(232,182,76,.18)}
-.bggcredit{display:block;margin:6px 0 10px;text-align:center;font-size:11px;color:#7A4A22;text-decoration:none}
-.bggcredit b{color:#3F3A60;font-family:Kurale;font-weight:400;letter-spacing:.04em}
+.bggcredit{display:block;width:max-content;margin:8px auto 10px;line-height:0}
+.bggcredit img{display:block;width:152px;height:auto}
 .typed{display:flex;gap:8px;margin:0 0 8px}
 .typed input{flex:1;min-width:0;font-family:'PT Serif';font-weight:700;font-size:16px;color:#3B2410;background:rgba(255,248,230,.55);border:1px solid rgba(122,74,34,.45);border-radius:6px;padding:7px 9px;outline:0}
 .typed .btn{margin:0}
