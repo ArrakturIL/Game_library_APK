@@ -64,7 +64,7 @@ export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdi
   const boxTtl = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {
     const run = () => {
-      fitFont(plate.current, 15)
+      fitFont(plate.current, 12)
       fitFont(boxTtl.current, 9, boxTtl.current?.parentElement ?? null, placeholderFont(game.title))
     }
     run()

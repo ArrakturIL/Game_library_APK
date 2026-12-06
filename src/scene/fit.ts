@@ -3,7 +3,7 @@ export function fitFont(el: HTMLElement | null, min: number, box: HTMLElement | 
   if (!el || !box) return
   el.style.fontSize = start ? `${start}px` : ''
   let fs = parseFloat(getComputedStyle(el).fontSize)
-  const over = () => el.scrollWidth > box.clientWidth + 1 || el.scrollHeight > box.clientHeight + 1
+  const over = () => el.scrollWidth > box.clientWidth || el.scrollHeight > box.clientHeight
   while (over() && fs > min) {
     fs -= 0.5
     el.style.fontSize = `${fs}px`
