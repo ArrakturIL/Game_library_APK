@@ -347,7 +347,6 @@ header>*{position:absolute}
 #stage.open #favb{opacity:1}
 #favb svg{transition:transform .2s}
 #favb[aria-pressed="true"] svg{transform:scale(1.1)}
-.kgroup:not(:last-child) .kc:last-child{margin-bottom:calc(30px - 52.5%)}
 
 /* табличка: какие полки на экране (свои или общей библиотеки) */
 #plaque{padding:0 40px 0 30px;display:flex;align-items:center;justify-content:center;text-align:center}
@@ -490,3 +489,42 @@ header>*{position:absolute}
 .fsync{display:flex;align-items:center;gap:8px}
 .fsync .pf-hint{flex:1;margin:0}
 .fsync .pf-link{flex:none;padding:3px 10px;font-size:13px}
+
+/* Картотека, ровная раскладка: у каждой карточки одинаковая видимая кромка (--st), вкладка буквы стоит в своём просвете и не наезжает на текст. */
+.sheet.kt .kc{display:block;padding:7px 16px 0;margin-bottom:calc(var(--st) - 52.5%)}
+.sheet.kt .kgroup:not(:last-child) .kc:last-child{margin-bottom:calc(var(--st) + var(--gap) - 52.5%)}
+.sheet.kt .kgroup:last-child .kc:last-child{margin-bottom:0}
+.sheet.kt .kdiv{margin-bottom:calc(12px - 51.7%)}
+.sheet.kt .kc b{display:block;overflow:hidden;text-overflow:clip;font-size:15.5px}
+.sheet.kt .km{display:grid;color:#6E4220;font-family:'PT Serif';font-size:11.5px}
+.sheet.kt .km i{font-style:normal;white-space:nowrap}
+.sheet.kt .km small{font-size:10px;opacity:.85}
+/* А: название целиком в первой строке, ниже параметры тремя ровными колонками (игроки · время · возраст) */
+.sheet.kt.va{--st:50px;--gap:8px}
+.sheet.kt.va .kc b{height:23px;line-height:23px;white-space:nowrap}
+.sheet.kt.va .km{grid-template-columns:1fr 1fr 30px;line-height:16px;padding-left:1px}
+.sheet.kt.va .km i:last-child{text-align:right}
+/* Б: каждая буква — своя стопка с просветом; название до двух строк слева, параметры столбиком справа */
+.sheet.kt.vb{--st:46px;--gap:0px}
+.sheet.kt.vb .kgroup{overflow:hidden;padding-top:2px;margin-bottom:12px;border-radius:0 0 10px 10px}
+.sheet.kt.vb .kgroup::after{content:'';position:absolute;left:3px;right:3px;bottom:0;height:5px;background:linear-gradient(transparent,rgba(70,35,10,.28));border-radius:0 0 8px 8px;pointer-events:none}
+.sheet.kt.vb .kgroup:last-child{margin-bottom:0}
+.sheet.kt.vb .kgroup:last-child::after{display:none}
+.sheet.kt.vb .kc{display:flex;gap:8px;align-items:flex-start;padding-top:6px}
+.sheet.kt.vb .kc b{flex:1;min-width:0;height:36px;line-height:18px;white-space:normal;font-size:15px;display:flex;align-items:center}
+.sheet.kt.vb .kc b>span{display:block}
+.sheet.kt.vb .km{flex:none;width:68px;grid-template-rows:18px 18px;align-content:center;height:36px;text-align:right}
+/* указатель букв: ровный столбик, латиница отдельно под чертой */
+.sheet.kt .kt-az{width:22px;gap:0}
+.sheet.kt .kt-az button{font-size:12.5px;line-height:17px;padding:0}
+.sheet.kt .kt-az button.lat{margin-top:5px;padding-top:4px;border-top:1px solid rgba(138,52,22,.45);font-size:8.5px;line-height:12px;letter-spacing:-.2px}
+.sheet.kt .kdiv .tab{white-space:nowrap}
+.sheet.kt.va .kc{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch}
+.sheet.kt.va .kc b{flex:none;padding-right:18px}
+.sheet.kt .kdiv .tab.lat{font-size:9.5px;letter-spacing:-.3px}
+.sheet.kt .kt-t{display:block;font-size:inherit;line-height:inherit;color:inherit;flex:none}
+.sheet.kt.va .kt-t{white-space:nowrap}
+.sheet.kt.va .kc{gap:3px}
+.sheet.kt.va{--st:52px}
+.sheet.kt.va .kc b{padding-right:28px}
+.sheet.kt.vb .kt-t{flex:1 1 auto;min-width:0;width:100%}
