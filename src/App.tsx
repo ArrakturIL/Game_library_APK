@@ -325,13 +325,28 @@ export default function App() {
   return (
     <div id="stage" className={stageClass} style={{ transform: `translate(-50%, -50%) scale(${scale})` }}>
       <header>
-        <button type="button" id="plaque" style={{ opacity: searching ? 0 : undefined }} aria-label={`Полки: ${circle ? circle.name : 'Мои игры'}. Нажми, чтобы сменить`} onClick={() => setForm({ mode: 'views' })}>
+        <button type="button" id="plaque" style={{ opacity: searching ? 0 : undefined }} aria-label={`Полки: ${circle ? circle.name : 'Мои игры'}. Нажми, чтобы сменить`} onClick={() => {
+            setForm({ mode: 'views' })
+            if (library?.token) sync.run()
+          }}>
           <span className="pq-name" style={{ '--pq': `${plaqueSize(circle ? circle.name : 'Мои игры')}px` } as React.CSSProperties}>{circle ? circle.name : 'Мои игры'}</span>
           <span className="pq-knob" aria-hidden="true">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
           </span>
         </button>
-        <div id="medal" aria-label={`Игр в библиотеке: ${count}`}>{count}</div>
+        <button
+          type="button"
+          id="medal"
+          className={sync.busy ? 'busy' : undefined}
+          aria-label={`Игр в библиотеке: ${count}. Нажми, чтобы обновить`}
+          onClick={() => {
+            if (!library?.token) return say('Обновлять нечего: войди в профиль, и игры будут в облаке')
+            sync.run()
+            say('Обновляю полки…')
+          }}
+        >
+          {count}
+        </button>
         <div id="medalcap">{plural(count, ['игра', 'игры', 'игр'])}</div>
         <div id="search" className={searching ? 'on' : ''}>
           <input
@@ -476,7 +491,7 @@ export default function App() {
                 dropLater([code])
                 dropOffer(game.id)
                 setForm(null)
-                say(`Запомнил: это «${draft.title}»`)
+                say(`Запомнено: это «${draft.title}»`)
               }}
               onNo={() => setForm({ mode: 'new', draft: form.r.draft })}
               onClose={() => setForm(null)}

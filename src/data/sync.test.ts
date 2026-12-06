@@ -177,3 +177,13 @@ describe('переход со старой схемы', () => {
     expect(await shelf(momPhone, c.id)).toEqual(['Я:Азул', 'Я:Без хозяина'])
   })
 })
+
+describe('bySize', () => {
+  it('режет партию по размеру, но хотя бы одну игру отправляет', async () => {
+    const { bySize } = await import('./sync')
+    const big = { d: 'x'.repeat(600_000) }
+    expect(bySize([big, big, big]).length).toBe(2)
+    expect(bySize([{ d: 'x'.repeat(3_000_000) }, big]).length).toBe(1)
+    expect(bySize([{ a: 1 }, { a: 2 }]).length).toBe(2)
+  })
+})

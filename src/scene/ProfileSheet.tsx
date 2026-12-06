@@ -13,7 +13,7 @@ interface Props {
   circles: Library[]
   /** мои игры (для копии в файл и счётчика) */
   games: Game[]
-  sync: SyncState
+  sync: SyncState & { run?: () => void }
   /** Код из ссылки-приглашения: форма входа по коду открывается сразу и уже заполнена */
   invite?: string
   onOpenCircle: (id: string) => void
@@ -286,11 +286,16 @@ export function ProfileSheet({ library, circles, games, sync, invite, onOpenCirc
                   <>
                     <p className="fline">Логин: <b>{library.login}</b></p>
                     <p className="fline"><b>{n}</b> {gamesWord(n)} в профиле</p>
-                    {status && <p className={sync.error ? 'pf-hint err' : 'pf-hint'}>{status}</p>}
+                    {status && (
+                      <div className="fsync">
+                        <p className={sync.error ? 'pf-hint err' : 'pf-hint'}>{status}</p>
+                        <button type="button" className="pf-link" disabled={sync.busy} onClick={() => sync.run?.()}>Обновить</button>
+                      </div>
+                    )}
                     <div className="facts">
                       <button type="button" className="pf-link" onClick={() => setForm('rename')}>Изменить подпись</button>
                       <button type="button" className="pf-link" onClick={save} disabled={!n}>Сохранить копию в файл</button>
-                      {danger('logout', 'Выйти из профиля', 'Точно выйти? Нажми ещё раз', async () => (await logOut(db, cloud), 'Ты вышел. Игры ждут в профиле'), true)}
+                      {danger('logout', 'Выйти из профиля', 'Точно выйти? Нажми ещё раз', async () => (await logOut(db, cloud), 'Профиль на этом телефоне закрыт. Игры ждут в облаке'), true)}
                     </div>
                   </>
                 )
@@ -362,7 +367,7 @@ export function ProfileSheet({ library, circles, games, sync, invite, onOpenCirc
                       )}
                     </div>
                     <div className="facts inline">
-                      {danger(`leave:${c.id}`, 'Выйти', 'Точно выйти?', async () => (await leaveCircle(db, cloud, c), `Ты вышел из «${c.name}». Твои игры на месте`))}
+                      {danger(`leave:${c.id}`, 'Выйти', 'Точно выйти?', async () => (await leaveCircle(db, cloud, c), `Ты больше не в «${c.name}». Твои игры на месте`))}
                       {c.admin && !c.gone && danger(`rekey:${c.id}`, 'Новый код', 'Точно?', async () => `Новый код: ${formatCode(await rekeyCircle(db, cloud, c))}`)}
                       {c.admin && danger(`delete:${c.id}`, 'Удалить', 'Удалить для всех?', async () => (await deleteCircle(db, cloud, c), `«${c.name}» удалена. Свои игры у всех на месте`), true)}
                     </div>
