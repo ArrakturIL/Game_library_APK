@@ -13,7 +13,8 @@ export interface SyncState {
 
 /**
  * Фоновая синхронизация (свои игры профиля и общие библиотеки): при запуске, при возврате в приложение,
- * при появлении сети, раз в минуту, пока приложение открыто, и вскоре после любой правки.
+ * при появлении сети, каждые 20 секунд, пока приложение на экране, и вскоре после любой правки.
+ * Ещё — по просьбе: тап по медали со счётом, «Обновить» в профиле, открытие списка полок.
  */
 export function useSync(library: Library | undefined): SyncState & { run: () => void } {
   const [state, setState] = useState<SyncState>({ busy: false })
@@ -48,7 +49,7 @@ export function useSync(library: Library | undefined): SyncState & { run: () => 
     const onOnline = () => void run()
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('online', onOnline)
-    const timer = window.setInterval(onVisible, 60_000)
+    const timer = window.setInterval(onVisible, 20_000)
     const first = window.setTimeout(onOnline, 0)
     return () => {
       window.clearTimeout(first)

@@ -31,7 +31,7 @@ export function TypoSheet({ offers, onFix, onSkip, onClose }: Props) {
     <div className="sheet" role="dialog" aria-label="Подсказки ИИ">
       <button type="button" className="pclose" aria-label="Закрыть" onClick={onClose}>×</button>
       <h2>Подсказки</h2>
-      <p className="sum">ИИ проверил игры: где-то похоже на опечатку, где-то можно заполнить пустые поля. То, что ты вписал сам, не трогаю. Ничего не меняю без «применить».</p>
+      <p className="sum">ИИ проверил игры: где-то похоже на опечатку, где-то можно заполнить пустые поля. То, что вписано вручную, не трогаю. Ничего не меняю без «применить».</p>
       <div className="scroll">
         {offers.length === 0 && <p className="sum">Всё разобрано.</p>}
         <ul className="preview typos">

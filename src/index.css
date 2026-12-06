@@ -483,3 +483,10 @@ header>*{position:absolute}
 .st.cats span{font-size:17px}
 .typos .fix small{white-space:normal;font-size:12px;color:#6A4020;line-height:1.25;margin-top:2px}
 .rb em.me{display:block;max-width:64px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+/* медаль со счётом — ещё и кнопка «обновить»: пока идёт обмен, она мерцает */
+#medal.busy{animation:medalbusy 1.1s ease-in-out infinite}
+@keyframes medalbusy{50%{filter:brightness(1.35) drop-shadow(0 0 8px rgba(255,200,100,.8))}}
+@media (prefers-reduced-motion:reduce){#medal.busy{animation:none;filter:brightness(1.2)}}
+.fsync{display:flex;align-items:center;gap:8px}
+.fsync .pf-hint{flex:1;margin:0}
+.fsync .pf-link{flex:none;padding:3px 10px;font-size:13px}

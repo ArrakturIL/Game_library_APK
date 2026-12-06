@@ -122,7 +122,7 @@ export function Cabinet({ games, matches, highlight, focusId, hiddenId, copies, 
       <div id="shade" />
       {games.length > 0 && (
         <>
-          <SideColumn side="l" label="Любимые" games={favs} empty="♥ у игры на столе" matches={matches} hiddenId={hiddenId} onOpen={onOpen} />
+          <SideColumn side="l" label="Любимые" games={favs} empty="отметь ♥ на столе" matches={matches} hiddenId={hiddenId} onOpen={onOpen} />
           <SideColumn side="r" label="Частые" games={freq} empty="встанут сами" matches={matches} hiddenId={hiddenId} onOpen={onOpen} />
         </>
       )}

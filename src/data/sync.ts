@@ -11,6 +11,19 @@ import type { Game, Library } from './types'
 
 /** Сколько игр отправлять одним запросом (сервер принимает до 200). */
 const CHUNK = 200
+/** Сколько байт игр отправлять за раз: в D1 один параметр запроса — до 2 МБ, а фото обложки бывают по 80 КБ. */
+const CHUNK_BYTES = 1_500_000
+/** Партия по размеру: столько игр, сколько влезает в CHUNK_BYTES (но хотя бы одна). */
+export function bySize<T>(items: T[], max = CHUNK_BYTES): T[] {
+  let total = 0
+  const out: T[] = []
+  for (const it of items) {
+    total += JSON.stringify(it).length
+    if (out.length && total > max) break
+    out.push(it)
+  }
+  return out
+}
 
 type WireGame = Omit<Game, 'libraryId' | 'dirty'>
 
@@ -180,6 +193,7 @@ export async function syncProfile(db: NastolkiDB, api: CloudApi): Promise<{ sent
       .filter((g) => g.dirty === 1)
       .limit(CHUNK)
       .toArray()
+      .then((all) => bySize(all))
     let res: ProfileSync
     try {
       res = await api.profileSync(mine.token!, mine.seq ?? 0, batch.map(toWire))
