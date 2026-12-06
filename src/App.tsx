@@ -21,7 +21,8 @@ import { CollectionSheet } from './scene/CollectionSheet'
 import { cleanProductName } from './data/bgg'
 import { dropLater } from './data/scanLater'
 import { mergeFound, resolveCode, type Resolved } from './data/resolveCode'
-import { checkDue, currentOffers, loadOffers, dropOffer, fetchFixes, saveOffers, skipOffer, titlesToCheck } from './data/titleCheck'
+import { checkDue, currentOffers, loadOffers, dropOffer, fetchFixes, fillCandidates, offerPatch, onlyEmpty, saveOffers, skipOffer, titlesToCheck, type Fill } from './data/titleCheck'
+import { aiGameInfo } from './data/bgg'
 import { SimilarSheet } from './scene/SimilarSheet'
 import { TypoSheet } from './scene/TypoSheet'
 import { useSync } from './useSync'
@@ -158,11 +159,19 @@ export default function App() {
       if (titleCheckTried.current || !navigator.onLine || !checkDue(Date.now())) return
       titleCheckTried.current = true
       const titles = titlesToCheck(games)
-      const ask = titles.length ? fetchFixes(titles) : Promise.resolve([])
-      ask.then((fixes) => {
-        saveOffers(games, titles, fixes, Date.now())
+      ;(async () => {
+        const fixes = titles.length ? await fetchFixes(titles) : []
+        // Заодно — пустые поля: игроки, время, возраст, сложность, категории (по правильному названию).
+        const fixed = new Map(fixes.map((f) => [titles[f.i], f.to]))
+        const fills: Record<string, Fill> = {}
+        for (const g of fillCandidates(games)) {
+          const info = await aiGameInfo({ title: fixed.get(g.title) ?? g.title, year: g.year, bggId: g.bggId }).catch(() => null)
+          const fill = onlyEmpty(g, info)
+          if (fill) fills[g.id] = fill
+        }
+        saveOffers(games, titles, fixes, Date.now(), localStorage, fills)
         setStoredOffers(loadOffers())
-      }).catch(() => undefined) // не вышло — попробуем при следующем запуске
+      })().catch(() => undefined) // не вышло — попробуем при следующем запуске
     }, 5000)
     return () => window.clearTimeout(t)
   }, [games])
@@ -342,7 +351,7 @@ export default function App() {
           ) : count > 0 ? (
             <>
               На полках <b>{count}</b> {plural(count, ['игра', 'игры', 'игр'])}
-              {offers.length > 0 && <button type="button" className="typo" onClick={() => setForm({ mode: 'typos' })}>опечатки? {offers.length}</button>}
+              {offers.length > 0 && <button type="button" className="typo" onClick={() => setForm({ mode: 'typos' })}>подсказки: {offers.length}</button>}
             </>
           ) : null}
         </div>
@@ -467,7 +476,8 @@ export default function App() {
             <TypoSheet
               offers={offers}
               onFix={(o) => {
-                updateGame(db, o.id, { title: o.to }).catch(console.error)
+                const g = list.find((x) => x.id === o.id)
+                if (g) updateGame(db, o.id, offerPatch(g, o)).catch(console.error)
                 dropOffer(o.id)
                 setStoredOffers(loadOffers())
               }}

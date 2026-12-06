@@ -3,11 +3,44 @@
  * Предложения хранятся на телефоне; исправляет только человек, по одному нажатию.
  */
 import type { Game } from './types'
+import type { GameInfo } from '../server/gameInfo'
+
+/** Что ИИ может дописать в пустые поля. */
+export type Fill = Omit<GameInfo, 'ruTitle'>
+const FILL_KEYS = ['minPlayers', 'maxPlayers', 'minMinutes', 'maxMinutes', 'minAge', 'complexity'] as const
 
 export interface TitleFixOffer {
   id: string
   from: string
-  to: string
+  /** исправленное название, если ИИ видит опечатку */
+  to?: string
+  /** чем заполнить пустые поля */
+  fill?: Fill
+}
+
+/** Оставить только то, чего у игры нет (вписанное человеком не трогаем). */
+export function onlyEmpty(g: Pick<Game, 'categories' | (typeof FILL_KEYS)[number]>, info: Fill | null | undefined): Fill | undefined {
+  if (!info) return undefined
+  const out: Fill = {}
+  for (const k of FILL_KEYS) if (g[k] === undefined && info[k] !== undefined) out[k] = info[k]
+  if (!g.categories?.length && info.categories?.length) out.categories = info.categories
+  return Object.keys(out).length ? out : undefined
+}
+
+/** Игре не хватает хотя бы двух параметров — стоит спросить ИИ. */
+export const needsFill = (g: Game) =>
+  [g.minPlayers, g.minMinutes, g.minAge, g.complexity, g.categories?.length ? 1 : undefined].filter((v) => v === undefined).length >= 2
+
+/** Какие игры дозаполнить в этот раз (по одной просьбе к ИИ на игру, ответы кэшируются на сервере). */
+export function fillCandidates(games: Game[], s: Store = localStorage, limit = 20): Game[] {
+  const skip = new Set(read<string[]>(s, SKIP, []))
+  const have = new Set(read<TitleFixOffer[]>(s, OFFERS, []).filter((o) => o.fill).map((o) => o.id))
+  return games.filter((g) => needsFill(g) && !skip.has(`${g.id}|${g.title}`) && !have.has(g.id)).slice(0, limit)
+}
+
+/** Что записать в игру по «Применить». */
+export function offerPatch(g: Game, o: TitleFixOffer): Partial<Game> {
+  return { ...(o.to ? { title: o.to } : {}), ...(onlyEmpty(g, o.fill) ?? {}) }
 }
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>
@@ -37,9 +70,20 @@ export function titlesToCheck(games: Game[], s: Store = localStorage, limit = 15
 }
 
 /** Ответ сервера → предложения для конкретных игр (одно название может быть у нескольких копий). */
-export function saveOffers(games: Game[], titles: string[], fixes: { i: number; to: string }[], now: number, s: Store = localStorage) {
+export function saveOffers(
+  games: Game[],
+  titles: string[],
+  fixes: { i: number; to: string }[],
+  now: number,
+  s: Store = localStorage,
+  fills: Record<string, Fill> = {},
+) {
   const byTitle = new Map(fixes.map((f) => [titles[f.i], f.to]))
-  const offers: TitleFixOffer[] = games.flatMap((g) => (byTitle.has(g.title) ? [{ id: g.id, from: g.title, to: byTitle.get(g.title)! }] : []))
+  const offers: TitleFixOffer[] = games.flatMap((g) => {
+    const to = byTitle.get(g.title)
+    const fill = fills[g.id]
+    return to || fill ? [{ id: g.id, from: g.title, ...(to ? { to } : {}), ...(fill ? { fill } : {}) }] : []
+  })
   // Старые непросмотренные предложения не теряем.
   const old = read<TitleFixOffer[]>(s, OFFERS, []).filter((o) => !offers.some((n) => n.id === o.id))
   s.setItem(OFFERS, JSON.stringify([...old, ...offers]))
@@ -49,7 +93,12 @@ export function saveOffers(games: Game[], titles: string[], fixes: { i: number; 
 /** Актуальные предложения: игра на месте и название с тех пор не меняли. */
 export function currentOffers(games: Game[], s: Store = localStorage, list: TitleFixOffer[] = loadOffers(s)): TitleFixOffer[] {
   const byId = new Map(games.map((g) => [g.id, g]))
-  return list.filter((o) => byId.get(o.id)?.title === o.from)
+  return list.flatMap((o) => {
+    const g = byId.get(o.id)
+    if (!g || g.title !== o.from) return []
+    const fill = onlyEmpty(g, o.fill) // человек мог уже заполнить сам
+    return o.to || fill ? [{ ...o, fill }] : []
+  })
 }
 
 export const loadOffers = (s: Store = localStorage) => read<TitleFixOffer[]>(s, OFFERS, [])
