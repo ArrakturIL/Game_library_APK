@@ -23,7 +23,8 @@ import { dropLater } from './data/scanLater'
 import { mergeFound, resolveCode, type Resolved } from './data/resolveCode'
 import { checkDue, currentOffers, loadOffers, dropOffer, fetchFixes, bggFillCandidates, fillCandidates, offerPatch, onlyEmpty, resetCheck, saveOffers, skipOffer, titlesToCheck, type Fill } from './data/titleCheck'
 import { aiGameInfo, thingsBgg, toNewGame } from './data/bgg'
-import { fetchCover, fillCovers, loadSeenCovers, saveSeenCover, withSeenCovers } from './data/covers'
+import { fetchCover, fillCovers, isAutoNonBox, loadSeenCovers, saveSeenCover, withSeenCovers } from './data/covers'
+import { wrongBggId } from './data/similar'
 import { imageLoads } from './data/coverPhoto'
 import { SimilarSheet } from './scene/SimilarSheet'
 import { TypoSheet } from './scene/TypoSheet'
@@ -174,7 +175,7 @@ export default function App() {
         const things = viaBgg.length ? await thingsBgg(viaBgg.map((g) => g.bggId!)).catch(() => []) : []
         for (const t of things) {
           const n = toNewGame(t)
-          for (const g of viaBgg.filter((x) => x.bggId === t.id)) {
+          for (const g of viaBgg.filter((x) => x.bggId === t.id && !wrongBggId(x.title, [t.name, ...t.altNames]))) {
             const fill = onlyEmpty(g, { ...n, categories: n.categories })
             if (fill) fills[g.id] = fill
           }
@@ -222,22 +223,27 @@ export default function App() {
     if (!library || !games || !others || coversTried.current) return
     const seen = loadSeenCovers()
     const all = [...games, ...others.filter((g) => !seen[g.id])]
-    if (!all.some((g) => !g.coverUrl)) return
+    if (!all.some((g) => !g.coverUrl || isAutoNonBox(g.coverUrl))) return
     const t = window.setTimeout(() => {
       if (coversTried.current || !navigator.onLine) return
       coversTried.current = true
-      fillCovers(all, {
+      ;(async () => {
+        // Фото партий, которые раньше поставил автопоиск, убираем (свои фото коробок не трогаем — это data:).
+        for (const g of games) if (isAutoNonBox(g.coverUrl)) await updateGame(db, g.id, { coverUrl: undefined })
+        const fresh = all.map((g) => (isAutoNonBox(g.coverUrl) ? { ...g, coverUrl: undefined } : g))
+        return fillCovers(fresh, {
         find: (g) => fetchCover(g),
         loads: (u) => imageLoads(u),
         save: async (g, url) => {
           const cur = await db.games.get(g.id)
-          if (!cur || cur.coverUrl) return false // человек успел поставить свою
+          if (!cur || (cur.coverUrl && !isAutoNonBox(cur.coverUrl))) return false // человек успел поставить свою
           if (cur.libraryId === library.id) await updateGame(db, g.id, { coverUrl: url })
           else setSeenCovers(saveSeenCover(g.id, url))
           return true
         },
         now: () => Date.now(),
       })
+      })()
         .then((n) => n && say(`Нашлись обложки: ${n}`))
         .catch(() => undefined)
     }, 4000)

@@ -1,12 +1,15 @@
 /**
  * Обложки без BGG-токена. Порядок: BGG (если токен есть и известен номер) → база штрихкодов GameUPC
  * (картинка игры, которой принадлежит код) → Викиданные/Википедия (только записи, у которых есть
- * номер BGG — значит, это точно настольная игра, — и название совпадает с нашим).
+ * номер BGG — значит, это точно настольная игра, — и название совпадает с нашим; только коробки, не фото партии).
  * Tesera не используем: её API закрыт для роботов (robots.txt) и стоит за защитой от ботов.
  * Ответ кэшируется в D1: нашли — на 30 дней, не нашли — на 7.
  */
 import type { Db } from './api'
 import { lookupBarcode, normalizeBarcode, thingsBgg, type Fetch, type LookupEnv } from './lookup'
+import { normName, wrongBggId } from '../data/similar'
+import { isBoxImage } from '../data/covers'
+export { normName, wrongBggId, isBoxImage }
 
 const DAY = 86_400_000
 const UA = 'Nastolki/1.0 (+https://nastolki-6kv.pages.dev; board game catalog)'
@@ -17,18 +20,7 @@ const THUMB = 400
 
 export interface CoverAnswer {
   url: string | null
-  source?: 'bgg' | 'gameupc' | 'wikipedia' | 'wikidata'
-}
-
-/** Название для сравнения: без регистра, ё=е, без скобок «(игра)», пунктуации и лишних пробелов. */
-export function normName(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/ё/g, 'е')
-    .replace(/\s*\([^)]*\)\s*$/g, '')
-    .replace(/[«»"'’`:;,.!?–—-]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
+  source?: 'bgg' | 'gameupc' | 'wikipedia'
 }
 
 const get = async <T,>(fetcher: Fetch, url: string): Promise<T | undefined> => {
@@ -98,6 +90,7 @@ export function pickEntity(all: Record<string, Entity>, titles: string[], bggId?
   return games.find((e) => (!bggId || !claim(e, 'P2339') || Number(claim(e, 'P2339')) === bggId) && entityNames(e).some((n) => want.has(normName(n))))
 }
 
+
 async function pageImage(fetcher: Fetch, wiki: 'ru' | 'en', title: string): Promise<string | undefined> {
   const j = await get<{ query?: { pages?: { thumbnail?: { source?: string } }[] } }>(
     fetcher,
@@ -113,10 +106,8 @@ export async function coverFromWiki(fetcher: Fetch, titles: string[], bggId?: nu
   for (const wiki of ['ru', 'en'] as const) {
     const page = e.sitelinks?.[`${wiki}wiki`]?.title
     const img = page && (await pageImage(fetcher, wiki, page))
-    if (img) return { url: img, source: 'wikipedia' }
+    if (img && isBoxImage(img)) return { url: img, source: 'wikipedia' }
   }
-  const file = claim(e, 'P18')
-  if (file) return { url: `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file.replace(/ /g, '_'))}?width=${THUMB}`, source: 'wikidata' }
   return { url: null }
 }
 
@@ -132,16 +123,20 @@ export async function findCover(
   q: { titles: string[]; bggId?: number; code?: string },
   now: number,
 ): Promise<CoverAnswer> {
-  if (env.BGG_TOKEN && q.bggId) {
-    const t = await thingsBgg(env, fetcher, [q.bggId], now).catch(() => [])
-    const img = t[0]?.image ?? t[0]?.thumbnail
-    if (img) return { url: img, source: 'bgg' }
+  let bggId = q.bggId
+  if (env.BGG_TOKEN && bggId) {
+    const [t] = await thingsBgg(env, fetcher, [bggId], now).catch(() => [])
+    if (t && q.titles[0] && wrongBggId(q.titles[0], [t.name, ...(t.altNames ?? [])])) bggId = undefined
+    else {
+      const img = t?.image ?? t?.thumbnail
+      if (img) return { url: img, source: 'bgg' }
+    }
   }
   if (q.code) {
-    const img = await coverFromBarcode(env, fetcher, q.code, q.bggId, now).catch(() => undefined)
+    const img = await coverFromBarcode(env, fetcher, q.code, bggId, now).catch(() => undefined)
     if (img) return { url: img, source: 'gameupc' }
   }
-  if (q.titles.length) return coverFromWiki(fetcher, q.titles, q.bggId)
+  if (q.titles.length) return coverFromWiki(fetcher, q.titles, bggId)
   return { url: null }
 }
 
@@ -167,7 +162,7 @@ export async function handleCover(request: Request, env: LookupEnv, ip: string, 
   const bggId = Number.isInteger(id) && id > 0 ? id : undefined
   const code = normalizeBarcode(url.searchParams.get('code') ?? '')
   if (!titles.length && !bggId && !code) return json({ error: 'Нужно название, номер BGG или штрихкод' }, 400)
-  const key = `cv:${bggId ?? ''}|${code ?? ''}|${titles.map(normName).join('|')}${env.BGG_TOKEN ? '|t' : ''}`
+  const key = `cv2:${bggId ?? ''}|${code ?? ''}|${titles.map(normName).join('|')}${env.BGG_TOKEN ? '|t' : ''}`
   const row = await env.DB.prepare('SELECT value, at FROM lookup_cache WHERE key = ?').bind(key).first<{ value: string; at: number }>()
   if (row) {
     const v = JSON.parse(row.value) as CoverAnswer
