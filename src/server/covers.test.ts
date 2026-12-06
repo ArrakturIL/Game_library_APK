@@ -77,6 +77,15 @@ describe('covers', () => {
     expect(alias.body.url).not.toBe('https://cf.geekdo-images.com/2223.jpg')
   })
 
+  it('finds the BGG box by exact title when the number is missing', async () => {
+    const f: Fetch = async (url) => {
+      if (url.includes('search?')) return new Response('<items><item type="boardgame" id="1"><name type="primary" value="Alias Party"/></item><item type="boardgame" id="21"><name type="primary" value="Alias"/></item></items>')
+      if (url.includes('thing?')) return new Response('<items><item type="boardgame" id="1"><image>https://cf.geekdo-images.com/1.jpg</image><name type="primary" value="Alias Party"/></item><item type="boardgame" id="21"><image>https://cf.geekdo-images.com/21.jpg</image><name type="primary" value="Alias"/><name type="alternate" value="Элиас"/></item></items>')
+      return ok({})
+    }
+    expect((await ask('title=Элиас', f, memoryDb(), { BGG_TOKEN: 't' })).body).toEqual({ url: 'https://cf.geekdo-images.com/21.jpg', source: 'bgg' })
+  })
+
   it('uses the BGG number on Wikidata when known', async () => {
     const { f, calls } = wiki()
     const r = await ask('title=Совсем другое&bggId=13', f)
