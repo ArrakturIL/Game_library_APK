@@ -52,7 +52,7 @@ type Form =
 const plaqueSize = (t: string) => (t.length <= 11 ? 23 : t.length <= 15 ? 19 : t.length <= 22 ? 16 : t.length <= 30 ? 14 : 12)
 
 export default function App() {
-  const scale = useStageScale()
+  const { scale, shiftY } = useStageScale()
   const [selId, setSelId] = useState<string>()
   const [phase, setPhase] = useState<'idle' | 'sel' | 'open' | 'leaving'>('idle')
   const [form, setForm] = useState<Form>(null)
@@ -361,7 +361,7 @@ export default function App() {
   const editing = form?.mode === 'edit' ? list.find((g) => g.id === form.id) : undefined
 
   return (
-    <div id="stage" className={stageClass} style={{ transform: `translate(-50%, -50%) scale(${scale})` }}>
+    <div id="stage" className={stageClass} style={{ transform: `translate(-50%, calc(-50% + ${shiftY}px)) scale(${scale})` }}>
       <header>
         <button type="button" id="plaque" style={{ opacity: searching ? 0 : undefined }} aria-label={`Полки: ${circle ? circle.name : 'Мои игры'}. Нажми, чтобы сменить`} onClick={() => {
             setForm({ mode: 'views' })
