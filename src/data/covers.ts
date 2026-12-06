@@ -76,3 +76,24 @@ export async function fillCovers(
   }
   return found
 }
+
+/**
+ * Обложки чужих игр (общая библиотека): записать в чужую игру нельзя, поэтому найденное держим на этом телефоне
+ * и показываем, пока хозяин игры не получит свою (его телефон найдёт ту же и разошлёт всем).
+ */
+const SEEN = 'nastolki:cover-seen'
+export function loadSeenCovers(s: Pick<Storage, 'getItem'> = localStorage): Record<string, string> {
+  try {
+    return (JSON.parse(s.getItem(SEEN) ?? 'null') as Record<string, string>) ?? {}
+  } catch {
+    return {}
+  }
+}
+export function saveSeenCover(id: string, url: string, s: Store = localStorage): Record<string, string> {
+  const m = { ...loadSeenCovers(s), [id]: url }
+  s.setItem(SEEN, JSON.stringify(m))
+  return m
+}
+/** Подставить найденные обложки туда, где своей нет. */
+export const withSeenCovers = <G extends Pick<Game, 'id' | 'coverUrl'>>(games: G[], seen: Record<string, string>): G[] =>
+  games.map((g) => (!g.coverUrl && seen[g.id] ? { ...g, coverUrl: seen[g.id] } : g))
