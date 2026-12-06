@@ -260,7 +260,7 @@ export function ProfileSheet({ library, circles, games, sync, invite, onOpenCirc
           {/* Левая страница: я */}
           <section className="fpage l" aria-label="Мой профиль">
             <button type="button" className="fplate" disabled={!signed} onClick={() => setForm('rename')} aria-label={signed ? 'Изменить подпись' : undefined}>
-              <span style={{ fontSize: plateSize(signed ? library.me ?? '' : 'Профиль') }}>{signed ? library.me : 'Профиль'}</span>
+              <span style={{ '--pl': `${plateSize(signed ? library.me ?? '' : 'Профиль')}px` } as React.CSSProperties}>{signed ? library.me : 'Профиль'}</span>
               {signed && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5A2C0A" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /></svg>}
             </button>
             <div className="fbody">
