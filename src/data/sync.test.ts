@@ -23,6 +23,7 @@ function localApi(server = memoryDb()): CloudApi {
     logout: (token) => post('/api/logout', { token }),
     rename: (token, name) => post('/api/profile', { token, name }),
     profileSync: (token, since, changes) => post('/api/profile/sync', { token, since, changes }),
+    sync: (token, since, changes, circles) => post('/api/sync', { token, since, changes, circles }),
     createLibrary: (token, name) => post('/api/libraries', { token, name }),
     join: (token, code) => post('/api/join', { token, code }),
     leave: (token, code) => post('/api/leave', { token, code }),
@@ -142,6 +143,36 @@ describe('общие библиотеки', () => {
     expect((await listCircles(mom))[0].gone).toBe(true)
     await deleteCircle(me, localApi(server), (await listCircles(me))[0])
     expect(await listCircles(me)).toEqual([])
+  })
+})
+
+describe('экономия запросов', () => {
+  it('фоновая синхронизация — один запрос на все библиотеки, пока ничего не поменялось', async () => {
+    const server = memoryDb()
+    const me = phone()
+    const mom = phone()
+    await register(me, localApi(server), 'master', 'secret1', 'Я')
+    await register(mom, localApi(server), 'mama', 'secret1', 'Мама')
+    await createCircle(me, localApi(server), 'Семья')
+    const friends = await createCircle(me, localApi(server), 'Друзья')
+    await joinCircle(mom, localApi(server), friends.code!)
+    await add(mom, 'Брасс')
+    await syncAll(mom, localApi(server))
+
+    const calls: string[] = []
+    const base = localApi(server)
+    const counted = new Proxy(base, { get: (t, k: keyof CloudApi) => (...a: unknown[]) => (calls.push(k), (t[k] as (...x: unknown[]) => unknown)(...a)) })
+    await syncAll(me, counted)
+    expect(calls).toEqual(['sync'])
+    expect(await shelf(me, friends.id)).toEqual(['Мама:Брасс'])
+
+    // Правка на телефоне уходит тем же одним запросом.
+    calls.length = 0
+    await add(me, 'Азул')
+    await syncAll(me, counted)
+    expect(calls).toEqual(['sync'])
+    await syncAll(mom, localApi(server))
+    expect(await shelf(mom, (await listCircles(mom))[0].id)).toEqual(['Я:Азул'])
   })
 })
 
