@@ -33,7 +33,8 @@ describe('matches', () => {
   })
   it('category and played', () => {
     expect(matches(g({ categories: ['Пати'] }), { categories: ['Пати'] })).toBe(true)
-    expect(matches(g({ categories: ['Пати'] }), { categories: ['Стратегии', 'Пати'] })).toBe(true)
+    expect(matches(g({ categories: ['Пати'] }), { categories: ['Стратегии', 'Пати'] })).toBe(false)
+    expect(matches(g({ categories: ['Пати', 'Стратегии', 'Семейные'] }), { categories: ['Стратегии', 'Пати'] })).toBe(true)
     expect(matches(g({ categories: ['Семейные'] }), { categories: ['Стратегии', 'Пати'] })).toBe(false)
     expect(matches(g({ categories: [] }), { categories: ['Пати'] })).toBe(false)
     expect(matches(g({}), { played: false })).toBe(true)

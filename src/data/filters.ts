@@ -12,7 +12,7 @@ export interface Filters {
   complexity?: ComplexityLevel
   /** возраст самого младшего игрока */
   age?: number
-  /** любая из отмеченных категорий (ИЛИ); пусто = undefined */
+  /** все отмеченные категории сразу (И); пусто = undefined */
   categories?: string[]
   played?: boolean
   /** чьи игры: ownerId телефона */
@@ -46,7 +46,7 @@ export function matches(g: Game, f: Filters): boolean {
     if (lvl !== undefined && lvl !== f.complexity) return false
   }
   if (f.age !== undefined && g.minAge !== undefined && g.minAge > f.age) return false
-  if (f.categories?.length && !f.categories.some((c) => g.categories.includes(c))) return false
+  if (f.categories?.length && !f.categories.every((c) => g.categories.includes(c))) return false
   if (f.played !== undefined && !!g.played !== f.played) return false
   if (f.owner !== undefined && g.ownerId !== f.owner) return false
   return true
