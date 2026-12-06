@@ -16,6 +16,8 @@ interface Props {
   onOpen: (game: Game, el: HTMLElement) => void
   /** боковые полки: слева «Любимые», справа «Частые» (до 4 коробок лицом к нам) */
   favs?: Game[]
+  /** текст пустых полок (у общей библиотеки свой) */
+  emptyText?: string[]
   freq?: Game[]
 }
 
@@ -64,7 +66,7 @@ function spineFont(title: string): number {
   return Math.max(6, Math.min(9, 40 / (longest * 0.64)))
 }
 
-export function Cabinet({ games, matches, highlight, focusId, hiddenId, copies, onOpen, favs = [], freq = [] }: Props) {
+export function Cabinet({ games, matches, highlight, focusId, hiddenId, copies, onOpen, favs = [], freq = [], emptyText }: Props) {
   const rows = useMemo(() => rowsOf(layoutCubbies(games)), [games])
   const win = useRef<HTMLDivElement>(null)
   const [rail, setRail] = useState(0)
@@ -127,8 +129,9 @@ export function Cabinet({ games, matches, highlight, focusId, hiddenId, copies, 
       {games.length > 0 && <div id="rail" style={{ top: 52 + rail * 268 }} />}
       {games.length === 0 && (
         <div id="empty">
-          <p>Полки пока пусты.</p>
-          <p>Нажми «Добавить», чтобы поставить первую игру.</p>
+          {(emptyText ?? ['Полки пока пусты.', 'Нажми «Добавить», чтобы поставить первую игру.']).map((t) => (
+            <p key={t}>{t}</p>
+          ))}
         </div>
       )}
     </section>
