@@ -481,3 +481,4 @@ header>*{position:absolute}
 .st .lb,.st.cats span{font-family:var(--hand);font-weight:400;-webkit-text-stroke:.35px currentColor;color:#F3CE80;text-shadow:0 -1px 0 rgba(0,0,0,.85),0 0 6px rgba(255,190,90,.3)}
 .st .lb{font-size:12.5px}
 .st.cats span{font-size:17px}
+.typos .fix small{white-space:normal;font-size:12px;color:#6A4020;line-height:1.25;margin-top:2px}
