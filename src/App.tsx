@@ -341,7 +341,7 @@ export default function App() {
           aria-label={`Игр в библиотеке: ${count}. Нажми, чтобы обновить`}
           onClick={() => {
             if (!library?.token) return say('Обновлять нечего: войди в профиль, и игры будут в облаке')
-            sync.run()
+            sync.run(true)
             say('Обновляю полки…')
           }}
         >

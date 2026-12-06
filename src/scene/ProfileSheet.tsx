@@ -13,7 +13,7 @@ interface Props {
   circles: Library[]
   /** мои игры (для копии в файл и счётчика) */
   games: Game[]
-  sync: SyncState & { run?: () => void }
+  sync: SyncState & { run?: (manual?: boolean) => void }
   /** Код из ссылки-приглашения: форма входа по коду открывается сразу и уже заполнена */
   invite?: string
   onOpenCircle: (id: string) => void
@@ -289,7 +289,7 @@ export function ProfileSheet({ library, circles, games, sync, invite, onOpenCirc
                     {status && (
                       <div className="fsync">
                         <p className={sync.error ? 'pf-hint err' : 'pf-hint'}>{status}</p>
-                        <button type="button" className="pf-link" disabled={sync.busy} onClick={() => sync.run?.()}>Обновить</button>
+                        <button type="button" className="pf-link" disabled={sync.busy} onClick={() => sync.run?.(true)}>Обновить</button>
                       </div>
                     )}
                     <div className="facts">
