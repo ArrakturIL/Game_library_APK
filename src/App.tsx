@@ -404,7 +404,7 @@ export default function App() {
       <div id="world">
         <Cabinet games={list} emptyText={circle ? [`В «${circle.name}» пока пусто.`, 'Здесь встанут игры всех участников. Свои добавляй через «Добавить» — они появятся и тут.'] : undefined} matches={matches} highlight={!!q} focusId={focusId} hiddenId={phase !== 'idle' ? selId : undefined} copies={copies} favs={favGames} freq={freqGames} onOpen={(g) => openGame(g)} />
         <section id="table" aria-label="Стол" />
-        <FilterTable filters={filters} categories={categories} owners={owners} meId={library?.accountId} onChange={setFilters} onRoll={() => roll()} rolling={rolling} />
+        <FilterTable filters={filters} categories={categories} owners={owners} meId={library?.accountId} onChange={setFilters} onRoll={() => roll()} rolling={rolling} games={list} />
         <div id="hits">
           {matches ? (
             <>

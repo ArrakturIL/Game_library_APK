@@ -32,8 +32,10 @@ describe('matches', () => {
     expect(matches(g({ minAge: 8 }), { age: 8 })).toBe(true)
   })
   it('category and played', () => {
-    expect(matches(g({ categories: ['Пати'] }), { category: 'Пати' })).toBe(true)
-    expect(matches(g({ categories: [] }), { category: 'Пати' })).toBe(false)
+    expect(matches(g({ categories: ['Пати'] }), { categories: ['Пати'] })).toBe(true)
+    expect(matches(g({ categories: ['Пати'] }), { categories: ['Стратегии', 'Пати'] })).toBe(true)
+    expect(matches(g({ categories: ['Семейные'] }), { categories: ['Стратегии', 'Пати'] })).toBe(false)
+    expect(matches(g({ categories: [] }), { categories: ['Пати'] })).toBe(false)
     expect(matches(g({}), { played: false })).toBe(true)
     expect(matches(g({ played: true }), { played: false })).toBe(false)
   })
