@@ -90,6 +90,7 @@ export default function App() {
   const library = useLiveQuery(() => db.libraries.filter((l) => !l.code).first())
   const circles = useLiveQuery(() => listCircles(db)) ?? []
   const sync = useSync(library)
+  const meName = library?.token ? library.me?.trim() || library.login : undefined
 
   // Какие полки на экране: свои или общей библиотеки (там мои игры + игры участников).
   const [viewPref, setViewPref] = useState(() => localStorage.getItem('nastolki:view') ?? 'mine')
@@ -380,11 +381,12 @@ export default function App() {
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFF1CF" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4-4" /></svg>
           Найти
         </button>
-        <button className="rb" type="button" onClick={() => setForm({ mode: 'profile' })}>
+        <button className="rb" type="button" aria-label={meName ? `Профиль: ${meName}` : 'Профиль'} onClick={() => setForm({ mode: 'profile' })}>
           <span className="i">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4.5 20c1.5-4 4.5-5 7.5-5s6 1 7.5 5" /></svg>
           </span>
-          <em>Профиль</em>
+          {/* Вошёл — вместо «Профиль» имя (длинное — мельче и с «…») */}
+          <em className="me" style={meName && meName.length > 9 ? { fontSize: 10.5 } : undefined}>{meName ?? 'Профиль'}</em>
         </button>
       </nav>
 
