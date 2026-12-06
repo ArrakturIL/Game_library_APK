@@ -7,7 +7,7 @@ import type { Game } from './types'
 import type { CoverAnswer } from '../server/covers'
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>
-const TRIED = 'nastolki:cover-tried'
+const TRIED = 'nastolki:cover-tried2' // 2: после перехода на «только коробки» ищем всё заново
 export const RETRY_AFTER = 7 * 86_400_000
 
 const read = (s: Store): Record<string, number> => {
@@ -25,7 +25,7 @@ export function coverCandidates(games: Game[], now: number, s: Store = localStor
   const tried = read(s)
   return games.filter((g) => {
     const at = tried[triedKey(g)]
-    return !g.coverUrl && (at === undefined || now - at >= RETRY_AFTER)
+    return (!g.coverUrl || isAutoNonBox(g.coverUrl)) && (at === undefined || now - at >= RETRY_AFTER)
   }).slice(0, limit)
 }
 
@@ -84,7 +84,8 @@ export async function fillCovers(
 const SEEN = 'nastolki:cover-seen'
 export function loadSeenCovers(s: Pick<Storage, 'getItem'> = localStorage): Record<string, string> {
   try {
-    return (JSON.parse(s.getItem(SEEN) ?? 'null') as Record<string, string>) ?? {}
+    const m = (JSON.parse(s.getItem(SEEN) ?? 'null') as Record<string, string>) ?? {}
+    return Object.fromEntries(Object.entries(m).filter(([, u]) => !isAutoNonBox(u)))
   } catch {
     return {}
   }
@@ -96,4 +97,21 @@ export function saveSeenCover(id: string, url: string, s: Store = localStorage):
 }
 /** Подставить найденные обложки туда, где своей нет. */
 export const withSeenCovers = <G extends Pick<Game, 'id' | 'coverUrl'>>(games: G[], seen: Record<string, string>): G[] =>
-  games.map((g) => (!g.coverUrl && seen[g.id] ? { ...g, coverUrl: seen[g.id] } : g))
+  games.map((g) => {
+    if (g.coverUrl && !isAutoNonBox(g.coverUrl)) return g
+    return seen[g.id] ? { ...g, coverUrl: seen[g.id] } : g.coverUrl ? { ...g, coverUrl: undefined } : g
+  })
+
+/**
+ * Только коробка, не фото партии. Обложки коробок в Википедии — несвободные файлы, лежат в самой Википедии
+ * (/wikipedia/ru/…, /wikipedia/en/…). Свободные фото с Commons почти всегда снимки партии — их берём,
+ * только если имя файла прямо говорит «коробка/обложка».
+ */
+export function isBoxImage(url: string): boolean {
+  if (/\/wikipedia\/(ru|en)\//.test(url)) return true
+  const file = decodeURIComponent(url.split('?')[0].split('/').pop() ?? '')
+  return /box|cover|обложк|коробк/i.test(file)
+}
+
+/** Обложка, которую поставил автопоиск из Википедии, но это не коробка (фото партии) — убрать. */
+export const isAutoNonBox = (url: string | undefined) => !!url && /^https:\/\/(upload|thumb|commons)\.wikimedia\.org\//.test(url) && !isBoxImage(url)
