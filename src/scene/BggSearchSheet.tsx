@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { LookupError, findExisting, searchBgg, thingsBgg, toNewGame, type BggHit } from '../data/bgg'
+import { LookupError, aiGameInfo, findExisting, searchBgg, thingsBgg, toNewGame, type BggHit } from '../data/bgg'
 import type { Game, NewGame } from '../data/types'
 
 interface Props {
@@ -82,6 +82,23 @@ export function BggSearchSheet({ initialQuery = '', barcode, note, existing, onP
   }
 
   const hits = q.trim().length >= 2 ? found : undefined
+  // BGG не подключён: заполняем карточку по названию встроенным ИИ, чтобы не вбивать всё руками.
+  const [aiBusy, setAiBusy] = useState(false)
+  const fillByAi = async () => {
+    const title = q.trim()
+    if (title.length < 2) return
+    setAiBusy(true)
+    setError('')
+    try {
+      const info = await aiGameInfo({ title })
+      const { ruTitle, ...fields } = info ?? {}
+      onPick({ ...fields, title: ruTitle ?? title, categories: fields.categories ?? [], barcodes: barcode ? [barcode] : [], source: barcode ? 'barcode' : 'manual' })
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Что-то пошло не так')
+      setAiBusy(false)
+    }
+  }
+
   const manualDraft = (): Partial<NewGame> => ({ title: q.trim(), barcodes: barcode ? [barcode] : [], source: barcode ? 'barcode' : 'manual' })
 
   return (
@@ -95,7 +112,12 @@ export function BggSearchSheet({ initialQuery = '', barcode, note, existing, onP
       </label>
       <div className="scroll">
         {off ? (
-          <p className="sum">Поиск в BoardGameGeek ещё не подключён. Пока можно ввести игру вручную.</p>
+          <>
+            <p className="sum">Поиск в BoardGameGeek пока не подключён. Проверь название сверху — параметры игры заполню по нему, дальше можно поправить.</p>
+            <button type="button" className="btn" onClick={fillByAi} disabled={aiBusy || q.trim().length < 2}>
+              {aiBusy ? 'Заполняю…' : 'Заполнить по названию'}
+            </button>
+          </>
         ) : error ? (
           <p className="err" role="alert">{error}</p>
         ) : busy && !hits ? (
