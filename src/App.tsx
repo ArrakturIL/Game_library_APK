@@ -44,6 +44,9 @@ type Form =
   | { mode: 'views' }
   | null
 
+/** Название на табличке: длинное — мельче и в две строки, чтобы влезало целиком. */
+const plaqueSize = (t: string) => (t.length <= 11 ? 23 : t.length <= 15 ? 19 : t.length <= 22 ? 16 : t.length <= 30 ? 14 : 12)
+
 export default function App() {
   const scale = useStageScale()
   const [selId, setSelId] = useState<string>()
@@ -302,7 +305,12 @@ export default function App() {
   return (
     <div id="stage" className={stageClass} style={{ transform: `translate(-50%, -50%) scale(${scale})` }}>
       <header>
-        <button type="button" id="plaque" style={{ opacity: searching ? 0 : undefined }} aria-label={`Полки: ${circle ? circle.name : 'Мои игры'}. Нажми, чтобы сменить`} onClick={() => setForm({ mode: 'views' })}>{circle ? circle.name : 'Мои игры'}</button>
+        <button type="button" id="plaque" style={{ opacity: searching ? 0 : undefined }} aria-label={`Полки: ${circle ? circle.name : 'Мои игры'}. Нажми, чтобы сменить`} onClick={() => setForm({ mode: 'views' })}>
+          <span className="pq-name" style={{ fontSize: plaqueSize(circle ? circle.name : 'Мои игры') }}>{circle ? circle.name : 'Мои игры'}</span>
+          <span className="pq-knob" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
+          </span>
+        </button>
         <div id="medal" aria-label={`Игр в библиотеке: ${count}`}>{count}</div>
         <div id="medalcap">{plural(count, ['игра', 'игры', 'игр'])}</div>
         <div id="search" className={searching ? 'on' : ''}>
@@ -321,7 +329,7 @@ export default function App() {
       </header>
 
       <div id="world">
-        <Cabinet games={list} matches={matches} highlight={!!q} focusId={focusId} hiddenId={phase !== 'idle' ? selId : undefined} copies={copies} favs={favGames} freq={freqGames} onOpen={(g) => openGame(g)} />
+        <Cabinet games={list} emptyText={circle ? [`В «${circle.name}» пока пусто.`, 'Здесь встанут игры всех участников. Свои добавляй через «Добавить» — они появятся и тут.'] : undefined} matches={matches} highlight={!!q} focusId={focusId} hiddenId={phase !== 'idle' ? selId : undefined} copies={copies} favs={favGames} freq={freqGames} onOpen={(g) => openGame(g)} />
         <section id="table" aria-label="Стол" />
         <FilterTable filters={filters} categories={categories} owners={owners} meId={library?.accountId} onChange={setFilters} onRoll={() => roll()} rolling={rolling} />
         <div id="hits">
