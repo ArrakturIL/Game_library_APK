@@ -10,7 +10,8 @@ interface Props {
   /** true — начать с промпта; false — сразу загрузка файла */
   withPrompt: boolean
   existing: Game[]
-  onImport: (games: NewGame[]) => Promise<void>
+  /** fills — чем дополнить игры, которые уже на полке (только пустые поля) */
+  onImport: (games: NewGame[], fills: { id: string; patch: Partial<NewGame> }[]) => Promise<void>
   onClose: () => void
 }
 
@@ -52,12 +53,20 @@ export function ImportSheet({ withPrompt, existing, onImport, onClose }: Props) 
     if (!urls.length) return setCovers(undefined)
     setCovers({ checking: true, ok: 0, bad: 0 })
     const bad = await brokenCovers(urls)
-    const items = parsed.items.map((i) => (i.game.coverUrl && bad.has(i.game.coverUrl) ? { ...i, game: { ...i.game, coverUrl: undefined } } : i))
+    const items = parsed.items.map((i) => {
+      const it = i.game.coverUrl && bad.has(i.game.coverUrl) ? { ...i, game: { ...i.game, coverUrl: undefined } } : i
+      if (it.match?.patch.coverUrl && bad.has(it.match.patch.coverUrl)) {
+        const { coverUrl: _c, ...patch } = it.match.patch
+        return { ...it, match: Object.keys(patch).length ? { ...it.match, patch } : undefined }
+      }
+      return it
+    })
     setResult((r) => (r === parsed ? { ...parsed, items } : r))
     setCovers({ checking: false, ok: items.filter((i) => i.game.coverUrl).length, bad: urls.length - items.filter((i) => i.game.coverUrl).length })
   }
 
   const fresh = result?.items.filter((i) => !i.duplicate) ?? []
+  const fills = result?.items.flatMap((i) => (i.match ? [{ id: i.match.id, patch: i.match.patch }] : [])) ?? []
   const dupes = result ? result.items.length - fresh.length : 0
 
   return (
@@ -106,7 +115,7 @@ export function ImportSheet({ withPrompt, existing, onImport, onClose }: Props) 
           <>
             <p className="sum">
               Найдено <b>{result.items.length}</b> {plural(result.items.length, ['игра', 'игры', 'игр'])}
-              {dupes > 0 && <>, из них {dupes} уже {dupes === 1 ? 'есть' : 'есть'} в библиотеке</>}
+              {dupes > 0 && <>, из них {dupes} уже есть — дублировать не буду{fills.length > 0 && <>, у {fills.length} дополню пустые поля</>}</>}
               {result.skipped > 0 && <>. Пропущено записей без названия: {result.skipped}</>}.
             </p>
             {covers && (
@@ -121,9 +130,11 @@ export function ImportSheet({ withPrompt, existing, onImport, onClose }: Props) 
                 <li key={i} className={it.duplicate ? 'dup' : ''}>
                   <span>{it.game.title}</span>
                   <small>
-                    {it.duplicate
-                      ? 'уже есть'
-                      : gameMeta(it.game)}
+                    {it.match
+                      ? `есть${it.match.title !== it.game.title ? ` («${it.match.title}»)` : ''} · дополню`
+                      : it.duplicate
+                        ? 'уже есть'
+                        : gameMeta(it.game)}
                   </small>
                 </li>
               ))}
@@ -136,13 +147,13 @@ export function ImportSheet({ withPrompt, existing, onImport, onClose }: Props) 
         <button
           type="button"
           className="save"
-          disabled={!fresh.length || busy || covers?.checking}
+          disabled={(!fresh.length && !fills.length) || busy || covers?.checking}
           onClick={async () => {
             setBusy(true)
-            await onImport(fresh.map((i) => i.game))
+            await onImport(fresh.map((i) => i.game), fills)
           }}
         >
-          {fresh.length ? `Поставить ${fresh.length} на полки` : 'Новых игр нет'}
+          {fresh.length ? `Поставить ${fresh.length} на полки${fills.length ? `, дополнить ${fills.length}` : ""}` : fills.length ? `Дополнить ${fills.length}` : 'Новых игр нет'}
         </button>
       )}
     </div>

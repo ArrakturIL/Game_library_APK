@@ -20,6 +20,8 @@ function fillText(f: TitleFixOffer['fill']): string {
     f.minAge && `${f.minAge}+`,
     lvl && complexityLabel[lvl].toLowerCase(),
     f.categories?.join(', '),
+    f.year && `${f.year} г.`,
+    f.coverUrl && 'обложка',
   ].filter(Boolean).join(' · ')
 }
 

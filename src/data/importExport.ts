@@ -1,4 +1,5 @@
 import { isCoverUrl } from './coverPhoto'
+import { isTypoOf } from './similar'
 import { BASE_CATEGORIES, type Game, type NewGame, normTitle } from './types'
 
 /** Формат файла «Настолок». Его же пишет ИИ по нашему промпту и его же выдаёт экспорт. */
@@ -7,8 +8,34 @@ export const VERSION = 1
 
 export interface ImportItem {
   game: NewGame
-  /** такая игра уже есть в библиотеке (по названию) */
+  /** такая игра уже есть (в библиотеке или выше в этом же файле) — новую не ставим */
   duplicate: boolean
+  /** совпала с игрой на полке: её id, название и чем дополнить её пустые поля */
+  match?: { id: string; title: string; patch: Partial<NewGame> }
+}
+
+type Existing = Pick<Game, 'title'> & Partial<Pick<Game, 'id' | 'bggId' | 'year' | 'coverUrl' | 'minPlayers' | 'maxPlayers' | 'minMinutes' | 'maxMinutes' | 'minAge' | 'complexity' | 'categories'>>
+const FILLABLE = ['year', 'bggId', 'coverUrl', 'minPlayers', 'maxPlayers', 'minMinutes', 'maxMinutes', 'minAge', 'complexity'] as const
+
+/** Чем дополнить игру на полке из импорта: только пустые поля, вписанное не трогаем. */
+export function emptyPatch(have: Existing, incoming: NewGame): Partial<NewGame> {
+  const patch: Partial<NewGame> = {}
+  for (const k of FILLABLE) if (have[k] === undefined && incoming[k] !== undefined) (patch as Record<string, unknown>)[k] = incoming[k]
+  if (!have.categories?.length && incoming.categories?.length) patch.categories = incoming.categories
+  return patch
+}
+
+/** Та же игра на полке: по номеру BGG, по названию или по названию с опечаткой (если номера BGG не спорят). */
+export function findSame<T extends Existing>(games: T[], g: NewGame): T | undefined {
+  if (g.bggId) {
+    const byId = games.find((x) => x.bggId === g.bggId)
+    if (byId) return byId
+  }
+  const t = norm(g.title)
+  return (
+    games.find((x) => norm(x.title) === t) ??
+    games.find((x) => !(g.bggId && x.bggId && x.bggId !== g.bggId) && isTypoOf(x.title, g.title))
+  )
 }
 
 export interface ImportResult {
@@ -87,11 +114,11 @@ function toGame(raw: unknown): NewGame | undefined {
 }
 
 /** Разбирает файл или вставленный текст. Дубликаты (и внутри файла, и с библиотекой) помечаются. */
-export function parseImport(text: string, existing: Pick<Game, 'title'>[]): ImportResult {
+export function parseImport(text: string, existing: Existing[]): ImportResult {
   const data = extractJson(text)
   const list = Array.isArray(data) ? data : data && typeof data === 'object' ? (data as Record<string, unknown>).games : undefined
   if (!Array.isArray(list)) throw new ImportError('В ответе нет списка игр («games»).')
-  const seen = new Set(existing.map((g) => norm(g.title)))
+  const seen = new Set<string>()
   const items: ImportItem[] = []
   let skipped = 0
   for (const raw of list) {
@@ -101,7 +128,11 @@ export function parseImport(text: string, existing: Pick<Game, 'title'>[]): Impo
       continue
     }
     const key = norm(game.title)
-    items.push({ game: { ...game, source: 'ai-import' }, duplicate: seen.has(key) })
+    const same = findSame(existing, game)
+    if (same) {
+      const patch = emptyPatch(same, game)
+      items.push({ game: { ...game, source: 'ai-import' }, duplicate: true, match: same.id && Object.keys(patch).length ? { id: same.id, title: same.title, patch } : undefined })
+    } else items.push({ game: { ...game, source: 'ai-import' }, duplicate: seen.has(key) })
     seen.add(key)
   }
   if (!items.length) throw new ImportError('Не нашёл ни одной игры с названием.')

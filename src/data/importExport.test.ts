@@ -63,3 +63,22 @@ describe('exportLibrary', () => {
     expect(back).toMatchObject({ title: 'Серп', minPlayers: 1, maxPlayers: 5, complexity: 3.4, categories: ['Стратегии'], played: true })
   })
 })
+
+describe('repeat import', () => {
+  it('does not duplicate games already on the shelf and fills their empty fields', () => {
+    const shelf = [
+      { id: 'a', title: 'Каркассон', minPlayers: 2, categories: [] as string[] },
+      { id: 'b', title: 'Азул', bggId: 230802, minPlayers: 2, maxPlayers: 4, minMinutes: 30, maxMinutes: 45, minAge: 8, complexity: 1.8, categories: ['Семейные'] },
+    ]
+    const text = JSON.stringify({ games: [
+      { title: 'Каркасон', bggId: 822, minPlayers: 3, maxPlayers: 5, categories: ['Семейные'] },
+      { title: 'Azul', bggId: 230802, minPlayers: 2 },
+      { title: 'Диксит' },
+      { title: 'Диксит' },
+    ] })
+    const r = parseImport(text, shelf)
+    expect(r.items.map((i) => i.duplicate)).toEqual([true, true, false, true])
+    expect(r.items[0].match).toEqual({ id: 'a', title: 'Каркассон', patch: { bggId: 822, maxPlayers: 5, categories: ['Семейные'] } })
+    expect(r.items[1].match).toBeUndefined()
+  })
+})

@@ -6,8 +6,8 @@ import type { Game } from './types'
 import type { GameInfo } from '../server/gameInfo'
 
 /** Что ИИ может дописать в пустые поля. */
-export type Fill = Omit<GameInfo, 'ruTitle'>
-const FILL_KEYS = ['minPlayers', 'maxPlayers', 'minMinutes', 'maxMinutes', 'minAge', 'complexity'] as const
+export type Fill = Omit<GameInfo, 'ruTitle'> & { year?: number; coverUrl?: string }
+const FILL_KEYS = ['year', 'coverUrl', 'minPlayers', 'maxPlayers', 'minMinutes', 'maxMinutes', 'minAge', 'complexity'] as const
 
 export interface TitleFixOffer {
   id: string
@@ -22,7 +22,7 @@ export interface TitleFixOffer {
 export function onlyEmpty(g: Pick<Game, 'categories' | (typeof FILL_KEYS)[number]>, info: Fill | null | undefined): Fill | undefined {
   if (!info) return undefined
   const out: Fill = {}
-  for (const k of FILL_KEYS) if (g[k] === undefined && info[k] !== undefined) out[k] = info[k]
+  for (const k of FILL_KEYS) if (g[k] === undefined && info[k] !== undefined) (out as Record<string, unknown>)[k] = info[k]
   if (!g.categories?.length && info.categories?.length) out.categories = info.categories
   return Object.keys(out).length ? out : undefined
 }
@@ -32,7 +32,7 @@ export const needsFill = (g: Game) =>
   [g.minPlayers, g.minMinutes, g.minAge, g.complexity, g.categories?.length ? 1 : undefined].filter((v) => v === undefined).length >= 2
 
 /** Какие игры дозаполнить в этот раз (по одной просьбе к ИИ на игру, ответы кэшируются на сервере). */
-export function fillCandidates(games: Game[], s: Store = localStorage, limit = 20): Game[] {
+export function fillCandidates(games: Game[], s: Store = localStorage, limit = 40): Game[] {
   const skip = new Set(read<string[]>(s, SKIP, []))
   const have = new Set(read<TitleFixOffer[]>(s, OFFERS, []).filter((o) => o.fill).map((o) => o.id))
   return games.filter((g) => needsFill(g) && !skip.has(`${g.id}|${g.title}`) && !have.has(g.id)).slice(0, limit)
@@ -99,6 +99,17 @@ export function currentOffers(games: Game[], s: Store = localStorage, list: Titl
     const fill = onlyEmpty(g, o.fill) // человек мог уже заполнить сам
     return o.to || fill ? [{ ...o, fill }] : []
   })
+}
+
+/** Проверить ещё раз при ближайшем случае (например, сразу после импорта). */
+export function resetCheck(s: Pick<Storage, 'removeItem'> = localStorage) {
+  s.removeItem(AT)
+}
+
+/** Игры с номером BGG, у которых нет обложки или параметров: их дополнит BGG (когда подключён токен). */
+export const bggFillCandidates = (games: Game[], s: Store = localStorage, limit = 100) => {
+  const skip = new Set(read<string[]>(s, SKIP, []))
+  return games.filter((g) => g.bggId && (!g.coverUrl || needsFill(g)) && !skip.has(`${g.id}|${g.title}`)).slice(0, limit)
 }
 
 export const loadOffers = (s: Store = localStorage) => read<TitleFixOffer[]>(s, OFFERS, [])

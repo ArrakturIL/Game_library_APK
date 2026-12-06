@@ -21,8 +21,8 @@ import { CollectionSheet } from './scene/CollectionSheet'
 import { cleanProductName } from './data/bgg'
 import { dropLater } from './data/scanLater'
 import { mergeFound, resolveCode, type Resolved } from './data/resolveCode'
-import { checkDue, currentOffers, loadOffers, dropOffer, fetchFixes, fillCandidates, offerPatch, onlyEmpty, saveOffers, skipOffer, titlesToCheck, type Fill } from './data/titleCheck'
-import { aiGameInfo } from './data/bgg'
+import { checkDue, currentOffers, loadOffers, dropOffer, fetchFixes, bggFillCandidates, fillCandidates, offerPatch, onlyEmpty, resetCheck, saveOffers, skipOffer, titlesToCheck, type Fill } from './data/titleCheck'
+import { aiGameInfo, thingsBgg, toNewGame } from './data/bgg'
 import { SimilarSheet } from './scene/SimilarSheet'
 import { TypoSheet } from './scene/TypoSheet'
 import { useSync } from './useSync'
@@ -164,7 +164,17 @@ export default function App() {
         // Заодно — пустые поля: игроки, время, возраст, сложность, категории (по правильному названию).
         const fixed = new Map(fixes.map((f) => [titles[f.i], f.to]))
         const fills: Record<string, Fill> = {}
-        for (const g of fillCandidates(games)) {
+        // Игры с номером BGG: обложка и параметры из BGG (работает, когда подключён токен; иначе тихо пропускаем).
+        const viaBgg = bggFillCandidates(games)
+        const things = viaBgg.length ? await thingsBgg(viaBgg.map((g) => g.bggId!)).catch(() => []) : []
+        for (const t of things) {
+          const n = toNewGame(t)
+          for (const g of viaBgg.filter((x) => x.bggId === t.id)) {
+            const fill = onlyEmpty(g, { ...n, categories: n.categories })
+            if (fill) fills[g.id] = fill
+          }
+        }
+        for (const g of fillCandidates(games).filter((x) => !fills[x.id])) {
           const info = await aiGameInfo({ title: fixed.get(g.title) ?? g.title, year: g.year, bggId: g.bggId }).catch(() => null)
           const fill = onlyEmpty(g, info)
           if (fill) fills[g.id] = fill
@@ -504,11 +514,15 @@ export default function App() {
             <ImportSheet
               withPrompt={form.withPrompt}
               existing={list}
-              onImport={async (items) => {
+              onImport={async (items, fills) => {
                 if (!library) return
-                const n = await addGames(db, library.id, items)
+                const n = items.length ? await addGames(db, library.id, items) : 0
+                for (const f of fills) await updateGame(db, f.id, f.patch)
+                // Новые игры сразу проверить: опечатки, пустые поля, обложки.
+                resetCheck()
+                titleCheckTried.current = false
                 setForm(null)
-                say(`На полки встало ${n} ${plural(n, ['игра', 'игры', 'игр'])}`)
+                say([n && `На полки встало ${n} ${plural(n, ['игра', 'игры', 'игр'])}`, fills.length && `дополнено ${fills.length}`].filter(Boolean).join(', ') || 'Готово')
               }}
               onClose={() => setForm(null)}
             />
