@@ -3,6 +3,7 @@
  */
 import type { BggHit, BggOwned, BggThing } from '../server/bggXml'
 import type { BarcodeInfo } from '../server/lookup'
+import type { GameInfo } from '../server/gameInfo'
 import { normTitle, type Game, type NewGame } from './types'
 
 export type { BggHit, BggOwned, BggThing, BarcodeInfo }
@@ -53,6 +54,14 @@ export async function collectionBgg(user: string, onWait?: () => void, signal?: 
     if (signal?.aborted) throw new DOMException('aborted', 'AbortError')
   }
   throw new LookupError('BGG так и не собрал коллекцию. Попробуй ещё раз через пару минут')
+}
+
+/** Параметры игры от встроенного ИИ, когда BGG недоступен. */
+export async function aiGameInfo(q: { title: string; year?: number; bggId?: number }, signal?: AbortSignal): Promise<GameInfo | null> {
+  const p = new URLSearchParams({ title: q.title })
+  if (q.year) p.set('year', String(q.year))
+  if (q.bggId) p.set('bggId', String(q.bggId))
+  return (await get<{ info: GameInfo | null }>(`/api/gameinfo?${p}`, signal)).body.info
 }
 
 export async function lookupBarcode(code: string, signal?: AbortSignal): Promise<BarcodeInfo> {

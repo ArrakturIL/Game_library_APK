@@ -2,8 +2,9 @@
  * Цепочка «что это за коробка» по штрихкоду:
  * своя библиотека → база кодов (GameUPC знает номер игры в BGG, UPCitemdb — хотя бы название) → BGG → человек.
  */
-import { findByBarcode, findExisting, lookupBarcode, thingsBgg, toNewGame, type BarcodeInfo, type BggThing } from './bgg'
+import { aiGameInfo, findByBarcode, findExisting, lookupBarcode, thingsBgg, toNewGame, type BarcodeInfo, type BggThing } from './bgg'
 import type { Game, NewGame } from './types'
+import type { GameInfo } from '../server/gameInfo'
 import { findSimilar } from './similar'
 
 /** Ниже этой уверенности GameUPC вариант считаем догадкой и предлагаем выбрать из поиска. */
@@ -22,9 +23,10 @@ export type Resolved =
 export interface ResolveDeps {
   lookupBarcode: (code: string) => Promise<BarcodeInfo>
   thingsBgg: (ids: number[]) => Promise<BggThing[]>
+  gameInfo?: (q: { title: string; year?: number; bggId?: number }) => Promise<GameInfo | null>
 }
 
-const live: ResolveDeps = { lookupBarcode: (c) => lookupBarcode(c), thingsBgg: (ids) => thingsBgg(ids) }
+const live: ResolveDeps = { lookupBarcode: (c) => lookupBarcode(c), thingsBgg: (ids) => thingsBgg(ids), gameInfo: (q) => aiGameInfo(q) }
 
 export async function resolveCode(code: string, games: Game[], deps: ResolveDeps = live): Promise<Resolved> {
   const have = findByBarcode(games, code)
@@ -51,6 +53,13 @@ export async function resolveCode(code: string, games: Game[], deps: ResolveDeps
     } catch {
       // BGG недоступен (или ещё не подключён) — карточка из того, что знает база кодов.
       draft = { title: best.name, year: best.year, bggId: best.id, coverUrl: best.image ?? best.thumbnail, barcodes: [code], source: 'barcode', categories: [] }
+      // Остальные поля (игроки, время, возраст, сложность, категории) — от встроенного ИИ, если он знает игру.
+      const info = await deps.gameInfo?.({ title: best.name, year: best.year, bggId: best.id }).catch(() => null)
+      if (info) {
+        const { ruTitle, ...fields } = info
+        if (ruTitle) alt.push(ruTitle)
+        draft = { ...draft, ...fields, title: ruTitle ?? draft.title, categories: fields.categories ?? [] }
+      }
     }
     // Игра уже стоит на полке, только без этого кода (добавили вручную или через ИИ) — не дублируем,
     // а привязываем код к ней. Совпадение — по номеру BGG или по одному из её названий.
