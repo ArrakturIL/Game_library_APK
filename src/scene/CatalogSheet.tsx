@@ -44,7 +44,18 @@ export function CatalogSheet({ games, matches, favs, onPick, onResetFilters, onC
       </div>
       <div className="kt-body">
         <div className="scroll" ref={scroll}>
-          {groups.length === 0 && <p className="kt-empty">{games.length ? 'Под фильтры ничего не подходит.' : 'Картотека пуста. Добавь игры — карточки появятся здесь.'}</p>}
+          {groups.length === 0 && (
+            // Пустой ящик: разделитель и одна чистая карточка — чтобы картотека и без игр выглядела ящиком, а не листом.
+            <section className="kgroup kt-empty">
+              <div className="kdiv">
+                <span className="tab">А</span>
+              </div>
+              <div className="kc">
+                <b>{games.length ? 'Под фильтры ничего не подходит' : 'Пока пусто'}</b>
+              </div>
+              <p>{games.length ? 'Сбрось фильтры, и карточки вернутся.' : 'Добавь игры — карточки встанут сюда по алфавиту.'}</p>
+            </section>
+          )}
           {/* Ящик картотеки: карточки стоят друг за другом, видна верхняя кромка каждой. Перед каждой буквой — разделитель с вкладкой. */}
           {groups.map(([l, list]) => (
             <section className="kgroup" key={l}>
