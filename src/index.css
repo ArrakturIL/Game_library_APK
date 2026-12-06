@@ -582,3 +582,5 @@ html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjus
 #ftray .fbtns button{width:auto;height:auto;padding:6px 18px 7px;border-radius:18px;font-family:var(--hand);font-size:17px;color:#E8C27A;border:1px solid rgba(232,190,110,.4);background:none}
 #ftray .fbtns .fok{background:linear-gradient(#B3261E,#7E130E);color:#FFE3A3;border-color:#E8BE6E;box-shadow:0 2px 6px rgba(0,0,0,.6)}
 #ftray-veil{position:absolute;inset:0;z-index:39}
+/* категория, с которой не останется ни одной игры, приглушена */
+#ftray .opts button.zero{opacity:.4}

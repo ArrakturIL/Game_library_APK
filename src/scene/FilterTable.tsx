@@ -41,7 +41,7 @@ const plural = (n: number, one: string, few: string, many: string) => {
 
 /**
  * Фильтры на столе. Тап по предмету — над ним «поднос» со всеми вариантами этого фильтра
- * (категории — карточками, можно несколько). Выбранный предмет подсвечен, под ним золотая плашка со значением.
+ * (категорий можно несколько: остаются игры, где есть все отмеченные). Выбранный предмет подсвечен, под ним золотая плашка со значением.
  */
 export function FilterTable({ filters: f, categories, owners, meId, onChange, onRoll, rolling, games }: Props) {
   const [open, setOpen] = useState<{ key: Key; x: number } | null>(null)
@@ -66,7 +66,8 @@ export function FilterTable({ filters: f, categories, owners, meId, onChange, on
       case 'categories':
         return categories.map((c) => ({
           label: c,
-          n: games.filter((g) => g.categories.includes(c)).length,
+          // сколько игр останется, если отметить и эту (категории складываются по «И»)
+          n: games.filter((g) => [...cats, c].every((x) => g.categories.includes(x))).length,
           on: cats.includes(c),
           pick: () => setCats(cats.includes(c) ? cats.filter((x) => x !== c) : [...cats, c]),
         }))
@@ -156,7 +157,7 @@ export function FilterTable({ filters: f, categories, owners, meId, onChange, on
                 <button
                   key={o.label}
                   type="button"
-                  className={o.on ? 'on' : undefined}
+                  className={o.on ? 'on' : o.n === 0 ? 'zero' : undefined}
                   aria-pressed={o.on}
                   onClick={() => {
                     o.pick()
