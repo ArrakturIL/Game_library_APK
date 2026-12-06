@@ -23,7 +23,7 @@ import { dropLater } from './data/scanLater'
 import { mergeFound, resolveCode, type Resolved } from './data/resolveCode'
 import { checkDue, currentOffers, loadOffers, dropOffer, fetchFixes, bggFillCandidates, fillCandidates, offerPatch, onlyEmpty, resetCheck, saveOffers, skipOffer, titlesToCheck, type Fill } from './data/titleCheck'
 import { aiGameInfo, thingsBgg, toNewGame } from './data/bgg'
-import { fetchCover, fillCovers } from './data/covers'
+import { fetchCover, fillCovers, loadSeenCovers, saveSeenCover, withSeenCovers } from './data/covers'
 import { imageLoads } from './data/coverPhoto'
 import { SimilarSheet } from './scene/SimilarSheet'
 import { TypoSheet } from './scene/TypoSheet'
@@ -106,11 +106,14 @@ export default function App() {
 
   const games = useLiveQuery(() => (library ? listGames(db, library.id) : []), [library?.id])
   const theirs = useLiveQuery(() => (circle ? listGames(db, circle.id) : []), [circle?.id])
+  // Обложки, найденные этим телефоном для чужих игр (записать в чужую игру нельзя).
+  const [seenCovers, setSeenCovers] = useState(() => loadSeenCovers())
+  const others = useLiveQuery(() => (library ? db.games.filter((g) => g.libraryId !== library.id && g.deletedAt === undefined).toArray() : []), [library?.id])
   const list = useMemo(() => {
     const mine = games ?? []
     if (!circle) return mine
-    return [...mine, ...(theirs ?? [])].sort((a, b) => a.title.localeCompare(b.title, 'ru', { numeric: true, sensitivity: 'base' }))
-  }, [games, theirs, circle])
+    return [...mine, ...withSeenCovers(theirs ?? [], seenCovers)].sort((a, b) => a.title.localeCompare(b.title, 'ru', { numeric: true, sensitivity: 'base' }))
+  }, [games, theirs, circle, seenCovers])
   const mineList = games ?? []
   const count = list.length
   const selected = list.find((g) => g.id === selId)
@@ -216,26 +219,30 @@ export default function App() {
   // Обложки для игр без обложки: BGG → база штрихкодов → Википедия. Только в пустое поле, в фоне.
   const coversTried = useRef(false)
   useEffect(() => {
-    if (!games?.length || coversTried.current) return
+    if (!library || !games || !others || coversTried.current) return
+    const seen = loadSeenCovers()
+    const all = [...games, ...others.filter((g) => !seen[g.id])]
+    if (!all.some((g) => !g.coverUrl)) return
     const t = window.setTimeout(() => {
       if (coversTried.current || !navigator.onLine) return
       coversTried.current = true
-      fillCovers(games, {
+      fillCovers(all, {
         find: (g) => fetchCover(g),
         loads: (u) => imageLoads(u),
         save: async (g, url) => {
           const cur = await db.games.get(g.id)
           if (!cur || cur.coverUrl) return false // человек успел поставить свою
-          await updateGame(db, g.id, { coverUrl: url })
+          if (cur.libraryId === library.id) await updateGame(db, g.id, { coverUrl: url })
+          else setSeenCovers(saveSeenCover(g.id, url))
           return true
         },
         now: () => Date.now(),
       })
         .then((n) => n && say(`Нашлись обложки: ${n}`))
         .catch(() => undefined)
-    }, 8000)
+    }, 4000)
     return () => window.clearTimeout(t)
-  }, [games])
+  }, [library, games, others])
 
   const openGame = (g: Game) => {
     setShelves(noteOpen(loadShelves(), g.id))
