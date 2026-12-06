@@ -1,5 +1,6 @@
 import boxBlank from '../assets/scene/box_blank.webp'
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
+import { coverColorVersion, subscribeCoverColors } from '../data/coverColor'
 import { fitFont } from './fit'
 import type { Game } from '../data/types'
 import { rangeText } from '../data/format'
@@ -57,6 +58,7 @@ function placeholderFont(title: string): number {
 }
 
 export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdit, onAgain, owner, fav, onToggleFav }: Props) {
+  useSyncExternalStore(subscribeCoverColors, coverColorVersion)
   const [c, t] = boxColors(game)
   const [noteOpen, setNoteOpen] = useState(false)
   // Название целиком: на табличке и на коробке шрифт ужимается под рамку, а не обрезается многоточием.

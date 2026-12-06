@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { coverColorVersion, fillCoverColors, subscribeCoverColors } from '../data/coverColor'
 import { fitFont } from './fit'
 import { type Game, normTitle } from '../data/types'
 import { boxColors, layoutCubbies, rowsOf } from './layout'
@@ -71,6 +72,11 @@ export function Cabinet({ games, matches, highlight, focusId, hiddenId, copies, 
   const rows = useMemo(() => rowsOf(layoutCubbies(games)), [games])
   const win = useRef<HTMLDivElement>(null)
   const [rail, setRail] = useState(0)
+  // Цвета корешков по обложкам: считаются в фоне, шкаф перерисовывается, когда готов очередной.
+  useSyncExternalStore(subscribeCoverColors, coverColorVersion)
+  useEffect(() => {
+    void fillCoverColors(games.map((g) => g.coverUrl))
+  }, [games])
 
   // Надпись на корешке целиком: начинаем с одного кегля для всех и ужимаем только то, что не влезает.
   useLayoutEffect(() => {
