@@ -6,7 +6,7 @@
  * Ответ кэшируется в D1: нашли — на 30 дней, не нашли — на 7.
  */
 import type { Db } from './api'
-import { lookupBarcode, normalizeBarcode, thingsBgg, type Fetch, type LookupEnv } from './lookup'
+import { lookupBarcode, normalizeBarcode, searchBgg, thingsBgg, type Fetch, type LookupEnv } from './lookup'
 import { normName, wrongBggId } from '../data/similar'
 import { isBoxImage } from '../data/covers'
 export { normName, wrongBggId, isBoxImage }
@@ -117,6 +117,15 @@ async function coverFromBarcode(env: LookupEnv, fetcher: Fetch, code: string, bg
   return c?.image ?? c?.thumbnail
 }
 
+async function bggByTitle(env: LookupEnv, fetcher: Fetch, titles: string[], now: number): Promise<string | undefined> {
+  const want = new Set(titles.map(normName))
+  const hits = (await searchBgg(env, fetcher, titles[0], now)).filter((h) => !h.isExpansion).slice(0, 5)
+  if (!hits.length) return undefined
+  const things = await thingsBgg(env, fetcher, hits.map((h) => h.id), now)
+  const t = things.find((x) => [x.name, ...(x.altNames ?? [])].some((n) => want.has(normName(n))))
+  return t?.image ?? t?.thumbnail
+}
+
 export async function findCover(
   env: LookupEnv,
   fetcher: Fetch,
@@ -131,6 +140,11 @@ export async function findCover(
       const img = t?.image ?? t?.thumbnail
       if (img) return { url: img, source: 'bgg' }
     }
+  }
+  // Номера нет или он чужой — ищем в BGG по названию, берём только точное совпадение (основное или другое название).
+  if (env.BGG_TOKEN && q.titles[0]) {
+    const img = await bggByTitle(env, fetcher, q.titles, now).catch(() => undefined)
+    if (img) return { url: img, source: 'bgg' }
   }
   if (q.code) {
     const img = await coverFromBarcode(env, fetcher, q.code, bggId, now).catch(() => undefined)
@@ -162,7 +176,7 @@ export async function handleCover(request: Request, env: LookupEnv, ip: string, 
   const bggId = Number.isInteger(id) && id > 0 ? id : undefined
   const code = normalizeBarcode(url.searchParams.get('code') ?? '')
   if (!titles.length && !bggId && !code) return json({ error: 'Нужно название, номер BGG или штрихкод' }, 400)
-  const key = `cv2:${bggId ?? ''}|${code ?? ''}|${titles.map(normName).join('|')}${env.BGG_TOKEN ? '|t' : ''}`
+  const key = `cv3:${bggId ?? ''}|${code ?? ''}|${titles.map(normName).join('|')}${env.BGG_TOKEN ? '|t' : ''}`
   const row = await env.DB.prepare('SELECT value, at FROM lookup_cache WHERE key = ?').bind(key).first<{ value: string; at: number }>()
   if (row) {
     const v = JSON.parse(row.value) as CoverAnswer
