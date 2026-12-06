@@ -2,7 +2,7 @@
  * Цепочка «что это за коробка» по штрихкоду:
  * своя библиотека → база кодов (GameUPC знает номер игры в BGG, UPCitemdb — хотя бы название) → BGG → человек.
  */
-import { aiGameInfo, findByBarcode, findExisting, lookupBarcode, thingsBgg, toNewGame, type BarcodeInfo, type BggThing } from './bgg'
+import { aiGameInfo, cleanProductName, findByBarcode, findExisting, lookupBarcode, thingsBgg, toNewGame, type BarcodeInfo, type BggThing } from './bgg'
 import type { Game, NewGame } from './types'
 import type { GameInfo } from '../server/gameInfo'
 import { findSimilar } from './similar'
@@ -70,7 +70,21 @@ export async function resolveCode(code: string, games: Game[], deps: ResolveDeps
     return { kind: 'found', code, draft, sure }
   }
   const name = info.name ?? best?.name
-  if (name) return { kind: 'name', code, name }
+  if (name) {
+    // Есть только название (например, «Соображарий: Москва» из UPCitemdb) — остальное просим у встроенного ИИ.
+    const clean = cleanProductName(name) || name
+    const ai = await deps.gameInfo?.({ title: clean }).catch(() => null)
+    if (ai) {
+      const { ruTitle, ...fields } = ai
+      const draft: NewGame = { ...fields, title: ruTitle ?? clean, barcodes: [code], source: 'barcode', categories: fields.categories ?? [] }
+      const same = findExisting(games, { title: draft.title, altTitles: [clean] })
+      if (same) return { kind: 'have', code, game: same }
+      const near = findSimilar(games, [draft.title, clean])
+      if (near) return { kind: 'similar', code, game: near, draft }
+      return { kind: 'found', code, draft, sure: false }
+    }
+    return { kind: 'name', code, name }
+  }
   return { kind: 'none', code }
 }
 

@@ -47,6 +47,11 @@ describe('resolveCode', () => {
     const r = await resolveCode('222', [], d)
     expect(r).toMatchObject({ kind: 'found', draft: { title: 'Колонизаторы', year: 1995, bggId: 13, minPlayers: 3, maxPlayers: 4, minAge: 10, complexity: 2.3, categories: ['Стратегии'] } })
   })
+  it('fills a card from a bare product name via AI', async () => {
+    const d = { ...deps({ name: 'Настольная игра Соображарий: Москва' }), gameInfo: async () => ({ minPlayers: 2, maxPlayers: 8, minAge: 10, categories: ['Пати'] }) }
+    const r = await resolveCode('333', [], d)
+    expect(r).toMatchObject({ kind: 'found', sure: false, draft: { title: 'Соображарий: Москва', minPlayers: 2, barcodes: ['333'] } })
+  })
   it('falls back to a name, then to nothing', async () => {
     expect(await resolveCode('333', [], deps({ name: 'Codenames Board Game' }))).toEqual({ kind: 'name', code: '333', name: 'Codenames Board Game' })
     expect(await resolveCode('444', [], deps({}))).toEqual({ kind: 'none', code: '444' })
