@@ -7,7 +7,7 @@ import type { Game } from './types'
 import type { CoverAnswer } from '../server/covers'
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>
-const TRIED = 'nastolki:cover-tried2' // 2: после перехода на «только коробки» ищем всё заново
+const TRIED = 'nastolki:cover-tried3' // новая версия поиска — ищем ненайденные заново
 export const RETRY_AFTER = 7 * 86_400_000
 
 const read = (s: Store): Record<string, number> => {
