@@ -31,6 +31,7 @@ API живёт рядом с сайтом: Cloudflare Pages Functions (`function
 `/api/bgg/*` (поиск, игры по номеру, коллекция по нику) и `/api/barcode` — в `src/server/lookup.ts`, ответы кэшируются
 в D1 (`lookup_cache`, миграция 0003). Штрихкоды: GameUPC → UPCitemdb, ключи не нужны. Для BGG нужен токен —
 секрет `BGG_TOKEN` в проекте Pages. Пока его нет, `/api/bgg/*` отвечает 503 `{ off: true }`, приложение это понимает.
+`/api/cover` (`src/server/covers.ts`) ищет обложку: BGG → GameUPC → Викиданные/Википедия, кэш в `lookup_cache`.
 
 ### Как получить токен BGG (делает владелец, бесплатно)
 1. Войти на https://boardgamegeek.com (или зарегистрироваться).
