@@ -1,4 +1,5 @@
 import type { Game } from '../data/types'
+import { cachedCoverColor, inkFor } from '../data/coverColor'
 
 /** Стабильный хеш строки (FNV-1a), чтобы вид коробки не менялся между запусками. */
 export function hash(s: string): number {
@@ -22,7 +23,10 @@ const PALETTE: [string, string][] = [
   ['#0F5F68', '#F8E7B8'], ['#F0C232', '#3A1D0A'], ['#6E1A33', '#F3D9A4'], ['#C8D2D9', '#1B2833'],
 ]
 
-export function boxColors(game: Pick<Game, 'id'>): [string, string] {
+export function boxColors(game: Pick<Game, 'id'> & { coverUrl?: string }): [string, string] {
+  // Есть обложка — корешок в её цвет (владелец: «цвета корешков подстраивать под игры»), иначе палитра.
+  const c = cachedCoverColor(game.coverUrl)
+  if (c) return [c, inkFor(c)]
   return PALETTE[hash(game.id) % PALETTE.length]
 }
 

@@ -141,8 +141,8 @@ export default function App() {
   const ownerLabel = (g: Game) => {
     // В общей библиотеке хозяин виден всегда; на своих полках подпись не нужна.
     if (!circle) return undefined
-    if (isMine(g, library)) return 'чья: моя'
-    return `чья: ${g.ownerName ?? '?'}`
+    if (isMine(g, library)) return 'моя копия'
+    return `владелец: ${g.ownerName ?? '?'}`
   }
   // Боковые полки: любимые (сердце на столе) и частые (что открывают чаще) — свои на каждом телефоне.
   const byId = useMemo(() => new Map(list.map((g) => [g.id, g])), [list])

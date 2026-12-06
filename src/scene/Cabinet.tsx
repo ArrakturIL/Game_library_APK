@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { coverColorVersion, fillCoverColors, subscribeCoverColors } from '../data/coverColor'
+import { fitFont } from './fit'
 import { type Game, normTitle } from '../data/types'
 import { boxColors, layoutCubbies, rowsOf } from './layout'
 
@@ -63,13 +65,27 @@ function SideColumn({ side, label, games, empty, matches, hiddenId, onOpen }: { 
 /** Кегль надписи на корешке: самое длинное слово должно влезть в высоту корешка целиком, без переноса посреди слова. */
 function spineFont(title: string): number {
   const longest = Math.max(...title.split(/\s+/).map((w) => w.length))
-  return Math.max(6, Math.min(9, 40 / (longest * 0.64)))
+  return Math.max(6, Math.min(9.5, 40 / (longest * 0.64)))
 }
 
 export function Cabinet({ games, matches, highlight, focusId, hiddenId, copies, onOpen, favs = [], freq = [], emptyText }: Props) {
   const rows = useMemo(() => rowsOf(layoutCubbies(games)), [games])
   const win = useRef<HTMLDivElement>(null)
   const [rail, setRail] = useState(0)
+  // Цвета корешков по обложкам: считаются в фоне, шкаф перерисовывается, когда готов очередной.
+  useSyncExternalStore(subscribeCoverColors, coverColorVersion)
+  useEffect(() => {
+    void fillCoverColors(games.map((g) => g.coverUrl))
+  }, [games])
+
+  // Надпись на корешке целиком: начинаем с одного кегля для всех и ужимаем только то, что не влезает.
+  useLayoutEffect(() => {
+    const run = () => win.current?.querySelectorAll<HTMLElement>('.box .sp').forEach((el) => fitFont(el, 5.5, el, spineFont(el.textContent ?? '')))
+    run()
+    let alive = true
+    void document.fonts?.ready.then(() => alive && run())
+    return () => { alive = false }
+  }, [rows])
 
   // Поиск и фильтры: шкаф сам доезжает до первой подходящей игры, кубик — до выпавшей.
   useEffect(() => {
