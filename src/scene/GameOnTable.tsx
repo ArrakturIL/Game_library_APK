@@ -1,5 +1,6 @@
 import boxBlank from '../assets/scene/box_blank.webp'
-import { useState, type CSSProperties } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { fitFont } from './fit'
 import type { Game } from '../data/types'
 import { rangeText } from '../data/format'
 import { complexityLabel, complexityLevel } from '../data/types'
@@ -34,6 +35,21 @@ interface Props {
   onToggleFav?: () => void
 }
 
+/** Время на медали: до двух часов в минутах, дольше — в часах («2–4»), чтобы число влезало в медаль. */
+function timeStat(a?: number, b?: number): [string, string] {
+  const hrs = (b ?? a ?? 0) >= 120 && [a, b].every((x) => x === undefined || x % 30 === 0)
+  if (!hrs) return [range(a, b), 'минут']
+  const h = (x?: number) => (x === undefined ? undefined : x / 60)
+  const txt = rangeText(h(a), h(b)).replace(/\./g, ',')
+  return [txt, 'часа']
+}
+
+/** Кегль числа на медали: чем длиннее, тем мельче, но внутри круга. */
+function medalFont(v: string): number {
+  const n = v.length
+  return n <= 3 ? 16 : n === 4 ? 14 : n === 5 ? 12.5 : 11
+}
+
 /** Кегль названия в картуше коробки-заглушки: длинные названия мельче, в две строки. */
 function placeholderFont(title: string): number {
   const n = title.length
@@ -43,12 +59,27 @@ function placeholderFont(title: string): number {
 export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdit, onAgain, owner, fav, onToggleFav }: Props) {
   const [c, t] = boxColors(game)
   const [noteOpen, setNoteOpen] = useState(false)
+  // Название целиком: на табличке и на коробке шрифт ужимается под рамку, а не обрезается многоточием.
+  const plate = useRef<HTMLSpanElement>(null)
+  const boxTtl = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const run = () => {
+      fitFont(plate.current, 15)
+      fitFont(boxTtl.current, 9, boxTtl.current?.parentElement ?? null, placeholderFont(game.title))
+    }
+    run()
+    let alive = true
+    void document.fonts?.ready.then(() => alive && run())
+    return () => { alive = false }
+  }, [game.title])
   const lvl = complexityLevel(game.complexity)
-  const stats: [string, string, string, number, number][] = [
-    [meeple, range(game.minPlayers, game.maxPlayers), 'игроков', 14, 365],
-    [hourglass, range(game.minMinutes, game.maxMinutes), 'минут', 14, 460],
-    [weight, lvl ? complexityLabel[lvl].slice(0, 4) : '—', 'сложность', 262, 365],
-    [tile, game.minAge ? `${game.minAge}+` : '—', 'возраст', 262, 460],
+  const time = timeStat(game.minMinutes, game.maxMinutes)
+  // [картинка, значение на медали, подпись, слева?, верх]
+  const stats: [string, string, string, boolean, number][] = [
+    [meeple, range(game.minPlayers, game.maxPlayers), 'игроков', true, 365],
+    [hourglass, time[0], time[1], true, 460],
+    [weight, game.complexity ? game.complexity.toFixed(1).replace('.', ',') : '—', lvl ? `${complexityLabel[lvl].toLowerCase()}\nсложность` : 'сложность', false, 365],
+    [tile, game.minAge ? `${game.minAge}+` : '—', 'возраст', false, 460],
   ]
   const top: CSSProperties = game.coverUrl
     ? { backgroundImage: `url("${game.coverUrl}")` }
@@ -62,7 +93,7 @@ export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdi
       }}
     >
       <div id="ttl">
-        <span>{game.title}</span>
+        <span ref={plate}>{game.title}</span>
         {(game.year || owner) && <small>{[game.year && `${game.year} г.`, owner].filter(Boolean).join(' · ')}</small>}
       </div>
       {onEdit && <button type="button" id="edit" aria-label="Править игру" onClick={onEdit}>
@@ -79,7 +110,7 @@ export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdi
             <img src={boxBlank} alt="" />
             <div className="tint" style={{ background: c }} />
             <div className="ttl">
-              <span style={{ fontSize: placeholderFont(game.title) }}>{game.title}</span>
+              <span ref={boxTtl} style={{ fontSize: placeholderFont(game.title) }}>{game.title}</span>
             </div>
           </div>
         ) : (
@@ -94,14 +125,17 @@ export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdi
         )}
       </div>
       <div id="stats">
-        {stats.map(([img, v, lb, x, y], i) => (
+        {stats.map(([img, v, lb, left, y], i) => (
           <div
-            key={lb}
-            className="st"
-            style={{ left: x, top: y, transitionDelay: `${0.05 * i}s`, ['--fx' as string]: `${145 - x}px`, ['--fy' as string]: `${415 - y}px` }}
+            key={i}
+            className={left ? 'st l' : 'st r'}
+            style={{ top: y, transitionDelay: `${0.05 * i}s`, ['--fx' as string]: left ? '140px' : '-140px', ['--fy' as string]: `${415 - y}px` }}
           >
-            {x > 200 ? <><span className="m">{v}</span><img src={img} alt="" /></> : <><img src={img} alt="" /><span className="m">{v}</span></>}
-            <span className="lb">{lb}</span>
+            <img src={img} alt="" />
+            <span className="mc">
+              <span className="m" style={{ fontSize: medalFont(v) }}>{v}</span>
+              <span className="lb">{lb}</span>
+            </span>
           </div>
         ))}
         {game.categories.length > 0 && (
