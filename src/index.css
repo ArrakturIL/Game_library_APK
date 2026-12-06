@@ -387,7 +387,6 @@ header>*{position:absolute}
 .facts{display:flex;flex-direction:column;align-items:flex-start;margin-top:6px}
 .facts.inline{flex-direction:row;flex-wrap:wrap;gap:0 12px;margin-top:2px}
 .facts.inline .pf-link{padding:2px 0;font-size:12.5px}
-.fnext{margin-top:auto;align-self:flex-end;font-weight:700}
 .fslot{position:absolute;left:11.4%;width:79.2%}
 .fslot:nth-child(1){top:8.3%;height:24.7%}
 .fslot:nth-child(2){top:35.9%;height:24.5%}
@@ -410,9 +409,17 @@ header>*{position:absolute}
 .pf-coderow .pf-in{flex:1;font-family:'Yeseva One';letter-spacing:.06em;text-transform:uppercase;text-align:center}
 .fbody .pf-field{margin-bottom:6px}
 .fbody .pf-field input{padding:7px 10px}
-.ftabs{display:flex;justify-content:center;gap:18px;margin:8px 0 0}
-.ftabs button{font-family:'Yeseva One';font-size:15px;color:rgba(246,213,142,.55);padding:4px 2px;border-bottom:2px solid transparent}
-.ftabs button[aria-pressed=true]{color:#FFE3A3;border-bottom-color:#C9973F}
+.ftabs{display:flex;justify-content:center;gap:10px;margin:10px 0 0}
+.ftabs button{padding:7px 16px;border-radius:18px;font-family:'Yeseva One';font-size:15px;color:#E8C27A;background:linear-gradient(#3a1c0a,#24100433);border:1px solid rgba(201,151,63,.55);box-shadow:inset 0 1px 0 rgba(255,220,150,.15),0 2px 4px rgba(0,0,0,.5)}
+.ftabs button[aria-pressed=true]{color:#3A1D06;background:linear-gradient(#F2D08A,#C9973F);border-color:#8A5A1E;box-shadow:inset 0 1px 0 rgba(255,245,210,.8),0 2px 4px rgba(0,0,0,.5)}
+.fturn{position:absolute;top:calc(252px - 24px);width:48px;height:48px;background:url(./assets/scene/roundbtn.webp) center/contain no-repeat;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 4px 5px rgba(0,0,0,.7));z-index:2;animation:fturn 1.6s ease-in-out infinite}
+.fturn.next{right:-4px}
+.fturn.prev{left:-4px;animation-direction:reverse}
+.fturn:active{transform:scale(.94)}
+@keyframes fturn{0%,100%{translate:0 0}50%{translate:3px 0}}
+.fstrip.peek{animation:fpeek 1.3s .6s ease-in-out}
+@keyframes fpeek{0%,100%{transform:none}45%,60%{transform:translateX(-90px)}}
+@media (prefers-reduced-motion:reduce){.fturn,.fstrip.peek{animation:none}}
 .fmsg{margin:6px 22px 0;text-align:center;font-size:13px;color:#F3D9A4}
 .fmsg.err{color:#FF9C80}
 .fmore{display:flex;flex-wrap:wrap;justify-content:center;gap:0 14px;margin:4px 22px 0}

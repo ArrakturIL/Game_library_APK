@@ -170,6 +170,11 @@ export function ProfileSheet({ library, circles, games, sync, invite, onOpenCirc
   const pager = useRef<HTMLDivElement>(null)
   const [page, setPage] = useState(0)
   const goPage = (n: number) => pager.current?.scrollTo({ left: n * pager.current.clientWidth, behavior: 'smooth' })
+  // Первый раз папка сама чуть приоткрывает вторую страницу: видно, что её можно листать.
+  const [peek] = useState(() => !invite && !localStorage.getItem('nastolki:folderHint'))
+  useEffect(() => {
+    if (peek) localStorage.setItem('nastolki:folderHint', '1')
+  }, [peek])
   useEffect(() => {
     // По приглашению (уже вошёл) сразу открыта правая страница с кодом.
     if (invite && signed && pager.current) pager.current.scrollLeft = pager.current.clientWidth
@@ -249,7 +254,7 @@ export function ProfileSheet({ library, circles, games, sync, invite, onOpenCirc
     <div className="pfold" role="dialog" aria-label="Профиль">
       <button type="button" className="pclose" aria-label="Закрыть" onClick={onClose}>×</button>
       <div className="fpager" ref={pager} onScroll={(e) => setPage(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
-        <div className="fstrip">
+        <div className={peek ? 'fstrip peek' : 'fstrip'}>
           {/* Левая страница: я */}
           <section className="fpage l" aria-label="Мой профиль">
             <button type="button" className="fplate" disabled={!signed} onClick={() => setForm('rename')} aria-label={signed ? 'Изменить подпись' : undefined}>
@@ -284,7 +289,6 @@ export function ProfileSheet({ library, circles, games, sync, invite, onOpenCirc
                       <button type="button" className="pf-link" onClick={save} disabled={!n}>Сохранить копию в файл</button>
                       {danger('logout', 'Выйти из профиля', 'Точно выйти? Нажми ещё раз', async () => (await logOut(db, cloud), 'Ты вышел. Игры ждут в профиле'), true)}
                     </div>
-                    <button type="button" className="pf-link fnext" onClick={() => goPage(1)}>Общие библиотеки →</button>
                   </>
                 )
               ) : form === 'login' || form === 'register' ? (
@@ -360,6 +364,14 @@ export function ProfileSheet({ library, circles, games, sync, invite, onOpenCirc
         </div>
       </div>
 
+      <button
+        type="button"
+        className={'fturn ' + (page === 0 ? 'next' : 'prev')}
+        aria-label={page === 0 ? 'Перелистнуть: общие библиотеки' : 'Перелистнуть: мой профиль'}
+        onClick={() => goPage(page === 0 ? 1 : 0)}
+      >
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={page === 0 ? 'M9 5l7 7-7 7' : 'M15 5l-7 7 7 7'} /></svg>
+      </button>
       <nav className="ftabs" aria-label="Страницы папки">
         <button type="button" aria-pressed={page === 0} onClick={() => goPage(0)}>Я</button>
         <button type="button" aria-pressed={page === 1} onClick={() => goPage(1)}>Общие библиотеки{circles.length ? ` · ${circles.length}` : ''}</button>
