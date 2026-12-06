@@ -42,6 +42,11 @@ describe('resolveCode', () => {
     const r = await resolveCode('555', [], deps({ name: 'Twitch', candidates: [{ id: 207, name: 'Twitch', confidence: 36 }, { id: 9, name: 'Drops', confidence: 8 }] }))
     expect(r).toEqual({ kind: 'name', code: '555', name: 'Twitch' })
   })
+  it('fills the rest from the built-in AI when BGG is off', async () => {
+    const d = { ...deps({ verified: true, candidates: [{ id: 13, name: 'Catan', year: 1995 }] }, async () => { throw new Error('off') }), gameInfo: async () => ({ ruTitle: 'Колонизаторы', minPlayers: 3, maxPlayers: 4, minAge: 10, complexity: 2.3, categories: ['Стратегии'] }) }
+    const r = await resolveCode('222', [], d)
+    expect(r).toMatchObject({ kind: 'found', draft: { title: 'Колонизаторы', year: 1995, bggId: 13, minPlayers: 3, maxPlayers: 4, minAge: 10, complexity: 2.3, categories: ['Стратегии'] } })
+  })
   it('falls back to a name, then to nothing', async () => {
     expect(await resolveCode('333', [], deps({ name: 'Codenames Board Game' }))).toEqual({ kind: 'name', code: '333', name: 'Codenames Board Game' })
     expect(await resolveCode('444', [], deps({}))).toEqual({ kind: 'none', code: '444' })
