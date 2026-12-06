@@ -517,3 +517,5 @@ header>*{position:absolute}
 .sheet.kt .kdiv .tab.lat{font-size:9.5px;letter-spacing:-.3px}
 .sheet.kt .kt-t{display:block;font-size:inherit;line-height:inherit;color:inherit;flex:none}
 .sheet.kt .kt-t{flex:1 1 auto;min-width:0;width:100%}
+/* вкладка: проценты по вертикали считаются от высоты разделителя (360), не от ширины — латунь на 18–55 px рисунка */
+.sheet.kt .kdiv .tab{top:5.4%;height:9.6%;left:21.6%;width:16.2%;line-height:1;padding-top:1px}
