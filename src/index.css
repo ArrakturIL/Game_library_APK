@@ -541,3 +541,8 @@ header>*{position:absolute}
 #stats .st.cats img{height:34px}
 #pbox .ttl span{max-width:96px}
 #pbox .ttl{top:55px;height:36px}
+
+/* iPhone: сцена стоит между чёлкой и полоской «домой»; поля вокруг — та же комната, размытая и притушенная, а не чёрные полосы */
+body::before{content:'';position:fixed;inset:-30px;background:url(./assets/scene/room.webp) center/cover no-repeat #0a0604;filter:blur(14px) brightness(.65) saturate(.9);pointer-events:none}
+#root{position:relative;z-index:1;background:transparent!important}
+html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
