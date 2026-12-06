@@ -578,12 +578,6 @@ html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjus
 #ftray .opts button b{font-weight:400}
 #ftray .opts button small{font-family:Kurale;font-size:11px;opacity:.7}
 #ftray .opts button.on{background:linear-gradient(#F6D894,#C9973F);border-color:#7A4A12;color:#3A1D06;box-shadow:0 0 12px rgba(255,200,110,.55),inset 0 1px 0 rgba(255,250,220,.8)}
-#ftray.cat .opts{display:grid;grid-template-columns:1fr 1fr;gap:7px}
-#ftray.cat .opts button{justify-content:flex-start;border-radius:8px;padding:7px 10px;background:linear-gradient(#F4E7C6,#E2CFA3);color:#4A2A10;border-color:#8A5A1E;box-shadow:0 2px 3px rgba(0,0,0,.5)}
-#ftray.cat .opts button i{width:18px;height:18px;border-radius:4px;border:1.5px solid #8A5A1E;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:13px;color:#FFF3D0;background:rgba(255,255,255,.4)}
-#ftray.cat .opts button.on{background:linear-gradient(#F6D894,#D9A94B);box-shadow:0 0 0 2px #FFE3A3,0 0 14px rgba(255,200,110,.7)}
-#ftray.cat .opts button.on i{background:#7A2E12;border-color:#7A2E12}
-#ftray.cat .opts button small{margin-left:auto}
 #ftray .fbtns{display:flex;justify-content:space-between;margin-top:12px}
 #ftray .fbtns button{width:auto;height:auto;padding:6px 18px 7px;border-radius:18px;font-family:var(--hand);font-size:17px;color:#E8C27A;border:1px solid rgba(232,190,110,.4);background:none}
 #ftray .fbtns .fok{background:linear-gradient(#B3261E,#7E130E);color:#FFE3A3;border-color:#E8BE6E;box-shadow:0 2px 6px rgba(0,0,0,.6)}

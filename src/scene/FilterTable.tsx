@@ -148,7 +148,6 @@ export function FilterTable({ filters: f, categories, owners, meId, onChange, on
             id="ftray"
             role="dialog"
             aria-label={TITLE[open.key]}
-            className={open.key === 'categories' ? 'cat' : undefined}
             style={{ ['--ax' as string]: `${Math.max(30, Math.min(330, open.x - 14))}px` }}
           >
             <h4>{TITLE[open.key]}</h4>
@@ -164,7 +163,6 @@ export function FilterTable({ filters: f, categories, owners, meId, onChange, on
                     if (open.key !== 'categories') close()
                   }}
                 >
-                  {open.key === 'categories' && <i>{o.on ? '✓' : ''}</i>}
                   <b>{o.label}</b>
                   {o.n !== undefined && <small>{o.n}</small>}
                 </button>
