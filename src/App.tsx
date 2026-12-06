@@ -23,6 +23,8 @@ import { dropLater } from './data/scanLater'
 import { mergeFound, resolveCode, type Resolved } from './data/resolveCode'
 import { checkDue, currentOffers, loadOffers, dropOffer, fetchFixes, bggFillCandidates, fillCandidates, offerPatch, onlyEmpty, resetCheck, saveOffers, skipOffer, titlesToCheck, type Fill } from './data/titleCheck'
 import { aiGameInfo, thingsBgg, toNewGame } from './data/bgg'
+import { fetchCover, fillCovers } from './data/covers'
+import { imageLoads } from './data/coverPhoto'
 import { SimilarSheet } from './scene/SimilarSheet'
 import { TypoSheet } from './scene/TypoSheet'
 import { useSync } from './useSync'
@@ -211,6 +213,29 @@ export default function App() {
     window.clearTimeout(toastTimer.current)
     toastTimer.current = window.setTimeout(() => setToast(''), 1800)
   }
+  // Обложки для игр без обложки: BGG → база штрихкодов → Википедия. Только в пустое поле, в фоне.
+  const coversTried = useRef(false)
+  useEffect(() => {
+    if (!games?.length || coversTried.current) return
+    const t = window.setTimeout(() => {
+      if (coversTried.current || !navigator.onLine) return
+      coversTried.current = true
+      fillCovers(games, {
+        find: (g) => fetchCover(g),
+        loads: (u) => imageLoads(u),
+        save: async (g, url) => {
+          const cur = await db.games.get(g.id)
+          if (!cur || cur.coverUrl) return false // человек успел поставить свою
+          await updateGame(db, g.id, { coverUrl: url })
+          return true
+        },
+        now: () => Date.now(),
+      })
+        .then((n) => n && say(`Нашлись обложки: ${n}`))
+        .catch(() => undefined)
+    }, 8000)
+    return () => window.clearTimeout(t)
+  }, [games])
 
   const openGame = (g: Game) => {
     setShelves(noteOpen(loadShelves(), g.id))
@@ -536,6 +561,7 @@ export default function App() {
                 // Новые игры сразу проверить: опечатки, пустые поля, обложки.
                 resetCheck()
                 titleCheckTried.current = false
+                coversTried.current = false
                 setForm(null)
                 say([n && `На полки встало ${n} ${plural(n, ['игра', 'игры', 'игр'])}`, fills.length && `дополнено ${fills.length}`].filter(Boolean).join(', ') || 'Готово')
               }}

@@ -519,3 +519,9 @@ header>*{position:absolute}
 .sheet.kt .kt-t{flex:1 1 auto;min-width:0;width:100%}
 /* вкладка: проценты по вертикали считаются от высоты разделителя (360), не от ширины — латунь на 18–55 px рисунка */
 .sheet.kt .kdiv .tab{top:5.4%;height:9.6%;left:21.6%;width:16.2%;line-height:1;padding-top:1px}
+/* первая карточка стопки — сама разделитель с вкладкой (рисунок 600×360: латунь сверху, карточка с 50 px) */
+.sheet.kt .kc.first{aspect-ratio:600/360;background-image:url(./assets/scene/kc_div.webp);padding-top:calc(8.3% + 6px);margin-bottom:calc(var(--st) + 8.3% - 60%)}
+.sheet.kt .kgroup .kc.first:last-child{margin-bottom:calc(var(--st) + 8.3% - 60%)}
+.sheet.kt .kgroup:last-child .kc.first:last-child,.sheet.kt .kt-empty .kc.first{margin-bottom:0}
+.sheet.kt .kc .tab{position:absolute;top:5.4%;height:9.6%;left:21.6%;width:16.2%;display:flex;align-items:center;justify-content:center;font-family:Kurale;font-size:13px;line-height:1;padding-top:1px;color:#4A2606;text-shadow:0 1px 0 rgba(255,236,170,.65);white-space:nowrap}
+.sheet.kt .kc .tab.lat{font-size:9.5px;letter-spacing:-.3px}

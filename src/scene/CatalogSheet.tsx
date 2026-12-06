@@ -69,25 +69,21 @@ export function CatalogSheet({ games, matches, favs, onPick, onResetFilters, onC
       <div className="kt-body">
         <div className="scroll" ref={scroll}>
           {groups.length === 0 && (
-            // Пустой ящик: разделитель и одна чистая карточка — чтобы картотека и без игр выглядела ящиком, а не листом.
+            // Пустой ящик: одна чистая карточка с вкладкой — чтобы картотека и без игр выглядела ящиком, а не листом.
             <section className="kgroup kt-empty">
-              <div className="kdiv">
+              <div className="kc first">
                 <span className="tab">А</span>
-              </div>
-              <div className="kc">
                 <b>{games.length ? 'Под фильтры ничего не подходит' : 'Пока пусто'}</b>
               </div>
               <p>{games.length ? 'Сбрось фильтры, и карточки вернутся.' : 'Добавь игры — карточки встанут сюда по алфавиту.'}</p>
             </section>
           )}
-          {/* Ящик картотеки: карточки стоят друг за другом, видна верхняя кромка каждой. Перед каждой буквой — разделитель с вкладкой. */}
+          {/* Ящик картотеки: у каждой буквы своя стопка; первая карточка стопки сама с латунной вкладкой-буквой. */}
           {groups.map(([l, list]) => (
             <section className="kgroup" key={l}>
-              <div className="kdiv" data-letter={l}>
-                <span className={l === LATIN ? 'tab lat' : 'tab'}>{l}</span>
-              </div>
-              {list.map((g) => (
-                <button type="button" key={g.id} className="kc" onClick={() => onPick(g)}>
+              {list.map((g, i) => (
+                <button type="button" key={g.id} className={i === 0 ? 'kc first' : 'kc'} data-letter={i === 0 ? l : undefined} onClick={() => onPick(g)}>
+                  {i === 0 && <span className={l === LATIN ? 'tab lat' : 'tab'}>{l}</span>}
                   <b>
                     <span className="kt-t">
                       {favs.has(g.id) && <i className="hrt" aria-label="любимая">♥</i>}
