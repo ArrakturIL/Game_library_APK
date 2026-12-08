@@ -84,7 +84,7 @@ export function PlayRoom({ open, onClose, games, start }: { open: boolean; onClo
           if (s && e.clientX - s.x > 70 && Math.abs(e.clientY - s.y) < 60 && Date.now() - s.t < 700) back()
         }}
       >
-        <div className="plate">Игровой стол</div>
+        <div className="plate">Инструментарий</div>
         <div className="sum">
           {sum.last ? (
             <>

@@ -501,7 +501,7 @@ export default function App() {
         />
       )}
 
-      <button type="button" id="totable" aria-label="К игровому столу" onClick={() => setPlay(true)}>
+      <button type="button" id="totable" aria-label="Инструментарий" onClick={() => setPlay(true)}>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3B2410" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
         <span>стол</span>
       </button>
