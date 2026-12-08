@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
+import { animate, motion, useMotionValue } from 'motion/react'
+import { useGrow } from './toolGrow'
 import { MEEPLE_COLORS, TEAM_COLORS, clockwise, cryptoRnd, pickOrder, pickTeams, spinPath, type PickMode } from '../data/firstPlayer'
 import token from '../assets/scene/first_token.webp'
 
@@ -162,8 +164,31 @@ export function FirstPlayer({ onClose }: { onClose: () => void }) {
     reset()
   }
 
+  const grow = useGrow()
   const spot = phase === 'wait' ? null : lit ?? winner
   const sp = spot !== null ? pts[spot] : undefined
+  // луч лампы плывёт от мипла к миплу пружиной, а не прыгает
+  const lx = useMotionValue(window.innerWidth / 2)
+  const ly = useMotionValue(window.innerHeight / 2)
+  const spotOn = !!sp && mode !== 'teams' && !(mode === 'order' && phase === 'done')
+  const tx = sp?.x
+  const ty = sp ? sp.y - 30 : undefined
+  const first = useRef(true)
+  useEffect(() => {
+    if (tx === undefined || ty === undefined) {
+      first.current = true
+      return
+    }
+    if (first.current) {
+      first.current = false
+      lx.set(window.innerWidth / 2)
+      ly.set(window.innerHeight / 2)
+    }
+    const o = { type: 'spring', stiffness: 520, damping: 34, mass: 0.6 } as const
+    const a = animate(lx, tx, o)
+    const b = animate(ly, ty, o)
+    return () => { a.stop(); b.stop() }
+  }, [tx, ty, lx, ly])
   const n = pts.length
   const hint =
     phase === 'spin' ? (mode === 'teams' ? 'Делим…' : 'Лампа выбирает…')
@@ -173,11 +198,9 @@ export function FirstPlayer({ onClose }: { onClose: () => void }) {
     : 'Держите пальцы…'
 
   return createPortal(
-    <div id="fp" ref={root} className={`ph-${phase} md-${mode}`} role="dialog" aria-label={TITLES[mode]}>
-      <div
-        className="lamp"
-        style={sp ? ({ ['--lx' as string]: `${sp.x}px`, ['--ly' as string]: `${sp.y - 30}px` } as CSSProperties) : undefined}
-      />
+    <motion.div {...grow} id="fp" ref={root} className={`ph-${phase} md-${mode}`} role="dialog" aria-label={TITLES[mode]}>
+      <motion.div className="lamp" animate={{ opacity: spotOn ? 0 : 1 }} transition={{ duration: 0.35 }} />
+      <motion.div className="spot" style={{ x: lx, y: ly }} initial={false} animate={{ opacity: spotOn ? 1 : 0 }} transition={{ duration: 0.3 }} />
       <div className="top">
         <div className="plate">{TITLES[mode]}</div>
         <button type="button" className="pclose" aria-label="Закрыть" onClick={onClose}>×</button>
@@ -200,6 +223,24 @@ export function FirstPlayer({ onClose }: { onClose: () => void }) {
             className={`mp${lit === i && phase === 'spin' ? ' lit' : ''}${won ? ' won' : ''}${out ? ' out' : ''}`}
             style={{ left: p.x, top: p.y, ['--c' as string]: color } as CSSProperties}
           >
+            {won && (
+              <>
+                <motion.i className="burst" initial={{ scale: 0.2, opacity: 0.9 }} animate={{ scale: 3.2, opacity: 0 }} transition={{ duration: 0.9, ease: 'easeOut' }} />
+                {Array.from({ length: 12 }, (_, k) => {
+                  const a = (k / 12) * Math.PI * 2
+                  const r = 90 + (k % 3) * 22
+                  return (
+                    <motion.i
+                      key={k}
+                      className="spark"
+                      initial={{ x: 0, y: -60, scale: 1, opacity: 1 }}
+                      animate={{ x: Math.cos(a) * r, y: -60 + Math.sin(a) * r, scale: 0.2, opacity: 0 }}
+                      transition={{ duration: 0.85 + (k % 4) * 0.08, ease: [0.1, 0.8, 0.3, 1] }}
+                    />
+                  )
+                })}
+              </>
+            )}
             {won && mode === 'first' && <img className="tok" src={token} alt="" />}
             <span className="fig"><i /></span>
             {num >= 0 && num < shown && <b className="num">{num + 1}</b>}
@@ -213,7 +254,7 @@ export function FirstPlayer({ onClose }: { onClose: () => void }) {
       {phase === 'done' && (
         <button type="button" className="again" onClick={() => { setPts([]); live.current.clear(); reset() }}>Ещё раз</button>
       )}
-    </div>,
+    </motion.div>,
     document.body,
   )
 }

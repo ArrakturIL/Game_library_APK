@@ -1,21 +1,24 @@
 import { useState, type ReactNode } from 'react'
+import { motion } from 'motion/react'
 import { createPortal } from 'react-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../data/db'
 import { addPlayer, listPlayers, type Player } from '../data/plays'
 import type { Game } from '../data/types'
+import { useGrow } from './toolGrow'
 
 /** Экран инструмента игрового стола: сукно на весь экран, латунная табличка сверху, крестик. */
 export function ToolShell({ title, onClose, children, className }: { title: string; onClose: () => void; children: ReactNode; className?: string }) {
+  const grow = useGrow()
   return createPortal(
-    <div className={`tool ${className ?? ''}`} role="dialog" aria-label={title}>
+    <motion.div {...grow} className={`tool ${className ?? ''}`} role="dialog" aria-label={title}>
       <div className="tlamp" />
       <div className="ttop">
         <div className="plate">{title}</div>
         <button type="button" className="pclose" aria-label="Закрыть" onClick={onClose}>×</button>
       </div>
       {children}
-    </div>,
+    </motion.div>,
     document.body,
   )
 }

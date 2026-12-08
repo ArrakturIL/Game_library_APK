@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { AnimatePresence, motion, useTransform } from 'motion/react'
+import { horizontalDrag, playX, slideTo } from './playDrag'
 import { createPortal } from 'react-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../data/db'
 import { dayLabel, listPlayers, listPlays, summary } from '../data/plays'
 import type { Game } from '../data/types'
 import { FirstPlayer } from './FirstPlayer'
+import { ToolOrigin } from './toolGrow'
 import { ScorePad } from './ScorePad'
 import { Journal } from './Journal'
 import { Hourglass } from './Hourglass'
@@ -21,7 +24,20 @@ export function PlayRoom({ open, onClose, games, start }: { open: boolean; onClo
   const [tool, setTool] = useState<Tool | null>(null)
   const [preset, setPreset] = useState<{ id?: string; title: string }>()
   const [focus, setFocus] = useState<string>()
-  const swipe = useRef<{ x: number; y: number; t: number } | null>(null)
+  const [origin, setOrigin] = useState<{ x: number; y: number } | null>(null)
+  const x = useTransform(playX, (v) => `${v * 100}%`)
+  const drag = useMemo(
+    () =>
+      horizontalDrag({
+        dir: 1,
+        onMove: (dx) => playX.set(Math.min(1, Math.max(0, dx / window.innerWidth))),
+        onEnd: (dx, v) => {
+          if (dx > window.innerWidth * 0.25 || v > 0.45) history.back()
+          else void slideTo(0, (v * 1000) / window.innerWidth)
+        },
+      }),
+    [],
+  )
   const plays = useLiveQuery(() => listPlays(db), [])
   const players = useLiveQuery(() => listPlayers(db), [])
   const sum = useMemo(() => summary(plays ?? [], players ?? []), [plays, players])
@@ -35,11 +51,13 @@ export function PlayRoom({ open, onClose, games, start }: { open: boolean; onClo
   })
   useEffect(() => {
     if (!open) return
+    void slideTo(0)
     history.pushState({ play: 1 }, '')
     const start = startRef.current
     if (start) {
       history.pushState({ play: 1, tool: 1 }, '')
       setPreset(start.game)
+      setOrigin(null)
       setTool(start.tool)
     }
     const onPop = () => {
@@ -47,14 +65,16 @@ export function PlayRoom({ open, onClose, games, start }: { open: boolean; onClo
       if (history.state?.play) setTool(null)
       else {
         setTool(null)
-        closeRef.current()
+        void slideTo(1).then(() => closeRef.current())
       }
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [open])
 
-  const openTool = (t: Tool) => {
+  const openTool = (t: Tool, el?: HTMLElement) => {
+    const r = el?.getBoundingClientRect()
+    setOrigin(r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null)
     history.pushState({ play: 1, tool: 1 }, '')
     setPreset(undefined)
     setFocus(undefined)
@@ -73,16 +93,14 @@ export function PlayRoom({ open, onClose, games, start }: { open: boolean; onClo
 
   return createPortal(
     <>
-      <div
+      <motion.div
         id="play"
-        className={open ? 'on' : ''}
+        style={{ x }}
         aria-hidden={!open}
-        onPointerDown={(e) => (swipe.current = { x: e.clientX, y: e.clientY, t: Date.now() })}
-        onPointerUp={(e) => {
-          const s = swipe.current
-          swipe.current = null
-          if (s && e.clientX - s.x > 70 && Math.abs(e.clientY - s.y) < 60 && Date.now() - s.t < 700) back()
-        }}
+        onPointerDown={(e) => open && !tool && drag.down(e)}
+        onPointerMove={(e) => drag.move(e)}
+        onPointerUp={(e) => drag.up(e)}
+        onPointerCancel={(e) => drag.up(e)}
       >
         <div className="plate">Инструментарий</div>
         <div className="sum">
@@ -99,7 +117,7 @@ export function PlayRoom({ open, onClose, games, start }: { open: boolean; onClo
           <div className="case-in">
             <img src={caseImg} alt="" draggable={false} />
             {items.map((it) => (
-              <button key={it.cls} type="button" className={`it ${it.cls}`} onClick={() => openTool(it.tool)} aria-label={it.label}>
+              <button key={it.cls} type="button" className={`it ${it.cls}`} onClick={(e) => openTool(it.tool, e.currentTarget)} aria-label={it.label}>
                 <em>{it.label}</em>
               </button>
             ))}
@@ -111,23 +129,28 @@ export function PlayRoom({ open, onClose, games, start }: { open: boolean; onClo
           </span>
           <em>К полкам</em>
         </button>
-      </div>
-      {open && tool === 'first' && <FirstPlayer onClose={back} />}
-      {open && tool === 'score' && (
-        <ScorePad
-          games={games}
-          preset={preset}
-          onClose={back}
-          onSaved={(p) => {
-            // из блокнота — сразу в журнал, на эту партию
-            setFocus(p.id)
-            setTool('journal')
-          }}
-        />
-      )}
-      {open && tool === 'journal' && <Journal games={games} focus={focus} onClose={back} />}
-      {open && tool === 'dice' && <DiceTool onClose={back} />}
-      {open && tool === 'glass' && <Hourglass onClose={back} />}
+      </motion.div>
+      <ToolOrigin.Provider value={origin}>
+        <AnimatePresence>
+          {open && tool === 'first' && <FirstPlayer key="first" onClose={back} />}
+          {open && tool === 'score' && (
+            <ScorePad
+              key="score"
+              games={games}
+              preset={preset}
+              onClose={back}
+              onSaved={(p) => {
+                // из блокнота — сразу в журнал, на эту партию
+                setFocus(p.id)
+                setTool('journal')
+              }}
+            />
+          )}
+          {open && tool === 'journal' && <Journal key="journal" games={games} focus={focus} onClose={back} />}
+          {open && tool === 'dice' && <DiceTool key="dice" onClose={back} />}
+          {open && tool === 'glass' && <Hourglass key="glass" onClose={back} />}
+        </AnimatePresence>
+      </ToolOrigin.Provider>
     </>,
     document.body,
   )

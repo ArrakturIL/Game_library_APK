@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { AnimatePresence, motion } from 'motion/react'
 import { db } from '../data/db'
 import { MEEPLE_COLORS } from '../data/firstPlayer'
 import { addPlay, dayLabel, dustyIds, gameStats, listPlayers, listPlays, personStats, removePlay, removePlayer, updatePlayer, type Play, type PlaySeat, type Player } from '../data/plays'
@@ -13,7 +14,13 @@ const TABS: [Tab, string][] = [['plays', 'Партии'], ['people', 'Игрок
 
 /** Журнал партий: лента партий, игроки со счётом побед, игры по частоте и «давно не доставали». */
 export function Journal({ games, onClose, focus }: { games: Game[]; onClose: () => void; focus?: string }) {
-  const [tab, setTab] = useState<Tab>('plays')
+  const [tab, setTabRaw] = useState<Tab>('plays')
+  const [dir, setDir] = useState(1)
+  const idx = (t: Tab) => TABS.findIndex(([x]) => x === t)
+  const setTab = (t: Tab) => {
+    setDir(idx(t) >= idx(tab) ? 1 : -1)
+    setTabRaw(t)
+  }
   const [open, setOpen] = useState<string | undefined>(focus)
   const [writing, setWriting] = useState(false)
   const plays = useLiveQuery(() => listPlays(db), []) ?? []
@@ -26,10 +33,27 @@ export function Journal({ games, onClose, focus }: { games: Game[]; onClose: () 
           <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{label}</button>
         ))}
       </div>
-      <div className="jpage">
-        {tab === 'plays' && <PlaysPage plays={plays} open={open} setOpen={setOpen} />}
-        {tab === 'people' && <PeoplePage plays={plays} players={players} />}
-        {tab === 'games' && <GamesPage plays={plays} games={games} />}
+      <div className="jbook">
+        {/* листаем страницы: вперёд — лист уходит влево вокруг корешка, назад — возвращается */}
+        <AnimatePresence mode="wait" initial={false} custom={dir}>
+          <motion.div
+            key={tab}
+            className="jpage"
+            custom={dir}
+            variants={{
+              in: (d: number) => ({ rotateY: d > 0 ? 70 : -70, opacity: 0.2, transformOrigin: d > 0 ? '0% 50%' : '100% 50%' }),
+              show: { rotateY: 0, opacity: 1, transition: { type: 'spring', stiffness: 240, damping: 26 } },
+              out: (d: number) => ({ rotateY: d > 0 ? -70 : 70, opacity: 0, transformOrigin: d > 0 ? '0% 50%' : '100% 50%', transition: { duration: 0.2, ease: 'easeIn' } }),
+            }}
+            initial="in"
+            animate="show"
+            exit="out"
+          >
+            {tab === 'plays' && <PlaysPage plays={plays} open={open} setOpen={setOpen} />}
+            {tab === 'people' && <PeoplePage plays={plays} players={players} />}
+            {tab === 'games' && <GamesPage plays={plays} games={games} />}
+          </motion.div>
+        </AnimatePresence>
       </div>
       <button type="button" className="quill" onClick={() => setWriting(true)}>
         <img src={quill} alt="" />

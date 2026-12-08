@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { animate, motion, useMotionValue } from 'motion/react'
 import { ToolShell } from './ToolShell'
 import glass from '../assets/scene/hourglass_empty.webp'
 
@@ -37,6 +38,8 @@ export function Hourglass({ onClose }: { onClose: () => void }) {
   const [flip, setFlip] = useState(false)
   const [ring, setRing] = useState(false)
   const end = useRef(0)
+  const rot = useMotionValue(0)
+  const lift = useMotionValue(1)
 
   useEffect(() => {
     if (!running) return
@@ -57,17 +60,24 @@ export function Hourglass({ onClose }: { onClose: () => void }) {
     return () => cancelAnimationFrame(raf)
   }, [running])
 
+  // переворот: часы приподнимаются, поворачиваются пружиной с лёгким перелётом и «садятся» на стол
   const turn = () => {
     if (flip) return
     setRing(false)
     setFlip(true)
-    window.setTimeout(() => {
+    // пока переворачиваем — песок не течёт (как у настоящих часов, почти)
+    end.current = Date.now() + left * 1000
+    setRunning(false)
+    animate(lift, [1, 1.07, 1], { duration: 0.75, times: [0, 0.4, 1], ease: 'easeInOut' })
+    void animate(rot, 180, { type: 'spring', stiffness: 170, damping: 15, mass: 0.9, restDelta: 0.5 }).then(() => {
+      rot.set(0)
       const nl = total - left
       setLeft(nl)
       setFlip(false)
       end.current = Date.now() + nl * 1000
       setRunning(nl > 0)
-    }, 550)
+      try { navigator.vibrate?.(15) } catch { /* iPhone */ }
+    })
   }
   const choose = (s: number) => {
     setTotal(s)
@@ -85,7 +95,7 @@ export function Hourglass({ onClose }: { onClose: () => void }) {
   return (
     <ToolShell title="Песочные часы" onClose={onClose} className="t-glass">
       <div className="glasswrap">
-        <button type="button" className={`hg${flip ? ' flip' : ''}${ring ? ' ring' : ''}`} onClick={turn} aria-label="Перевернуть часы">
+        <motion.button type="button" style={{ rotate: rot, scale: lift }} className={`hg${ring ? ' ring' : ''}`} onClick={turn} aria-label="Перевернуть часы">
           <img src={glass} alt="" draggable={false} />
           <svg viewBox="0 0 246 500" aria-hidden="true">
             <defs>
@@ -93,11 +103,17 @@ export function Hourglass({ onClose }: { onClose: () => void }) {
               <clipPath id="hgB"><path d="M120,272 C108,300 56,340 56,408 C56,430 190,430 190,408 C190,340 138,300 126,272 Z" /></clipPath>
               <linearGradient id="hgS" x1="0" x2="1"><stop offset="0" stopColor="#B7832F" /><stop offset=".45" stopColor="#F1CF85" /><stop offset="1" stopColor="#A4712A" /></linearGradient>
             </defs>
-            <rect x="40" y={topY} width="170" height={268 - topY} fill="url(#hgS)" clipPath="url(#hgT)" />
+            <path d={`M40,268 L40,${topY} Q123,${topY + (running ? 10 : 2) * (0.4 + top)} 206,${topY} L206,268 Z`} fill="url(#hgS)" clipPath="url(#hgT)" />
             <path d={`M40,430 L40,${428 - h * 0.35} Q123,${428 - h * 1.3} 206,${428 - h * 0.35} L206,430 Z`} fill="url(#hgS)" clipPath="url(#hgB)" />
-            {running && left > 0.05 && <rect className="stream" x="122" y="262" width="2.4" height={Math.max(0, 428 - h * 0.95 - 262)} fill="#E9C477" />}
+            {running && left > 0.05 && (
+              <g className="stream">
+                <line x1="123.2" x2="123.2" y1="262" y2={428 - h * 0.95} stroke="#E9C477" strokeWidth="2.2" strokeDasharray="5 3" />
+                <line x1="123.2" x2="123.2" y1="262" y2={428 - h * 0.95} stroke="#FFF0C4" strokeWidth="1" strokeDasharray="1.5 9" className="glint" />
+                <ellipse cx="123.2" cy={428 - h * 0.95} rx="7" ry="2.2" fill="#F1CF85" className="splash" />
+              </g>
+            )}
           </svg>
-        </button>
+        </motion.button>
         <div className="hgtime">{fmt(running || flip ? left : left > 0 ? left : total)}</div>
         <p className="hghint">{running ? 'Тап — перевернуть' : ring ? 'Время! Тап — заново' : 'Тап по часам — пуск'}</p>
       </div>

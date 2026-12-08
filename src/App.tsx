@@ -12,6 +12,8 @@ import { Cabinet } from './scene/Cabinet'
 import { GameForm } from './scene/GameForm'
 import { GameOnTable } from './scene/GameOnTable'
 import { PlayRoom, type Tool } from './scene/PlayRoom'
+import { horizontalDrag, peek, playX, slideTo } from './scene/playDrag'
+import caseEdge from './assets/scene/case_edge.webp'
 import { dustyIds, listPlays } from './data/plays'
 import { FilterTable } from './scene/FilterTable'
 import { AddChooser } from './scene/AddChooser'
@@ -65,11 +67,23 @@ export default function App() {
   /** Игровой стол (второй экран справа, свайп влево) */
   const [play, setPlay] = useState(false)
   const [playStart, setPlayStart] = useState<{ tool: Tool; game?: { id?: string; title: string } }>()
+  // Инструментарий выезжает справа за пальцем (тянем влево); отпустили — доезжает или прячется обратно.
+  const toPlay = useMemo(
+    () =>
+      horizontalDrag({
+        dir: -1,
+        onMove: (dx) => playX.set(Math.min(1, Math.max(0, 1 + dx / window.innerWidth))),
+        onEnd: (dx, v) => {
+          if (dx < -window.innerWidth * 0.25 || v < -0.45) setPlay(true)
+          else void slideTo(1, v * 1000 / window.innerWidth)
+        },
+      }),
+    [],
+  )
   const closePlay = useCallback(() => {
     setPlay(false)
     setPlayStart(undefined)
   }, [])
-  const swipe = useRef<{ x: number; y: number; t: number } | null>(null)
   const [query, setQuery] = useState('')
   const [toast, setToast] = useState('')
   const [filters, setFilters] = useState<Filters>({})
@@ -132,6 +146,15 @@ export default function App() {
   const plays = useLiveQuery(() => listPlays(db), [])
   const dusty = useMemo(() => dustyIds(list, plays ?? []), [list, plays])
   const count = list.length
+  useEffect(() => {
+    // подсказка один раз на телефоне: кейс выглядывает, когда на полках уже что-то есть
+    if (!count || localStorage.getItem('nastolki:peek')) return
+    const t = window.setTimeout(() => {
+      localStorage.setItem('nastolki:peek', '1')
+      void peek()
+    }, 1800)
+    return () => window.clearTimeout(t)
+  }, [count])
   const selected = list.find((g) => g.id === selId)
 
   const q = query.trim().toLowerCase()
@@ -397,15 +420,6 @@ export default function App() {
     <div
       id="stage"
       className={stageClass}
-      onPointerDown={(e) => {
-        swipe.current = form || selId || searching ? null : { x: e.clientX, y: e.clientY, t: Date.now() }
-      }}
-      onPointerUp={(e) => {
-        const s = swipe.current
-        swipe.current = null
-        // свайп влево — к игровому столу
-        if (s && s.x - e.clientX > 70 && Math.abs(e.clientY - s.y) < 60 && Date.now() - s.t < 700) setPlay(true)
-      }}
       style={{
         height: fit.h,
         transform: `translate(-50%, -50%) scale(${fit.scale})`,
@@ -417,6 +431,12 @@ export default function App() {
         ['--bot' as string]: `${fit.bot}px`,
         ['--cut' as string]: `${fit.cutRows * ROW_H}px`,
       }}
+      onPointerDown={(e) => {
+        if (!form && !selId && !searching && !play) toPlay.down(e)
+      }}
+      onPointerMove={(e) => toPlay.move(e)}
+      onPointerUp={(e) => toPlay.up(e)}
+      onPointerCancel={(e) => toPlay.up(e)}
     >
       <header>
         <button type="button" id="plaque" style={{ opacity: searching ? 0 : undefined }} aria-label={`Полки: ${circle ? circle.name : 'Мои игры'}. Нажми, чтобы сменить`} onClick={() => {
@@ -501,9 +521,8 @@ export default function App() {
         />
       )}
 
-      <button type="button" id="totable" aria-label="Инструментарий" onClick={() => setPlay(true)}>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3B2410" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-        <span>стол</span>
+      <button type="button" id="casedge" aria-label="Инструментарий" onClick={() => setPlay(true)}>
+        <img src={caseEdge} alt="" draggable={false} />
       </button>
       <PlayRoom open={play} onClose={closePlay} games={list} start={playStart} />
 
