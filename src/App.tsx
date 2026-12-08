@@ -11,6 +11,7 @@ import { ROW_H, useStageScale } from './useStageScale'
 import { Cabinet } from './scene/Cabinet'
 import { GameForm } from './scene/GameForm'
 import { GameOnTable } from './scene/GameOnTable'
+import { FirstPlayer } from './scene/FirstPlayer'
 import { FilterTable } from './scene/FilterTable'
 import { AddChooser } from './scene/AddChooser'
 import { ImportSheet } from './scene/ImportSheet'
@@ -48,6 +49,7 @@ type Form =
   | { mode: 'profile'; invite?: string }
   | { mode: 'catalog' }
   | { mode: 'views' }
+  | { mode: 'first' }
   | { mode: 'news'; news: NewsEntry[] }
   | null
 
@@ -458,6 +460,7 @@ export default function App() {
           owner={ownerLabel(selected)}
           fav={favSet.has(selected.id)}
           onToggleFav={() => flipFav(selected)}
+          onFirst={() => setForm({ mode: 'first' })}
           game={selected}
           open={phase === 'open'}
           leaving={phase === 'leaving'}
@@ -508,6 +511,7 @@ export default function App() {
               onDelete={editing && isMine(editing, library) ? () => remove(editing.id) : undefined}
             />
           )}
+          {form.mode === 'first' && <FirstPlayer onClose={() => setForm(null)} />}
           {form.mode === 'choose' && (
             <AddChooser
               onManual={() => setForm({ mode: 'new' })}
