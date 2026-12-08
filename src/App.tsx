@@ -31,6 +31,8 @@ import { TypoSheet } from './scene/TypoSheet'
 import { useSync } from './useSync'
 import { findCode } from './server/api'
 import { CatalogSheet } from './scene/CatalogSheet'
+import { WhatsNew } from './scene/WhatsNew'
+import { markNewsSeen, unseenNews, type NewsEntry } from './data/whatsNew'
 import { frequent, loadShelves, noteOpen, saveShelves, toggleFav, type ShelfState } from './data/shelves'
 
 type Form =
@@ -46,6 +48,7 @@ type Form =
   | { mode: 'profile'; invite?: string }
   | { mode: 'catalog' }
   | { mode: 'views' }
+  | { mode: 'news'; news: NewsEntry[] }
   | null
 
 /** Название на табличке: длинное — мельче и в две строки, чтобы влезало целиком. */
@@ -191,6 +194,23 @@ export default function App() {
     }, 5000)
     return () => window.clearTimeout(t)
   }, [games])
+
+  // «Что нового»: после крупного обновления — один раз на этом телефоне, когда ничего не открыто.
+  // Новичку не показываем (у него и так всё новое), только ставим отметку.
+  const newsDone = useRef(false)
+  useEffect(() => {
+    if (newsDone.current || !library || !games || form || phase !== 'idle') return
+    // Чуть погодя, когда сцена уже на экране и база дочитана. Отметку ставит сама записка, когда её показали:
+    // если в эту секунду открылось что-то другое (ссылка-приглашение), покажем при следующем запуске.
+    const hadApp = games.length > 0 || !!library.token
+    const t = window.setTimeout(() => {
+      newsDone.current = true
+      const news = unseenNews(localStorage, hadApp)
+      if (news.length) setForm((f) => f ?? { mode: 'news', news })
+      else markNewsSeen(localStorage)
+    }, 700)
+    return () => window.clearTimeout(t)
+  }, [library, games, form, phase])
 
   const categories = useMemo(() => [...new Set(list.flatMap((g) => g.categories))].sort((a, b) => a.localeCompare(b, 'ru')), [list])
 
@@ -634,6 +654,7 @@ export default function App() {
               }}
             />
           )}
+          {form.mode === 'news' && <WhatsNew news={form.news} onClose={() => setForm(null)} />}
           {form.mode === 'views' && (
             <ViewsSheet
               view={view}
