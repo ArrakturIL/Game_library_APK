@@ -368,6 +368,7 @@ export default function App() {
         height: fit.h,
         transform: `translate(-50%, -50%) scale(${fit.scale})`,
         ['--h' as string]: `${fit.h}px`,
+        ['--s' as string]: fit.scale,
         ['--top' as string]: `${fit.top}px`,
         ['--mid' as string]: `${fit.mid}px`,
         ['--mids' as string]: `${fit.midSel}px`,
@@ -418,17 +419,15 @@ export default function App() {
         <Cabinet cutRows={fit.cutRows} games={list} emptyText={circle ? [`В «${circle.name}» пока пусто.`, 'Здесь встанут игры всех участников. Свои добавляй через «Добавить» — они появятся и тут.'] : undefined} matches={matches} highlight={!!q} focusId={focusId} hiddenId={phase !== 'idle' ? selId : undefined} copies={copies} favs={favGames} freq={freqGames} onOpen={(g) => openGame(g)} />
         <section id="table" aria-label="Стол" />
         <FilterTable filters={filters} categories={categories} owners={owners} meId={library?.accountId} onChange={setFilters} onRoll={() => roll()} rolling={rolling} games={list} />
+        {/* «На полках N» не пишем: число игр и так на монете. Строка — только при поиске/фильтрах и для подсказок. */}
         <div id="hits">
           {matches ? (
             <>
               Подходит <b>{matches.size}</b> {plural(matches.size, ['игра', 'игры', 'игр'])}
               {!isEmpty(filters) && <button type="button" className="reset" onClick={() => setFilters({})}>сбросить</button>}
             </>
-          ) : count > 0 ? (
-            <>
-              На полках <b>{count}</b> {plural(count, ['игра', 'игры', 'игр'])}
-              {offers.length > 0 && <button type="button" className="typo" onClick={() => setForm({ mode: 'typos' })}>подсказки: {offers.length}</button>}
-            </>
+          ) : offers.length > 0 ? (
+            <button type="button" className="typo" onClick={() => setForm({ mode: 'typos' })}>подсказки: {offers.length}</button>
           ) : null}
         </div>
       </div>

@@ -606,3 +606,19 @@ header{top:var(--top)}
 #ftray{bottom:calc(318px + var(--h) - 844px - var(--mid) + var(--cut))}
 /* надпись пустых полок — основным шрифтом приложения, как остальные таблички */
 #empty .eplate,#empty .eplate p{font-family:Kurale;font-weight:400}
+
+/* 08.12 (выбор владельца): вывеска и монета висят на латунных цепочках сразу под строкой статуса;
+   цепочки уходят вверх под статус-бар по бокам от Dynamic Island. Без острова (Android) — короткие подвесы. */
+header{top:max(var(--top), calc(env(safe-area-inset-top) / var(--s, 1) - 2px))}
+#plaque::before,#plaque::after,#medal::before{content:'';position:absolute;z-index:-1;width:10px;pointer-events:none;
+ top:calc(-1 * (var(--top) + 8px));height:calc(var(--top) + 8px + 16px);
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='18'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%236E400F'/%3E%3Cstop offset='.45' stop-color='%23F6D894'/%3E%3Cstop offset='1' stop-color='%238A5A1E'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='1.6' y='.9' width='6.8' height='10' rx='3.4' fill='none' stroke='url(%23g)' stroke-width='1.8'/%3E%3Crect x='3.8' y='8.2' width='2.4' height='10.6' rx='1.2' fill='url(%23g)'/%3E%3C/svg%3E") center bottom/10px 18px repeat-y;
+ filter:drop-shadow(0 2px 2px rgba(0,0,0,.7))}
+#plaque::before{left:19%}
+#plaque::after{right:19%}
+#medal::before{left:50%;margin-left:-5px;top:calc(-1 * (var(--top) + 20px));height:calc(var(--top) + 20px + 10px)}
+/* строка поиска/фильтров — на деревянном крае стола (стол теперь уходит под кнопки) */
+#hits{top:642px;font-family:Kurale;font-weight:400;font-size:13.5px}
+#hits b{color:#FFD47A}
+/* подписи в боковых ячейках — нашим рукописным шрифтом */
+.side .hint{font-family:var(--hand);font-size:9.5px;line-height:1.1;color:rgba(243,207,134,.7);-webkit-text-stroke:.2px currentColor}
