@@ -1,10 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { FirstPlayer } from './FirstPlayer'
-import token from '../assets/scene/first_token.webp'
-import scorepad from '../assets/scene/scorepad.webp'
-import hourglass from '../assets/scene/hourglass_empty.webp'
-import ledger from '../assets/scene/ledger.webp'
+import caseImg from '../assets/scene/case.webp'
 
 type Tool = 'first'
 
@@ -39,11 +36,13 @@ export function PlayRoom({ open, onClose }: { open: boolean; onClose: () => void
     window.setTimeout(() => setSoon((s) => (s === name ? null : s)), 1600)
   }
 
-  const items: { img: string; label: string; cls: string; act: () => void }[] = [
-    { img: token, label: 'Кто первый', cls: 'it-first', act: () => openTool('first') },
-    { img: scorepad, label: 'Счёт', cls: 'it-score', act: () => later('Блокнот счёта') },
-    { img: hourglass, label: 'Часы', cls: 'it-glass', act: () => later('Песочные часы') },
-    { img: ledger, label: 'Журнал', cls: 'it-ledger', act: () => later('Журнал партий') },
+  // Предметы нарисованы в самом кейсе (картинка владельца); здесь — места для тапа поверх них, в процентах картинки.
+  const items: { label: string; cls: string; act: () => void }[] = [
+    { label: 'Кто первый', cls: 'it-first', act: () => openTool('first') },
+    { label: 'Счёт', cls: 'it-score', act: () => later('Блокнот счёта') },
+    { label: 'Журнал', cls: 'it-ledger', act: () => later('Журнал партий') },
+    { label: 'Кубики', cls: 'it-dice', act: () => later('Кубики') },
+    { label: 'Часы', cls: 'it-glass', act: () => later('Песочные часы') },
   ]
 
   return createPortal(
@@ -60,17 +59,16 @@ export function PlayRoom({ open, onClose }: { open: boolean; onClose: () => void
         }}
       >
         <div className="plate">Игровой стол</div>
-        <div className="rim">
-          <div className="felt">
-            <div className="lamp" />
-            {items.map((it) => (
-              <button key={it.cls} type="button" className={`it ${it.cls}`} onClick={it.act}>
-                <img src={it.img} alt="" draggable={false} />
-                <em>{it.label}</em>
-              </button>
-            ))}
-            {soon && <div className="soon">{soon} — скоро</div>}
+        <div className="case">
+          <div className="case-in">
+          <img src={caseImg} alt="" draggable={false} />
+          {items.map((it) => (
+            <button key={it.cls} type="button" className={`it ${it.cls}`} onClick={it.act} aria-label={it.label}>
+              <em>{it.label}</em>
+            </button>
+          ))}
           </div>
+          {soon && <div className="soon">{soon} — скоро</div>}
         </div>
         <button type="button" className="back" onClick={() => history.back()}>
           <span className="i">
