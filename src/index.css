@@ -584,3 +584,25 @@ html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjus
 #ftray-veil{position:absolute;inset:0;z-index:39}
 /* категория, с которой не останется ни одной игры, приглушена */
 #ftray .opts button.zero{opacity:.4}
+
+/* Подгонка под экран (08.12, iPhone): сцена на всю ширину и высоту, фон уходит под Dynamic Island и полоску «домой».
+   --top/--mid/--bot — сдвиги шапки, шкафа со столом и нижних кнопок; --cut — убранный ряд шкафа на «коротких» экранах. */
+#stage{--top:0px;--mid:0px;--mids:0px;--bot:0px;--cut:0px;--h:844px}
+header{top:var(--top)}
+#world{inset:auto;left:0;right:0;top:var(--mid);height:844px}
+#stage.sel #world{transform:translateY(calc(-140px + 2 * var(--cut) + var(--mids) - var(--mid))) scale(2)}
+#cab{height:calc(416.6px - var(--cut))}
+/* низ шкафа (цоколь) — отдельным слоем от нижнего края: без убранного ряда он совпадает с картинкой пиксель в пиксель */
+#cab::before{content:'';position:absolute;left:0;right:0;bottom:0;height:calc(326.8px - var(--cut));background:url(./assets/scene/cab_frame.webp) bottom/100% auto no-repeat;pointer-events:none}
+#win,#shade{height:calc(353.4px - var(--cut))}
+#empty{height:calc(353px - var(--cut))}
+#table,#felt,#hits{margin-top:calc(-1 * var(--cut))}
+#bar{bottom:calc(14px + var(--bot))}
+#sel{inset:auto;left:0;right:0;top:var(--mids);bottom:0}
+#sbar{bottom:calc(16px + var(--bot))}
+.sheet{top:calc(40px + var(--top));bottom:calc(30px + var(--bot))}
+.sheet.small{top:calc(150px + var(--mid));bottom:auto}
+#toast{bottom:calc(142px + var(--bot))}
+#ftray{bottom:calc(318px + var(--h) - 844px - var(--mid) + var(--cut))}
+/* надпись пустых полок — основным шрифтом приложения, как остальные таблички */
+#empty .eplate,#empty .eplate p{font-family:Kurale;font-weight:400}

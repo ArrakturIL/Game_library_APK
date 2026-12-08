@@ -7,7 +7,7 @@ import { listCircles } from './data/sync'
 import { ViewsSheet } from './scene/ViewsSheet'
 import { applyFilters, isEmpty, pickRandom, type Filters } from './data/filters'
 import { plural } from './plural'
-import { useStageScale } from './useStageScale'
+import { ROW_H, useStageScale } from './useStageScale'
 import { Cabinet } from './scene/Cabinet'
 import { GameForm } from './scene/GameForm'
 import { GameOnTable } from './scene/GameOnTable'
@@ -52,7 +52,7 @@ type Form =
 const plaqueSize = (t: string) => (t.length <= 11 ? 23 : t.length <= 15 ? 19 : t.length <= 22 ? 16 : t.length <= 30 ? 14 : 12)
 
 export default function App() {
-  const { scale, shiftY } = useStageScale()
+  const fit = useStageScale()
   const [selId, setSelId] = useState<string>()
   const [phase, setPhase] = useState<'idle' | 'sel' | 'open' | 'leaving'>('idle')
   const [form, setForm] = useState<Form>(null)
@@ -361,7 +361,20 @@ export default function App() {
   const editing = form?.mode === 'edit' ? list.find((g) => g.id === form.id) : undefined
 
   return (
-    <div id="stage" className={stageClass} style={{ transform: `translate(-50%, calc(-50% + ${shiftY}px)) scale(${scale})` }}>
+    <div
+      id="stage"
+      className={stageClass}
+      style={{
+        height: fit.h,
+        transform: `translate(-50%, -50%) scale(${fit.scale})`,
+        ['--h' as string]: `${fit.h}px`,
+        ['--top' as string]: `${fit.top}px`,
+        ['--mid' as string]: `${fit.mid}px`,
+        ['--mids' as string]: `${fit.midSel}px`,
+        ['--bot' as string]: `${fit.bot}px`,
+        ['--cut' as string]: `${fit.cutRows * ROW_H}px`,
+      }}
+    >
       <header>
         <button type="button" id="plaque" style={{ opacity: searching ? 0 : undefined }} aria-label={`Полки: ${circle ? circle.name : 'Мои игры'}. Нажми, чтобы сменить`} onClick={() => {
             setForm({ mode: 'views' })
@@ -402,7 +415,7 @@ export default function App() {
       </header>
 
       <div id="world">
-        <Cabinet games={list} emptyText={circle ? [`В «${circle.name}» пока пусто.`, 'Здесь встанут игры всех участников. Свои добавляй через «Добавить» — они появятся и тут.'] : undefined} matches={matches} highlight={!!q} focusId={focusId} hiddenId={phase !== 'idle' ? selId : undefined} copies={copies} favs={favGames} freq={freqGames} onOpen={(g) => openGame(g)} />
+        <Cabinet cutRows={fit.cutRows} games={list} emptyText={circle ? [`В «${circle.name}» пока пусто.`, 'Здесь встанут игры всех участников. Свои добавляй через «Добавить» — они появятся и тут.'] : undefined} matches={matches} highlight={!!q} focusId={focusId} hiddenId={phase !== 'idle' ? selId : undefined} copies={copies} favs={favGames} freq={freqGames} onOpen={(g) => openGame(g)} />
         <section id="table" aria-label="Стол" />
         <FilterTable filters={filters} categories={categories} owners={owners} meId={library?.accountId} onChange={setFilters} onRoll={() => roll()} rolling={rolling} games={list} />
         <div id="hits">
