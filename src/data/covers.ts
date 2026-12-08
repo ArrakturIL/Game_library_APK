@@ -1,6 +1,7 @@
 /**
  * Обложки для игр, у которых их нет: спрашиваем наш сервер (BGG → база штрихкодов → Википедия).
  * Пишем только в пустое поле: обложку, которую поставил человек (фото коробки, своя ссылка), не трогаем.
+ * Исключение: обложку из Википедии (поставленную автопоиском) заменяем коробкой из BGG — BGG точнее по изданию.
  * Кого уже искали — помним на телефоне неделю, чтобы не спрашивать каждый запуск.
  */
 import type { Game } from './types'
@@ -25,7 +26,7 @@ export function coverCandidates(games: Game[], now: number, s: Store = localStor
   const tried = read(s)
   return games.filter((g) => {
     const at = tried[triedKey(g)]
-    return (!g.coverUrl || isAutoNonBox(g.coverUrl)) && (at === undefined || now - at >= RETRY_AFTER)
+    return (!g.coverUrl || isAutoWiki(g.coverUrl)) && (at === undefined || now - at >= RETRY_AFTER)
   }).slice(0, limit)
 }
 
@@ -56,7 +57,7 @@ export async function fillCovers(
   deps: {
     find: (g: Game) => Promise<CoverAnswer>
     loads: (url: string) => Promise<boolean>
-    save: (g: Game, url: string) => Promise<boolean>
+    save: (g: Game, url: string, source?: CoverAnswer['source']) => Promise<boolean>
     now: () => number
     store?: Store
     stop?: () => boolean
@@ -71,7 +72,7 @@ export async function fillCovers(
     } catch {
       break // сервер не отвечает или лимит — попробуем в другой раз, не помечая игру
     }
-    if (ans.url && (await deps.loads(ans.url)) && (await deps.save(g, ans.url))) found++
+    if (ans.url && (await deps.loads(ans.url)) && (await deps.save(g, ans.url, ans.source))) found++
     markTried(g, deps.now(), deps.store)
   }
   return found
@@ -115,3 +116,6 @@ export function isBoxImage(url: string): boolean {
 
 /** Обложка, которую поставил автопоиск из Википедии, но это не коробка (фото партии) — убрать. */
 export const isAutoNonBox = (url: string | undefined) => !!url && /^https:\/\/(upload|thumb|commons)\.wikimedia\.org\//.test(url) && !isBoxImage(url)
+
+/** Обложку поставил автопоиск из Википедии (там бывает другое издание) — её можно заменить коробкой из BGG. */
+export const isAutoWiki = (url: string | undefined) => !!url && /^https:\/\/(upload|thumb|commons)\.wikimedia\.org\//.test(url)
