@@ -1,0 +1,5 @@
+interface:
+  display_name: "Изменение API облака"
+  short_description: "Обратно совместимые правки контракта"
+policy:
+  allow_implicit_invocation: true

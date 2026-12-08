@@ -1,0 +1,5 @@
+interface:
+  display_name: "Живая проверка облака"
+  short_description: "Пробный профиль probe-… и уборка за собой"
+policy:
+  allow_implicit_invocation: true

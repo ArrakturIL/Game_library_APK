@@ -1,0 +1,5 @@
+interface:
+  display_name: "Конец сессии"
+  short_description: "Обновить STATUS и DECISIONS, всё запушить"
+policy:
+  allow_implicit_invocation: true

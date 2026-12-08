@@ -1,0 +1,5 @@
+interface:
+  display_name: "Начало сессии"
+  short_description: "Что прочитать перед работой"
+policy:
+  allow_implicit_invocation: true

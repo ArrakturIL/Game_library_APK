@@ -1,0 +1,5 @@
+interface:
+  display_name: "Отчёт владельцу"
+  short_description: "Коротко: сделано, проверено, решил сам, нужно от тебя"
+policy:
+  allow_implicit_invocation: true
