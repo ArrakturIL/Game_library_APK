@@ -1,0 +1,5 @@
+interface:
+  display_name: "Нативное Android-приложение"
+  short_description: "ТЗ: Kotlin + Compose, то же облако, что у PWA"
+policy:
+  allow_implicit_invocation: true

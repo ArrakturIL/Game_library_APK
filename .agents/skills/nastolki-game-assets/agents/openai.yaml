@@ -1,0 +1,5 @@
+interface:
+  display_name: "Картинки и ассеты"
+  short_description: "Промпты для GPT-картинок и обработка в WebP"
+policy:
+  allow_implicit_invocation: true

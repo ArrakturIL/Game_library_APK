@@ -1,0 +1,5 @@
+interface:
+  display_name: "Миграция базы облака (D1)"
+  short_description: "Совместимые изменения схемы D1"
+policy:
+  allow_implicit_invocation: true
