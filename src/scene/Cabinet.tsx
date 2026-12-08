@@ -3,9 +3,12 @@ import { coverColorVersion, fillCoverColors, subscribeCoverColors } from '../dat
 import { fitFont } from './fit'
 import { type Game, normTitle } from '../data/types'
 import { boxColors, layoutCubbies, rowsOf } from './layout'
+import { ROW_H } from '../useStageScale'
 
 interface Props {
   games: Game[]
+  /** сколько нижних рядов шкафа не помещается на экран (0–2) */
+  cutRows?: number
   /** id подходящих игр (поиск и фильтры); undefined = всё подходит */
   matches?: Set<string>
   /** подсвечивать подходящие рамкой (при поиске) */
@@ -42,11 +45,11 @@ function FaceBox({ game, dim, hidden, onOpen }: { game: Game; dim: boolean; hidd
   )
 }
 
-function SideColumn({ side, label, games, empty, matches, hiddenId, onOpen }: { side: 'l' | 'r'; label: string; games: Game[]; empty: string; matches?: Set<string>; hiddenId?: string; onOpen: (g: Game, el: HTMLElement) => void }) {
+function SideColumn({ side, label, games, empty, matches, hiddenId, onOpen, floors }: { side: 'l' | 'r'; label: string; floors: number[]; games: Game[]; empty: string; matches?: Set<string>; hiddenId?: string; onOpen: (g: Game, el: HTMLElement) => void }) {
   return (
     <div className={`side ${side}`} aria-label={label}>
       <div className="lbl">{label}</div>
-      {SIDE_FLOORS.map((floor, i) => {
+      {floors.map((floor, i) => {
         const g = games[i]
         return (
           <div className="slot" key={i} style={{ top: floor - 52 }}>
@@ -68,9 +71,11 @@ function spineFont(title: string): number {
   return Math.max(6, Math.min(9.5, 40 / (longest * 0.64)))
 }
 
-export function Cabinet({ games, matches, highlight, focusId, hiddenId, copies, onOpen, favs = [], freq = [], emptyText }: Props) {
+export function Cabinet({ cutRows = 0, games, matches, highlight, focusId, hiddenId, copies, onOpen, favs = [], freq = [], emptyText }: Props) {
   const rows = useMemo(() => rowsOf(layoutCubbies(games)), [games])
   const win = useRef<HTMLDivElement>(null)
+  // на «коротком» экране у боковых полок на одну ячейку меньше (как и у шкафа)
+  const floors = SIDE_FLOORS.slice(0, SIDE_FLOORS.length - cutRows)
   const [rail, setRail] = useState(0)
   // Цвета корешков по обложкам: считаются в фоне, шкаф перерисовывается, когда готов очередной.
   useSyncExternalStore(subscribeCoverColors, coverColorVersion)
@@ -138,11 +143,11 @@ export function Cabinet({ games, matches, highlight, focusId, hiddenId, copies, 
       <div id="shade" />
       {games.length > 0 && (
         <>
-          <SideColumn side="l" label="Любимые" games={favs} empty="отметь ♥ на столе" matches={matches} hiddenId={hiddenId} onOpen={onOpen} />
-          <SideColumn side="r" label="Частые" games={freq} empty="встанут сами" matches={matches} hiddenId={hiddenId} onOpen={onOpen} />
+          <SideColumn floors={floors} side="l" label="Любимые" games={favs} empty="отметь ♥ на столе" matches={matches} hiddenId={hiddenId} onOpen={onOpen} />
+          <SideColumn floors={floors} side="r" label="Частые" games={freq} empty="встанут сами" matches={matches} hiddenId={hiddenId} onOpen={onOpen} />
         </>
       )}
-      {games.length > 0 && <div id="rail" style={{ top: 52 + rail * 268 }} />}
+      {games.length > 0 && <div id="rail" style={{ top: 52 + rail * (268 - cutRows * ROW_H) }} />}
       {games.length === 0 && (
         <div id="empty">
           <div className="eplate">
