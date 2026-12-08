@@ -4,6 +4,8 @@
  * Если картинку нельзя прочитать (чужой сайт не разрешает) — остаётся цвет из палитры.
  */
 // coverColors2: прежние «не прочитать» (BGG без разрешения) пересчитываем через наш сервер
+import { thumbFromImage } from './coverThumb'
+
 const KEY = 'nastolki:coverColors2'
 let cache: Record<string, string> = {}
 try {
@@ -91,6 +93,8 @@ function colorOf(url: string): Promise<string | undefined> {
         if (!ctx) return resolve(undefined)
         ctx.drawImage(img, 0, 0, 24, 24)
         resolve(pickColor(ctx.getImageData(0, 0, 24, 24).data))
+        // Картинка уже загружена — заодно сохраним её маленькую копию для полок и стола.
+        void thumbFromImage(url, img).catch(() => undefined)
       } catch {
         resolve(undefined) // картинка с чужого сайта без разрешения — читать нельзя
       }

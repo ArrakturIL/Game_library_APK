@@ -1,6 +1,7 @@
 import boxBlank from '../assets/scene/box_blank.webp'
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { coverColorVersion, subscribeCoverColors } from '../data/coverColor'
+import { coverSrc, ensureThumbs, subscribeThumbs, thumbVersion } from '../data/coverThumb'
 import { fitFont } from './fit'
 import type { Game } from '../data/types'
 import { rangeText } from '../data/format'
@@ -59,7 +60,13 @@ function placeholderFont(title: string): number {
 
 export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdit, onAgain, owner, fav, onToggleFav }: Props) {
   useSyncExternalStore(subscribeCoverColors, coverColorVersion)
+  useSyncExternalStore(subscribeThumbs, thumbVersion)
   const [c, t] = boxColors(game)
+  // На столе обложка — маленькой копией, если она уже есть на телефоне; иначе оригинал, как раньше (не ждём).
+  const cover = coverSrc(game.coverUrl, false)
+  useLayoutEffect(() => {
+    void ensureThumbs([game.coverUrl], false)
+  }, [game.coverUrl])
   const [noteOpen, setNoteOpen] = useState(false)
   // Название целиком: на табличке и на коробке шрифт ужимается под рамку, а не обрезается многоточием.
   const plate = useRef<HTMLSpanElement>(null)
@@ -87,8 +94,8 @@ export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdi
     [weight, game.complexity ? game.complexity.toFixed(1).replace('.', ',') : '—', lvl ? `${complexityLabel[lvl].toLowerCase()}\nсложность` : 'сложность', false, 365],
     [tile, game.minAge ? `${game.minAge}+` : '—', 'возраст', false, 460],
   ]
-  const top: CSSProperties = game.coverUrl
-    ? { backgroundImage: `url("${game.coverUrl}")` }
+  const top: CSSProperties = cover
+    ? { backgroundImage: `url("${cover}")` }
     : { backgroundImage: `radial-gradient(circle at 35% 30%,${shade(c, 1.35)},${c} 55%,${shade(c, 0.6)})` }
 
   return (
