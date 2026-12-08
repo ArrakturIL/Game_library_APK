@@ -1,0 +1,5 @@
+interface:
+  display_name: "Баг: диагностика с доказательствами"
+  short_description: "Сначала доказать причину, потом чинить"
+policy:
+  allow_implicit_invocation: true

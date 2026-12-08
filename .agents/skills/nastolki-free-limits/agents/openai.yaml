@@ -1,0 +1,5 @@
+interface:
+  display_name: "Бесплатные лимиты Cloudflare"
+  short_description: "Как не съесть бесплатный план"
+policy:
+  allow_implicit_invocation: true

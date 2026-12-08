@@ -1,0 +1,5 @@
+interface:
+  display_name: "Выкладка"
+  short_description: "PWA на Cloudflare Pages и APK из GitHub Actions"
+policy:
+  allow_implicit_invocation: true

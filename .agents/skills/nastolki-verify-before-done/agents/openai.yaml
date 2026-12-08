@@ -1,0 +1,5 @@
+interface:
+  display_name: "Проверка перед «готово»"
+  short_description: "Сборка, тесты, проверка глазами"
+policy:
+  allow_implicit_invocation: true

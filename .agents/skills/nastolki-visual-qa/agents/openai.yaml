@@ -1,0 +1,5 @@
+interface:
+  display_name: "Визуальный QA"
+  short_description: "Скриншоты всех экранов на реальных данных"
+policy:
+  allow_implicit_invocation: true

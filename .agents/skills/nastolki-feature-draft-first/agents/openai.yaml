@@ -1,0 +1,5 @@
+interface:
+  display_name: "Новая функция: сначала черновик"
+  short_description: "Черновик владельцу, в main только после «да»"
+policy:
+  allow_implicit_invocation: true
