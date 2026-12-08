@@ -25,6 +25,8 @@ interface Props {
   /** текст пустых полок (у общей библиотеки свой) */
   emptyText?: string[]
   freq?: Game[]
+  /** давно не игранные (по журналу): на коробке лёгкая пыль */
+  dusty?: Set<string>
 }
 
 /** Низ ячеек боковых колонок (пол полки) в пикселях сцены */
@@ -74,7 +76,7 @@ function spineFont(title: string): number {
   return Math.max(6, Math.min(9.5, 40 / (longest * 0.64)))
 }
 
-export function Cabinet({ cutRows = 0, games, matches, highlight, focusId, hiddenId, copies, onOpen, favs = [], freq = [], emptyText }: Props) {
+export function Cabinet({ cutRows = 0, games, matches, highlight, focusId, hiddenId, copies, onOpen, favs = [], freq = [], emptyText, dusty }: Props) {
   const rows = useMemo(() => rowsOf(layoutCubbies(games)), [games])
   const win = useRef<HTMLDivElement>(null)
   // на «коротком» экране у боковых полок на одну ячейку меньше (как и у шкафа)
@@ -132,11 +134,12 @@ export function Cabinet({ cutRows = 0, games, matches, highlight, focusId, hidde
                         key={game.id}
                         type="button"
                         data-id={game.id}
-                        className={`box${dim ? ' dim' : ''}${hit ? ' hit' : ''}`}
+                        className={`box${dim ? ' dim' : ''}${hit ? ' hit' : ''}${dusty?.has(game.id) ? ' dusty' : ''}`}
                         style={{ width: w, height: h, ['--c' as string]: c, ['--t' as string]: t, visibility: game.id === hiddenId ? 'hidden' : undefined }}
                         onClick={(e) => onOpen(game, e.currentTarget)}
                       >
                         <span className="sp" style={{ fontSize: spineFont(game.title) }}>{game.title}</span>
+                        {dusty?.has(game.id) && <i className="dust" aria-hidden="true" />}
                         {(copies?.get(normTitle(game.title)) ?? 1) > 1 && <i className="dup">×{copies!.get(normTitle(game.title))}</i>}
                       </button>
                     )

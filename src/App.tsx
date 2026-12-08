@@ -11,7 +11,8 @@ import { ROW_H, useStageScale } from './useStageScale'
 import { Cabinet } from './scene/Cabinet'
 import { GameForm } from './scene/GameForm'
 import { GameOnTable } from './scene/GameOnTable'
-import { PlayRoom } from './scene/PlayRoom'
+import { PlayRoom, type Tool } from './scene/PlayRoom'
+import { dustyIds, listPlays } from './data/plays'
 import { FilterTable } from './scene/FilterTable'
 import { AddChooser } from './scene/AddChooser'
 import { ImportSheet } from './scene/ImportSheet'
@@ -63,6 +64,11 @@ export default function App() {
   const [searching, setSearching] = useState(false)
   /** Игровой стол (второй экран справа, свайп влево) */
   const [play, setPlay] = useState(false)
+  const [playStart, setPlayStart] = useState<{ tool: Tool; game?: { id?: string; title: string } }>()
+  const closePlay = useCallback(() => {
+    setPlay(false)
+    setPlayStart(undefined)
+  }, [])
   const swipe = useRef<{ x: number; y: number; t: number } | null>(null)
   const [query, setQuery] = useState('')
   const [toast, setToast] = useState('')
@@ -123,6 +129,8 @@ export default function App() {
     return [...mine, ...withSeenCovers(theirs ?? [], seenCovers)].sort((a, b) => a.title.localeCompare(b.title, 'ru', { numeric: true, sensitivity: 'base' }))
   }, [games, theirs, circle, seenCovers])
   const mineList = games ?? []
+  const plays = useLiveQuery(() => listPlays(db), [])
+  const dusty = useMemo(() => dustyIds(list, plays ?? []), [list, plays])
   const count = list.length
   const selected = list.find((g) => g.id === selId)
 
@@ -450,7 +458,7 @@ export default function App() {
       </header>
 
       <div id="world">
-        <Cabinet cutRows={fit.cutRows} games={list} emptyText={circle ? [`В «${circle.name}» пока пусто.`, 'Здесь встанут игры всех участников. Свои добавляй через «Добавить» — они появятся и тут.'] : undefined} matches={matches} highlight={!!q} focusId={focusId} hiddenId={phase !== 'idle' ? selId : undefined} copies={copies} favs={favGames} freq={freqGames} onOpen={(g) => openGame(g)} />
+        <Cabinet cutRows={fit.cutRows} games={list} dusty={dusty} emptyText={circle ? [`В «${circle.name}» пока пусто.`, 'Здесь встанут игры всех участников. Свои добавляй через «Добавить» — они появятся и тут.'] : undefined} matches={matches} highlight={!!q} focusId={focusId} hiddenId={phase !== 'idle' ? selId : undefined} copies={copies} favs={favGames} freq={freqGames} onOpen={(g) => openGame(g)} />
         <section id="table" aria-label="Стол" />
         <FilterTable filters={filters} categories={categories} owners={owners} meId={library?.accountId} onChange={setFilters} onRoll={() => roll()} rolling={rolling} games={list} />
         {/* «На полках N» не пишем: число игр и так на монете. Строка — только при поиске/фильтрах и для подсказок. */}
@@ -477,6 +485,15 @@ export default function App() {
           onBack={() => putBack()}
           onTogglePlayed={isMine(selected, library) ? () => updateGame(db, selected.id, { played: !selected.played }) : undefined}
           onEdit={isMine(selected, library) ? () => setForm({ mode: 'edit', id: selected.id }) : undefined}
+          onPlay={() => {
+            // коробку — на полку, а игру — на игровой стол, сразу в блокнот счёта
+            const g = { id: selected.id, title: selected.title }
+            putBack()
+            window.setTimeout(() => {
+              setPlayStart({ tool: 'score', game: g })
+              setPlay(true)
+            }, 480)
+          }}
           onAgain={() => {
             putBack()
             window.setTimeout(() => roll(selected), 500)
@@ -488,7 +505,7 @@ export default function App() {
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3B2410" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
         <span>стол</span>
       </button>
-      <PlayRoom open={play} onClose={() => setPlay(false)} />
+      <PlayRoom open={play} onClose={closePlay} games={list} start={playStart} />
 
       <nav id="bar">
         <button className="rb" type="button" onClick={() => setForm({ mode: 'catalog' })}>
