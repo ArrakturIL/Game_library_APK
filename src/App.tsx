@@ -23,7 +23,7 @@ import { dropLater } from './data/scanLater'
 import { mergeFound, resolveCode, type Resolved } from './data/resolveCode'
 import { checkDue, currentOffers, loadOffers, dropOffer, fetchFixes, bggFillCandidates, fillCandidates, offerPatch, onlyEmpty, resetCheck, saveOffers, skipOffer, titlesToCheck, type Fill } from './data/titleCheck'
 import { aiGameInfo, thingsBgg, toNewGame } from './data/bgg'
-import { fetchCover, fillCovers, isAutoNonBox, loadSeenCovers, saveSeenCover, withSeenCovers } from './data/covers'
+import { fetchCover, fillCovers, isAutoNonBox, isAutoWiki, loadSeenCovers, saveSeenCover, withSeenCovers } from './data/covers'
 import { wrongBggId } from './data/similar'
 import { imageLoads } from './data/coverPhoto'
 import { SimilarSheet } from './scene/SimilarSheet'
@@ -223,7 +223,7 @@ export default function App() {
     if (!library || !games || !others || coversTried.current) return
     const seen = loadSeenCovers()
     const all = [...games, ...others.filter((g) => !seen[g.id])]
-    if (!all.some((g) => !g.coverUrl || isAutoNonBox(g.coverUrl))) return
+    if (!all.some((g) => !g.coverUrl || isAutoWiki(g.coverUrl))) return
     const t = window.setTimeout(() => {
       if (coversTried.current || !navigator.onLine) return
       coversTried.current = true
@@ -234,9 +234,10 @@ export default function App() {
         return fillCovers(fresh, {
         find: (g) => fetchCover(g),
         loads: (u) => imageLoads(u),
-        save: async (g, url) => {
+        save: async (g, url, source) => {
           const cur = await db.games.get(g.id)
-          if (!cur || (cur.coverUrl && !isAutoNonBox(cur.coverUrl))) return false // человек успел поставить свою
+          if (!cur || (cur.coverUrl && !isAutoNonBox(cur.coverUrl) && !(isAutoWiki(cur.coverUrl) && source === 'bgg'))) return false // своя обложка — не трогаем
+          if (cur.coverUrl === url) return false
           if (cur.libraryId === library.id) await updateGame(db, g.id, { coverUrl: url })
           else setSeenCovers(saveSeenCover(g.id, url))
           return true
@@ -427,7 +428,7 @@ export default function App() {
               {!isEmpty(filters) && <button type="button" className="reset" onClick={() => setFilters({})}>сбросить</button>}
             </>
           ) : offers.length > 0 ? (
-            <button type="button" className="typo" onClick={() => setForm({ mode: 'typos' })}>подсказки: {offers.length}</button>
+            <button type="button" className="typo" onClick={() => setForm({ mode: 'typos' })}>✦ ИИ предлагает {offers.length} {plural(offers.length, ['правку', 'правки', 'правок'])}</button>
           ) : null}
         </div>
       </div>
