@@ -622,3 +622,9 @@ header{top:max(var(--top), calc(env(safe-area-inset-top) / var(--s, 1) - 2px))}
 #hits b{color:#FFD47A}
 /* подписи в боковых ячейках — нашим рукописным шрифтом */
 .side .hint{font-family:var(--hand);font-size:9.5px;line-height:1.1;color:rgba(243,207,134,.7);-webkit-text-stroke:.2px currentColor}
+
+/* 08.12: на iPhone (WebKit) переход filter на шкафу со скроллящимся окном не перерисовывается обратно —
+   полки оставались тёмными и размытыми после закрытия игры. Затемняем отдельным слоем (opacity), filter не меняем. */
+#cab,#stage.sel #cab{filter:drop-shadow(0 18px 26px rgba(0,0,0,.85));transition:none}
+#cab::after{content:'';position:absolute;inset:-4px;z-index:6;background:rgba(10,5,2,.62);opacity:0;transition:opacity .6s;pointer-events:none}
+#stage.sel #cab::after{opacity:1}
