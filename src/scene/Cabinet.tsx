@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { coverColorVersion, fillCoverColors, subscribeCoverColors } from '../data/coverColor'
+import { coverSrc, ensureThumbs, subscribeThumbs, thumbVersion } from '../data/coverThumb'
 import { fitFont } from './fit'
 import { type Game, normTitle } from '../data/types'
 import { boxColors, layoutCubbies, rowsOf } from './layout'
@@ -31,13 +32,15 @@ const SIDE_FLOORS = [121, 213, 304, 395]
 
 function FaceBox({ game, dim, hidden, onOpen }: { game: Game; dim: boolean; hidden: boolean; onOpen: (g: Game, el: HTMLElement) => void }) {
   const [c, t] = boxColors(game)
+  useSyncExternalStore(subscribeThumbs, thumbVersion)
+  const src = coverSrc(game.coverUrl)
   return (
     <button
       type="button"
       data-id={game.id}
       className={`face${dim ? ' dim' : ''}${game.coverUrl ? ' cv' : ''}`}
       aria-label={game.title}
-      style={{ ['--c' as string]: c, ['--t' as string]: t, backgroundImage: game.coverUrl ? `url("${game.coverUrl}")` : undefined, visibility: hidden ? 'hidden' : undefined }}
+      style={{ ['--c' as string]: c, ['--t' as string]: t, backgroundImage: src ? `url("${src}")` : undefined, visibility: hidden ? 'hidden' : undefined }}
       onClick={(e) => onOpen(game, e.currentTarget)}
     >
       {!game.coverUrl && <span>{game.title}</span>}
@@ -82,6 +85,10 @@ export function Cabinet({ cutRows = 0, games, matches, highlight, focusId, hidde
   useEffect(() => {
     void fillCoverColors(games.map((g) => g.coverUrl))
   }, [games])
+  // Обложки на боковых полках — маленькими копиями с телефона, а не оригиналами BGG по несколько мегабайт.
+  useEffect(() => {
+    void ensureThumbs([...favs, ...freq].map((g) => g.coverUrl))
+  }, [favs, freq])
 
   // Надпись на корешке целиком: начинаем с одного кегля для всех и ужимаем только то, что не влезает.
   useLayoutEffect(() => {
