@@ -628,3 +628,17 @@ header{top:max(var(--top), calc(env(safe-area-inset-top) / var(--s, 1) - 2px))}
 #cab,#stage.sel #cab{filter:drop-shadow(0 18px 26px rgba(0,0,0,.85));transition:none}
 #cab::after{content:'';position:absolute;inset:-4px;z-index:6;background:rgba(10,5,2,.62);opacity:0;transition:opacity .6s;pointer-events:none}
 #stage.sel #cab::after{opacity:1}
+
+/* «Что нового» (08.12): та же приколотая записка, что у заметки к игре; в безопасной зоне iPhone, длинное прокручивается внутри. */
+#news{position:absolute;left:24px;right:24px;top:calc(var(--top) + 64px);bottom:calc(var(--bot) + 24px);z-index:12;display:flex;align-items:center;pointer-events:none;animation:sheetIn .3s cubic-bezier(.2,1.2,.4,1)}
+#news .paper{position:relative;width:100%;max-height:100%;box-sizing:border-box;display:flex;flex-direction:column;padding:36px 26px 22px;color:#3B2410;pointer-events:auto;
+ background:url(./assets/scene/note.webp) center/100% 100% no-repeat;filter:drop-shadow(0 20px 24px rgba(0,0,0,.7));transform:rotate(-1deg)}
+#news .paper::before{content:"";position:absolute;left:50%;top:-8px;width:30px;height:34px;margin-left:-15px;background:url(./assets/scene/pin.webp) center/contain no-repeat;filter:drop-shadow(0 2px 2px rgba(0,0,0,.45))}
+#news h3{margin:0 0 10px;font-family:var(--hand-big);font-weight:400;font-size:32px;line-height:1;color:#26140A;text-align:center;text-shadow:0 0 .5px rgba(38,20,10,.8)}
+#news .txt{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#news .txt::-webkit-scrollbar{display:none}
+#news ul{margin:0;padding:0 0 0 18px;font-size:14.5px;line-height:1.32}
+#news li{margin:0 0 6px}
+#news li::marker{color:#8A3416}
+#news ul.older{margin-top:10px;padding-top:10px;border-top:1px solid rgba(122,74,34,.3)}
+#news .btn{align-self:center;margin:12px 0 0;min-width:150px}
