@@ -13,7 +13,6 @@ import weight from '../assets/scene/weight.webp'
 import tile from '../assets/scene/tile.webp'
 import cards from '../assets/scene/cards.webp'
 import die from '../assets/scene/die.webp'
-import firstToken from '../assets/scene/first_token.webp'
 
 const range = (a?: number, b?: number) => rangeText(a, b) || '—'
 
@@ -36,8 +35,6 @@ interface Props {
   owner?: string
   fav?: boolean
   onToggleFav?: () => void
-  /** «Кто первый»: жеребьёвка пальцами */
-  onFirst?: () => void
 }
 
 /** Время на медали: до двух часов в минутах, дольше — в часах («2–4»), чтобы число влезало в медаль. */
@@ -61,7 +58,7 @@ function placeholderFont(title: string): number {
   return n <= 10 ? 17 : n <= 18 ? 15 : n <= 26 ? 13 : 11.5
 }
 
-export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdit, onAgain, owner, fav, onToggleFav, onFirst }: Props) {
+export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdit, onAgain, owner, fav, onToggleFav }: Props) {
   useSyncExternalStore(subscribeCoverColors, coverColorVersion)
   useSyncExternalStore(subscribeThumbs, thumbVersion)
   const [c, t] = boxColors(game)
@@ -119,12 +116,6 @@ export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdi
       {onToggleFav && (
         <button type="button" id="favb" aria-pressed={!!fav} aria-label={fav ? 'Убрать из любимых' : 'В любимые'} onClick={onToggleFav}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill={fav ? '#D8402C' : 'none'} stroke={fav ? '#FFD9A0' : '#F6D58E'} strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0112 7.6 4.3 4.3 0 0119.5 10c0 5.4-7.5 10-7.5 10z" /></svg>
-        </button>
-      )}
-      {onFirst && (
-        <button type="button" id="fpb" aria-label="Кто ходит первым" onClick={onFirst}>
-          <img src={firstToken} alt="" />
-          <em>кто первый</em>
         </button>
       )}
       <div id="lay">

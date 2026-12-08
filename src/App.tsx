@@ -11,7 +11,7 @@ import { ROW_H, useStageScale } from './useStageScale'
 import { Cabinet } from './scene/Cabinet'
 import { GameForm } from './scene/GameForm'
 import { GameOnTable } from './scene/GameOnTable'
-import { FirstPlayer } from './scene/FirstPlayer'
+import { PlayRoom } from './scene/PlayRoom'
 import { FilterTable } from './scene/FilterTable'
 import { AddChooser } from './scene/AddChooser'
 import { ImportSheet } from './scene/ImportSheet'
@@ -49,7 +49,6 @@ type Form =
   | { mode: 'profile'; invite?: string }
   | { mode: 'catalog' }
   | { mode: 'views' }
-  | { mode: 'first' }
   | { mode: 'news'; news: NewsEntry[] }
   | null
 
@@ -62,6 +61,9 @@ export default function App() {
   const [phase, setPhase] = useState<'idle' | 'sel' | 'open' | 'leaving'>('idle')
   const [form, setForm] = useState<Form>(null)
   const [searching, setSearching] = useState(false)
+  /** Игровой стол (второй экран справа, свайп влево) */
+  const [play, setPlay] = useState(false)
+  const swipe = useRef<{ x: number; y: number; t: number } | null>(null)
   const [query, setQuery] = useState('')
   const [toast, setToast] = useState('')
   const [filters, setFilters] = useState<Filters>({})
@@ -387,6 +389,15 @@ export default function App() {
     <div
       id="stage"
       className={stageClass}
+      onPointerDown={(e) => {
+        swipe.current = form || selId || searching ? null : { x: e.clientX, y: e.clientY, t: Date.now() }
+      }}
+      onPointerUp={(e) => {
+        const s = swipe.current
+        swipe.current = null
+        // свайп влево — к игровому столу
+        if (s && s.x - e.clientX > 70 && Math.abs(e.clientY - s.y) < 60 && Date.now() - s.t < 700) setPlay(true)
+      }}
       style={{
         height: fit.h,
         transform: `translate(-50%, -50%) scale(${fit.scale})`,
@@ -460,7 +471,6 @@ export default function App() {
           owner={ownerLabel(selected)}
           fav={favSet.has(selected.id)}
           onToggleFav={() => flipFav(selected)}
-          onFirst={() => setForm({ mode: 'first' })}
           game={selected}
           open={phase === 'open'}
           leaving={phase === 'leaving'}
@@ -473,6 +483,12 @@ export default function App() {
           }}
         />
       )}
+
+      <button type="button" id="totable" aria-label="К игровому столу" onClick={() => setPlay(true)}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3B2410" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+        <span>стол</span>
+      </button>
+      <PlayRoom open={play} onClose={() => setPlay(false)} />
 
       <nav id="bar">
         <button className="rb" type="button" onClick={() => setForm({ mode: 'catalog' })}>
@@ -511,7 +527,6 @@ export default function App() {
               onDelete={editing && isMine(editing, library) ? () => remove(editing.id) : undefined}
             />
           )}
-          {form.mode === 'first' && <FirstPlayer onClose={() => setForm(null)} />}
           {form.mode === 'choose' && (
             <AddChooser
               onManual={() => setForm({ mode: 'new' })}
