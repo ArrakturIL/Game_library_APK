@@ -100,6 +100,13 @@ export function Hourglass({ onClose }: { onClose: () => void }) {
       try { navigator.vibrate?.(15) } catch { /* iPhone */ }
     })
   }
+  // сброс: часы встают, весь песок внизу, на табло снова полное время
+  const reset = () => {
+    if (flip) return
+    setRunning(false)
+    setRing(false)
+    setLeft(0)
+  }
   const choose = (s: number) => {
     setTotal(s)
     localStorage.setItem(KEY, String(s))
@@ -114,7 +121,12 @@ export function Hourglass({ onClose }: { onClose: () => void }) {
         <motion.button type="button" style={{ rotate: rot, scale: lift }} className={`hg${ring ? ' ring' : ''}`} onClick={turn} aria-label="Перевернуть часы">
           <canvas ref={canvas} />
         </motion.button>
-        <div className="hgtime">{fmt(flip ? total - left : running ? left : left > 0 ? left : total)}</div>
+        <div className="hgrow">
+          <div className="hgtime">{fmt(flip ? total - left : running ? left : left > 0 ? left : total)}</div>
+          {(running || (left > 0 && !flip)) && (
+            <button type="button" className="hgreset" onClick={reset}>Сброс</button>
+          )}
+        </div>
         <p className="hghint">{running ? 'Тап — перевернуть' : ring ? 'Время! Тап — заново' : 'Тап по часам — пуск'}</p>
       </div>
       <div className="presets">
