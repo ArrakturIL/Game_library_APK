@@ -790,6 +790,8 @@ header{top:max(var(--top), calc(env(safe-area-inset-top) / var(--s, 1) - 2px))}
 .hg canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .hg.ring{animation:hgRing 1s ease-in-out 3}
 @keyframes hgRing{50%{filter:drop-shadow(0 0 30px rgba(255,210,120,.95))}}
+.hgrow{display:flex;align-items:center;gap:14px}
+.hgreset{height:34px;padding:0 16px;border-radius:17px;background:linear-gradient(#F4D38A,#C9963F 55%,#9C6A1C);box-shadow:inset 0 1px 0 #FFF0C6,inset 0 -1px 0 rgba(80,45,10,.6),0 3px 6px rgba(0,0,0,.6);font-family:var(--hand);font-size:17px;color:#3B2410;text-shadow:0 1px 0 rgba(255,236,190,.7)}
 .hgtime{font-family:Kurale;font-size:34px;color:#FFE3A3;text-shadow:0 2px 3px #000}
 .hghint{margin:0;font-family:var(--hand);font-size:17px;color:#E9CF98;text-shadow:0 1px 2px #000}
 .presets{position:relative;z-index:2;flex:none;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
