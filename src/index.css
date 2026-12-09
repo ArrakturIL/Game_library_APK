@@ -692,9 +692,15 @@ header{top:max(var(--top), calc(env(safe-area-inset-top) / var(--s, 1) - 2px))}
 #play .back .i{width:54px;height:54px;background:url(./assets/scene/roundbtn.webp) center/contain no-repeat;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 5px 6px rgba(0,0,0,.7))}
 #play .back em{font-family:var(--hand);font-style:normal;font-size:13px;color:#F6D58E;text-shadow:0 1px 2px #000}
 /* Подсказка на главном: латунная закладка у правого края стола — «туда можно свайпнуть». */
-#casedge{position:absolute;right:-1px;top:calc(var(--mid) - var(--cut) + 448px);height:170px;width:33px;z-index:4;background:none;padding:0;animation:edgeGlow 3.2s ease-in-out infinite}
-#casedge img{display:block;height:100%;width:100%}
-@keyframes edgeGlow{0%,100%{filter:drop-shadow(-3px 4px 5px rgba(0,0,0,.7))}50%{filter:drop-shadow(-3px 4px 5px rgba(0,0,0,.7)) drop-shadow(0 0 7px rgba(255,205,110,.85))}}
+#casedge{position:absolute;right:0;top:calc(var(--h) / 2 - 34px);width:22px;height:68px;z-index:4;padding:0;border-radius:11px 0 0 11px;overflow:hidden;
+  background:linear-gradient(90deg,#6E4414 0,#B9852F 18%,#F3D58A 42%,#D7A646 62%,#8E5E1C 100%);
+  box-shadow:-3px 4px 7px rgba(0,0,0,.65),inset 1px 1px 0 rgba(255,240,200,.9),inset -1px -1px 0 rgba(70,40,10,.6),inset 0 0 0 1px rgba(90,55,15,.35)}
+#casedge i{position:absolute;left:50%;width:5px;height:5px;margin-left:-2px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFF1C4,#B8863A 55%,#5C3A10);box-shadow:0 1px 0 rgba(255,235,180,.5)}
+#casedge i:first-child{top:6px}
+#casedge i:nth-child(2){bottom:6px}
+#casedge svg{position:absolute;left:50%;top:50%;transform:translate(-45%,-50%)}
+#casedge::after{content:'';position:absolute;inset:-20px 0;background:linear-gradient(170deg,transparent 40%,rgba(255,250,225,.85) 50%,transparent 60%);transform:translateY(-120%);animation:tabGlint 6s ease-in-out 2s infinite}
+@keyframes tabGlint{0%,80%{transform:translateY(-120%)}95%,100%{transform:translateY(120%)}}
 #stage.sel #casedge{opacity:0;pointer-events:none}
 #stage{touch-action:pan-y}
 #playb{position:absolute;left:12px;top:146px;width:62px;display:flex;flex-direction:column;align-items:center;opacity:0;transition:opacity .4s .5s;background:none}
@@ -781,13 +787,7 @@ header{top:max(var(--top), calc(env(safe-area-inset-top) / var(--s, 1) - 2px))}
 /* Песочные часы */
 .glasswrap{position:relative;z-index:1;flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%}
 .hg{position:relative;height:min(58vh,440px);aspect-ratio:246/500;background:none;filter:drop-shadow(0 16px 18px rgba(0,0,0,.7))}
-.hg .stream line{animation:sandFall .35s linear infinite}
-.hg .stream .glint{animation-duration:.5s}
-.hg .stream .splash{animation:sandSplash .5s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}
-@keyframes sandFall{to{stroke-dashoffset:-16}}
-@keyframes sandSplash{from{transform:scaleX(.75)}to{transform:scaleX(1.15)}}
-.hg img,.hg svg{position:absolute;inset:0;width:100%;height:100%}
-.hg svg{mix-blend-mode:multiply;opacity:.95}
+.hg canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .hg.ring{animation:hgRing 1s ease-in-out 3}
 @keyframes hgRing{50%{filter:drop-shadow(0 0 30px rgba(255,210,120,.95))}}
 .hgtime{font-family:Kurale;font-size:34px;color:#FFE3A3;text-shadow:0 2px 3px #000}
@@ -797,16 +797,9 @@ header{top:max(var(--top), calc(env(safe-area-inset-top) / var(--s, 1) - 2px))}
 .presets button.on{background:linear-gradient(#F4D38A,#C9963F);color:#3B2410;box-shadow:inset 0 1px 0 #FFF0C6,0 3px 5px rgba(0,0,0,.6)}
 
 /* Кубики */
-.dtable{position:relative;z-index:1;flex:1;width:100%;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}
-.dgrid{display:flex;flex-wrap:wrap;justify-content:center;gap:22px;max-width:330px}
-.die3{--d:70px;--half:35px;position:relative;width:var(--d);height:var(--d);perspective:520px;display:block}
-.die3 .tilt,.die3 .cube{position:absolute;inset:0;transform-style:preserve-3d;display:block}
-.die3 .core{position:absolute;inset:5px;background:#E3D4B2;border-radius:4px}
-.die3 .side{position:absolute;inset:0;border-radius:11px;background:radial-gradient(circle at 30% 25%,#FFFDF4,#EFE3C8 60%,#D6C4A0);box-shadow:inset -3px -4px 7px rgba(120,90,50,.4),inset 2px 2px 3px rgba(255,255,255,.85);display:grid;grid-template-columns:repeat(3,1fr);padding:9px;box-sizing:border-box;backface-visibility:hidden}
-.die3 .side i{display:block;margin:auto;width:12px;height:12px;border-radius:50%}
-.die3 .side i.p{background:radial-gradient(circle at 40% 35%,#555,#111);box-shadow:inset 0 1px 1px rgba(0,0,0,.6)}
-.die3 .side i.p.red{width:16px;height:16px;background:radial-gradient(circle at 40% 35%,#E0503A,#8A1B10)}
-.die3 .dshadow{position:absolute;left:6%;right:6%;bottom:-14px;height:16px;border-radius:50%;background:radial-gradient(rgba(0,0,0,.8),transparent 70%);opacity:.55;z-index:-1}
+.dtable{position:relative;z-index:1;flex:1;width:100%;min-height:0;background:none;padding:0;overflow:hidden}
+.dcanvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.dfoot{position:absolute;left:0;right:0;bottom:10px;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;min-height:90px;justify-content:flex-end}
 .dsum{width:62px;height:62px;background:url(./assets/scene/medal.webp) center/contain no-repeat;display:flex;align-items:center;justify-content:center;font-family:Kurale;font-size:26px;color:#4A2A08;text-shadow:0 1px 0 #FFE9B0}
 .dsum b{font-weight:400}
 .dhint{font-family:var(--hand);font-style:normal;font-size:17px;color:#E9CF98;text-shadow:0 1px 2px #000}

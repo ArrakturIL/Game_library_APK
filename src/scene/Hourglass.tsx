@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { animate, motion, useMotionValue } from 'motion/react'
 import { ToolShell } from './ToolShell'
+import { createSand } from './sand'
 import glass from '../assets/scene/hourglass_empty.webp'
 
 const PRESETS = [30, 60, 120, 180]
@@ -28,7 +29,7 @@ function chime() {
 
 /**
  * Песочные часы: тап переворачивает (как настоящие: сколько насыпалось вниз — столько теперь сыплется).
- * Песок рисуется кодом поверх пустой колбы.
+ * Песок рисуется кодом на canvas поверх пустой колбы (src/scene/sand.ts).
  */
 export function Hourglass({ onClose }: { onClose: () => void }) {
   const [total, setTotal] = useState(() => Number(localStorage.getItem(KEY)) || 60)
@@ -40,6 +41,25 @@ export function Hourglass({ onClose }: { onClose: () => void }) {
   const end = useRef(0)
   const rot = useMotionValue(0)
   const lift = useMotionValue(1)
+  const [upside, setUpside] = useState(false)
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const live = useRef({ top: 0, running: false, upside: false })
+  useEffect(() => {
+    live.current = { top: total ? left / total : 0, running, upside }
+  }, [left, total, running, upside])
+  useEffect(() => {
+    const img = new Image()
+    let stop: (() => void) | undefined
+    let alive = true
+    img.onload = () => {
+      if (alive && canvas.current) stop = createSand(canvas.current, img, () => live.current)
+    }
+    img.src = glass
+    return () => {
+      alive = false
+      stop?.()
+    }
+  }, [])
 
   useEffect(() => {
     if (!running) return
@@ -69,8 +89,9 @@ export function Hourglass({ onClose }: { onClose: () => void }) {
     end.current = Date.now() + left * 1000
     setRunning(false)
     animate(lift, [1, 1.07, 1], { duration: 0.75, times: [0, 0.4, 1], ease: 'easeInOut' })
-    void animate(rot, 180, { type: 'spring', stiffness: 170, damping: 15, mass: 0.9, restDelta: 0.5 }).then(() => {
-      rot.set(0)
+    const to = Math.round(rot.get() / 180) * 180 + 180
+    void animate(rot, to, { type: 'spring', stiffness: 170, damping: 15, mass: 0.9, restDelta: 0.5 }).then(() => {
+      setUpside((u) => !u)
       const nl = total - left
       setLeft(nl)
       setFlip(false)
@@ -87,34 +108,13 @@ export function Hourglass({ onClose }: { onClose: () => void }) {
     setLeft(0)
   }
 
-  const top = total ? left / total : 0
-  // уровни песка в координатах картинки 246×500 (колба: верх 112–266, низ 272–428)
-  const topY = 266 - 132 * Math.pow(top, 0.75)
-  const h = 120 * Math.pow(1 - top, 0.8)
-
   return (
     <ToolShell title="Песочные часы" onClose={onClose} className="t-glass">
       <div className="glasswrap">
         <motion.button type="button" style={{ rotate: rot, scale: lift }} className={`hg${ring ? ' ring' : ''}`} onClick={turn} aria-label="Перевернуть часы">
-          <img src={glass} alt="" draggable={false} />
-          <svg viewBox="0 0 246 500" aria-hidden="true">
-            <defs>
-              <clipPath id="hgT"><path d="M56,128 C56,108 190,108 190,128 C190,196 138,236 126,266 L120,266 C108,236 56,196 56,128 Z" /></clipPath>
-              <clipPath id="hgB"><path d="M120,272 C108,300 56,340 56,408 C56,430 190,430 190,408 C190,340 138,300 126,272 Z" /></clipPath>
-              <linearGradient id="hgS" x1="0" x2="1"><stop offset="0" stopColor="#B7832F" /><stop offset=".45" stopColor="#F1CF85" /><stop offset="1" stopColor="#A4712A" /></linearGradient>
-            </defs>
-            <path d={`M40,268 L40,${topY} Q123,${topY + (running ? 10 : 2) * (0.4 + top)} 206,${topY} L206,268 Z`} fill="url(#hgS)" clipPath="url(#hgT)" />
-            <path d={`M40,430 L40,${428 - h * 0.35} Q123,${428 - h * 1.3} 206,${428 - h * 0.35} L206,430 Z`} fill="url(#hgS)" clipPath="url(#hgB)" />
-            {running && left > 0.05 && (
-              <g className="stream">
-                <line x1="123.2" x2="123.2" y1="262" y2={428 - h * 0.95} stroke="#E9C477" strokeWidth="2.2" strokeDasharray="5 3" />
-                <line x1="123.2" x2="123.2" y1="262" y2={428 - h * 0.95} stroke="#FFF0C4" strokeWidth="1" strokeDasharray="1.5 9" className="glint" />
-                <ellipse cx="123.2" cy={428 - h * 0.95} rx="7" ry="2.2" fill="#F1CF85" className="splash" />
-              </g>
-            )}
-          </svg>
+          <canvas ref={canvas} />
         </motion.button>
-        <div className="hgtime">{fmt(running || flip ? left : left > 0 ? left : total)}</div>
+        <div className="hgtime">{fmt(flip ? total - left : running ? left : left > 0 ? left : total)}</div>
         <p className="hghint">{running ? 'Тап — перевернуть' : ring ? 'Время! Тап — заново' : 'Тап по часам — пуск'}</p>
       </div>
       <div className="presets">

@@ -13,7 +13,6 @@ import { GameForm } from './scene/GameForm'
 import { GameOnTable } from './scene/GameOnTable'
 import { PlayRoom, type Tool } from './scene/PlayRoom'
 import { horizontalDrag, peek, playX, slideTo } from './scene/playDrag'
-import caseEdge from './assets/scene/case_edge.webp'
 import { dustyIds, listPlays } from './data/plays'
 import { FilterTable } from './scene/FilterTable'
 import { AddChooser } from './scene/AddChooser'
@@ -522,7 +521,13 @@ export default function App() {
       )}
 
       <button type="button" id="casedge" aria-label="Инструментарий" onClick={() => setPlay(true)}>
-        <img src={caseEdge} alt="" draggable={false} />
+        <i />
+        <i />
+        {/* гравировка: двойная стрелка влево */}
+        <svg width="12" height="16" viewBox="0 0 12 16" aria-hidden="true">
+          <path d="M6.5 2.5 1.8 8l4.7 5.5M10.6 2.5 5.9 8l4.7 5.5" fill="none" stroke="rgba(255,236,180,.75)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" transform="translate(.5 1)" />
+          <path d="M6.5 2.5 1.8 8l4.7 5.5M10.6 2.5 5.9 8l4.7 5.5" fill="none" stroke="#4A2C0A" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
       </button>
       <PlayRoom open={play} onClose={closePlay} games={list} start={playStart} />
 
