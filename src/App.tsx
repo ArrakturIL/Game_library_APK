@@ -11,6 +11,9 @@ import { ROW_H, useStageScale } from './useStageScale'
 import { Cabinet } from './scene/Cabinet'
 import { GameForm } from './scene/GameForm'
 import { GameOnTable } from './scene/GameOnTable'
+import { PlayRoom, type Tool } from './scene/PlayRoom'
+import { horizontalDrag, peek, playX, slideTo } from './scene/playDrag'
+import { dustyIds, listPlays } from './data/plays'
 import { FilterTable } from './scene/FilterTable'
 import { AddChooser } from './scene/AddChooser'
 import { ImportSheet } from './scene/ImportSheet'
@@ -60,6 +63,26 @@ export default function App() {
   const [phase, setPhase] = useState<'idle' | 'sel' | 'open' | 'leaving'>('idle')
   const [form, setForm] = useState<Form>(null)
   const [searching, setSearching] = useState(false)
+  /** Игровой стол (второй экран справа, свайп влево) */
+  const [play, setPlay] = useState(false)
+  const [playStart, setPlayStart] = useState<{ tool: Tool; game?: { id?: string; title: string } }>()
+  // Инструментарий выезжает справа за пальцем (тянем влево); отпустили — доезжает или прячется обратно.
+  const toPlay = useMemo(
+    () =>
+      horizontalDrag({
+        dir: -1,
+        onMove: (dx) => playX.set(Math.min(1, Math.max(0, 1 + dx / window.innerWidth))),
+        onEnd: (dx, v) => {
+          if (dx < -window.innerWidth * 0.25 || v < -0.45) setPlay(true)
+          else void slideTo(1, v * 1000 / window.innerWidth)
+        },
+      }),
+    [],
+  )
+  const closePlay = useCallback(() => {
+    setPlay(false)
+    setPlayStart(undefined)
+  }, [])
   const [query, setQuery] = useState('')
   const [toast, setToast] = useState('')
   const [filters, setFilters] = useState<Filters>({})
@@ -119,7 +142,18 @@ export default function App() {
     return [...mine, ...withSeenCovers(theirs ?? [], seenCovers)].sort((a, b) => a.title.localeCompare(b.title, 'ru', { numeric: true, sensitivity: 'base' }))
   }, [games, theirs, circle, seenCovers])
   const mineList = games ?? []
+  const plays = useLiveQuery(() => listPlays(db), [])
+  const dusty = useMemo(() => dustyIds(list, plays ?? []), [list, plays])
   const count = list.length
+  useEffect(() => {
+    // подсказка один раз на телефоне: кейс выглядывает, когда на полках уже что-то есть
+    if (!count || localStorage.getItem('nastolki:peek')) return
+    const t = window.setTimeout(() => {
+      localStorage.setItem('nastolki:peek', '1')
+      void peek()
+    }, 1800)
+    return () => window.clearTimeout(t)
+  }, [count])
   const selected = list.find((g) => g.id === selId)
 
   const q = query.trim().toLowerCase()
@@ -396,6 +430,12 @@ export default function App() {
         ['--bot' as string]: `${fit.bot}px`,
         ['--cut' as string]: `${fit.cutRows * ROW_H}px`,
       }}
+      onPointerDown={(e) => {
+        if (!form && !selId && !searching && !play) toPlay.down(e)
+      }}
+      onPointerMove={(e) => toPlay.move(e)}
+      onPointerUp={(e) => toPlay.up(e)}
+      onPointerCancel={(e) => toPlay.up(e)}
     >
       <header>
         <button type="button" id="plaque" style={{ opacity: searching ? 0 : undefined }} aria-label={`Полки: ${circle ? circle.name : 'Мои игры'}. Нажми, чтобы сменить`} onClick={() => {
@@ -437,7 +477,7 @@ export default function App() {
       </header>
 
       <div id="world">
-        <Cabinet cutRows={fit.cutRows} games={list} emptyText={circle ? [`В «${circle.name}» пока пусто.`, 'Здесь встанут игры всех участников. Свои добавляй через «Добавить» — они появятся и тут.'] : undefined} matches={matches} highlight={!!q} focusId={focusId} hiddenId={phase !== 'idle' ? selId : undefined} copies={copies} favs={favGames} freq={freqGames} onOpen={(g) => openGame(g)} />
+        <Cabinet cutRows={fit.cutRows} games={list} dusty={dusty} emptyText={circle ? [`В «${circle.name}» пока пусто.`, 'Здесь встанут игры всех участников. Свои добавляй через «Добавить» — они появятся и тут.'] : undefined} matches={matches} highlight={!!q} focusId={focusId} hiddenId={phase !== 'idle' ? selId : undefined} copies={copies} favs={favGames} freq={freqGames} onOpen={(g) => openGame(g)} />
         <section id="table" aria-label="Стол" />
         <FilterTable filters={filters} categories={categories} owners={owners} meId={library?.accountId} onChange={setFilters} onRoll={() => roll()} rolling={rolling} games={list} />
         {/* «На полках N» не пишем: число игр и так на монете. Строка — только при поиске/фильтрах и для подсказок. */}
@@ -464,12 +504,32 @@ export default function App() {
           onBack={() => putBack()}
           onTogglePlayed={isMine(selected, library) ? () => updateGame(db, selected.id, { played: !selected.played }) : undefined}
           onEdit={isMine(selected, library) ? () => setForm({ mode: 'edit', id: selected.id }) : undefined}
+          onPlay={() => {
+            // коробку — на полку, а игру — на игровой стол, сразу в блокнот счёта
+            const g = { id: selected.id, title: selected.title }
+            putBack()
+            window.setTimeout(() => {
+              setPlayStart({ tool: 'score', game: g })
+              setPlay(true)
+            }, 480)
+          }}
           onAgain={() => {
             putBack()
             window.setTimeout(() => roll(selected), 500)
           }}
         />
       )}
+
+      <button type="button" id="casedge" aria-label="Инструментарий" onClick={() => setPlay(true)}>
+        <i />
+        <i />
+        {/* гравировка: двойная стрелка влево */}
+        <svg width="12" height="16" viewBox="0 0 12 16" aria-hidden="true">
+          <path d="M6.5 2.5 1.8 8l4.7 5.5M10.6 2.5 5.9 8l4.7 5.5" fill="none" stroke="rgba(255,236,180,.75)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" transform="translate(.5 1)" />
+          <path d="M6.5 2.5 1.8 8l4.7 5.5M10.6 2.5 5.9 8l4.7 5.5" fill="none" stroke="#4A2C0A" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      <PlayRoom open={play} onClose={closePlay} games={list} start={playStart} />
 
       <nav id="bar">
         <button className="rb" type="button" onClick={() => setForm({ mode: 'catalog' })}>
