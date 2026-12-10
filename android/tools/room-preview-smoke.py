@@ -105,16 +105,17 @@ def seed_games(games):
 
 try:
     assert shell("getprop", "ro.kernel.qemu").strip() == "1", "This destructive test is emulator only."
-    shell("wm", "size", size)
-    shell("wm", "density", density)
+    display = shell("wm", "size") + shell("wm", "density")
+    (out / "display.txt").write_text(display)
+    assert size in display and density in display, f"AVD configuration is not the intended viewport: {display}"
     shell("input", "keyevent", "82")
-    shell("cmd", "connectivity", "airplane-mode", "enable")
-    (out / "display.txt").write_text(shell("wm", "size") + shell("wm", "density"))
-    time.sleep(5)
+    # Let the launcher settle before first use rather than resizing the framebuffer mid-boot.
+    time.sleep(7)
     apk = next(Path("android/app/build/outputs/apk/composeDemo/debug").glob("*.apk"))
     adb("install", "-r", str(apk), timeout=90)
     shell("pm", "clear", pkg)
     launch()
+    shell("cmd", "connectivity", "airplane-mode", "enable")
     node("Полки пока пусты.")
     shot("00-empty")
     tap("Добавить")
