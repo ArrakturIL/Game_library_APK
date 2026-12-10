@@ -51,7 +51,7 @@ internal fun LocalCatalog(store: CatalogStore) {
     var lookupDraft by remember { mutableStateOf<LookupDraft?>(null) }
     var editorId by rememberSaveable { mutableStateOf<String?>(null) }
     var draft by rememberSaveable(stateSaver = gameFieldsSaver) { mutableStateOf(GameFields()) }
-    var deleteOpen by rememberSaveable { mutableStateOf(false) }
+    var pendingDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
     var filters by rememberSaveable(stateSaver = filtersSaver) { mutableStateOf(TableFilters()) }
     var openFilter by rememberSaveable { mutableStateOf<FilterKind?>(null) }
     val profile by remember(store) { store.profileFlow() }.collectAsState(CatalogProfileState())
@@ -124,6 +124,7 @@ internal fun LocalCatalog(store: CatalogStore) {
         }.distinctBy { it.id }.sortedWith(compareBy({ if (it.id == profile.accountId) 0 else 1 }, { it.label }))
     }
     val selected = pool.firstOrNull { it.id == selectedId }
+    val pendingDelete = ownGames.firstOrNull { it.id == pendingDeleteId }
     val tags = remember(pool) { pool.flatMap { it.fields().categories.split(',') }.map(String::trim)
         .filter(String::isNotEmpty).distinctBy(::normalizeTitle).sorted() }
     val q = normalizeTitle(query)
@@ -206,7 +207,7 @@ internal fun LocalCatalog(store: CatalogStore) {
     }
     fun closeSearch() { searchOpen = false; query = "" }
     BackHandler(
-        (rollId != null || selectedId != null || searchOpen) && !editorOpen && !deleteOpen && !showIndex && !infoOpen && openFilter == null && panel == null,
+        (rollId != null || selectedId != null || searchOpen) && !editorOpen && pendingDeleteId == null && !showIndex && !infoOpen && openFilter == null && panel == null,
     ) {
         when {
             rollId != null -> rollId = null
@@ -357,7 +358,8 @@ internal fun LocalCatalog(store: CatalogStore) {
     if (editorOpen) MaterialTheme(colorScheme = vellum) {
         CatalogForm(draft, { draft = it; message = null }, editorId != null, writeBusy, message,
             onCancel = { editorOpen = false }, onSave = ::save, onDelete = if (editorId != null) ({
-                editorOpen = false; deleteOpen = true
+                pendingDeleteId = editorId
+                editorOpen = false
             }) else null)
     }
 
@@ -372,31 +374,31 @@ internal fun LocalCatalog(store: CatalogStore) {
         }
     }
 
-    if (deleteOpen && selected != null) MaterialTheme(colorScheme = vellum) {
+    if (pendingDelete != null) MaterialTheme(colorScheme = vellum) {
         AlertDialog(
-            onDismissRequest = { if (!writeBusy) deleteOpen = false },
+            onDismissRequest = { if (!writeBusy) pendingDeleteId = null },
             title = { Text("Удалить игру?") },
-            text = { Text("«${selected.title}» исчезнет из этой коллекции.") },
+            text = { Text("«${pendingDelete.title}» исчезнет из этой коллекции.") },
             confirmButton = {
                 TextButton(onClick = {
                     if (!writeBusy) {
                         writeBusy = true
                         scope.launch {
                             try {
-                                store.delete(selected.id)
+                                store.delete(pendingDelete.id)
                                 writeSequence++
-                                selectedId = null
-                                deleteOpen = false
+                                if (selectedId == pendingDelete.id) selectedId = null
+                                pendingDeleteId = null
                             } catch (cancelled: CancellationException) { throw cancelled }
                             catch (_: Exception) {
-                                deleteOpen = false
+                                pendingDeleteId = null
                                 toast.showSnackbar("Не удалось удалить игру.")
                             } finally { writeBusy = false }
                         }
                     }
                 }, enabled = !writeBusy) { Text("Удалить") }
             },
-            dismissButton = { TextButton(onClick = { deleteOpen = false }, enabled = !writeBusy) { Text("Отмена") } },
+            dismissButton = { TextButton(onClick = { pendingDeleteId = null }, enabled = !writeBusy) { Text("Отмена") } },
         )
     }
 }
