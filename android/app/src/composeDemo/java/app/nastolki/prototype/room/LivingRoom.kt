@@ -12,6 +12,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.BasicTextField
@@ -76,14 +77,20 @@ internal fun LivingRoom(
     onIndex: () -> Unit,
     onAdd: () -> Unit,
     onInfo: (GameDocument) -> Unit,
+    onEdit: (GameDocument) -> Unit,
+    onPlay: (GameDocument) -> Unit,
     onPlayed: (GameDocument) -> Unit,
     onFilter: (FilterKind) -> Unit,
     onRoll: () -> Unit,
     onRollFinished: (String) -> Unit,
-    onMode: () -> Unit,
     onReset: () -> Unit,
     onRetry: () -> Unit,
-    onSound: () -> Unit,
+    shelfName: String,
+    ownIds: Set<String>,
+    onRefreshMedal: () -> Unit,
+    onShelves: () -> Unit,
+    onProfile: () -> Unit,
+    onTools: () -> Unit,
 ) {
     val rows = remember(games) { shelfRows(games.map { it.id }) }
     val byId = remember(games) { games.associateBy { it.id } }
@@ -112,7 +119,19 @@ internal fun LivingRoom(
     val left = if (demo) games.take(4) else favorites
     val focusRequester = remember { FocusRequester() }
 
+    val latestTools by rememberUpdatedState(onTools)
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().background(Color(0xFF1B1009))
+        .pointerInput(selectedId, rollId, searchOpen) {
+            if (selectedId == null && rollId == null && !searchOpen) {
+                var delta = 0f
+                detectHorizontalDragGestures(onDragStart = { delta = 0f }, onDragEnd = {
+                    if (delta < -52.dp.toPx()) latestTools()
+                }) { change, amount ->
+                    delta += amount
+                    change.consume()
+                }
+            }
+        }
         .onGloballyPositioned { sceneOrigin = it.positionInRoot() }) {
         val width = maxWidth.value
         val height = maxHeight.value
@@ -207,19 +226,18 @@ internal fun LivingRoom(
         RoomArt(
             R.drawable.room_room,
             Modifier.fillMaxSize().graphicsLayer {
-                scaleX = 1.045f + p * .08f; scaleY = scaleX
+                scaleX = 1f + p * .08f; scaleY = scaleX
                 translationX = tilt.value.x * 6.dp.toPx(); translationY = tilt.value.y * 3.dp.toPx()
             },
-            ContentScale.Crop,
+            ContentScale.FillHeight,
         )
         Box(Modifier.fillMaxSize().graphicsLayer {
-            alpha = 1f - p * .75f
-            translationY = -p * 22.dp.toPx() + tilt.value.y * 1.5.dp.toPx()
+            translationY = p * layout.selectionShift.dp.toPx() + tilt.value.y * 1.5.dp.toPx()
             translationX = tilt.value.x * 2.dp.toPx()
-            scaleX = 1f + p * .04f; scaleY = scaleX; transformOrigin = TransformOrigin(.5f, .55f)
+            scaleX = 1f + p; scaleY = scaleX; transformOrigin = TransformOrigin(.5f, layout.worldOriginY / height)
         }) {
             RoomArt(R.drawable.room_cab_frame, Modifier.roomPlace(layout.cabinet), ContentScale.FillBounds)
-            BookcaseWindow(byId, rows, ids, flight?.id, highlightedId, inputReady, tilt, shelf, bounds, { game ->
+            BookcaseWindow(byId, rows, ids, flight?.id, highlightedId, layout.shelfRowsVisible, layout.unit, inputReady, tilt, shelf, bounds, { game ->
                 clickedFrom = bounds[game.id]?.let { game.id to it }
                 onSelect(game)
             }, Modifier.roomPlace(layout.window))
@@ -227,8 +245,11 @@ internal fun LivingRoom(
                 clickedFrom = rect?.let { game.id to it }
                 onSelect(game)
             }
-            SideShelf(left, false, layout.cabinet, flight?.id, inputReady, openSide)
-            SideShelf(frequent, true, layout.cabinet, flight?.id, inputReady, openSide)
+            if (games.isNotEmpty()) {
+                SideShelf(left, false, layout.cabinet, flight?.id, inputReady, openSide)
+                SideShelf(frequent, true, layout.cabinet, flight?.id, inputReady, openSide)
+            }
+            if (p > 0f) Box(Modifier.roomPlace(layout.cabinet).background(Color(0xFF0A0502).copy(alpha = p * .62f)))
         }
         RoomArt(R.drawable.catalog_table, Modifier.roomPlace(layout.table.to(layout.focusedTable, p)), ContentScale.FillBounds)
         RoomLight(tilt, focusProgress, Modifier.fillMaxSize())
@@ -236,69 +257,52 @@ internal fun LivingRoom(
         if (interactive) {
             if (searchOpen) {
                 Box(
-                    Modifier.roomPlace(RoomRect(width * .042f, 11f, width * .916f, (layout.header.height - 12f).coerceAtLeast(44f))),
+                    Modifier.roomPlace(layout.search),
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     RoomArt(R.drawable.room_nameplate, Modifier.matchParentSize(), ContentScale.FillBounds)
                     BasicTextField(
                         query, onQuery, Modifier.fillMaxWidth().padding(start = 24.dp, end = 51.dp)
                             .focusRequester(focusRequester).semantics { contentDescription = "Поиск по названию" },
-                        singleLine = true, textStyle = TextStyle(color = goldText, fontSize = 17.sp),
+                        singleLine = true, textStyle = TextStyle(color = goldText, fontSize = (18 * layout.unit).sp, fontFamily = roomSerif),
                         cursorBrush = SolidColor(goldText),
                         decorationBox = { field ->
                             Box {
-                                if (query.isEmpty()) Text("Название игры", color = calmIvory.copy(alpha = .72f))
+                                if (query.isEmpty()) Text("Название игры…", color = calmIvory.copy(alpha = .72f))
                                 field()
                             }
                         },
                     )
                     TextButton(onClick = onSearch, modifier = Modifier.align(Alignment.CenterEnd)) { Text("×", color = goldText, fontSize = 22.sp) }
                 }
-                if (query.isNotBlank()) Box(
-                    Modifier.roomPlace(RoomRect(width * .30f, layout.header.bottom + 3f, width * .40f, 24f))
-                        .background(Color(0xDD241207)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("Подходит ${matching.size}", style = roomCaption, maxLines = 1)
-                }
-            } else {
-                RoomPlaque("Мои игры", Modifier.roomPlace(RoomRect(width * .19f, 2f, width * .62f, layout.header.height - 1f)))
-                Box(
-                    Modifier.roomPlace(RoomRect(width * .82f, 8f, width * .15f, 45f)).clickable(role = Role.Button, onClickLabel = "Звук") { onSound() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    RoomArt(R.drawable.room_medal, Modifier.matchParentSize())
-                    Text(if (soundEnabled) "♪" else "×", color = Color(0xFF39200D), fontSize = 20.sp)
-                }
             }
+            if (!searchOpen) RoomHeader(layout, games.size, shelfName, inputReady, onShelves, onRefreshMedal)
             if (loading || loadError || games.isEmpty()) Column(
                 Modifier.roomPlace(RoomRect(layout.window.left, layout.window.top + layout.window.height * .20f, layout.window.width, layout.window.height * .60f)),
                 verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(
-                    if (loading) "Открываю библиотеку…" else if (loadError) "Не удалось открыть каталог" else "Твоя полка пока пуста",
-                    style = roomCaption, modifier = Modifier.padding(8.dp),
-                )
-                if (loadError) TextButton(onClick = onRetry) { Text("Повторить", color = goldText) }
-                else if (!loading) TextButton(onClick = onAdd) { Text("Добавить первую игру", color = goldText) }
+                if (loading || loadError) {
+                    Text(if (loading) "Открываю библиотеку…" else "Не удалось открыть каталог", style = roomCaption)
+                    if (loadError) TextButton(onClick = onRetry) { Text("Повторить", color = goldText) }
+                } else Box(Modifier.fillMaxWidth().height(90.dp), contentAlignment = Alignment.Center) {
+                    RoomArt(R.drawable.room_plaque, Modifier.matchParentSize(), ContentScale.FillBounds)
+                    Column(Modifier.padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Полки пока пусты.", style = roomCaption)
+                        Text("Нажми «Добавить», чтобы поставить первую игру.", style = roomCaption)
+                    }
+                }
             }
-            TableObjects(
-                filters, if (!searchOpen && (ids != null || !filters.isEmpty)) "Подходит ${matching.size}" else null,
-                onFilter, onRoll, onReset, diceProgress.asState(), inputReady,
-                Modifier.roomPlace(RoomRect(8f, layout.table.top + 12f, width - 16f, layout.table.height - 14f)),
-            )
-            if (!loading && !loadError) Text(
-                if (demo) "Демо · игры не записаны в коллекцию" else if (games.isEmpty()) "Посмотреть пример" else "${games.size} в коллекции",
-                style = roomCaption.copy(color = Color(0xFFF1CD91), fontSize = 12.sp),
-                modifier = Modifier.roomPlace(RoomRect(0f, minOf(layout.table.bottom + 5f, layout.tools.top - 24f), width, 24f))
-                    .then(if (demo || games.isEmpty()) Modifier.clickable(role = Role.Button, onClickLabel = if (demo) "Показать свои игры" else "Показать пример") { onMode() }
-                    else Modifier),
-            )
-            Row(Modifier.roomPlace(layout.tools), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-                RoomTool("Картотека", onIndex, Modifier.weight(1f), icon = R.drawable.room_drawer, enabled = inputReady)
-                RoomTool("Добавить", onAdd, Modifier.weight(1f), icon = R.drawable.room_roundbtn, mark = "+", enabled = inputReady)
-                RoomTool("Найти", onSearch, Modifier.weight(1.65f).height(49.dp), red = true, searchMark = true, enabled = inputReady)
+            TableObjects(filters, onFilter, onRoll, diceProgress.asState(), inputReady, layout.unit,
+                Modifier.roomPlace(layout.felt))
+            if (query.isNotBlank() || !filters.isEmpty) Row(
+                Modifier.roomPlace(layout.hits), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Подходит ${matching.size} ${gameWord(matching.size)}", style = roomCaption.copy(fontSize = (13.5f * layout.unit).sp))
+                if (!filters.isEmpty) TextButton(onClick = onReset, enabled = inputReady) { Text("сбросить", color = goldText) }
             }
+            RoomBottom(layout, inputReady, onIndex, onAdd, onSearch, onProfile)
+            RoomCaseEdge(layout, inputReady, onTools)
+
         }
 
         if (flight != null && activeGame != null) {
@@ -309,12 +313,37 @@ internal fun LivingRoom(
             FlyingBox(selected, layout.boxAt(flight!!.source, p), p)
             if (p >= .93f) {
                 val fields = selected.fields()
-                val title = if (fields.year.isEmpty()) selected.title else "${selected.title}  ·  ${fields.year}"
-                RoomPlaque(title, Modifier.roomPlace(layout.detailTitle), brass = true)
-                TableStats(selected, Modifier.roomPlace(layout.stats))
-                Box(Modifier.roomPlace(layout.note), contentAlignment = Alignment.TopCenter) {
-                    Text(listOf(fields.categories, fields.note).filter(String::isNotBlank).joinToString("\n"), style = roomCaption,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 3.dp))
+                val mid = layout.selectedMid
+                val u = layout.unit
+                Box(Modifier.roomPlace(layout.detailTitle), contentAlignment = Alignment.Center) {
+                    RoomArt(R.drawable.room_nameplate, Modifier.matchParentSize(), ContentScale.FillBounds)
+                    Column(Modifier.padding(horizontal = (27 * u).dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(selected.title, style = roomTitle.copy(fontSize = (24 * u).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (fields.year.isNotBlank()) Text("${fields.year} г.", style = roomCaption.copy(fontSize = (11 * u).sp, color = goldText))
+                    }
+                }
+                TableStats(selected, layout)
+                if (fields.note.isNotBlank()) Box(
+                    Modifier.roomPlace(layout.rect(30f, 84f + mid, 262f, 128f)).clickable(role = Role.Button, onClickLabel = "Открыть заметку") { onInfo(selected) },
+                ) {
+                    RoomArt(R.drawable.room_note, Modifier.matchParentSize(), ContentScale.FillBounds)
+                    RoomArt(R.drawable.room_pin, Modifier.align(Alignment.TopCenter).size((22 * u).dp, (25 * u).dp))
+                    Column(Modifier.padding(start = (20 * u).dp, top = (29 * u).dp, end = (20 * u).dp, bottom = (15 * u).dp)) {
+                        Text(fields.note, style = paperInk.copy(fontSize = (13 * u).sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        Text("читать", Modifier.align(Alignment.End), style = paperInk.copy(fontSize = (11 * u).sp))
+                    }
+                }
+                val isLiked = favorites.any { it.id == selected.id }
+                TableAction(if (isLiked) "Убрать из любимых" else "В любимые", "heart",
+                    Modifier.roomPlace(layout.rect(330f, 94f + mid, 46f, 46f)),
+                    { prefs.toggleFavorite(selected.id); shelfChanges++ }, active = isLiked)
+                if (selected.id in ownIds) TableAction("Править игру", "edit", Modifier.roomPlace(layout.rect(330f, 150f + mid, 46f, 46f)),
+                    { onEdit(selected) })
+                if (fields.note.isBlank()) Column(Modifier.roomPlace(layout.rect(12f, 146f + mid, 62f, 72f))
+                    .clickable(role = Role.Button, onClickLabel = "Играем: блокнот счёта") { onPlay(selected) },
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    RoomArt(R.drawable.room_quill, Modifier.size((50 * u).dp))
+                    Text("играем", style = roomCaption.copy(fontSize = (13 * u).sp, fontFamily = roomHand))
                 }
                 // Captures an upward flick on the physical box without making the background or tools drag targets.
                 Box(Modifier.roomPlace(layout.openBox).pointerInput(selected.id) {
@@ -324,21 +353,13 @@ internal fun LivingRoom(
                         change.consume()
                     }
                 })
-                Row(Modifier.roomPlace(layout.tools), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RoomTool("На полку", onClose, Modifier.weight(1.04f), icon = R.drawable.room_roundbtn, mark = "↶", dock = true)
-                    RoomTool("Карточка", { onInfo(selected) }, Modifier.weight(1f).height(52.dp))
-                    if (!demo) RoomTool(if (fields.played == "yes") "Играли ✓" else "Играли",
-                        { onPlayed(selected) }, Modifier.weight(.90f).height(52.dp), red = true)
-                    RoomTool("Ещё раз", onRoll, Modifier.weight(.94f), icon = R.drawable.room_die, dock = true, enabled = rollId == null)
+                Row(Modifier.roomPlace(layout.tools), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+                    RoomNavControl("На полку", "back", u, action = onClose)
+                    if (selected.id in ownIds) RoomTool(if (fields.played == "yes") "☑ Уже играли" else "□ Уже играли",
+                        { onPlayed(selected) }, Modifier.padding(bottom = (14 * u).dp).width((176 * u).dp).height((59 * u).dp), red = true)
+                    RoomNavControl("Ещё раз", "die", u, enabled = rollId == null, action = onRoll)
                 }
-                if (!demo) {
-                    val isLiked = favorites.any { it.id == selected.id }
-                    RoomTool(
-                        if (isLiked) "Убрать из любимых" else "В любимые",
-                        { prefs.toggleFavorite(selected.id); shelfChanges++ },
-                        Modifier.roomPlace(RoomRect(width * .25f, height * .232f, width * .50f, 46f)),
-                    )
-                }
+
             }
         }
     }
@@ -349,6 +370,15 @@ private fun SideShelf(
     items: List<GameDocument>, right: Boolean, cabinet: RoomRect, hidden: String?,
     interactive: Boolean, choose: (GameDocument, Rect?) -> Unit,
 ) {
+    val sideX = cabinet.left + cabinet.width * (if (right) 318.5f / 390f else 17.5f / 390f)
+    val u = cabinet.width / 390f
+    Box(Modifier.roomPlace(RoomRect(sideX - 6*u, cabinet.top + 17*u, 66*u, 20*u)), contentAlignment = Alignment.Center) {
+        Text(if (right) "Частые" else "Любимые", style = roomCaption.copy(fontFamily = roomHand, color = goldText, fontSize = (11*u).sp))
+    }
+    if (items.isEmpty()) Box(Modifier.roomPlace(RoomRect(sideX, cabinet.top + 57*u, 54*u, 43*u)), contentAlignment = Alignment.BottomCenter) {
+        Text(if (right) "встанут сами" else "отметь ♥ на столе",
+            style = roomCaption.copy(fontFamily = roomHand, color = goldText.copy(alpha = .7f), fontSize = (9.5f*u).sp))
+    }
     items.take(4).forEachIndexed { i, game ->
         if (game.id == hidden) return@forEachIndexed
         var origin by remember(game.id) { mutableStateOf<Rect?>(null) }

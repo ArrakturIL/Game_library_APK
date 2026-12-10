@@ -36,6 +36,8 @@ internal fun BookcaseWindow(
     hits: Set<String>?,
     hiddenId: String?,
     highlightedId: String?,
+    visibleRows: Int,
+    sceneUnit: Float,
     interactive: Boolean,
     tilt: State<Offset>,
     state: LazyListState,
@@ -44,8 +46,8 @@ internal fun BookcaseWindow(
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier.clipToBounds()) {
-        val rowHeight = maxHeight / 4
-        val unity = maxWidth / 230.9f
+        val rowHeight = (91.93f * sceneUnit).dp
+        val unity = sceneUnit.dp
         LazyColumn(
             modifier = Modifier.fillMaxSize(), state = state,
             flingBehavior = rememberSnapFlingBehavior(state),
@@ -68,7 +70,7 @@ internal fun BookcaseWindow(
                         Row(
                             Modifier.align(Alignment.BottomStart).offset(
                                 x = unity * (if (n == 0) 12f else 123.5f),
-                                y = -rowHeight * .106f,
+                                y = -unity * 10.5f,
                             ).width(unity * 95f),
                             horizontalArrangement = Arrangement.spacedBy(unity),
                         ) {
@@ -77,7 +79,7 @@ internal fun BookcaseWindow(
                                     val isVisible = hiddenId != id
                                     val isHit = hits == null || id in hits
                                     Spine(game,
-                                        Modifier.width(unity * spineWidth(id)).height(rowHeight * .717f)
+                                        Modifier.width(unity * spineWidth(id)).height(unity * 64f)
                                             .onGloballyPositioned { bounds[id] = it.boundsInRoot() }
                                             .alpha(if (!isVisible) 0f else if (isHit) 1f else .28f)
                                             .then(if (highlightedId == id) Modifier.border(2.dp, Color(0xFFFFD47A)) else Modifier)
@@ -101,8 +103,8 @@ internal fun BookcaseWindow(
                     .93f to Color.Transparent, 1f to Color(0x660E0602)),
             ),
         )
-        if (rows.size > 4) {
-            val fraction = (state.firstVisibleItemIndex / (rows.size - 4).toFloat()).coerceIn(0f, 1f)
+        if (rows.size > visibleRows) {
+            val fraction = (state.firstVisibleItemIndex / (rows.size - visibleRows).toFloat()).coerceIn(0f, 1f)
             Box(
                 Modifier.align(Alignment.TopEnd).offset(y = (maxHeight - 29.dp) * fraction)
                     .width(2.dp).height(29.dp).background(Color(0xFFEAC581)),

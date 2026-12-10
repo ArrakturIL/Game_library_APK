@@ -14,6 +14,7 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -22,6 +23,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import app.nastolki.prototype.room.RoomPaper
+import app.nastolki.prototype.room.RoomTool
+import app.nastolki.prototype.room.paperInk
+import app.nastolki.prototype.room.roomHand
+import app.nastolki.prototype.room.roomSerif
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -36,8 +42,9 @@ internal val gameFieldsSaver = listSaver<GameFields, String>(
 
 @Composable
 internal fun LocalCover(cover: String, modifier: Modifier = Modifier) {
+    val app = LocalContext.current.applicationContext
     val bitmap by produceState<ImageBitmap?>(null, cover) {
-        this.value = withContext(Dispatchers.IO) { decodeLocalCover(cover)?.asImageBitmap() }
+        this.value = withContext(Dispatchers.IO) { catalogCover(app, cover)?.asImageBitmap() }
     }
     bitmap?.let { Image(it, "Обложка игры", modifier, contentScale = ContentScale.Fit) }
 }
@@ -51,6 +58,7 @@ internal fun CatalogForm(
     message: String?,
     onCancel: () -> Unit,
     onSave: () -> Unit,
+    onDelete: (() -> Unit)? = null,
 ) {
     val currentFields by rememberUpdatedState(fields)
     val context = LocalContext.current
@@ -85,23 +93,8 @@ internal fun CatalogForm(
     }
     val blocked = busy || photoBusy
 
-    Dialog(
-        onDismissRequest = { if (!blocked) onCancel() },
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false,
-            dismissOnClickOutside = false),
-    ) {
-        Box(
-            Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(16.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Surface(
-                modifier = Modifier.widthIn(max = 510.dp).fillMaxWidth().heightIn(max = 640.dp),
-                shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 2.dp,
-            ) {
-                Column(Modifier.padding(horizontal = 18.dp, vertical = 13.dp)) {
-                    Text(if (isEdit) "Изменить игру" else "Новая игра",
-                        style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 12.dp))
+    RoomPaper(if (isEdit) "Редактировать игру" else "Новая игра", { if (!blocked) onCancel() }) {
+        Column(Modifier.fillMaxSize()) {
                     Column(
                         Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -153,15 +146,14 @@ internal fun CatalogForm(
                         if (fields.coverUrl.isNotEmpty()) {
                             TextButton(enabled = !blocked, onClick = { onChange(fields.copy(coverUrl = "")) }) { Text("Убрать обложку") }
                         }
+                        if (onDelete != null) TextButton(onClick = onDelete, enabled = !blocked) { Text("Удалить игру", color = Color(0xFF8A281D)) }
                         if (photoBusy) Text("Обрабатываю фото…")
                         photoError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                         message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     }
-                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = onCancel, enabled = !blocked) { Text("Отмена") }
-                        TextButton(onClick = onSave, enabled = !blocked) { Text(if (busy) "Сохраняю…" else "Сохранить") }
-                    }
-                }
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center) {
+                RoomTool(if (busy) "Сохраняю…" else if (isEdit) "Сохранить" else "Поставить на полку",
+                    onSave, Modifier.fillMaxWidth().height(52.dp), red = true, enabled = !blocked)
             }
         }
     }
@@ -171,7 +163,8 @@ internal fun CatalogForm(
 private fun Input(label: String, value: String, onChange: (String) -> Unit, enabled: Boolean, modifier: Modifier = Modifier, number: Boolean = false) {
     OutlinedTextField(
         value = value, onValueChange = onChange, enabled = enabled, singleLine = true,
-        label = { Text(label) }, modifier = modifier.fillMaxWidth(),
+        label = { Text(label, style = paperInk.copy(fontFamily = roomHand)) }, modifier = modifier.fillMaxWidth(),
+        textStyle = paperInk.copy(fontFamily = roomSerif),
         keyboardOptions = KeyboardOptions(keyboardType = if (number) KeyboardType.Number else KeyboardType.Text),
     )
 }

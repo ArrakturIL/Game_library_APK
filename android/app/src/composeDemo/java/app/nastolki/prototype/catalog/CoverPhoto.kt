@@ -55,3 +55,64 @@ internal fun decodeLocalCover(value: String): Bitmap? {
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
     }.getOrNull()
 }
+
+/** Cache thumbnails on demand. Never send a foreign URL directly from the app. */
+internal fun catalogCover(context: Context, value: String): Bitmap? {
+    if (value.startsWith("data:image/")) return decodeLocalCover(value)
+    if (value.length > 1500) return null
+    return runCatching {
+        val uri = java.net.URI(value)
+        val host = uri.host?.lowercase(java.util.Locale.ROOT) ?: return null
+        val accepted = listOf("geekdo-images.com", "wikimedia.org", "gameupc.com")
+        if (uri.scheme != "https" || uri.userInfo != null || uri.port !in listOf(-1, 443) ||
+            accepted.none { host == it || host.endsWith(".$it") }) return null
+        val directory = File(context.cacheDir, "covers").apply { mkdirs() }
+        val name = java.security.MessageDigest.getInstance("SHA-256").digest(value.toByteArray()).joinToString("") { "%02x".format(it) }
+        val cached = File(directory, "$name.webp")
+        if (cached.exists()) {
+            BitmapFactory.decodeFile(cached.path)?.let { return it }
+        }
+        val endpoint = NASTOLKI_CLOUD_ORIGIN + "/api/img?u=" + java.net.URLEncoder.encode(value, "UTF-8")
+        val http = java.net.URL(endpoint).openConnection() as java.net.HttpURLConnection
+        val bytes = try {
+            http.instanceFollowRedirects = false
+            http.connectTimeout = 8000
+            http.readTimeout = 12000
+            require(http.responseCode == 200 && http.contentType?.startsWith("image/") == true)
+            http.inputStream.use { source ->
+                val buffer = ByteArray(8192)
+                val out = ByteArrayOutputStream()
+                while (true) {
+                    val length = source.read(buffer)
+                    if (length < 0) break
+                    require(out.size() + length <= 3 * 1024 * 1024)
+                    out.write(buffer, 0, length)
+                }
+                out.toByteArray()
+            }
+        } finally {
+            http.disconnect()
+        }
+        val dims = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, dims)
+        val longest = maxOf(dims.outHeight, dims.outWidth)
+        require(longest in 1..8192)
+        val options = BitmapFactory.Options().apply { inSampleSize = maxOf(1, longest / 480) }
+        val image = requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options))
+        val scaled = if (maxOf(image.width, image.height) <= 480) image else {
+            val scale = 480f / maxOf(image.width, image.height)
+            Bitmap.createScaledBitmap(image, (image.width * scale).toInt().coerceAtLeast(1),
+                (image.height * scale).toInt().coerceAtLeast(1), true)
+        }
+        val tmp = File.createTempFile("thumb-", ".webp", directory)
+        try {
+            tmp.outputStream().use { scaled.compress(Bitmap.CompressFormat.WEBP, 81, it) }
+            tmp.renameTo(cached)
+        } finally {
+            tmp.delete()
+        }
+        directory.listFiles { _, filename -> filename.endsWith(".webp") && !filename.startsWith("thumb-") }
+            ?.sortedByDescending(File::lastModified)?.drop(96)?.forEach { it.delete() }
+        scaled
+    }.getOrNull()
+}

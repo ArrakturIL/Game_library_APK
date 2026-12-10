@@ -2,6 +2,7 @@ package app.nastolki.prototype.catalog
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.*
@@ -34,6 +35,11 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.nastolki.prototype.R
+import app.nastolki.prototype.room.RoomArt
+import app.nastolki.prototype.room.paperInk
+import app.nastolki.prototype.room.roomHand
+import app.nastolki.prototype.room.roomHandTitle
+import app.nastolki.prototype.room.roomSerif
 import kotlinx.coroutines.launch
 
 private val spineColors = listOf(
@@ -113,7 +119,7 @@ internal fun Spine(game: GameDocument, modifier: Modifier) {
             val text = measurer.measure(
                 AnnotatedString(game.title),
                 TextStyle(
-                    color = ink, fontFamily = FontFamily.Serif, fontWeight = FontWeight.SemiBold,
+                    color = ink, fontFamily = roomSerif, fontWeight = FontWeight.Bold,
                     fontSize = if (h < 57.dp.toPx()) 9.sp else 11.sp,
                 ),
                 overflow = TextOverflow.Ellipsis, maxLines = 1,
@@ -138,23 +144,41 @@ internal fun CatalogIndex(games: List<GameDocument>, state: LazyListState, onOpe
         sections.associate { (letter, group) -> (letter to index).also { index += group.size + 1 } }
     }
     val scope = rememberCoroutineScope()
-    Column(modifier) {
-        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            items(sections.map { it.first }) { letter ->
-                TextButton(onClick = { indices[letter]?.let { section -> scope.launch { state.scrollToItem(section) } } }) {
-                    Text(letter)
+    Row(modifier) {
+        LazyColumn(state = state, modifier = Modifier.weight(1f).fillMaxHeight(),
+            contentPadding = PaddingValues(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            for ((letter, group) in sections) {
+                item("section:$letter") {
+                    Box(Modifier.fillMaxWidth().height(50.dp), contentAlignment = Alignment.CenterStart) {
+                        RoomArt(R.drawable.room_kc_div, Modifier.matchParentSize(), ContentScale.FillBounds)
+                        Text(letter, Modifier.padding(start = 26.dp), style = paperInk.copy(fontFamily = roomHandTitle, fontSize = 20.sp))
+                    }
+                }
+                items(group, key = { "game:${it.id}" }) { game ->
+                    val f = game.fields()
+                    val players = listOf(f.minPlayers, f.maxPlayers).filter(String::isNotBlank).distinct().joinToString("–")
+                    val mins = listOf(f.minMinutes, f.maxMinutes).filter(String::isNotBlank).distinct().joinToString("–")
+                    val info = listOfNotNull(players.takeIf(String::isNotEmpty)?.let { "$it игроков" },
+                        mins.takeIf(String::isNotEmpty)?.let { "$it мин" }).joinToString(" · ")
+                    Box(Modifier.fillMaxWidth().heightIn(min = 50.dp).clickable(role = Role.Button, onClickLabel = "Открыть игру") {
+                        onOpen(game)
+                    }) {
+                        RoomArt(R.drawable.room_kc_card, Modifier.matchParentSize(), ContentScale.FillBounds)
+                        Column(Modifier.padding(start = 17.dp, top = 9.dp, bottom = 8.dp, end = 12.dp)) {
+                            Text(game.title, style = paperInk.copy(fontFamily = roomHand, fontSize = 15.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            if (info.isNotBlank()) Text(info, style = paperInk.copy(fontSize = 11.sp), maxLines = 1)
+                        }
+                    }
                 }
             }
         }
-        LazyColumn(state = state, modifier = Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(bottom = 16.dp)) {
-            for ((letter, group) in sections) {
-                item("section:$letter") { Text(letter, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(vertical = 8.dp)) }
-                items(group, key = { "game:${it.id}" }) { game ->
-                    ListItem(
-                        headlineContent = { Text(game.title) },
-                        supportingContent = game.fields().year.takeIf(String::isNotEmpty)?.let { year -> { Text(year) } },
-                        modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Открыть игру") { onOpen(game) },
-                    )
+        LazyColumn(Modifier.width(27.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            items(sections.map { it.first }) { letter ->
+                Box(Modifier.fillMaxWidth().heightIn(min = 26.dp).clickable(role = Role.Button) {
+                    indices[letter]?.let { section -> scope.launch { state.scrollToItem(section) } }
+                }, contentAlignment = Alignment.Center) {
+                    Text(letter, style = paperInk.copy(fontFamily = roomHand, fontSize = 12.sp), maxLines = 1)
                 }
             }
         }

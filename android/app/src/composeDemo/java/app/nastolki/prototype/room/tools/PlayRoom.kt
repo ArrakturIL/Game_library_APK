@@ -1,0 +1,208 @@
+package app.nastolki.prototype.room.tools
+
+import android.content.Context
+import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.nastolki.prototype.R
+import app.nastolki.prototype.catalog.GameDocument
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.min
+
+internal val partyGold = Color(0xFFFFE3A3)
+internal val partyInk = Color(0xFF3B2410)
+internal val partyDeep = Color(0xFF18271D)
+
+private enum class Tool(val label: String, val x: Float, val y: Float, val w: Float, val h: Float) {
+    FIRST("Кто первый", .095f, .103f, .388f, .320f),
+    SCORE("Счёт", .54f, .064f, .359f, .432f),
+    JOURNAL("Журнал", .09f, .465f, .369f, .397f),
+    DICE("Кубики", .555f, .542f, .326f, .108f),
+    GLASS("Часы", .526f, .693f, .398f, .147f),
+}
+
+@Composable
+internal fun PlayRoom(games: List<GameDocument>, startGame: GameDocument? = null, onReturn: () -> Unit) {
+    val context = LocalContext.current
+    val journal = remember(context) { PartyJournal(context) }
+    var tool by rememberSaveable(startGame?.id) { mutableStateOf(if (startGame == null) null else Tool.SCORE) }
+    var focus by rememberSaveable { mutableStateOf<String?>(null) }
+    var revision by remember { mutableIntStateOf(0) }
+    val plays = remember(revision, journal) { journal.plays() }
+    val players = remember(revision, journal) { journal.players() }
+    val back: () -> Unit = { if (tool == null) onReturn() else { tool = null; focus = null } }
+    BackHandler(onBack = back)
+    when (tool) {
+        null -> PartyCase(plays, players, { tool = it }, onReturn)
+        Tool.FIRST -> FirstPlayerTool(back)
+        Tool.SCORE -> ScoreTool(games, startGame, players, journal, { revision++ }, back) { id ->
+            revision++
+            focus = id
+            tool = Tool.JOURNAL
+        }
+        Tool.JOURNAL -> JournalTool(games, plays, players, journal, focus, { revision++ }, back)
+        Tool.DICE -> DicePartyTool(back)
+        Tool.GLASS -> GlassPartyTool(back)
+    }
+}
+
+@Composable
+private fun PartyCase(plays: List<PartyPlay>, players: List<PartyPlayer>, onOpen: (Tool) -> Unit, back: () -> Unit) {
+    val liveBack by rememberUpdatedState(back)
+    Box(Modifier.fillMaxSize().pointerInput(Unit) {
+        var travel = 0f
+        detectHorizontalDragGestures(onDragStart = { travel = 0f }, onDragEnd = {
+            if (travel > size.width * .25f) liveBack()
+        }) { change, delta -> change.consume(); travel += delta }
+    }) {
+        PartyArt(R.drawable.play_room, Modifier.matchParentSize(), ContentScale.Crop)
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color(0x77100502), Color(0xBD0A0502)))))
+        Column(Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            PartyPlate("Инструментарий", Modifier.fillMaxWidth(.78f).widthIn(max = 300.dp).height(56.dp))
+            if (plays.isEmpty()) PartyText("Журнал пока пуст — запиши первую партию", 15, Modifier.padding(horizontal = 6.dp))
+            else {
+                val month = remember(plays) { plays.count { it.at > System.currentTimeMillis() - 30 * DAY_MS } }
+                val champ = remember(plays, players) {
+                    plays.flatMap(PartyPlay::seats).filter(PartySeat::win).groupingBy { it.pid.ifBlank { it.name } }
+                        .eachCount().maxByOrNull { it.value }?.key?.let { id ->
+                            players.find { it.id == id }?.name ?: plays.flatMap(PartyPlay::seats).find { it.pid.ifBlank { it.name } == id }?.name
+                        }
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    PartyText("Последняя: ${plays.first().gameTitle}, ${dayLabel(plays.first().at)}", 15)
+                    PartyText("За месяц партий: $month" + (champ?.let { " · чаще всех побеждает $it" } ?: ""), 15)
+                }
+            }
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                val w = min(maxWidth.value, maxHeight.value * 1044f / 1296f).dp
+                val h = w * (1296f / 1044f)
+                Box(Modifier.size(w, h)) {
+                    PartyArt(R.drawable.play_case, Modifier.matchParentSize(), ContentScale.FillBounds)
+                    Tool.entries.forEach { t ->
+                        Box(Modifier.offset(w * t.x, h * t.y).size(w * t.w, h * t.h)
+                            .semantics { contentDescription = t.label }
+                            .clickable(role = Role.Button) { onOpen(t) }, contentAlignment = Alignment.BottomCenter) {
+                            Box(Modifier.offset(y = 8.dp).background(Color(0xD1121E14), RoundedCornerShape(10.dp))
+                                .border(1.dp, partyGold.copy(alpha = .55f), RoundedCornerShape(10.dp))
+                                .padding(horizontal = 10.dp, vertical = 1.dp)) { PartyText(t.label, 14) }
+                        }
+                    }
+                }
+            }
+            Column(Modifier.align(Alignment.Start).clickable(role = Role.Button, onClick = back),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(54.dp), contentAlignment = Alignment.Center) {
+                    PartyArt(R.drawable.play_roundbtn, Modifier.matchParentSize())
+                    PartyText("‹", 28, face = "kurale_regular")
+                }
+                PartyText("К полкам", 13)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PartyShell(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Box(Modifier.fillMaxSize().background(Color(0xFF1D5A3E))) {
+        PartyArt(R.drawable.play_felt, Modifier.matchParentSize(), ContentScale.Crop)
+        Canvas(Modifier.matchParentSize()) {
+            drawRect(Brush.radialGradient(
+                listOf(Color(0x33FFD68C), Color.Transparent),
+                Offset(size.width * .50f, size.height * .40f), size.width * .73f))
+            drawRect(Brush.radialGradient(
+                0f to Color.Transparent, .45f to Color.Transparent, 1f to Color(0xB3000000),
+                center = Offset(size.width * .50f, size.height * .45f), radius = size.height * .75f))
+        }
+        Column(Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            BoxWithConstraints(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) {
+                PartyPlate(title, Modifier.width((maxWidth - 86.dp).coerceAtMost(300.dp)).height(56.dp))
+                Box(Modifier.align(Alignment.CenterEnd).size(42.dp).semantics { contentDescription = "Закрыть" }
+                    .clickable(role = Role.Button, onClick = onClose), contentAlignment = Alignment.Center) {
+                    PartyArt(R.drawable.play_roundbtn, Modifier.matchParentSize())
+                    PartyText("×", 26, face = "kurale_regular")
+                }
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+internal fun PartyArt(@DrawableRes id: Int, modifier: Modifier = Modifier, scale: ContentScale = ContentScale.Fit) {
+    Image(painterResource(id), null, modifier, contentScale = scale)
+}
+
+@Composable
+internal fun PartyPlate(label: String, modifier: Modifier) {
+    Box(modifier, contentAlignment = Alignment.Center) {
+        PartyArt(R.drawable.play_nameplate, Modifier.matchParentSize(), ContentScale.FillBounds)
+        PartyText(label, 26, Modifier.padding(horizontal = 24.dp), face = "marck_script")
+    }
+}
+
+@Composable
+internal fun PartyText(value: String, size: Int, modifier: Modifier = Modifier, color: Color = partyGold,
+                       face: String = "bad_script", lines: Int = Int.MAX_VALUE) {
+    val context = LocalContext.current
+    val font = remember(context, face) { partyFont(context, face) }
+    Text(value, modifier, style = TextStyle(color = color, fontSize = size.sp, fontFamily = font, textAlign = TextAlign.Center),
+        maxLines = lines)
+}
+
+@Suppress("DiscouragedApi")
+private fun partyFont(context: Context, name: String): FontFamily {
+    // Use the canonical bundled fonts when integrated with the room; this module also builds independently.
+    val id = context.resources.getIdentifier(name, "font", context.packageName)
+    return if (id != 0) FontFamily(Font(id)) else if (name.endsWith("script")) FontFamily.Cursive else FontFamily.Serif
+}
+
+@Composable
+internal fun PartyButton(label: String, modifier: Modifier = Modifier, selected: Boolean = false, red: Boolean = false,
+                         enabled: Boolean = true, click: () -> Unit) {
+    val shape = RoundedCornerShape(22.dp)
+    val fill = if (selected) listOf(Color(0xFFF4D38A), Color(0xFFC9963F))
+        else listOf(Color(0xFF6A3A18), Color(0xFF3A1C08))
+    Box(modifier.heightIn(min = 44.dp).then(if (red) Modifier else Modifier
+        .background(Brush.verticalGradient(fill), shape).border(1.dp, Color(0xFFC9963F), shape))
+        .clickable(enabled = enabled, role = Role.Button, onClick = click), contentAlignment = Alignment.Center) {
+        if (red) PartyArt(R.drawable.play_redbtn, Modifier.matchParentSize(), ContentScale.FillBounds)
+        PartyText(label, if (red) 20 else 16, Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            if (selected) partyInk else partyGold.copy(alpha = if (enabled) 1f else .45f),
+            if (red) "kurale_regular" else "bad_script")
+    }
+}
+
+internal fun dayLabel(timestamp: Long): String =
+    SimpleDateFormat("d MMMM yyyy", Locale.forLanguageTag("ru")).format(Date(timestamp))

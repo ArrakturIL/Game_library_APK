@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -47,13 +48,20 @@ import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
+internal val roomKurale = FontFamily(Font(R.font.kurale_regular))
+internal val roomHand = FontFamily(Font(R.font.bad_script))
+internal val roomHandTitle = FontFamily(Font(R.font.marck_script))
+internal val roomSerif = FontFamily(Font(R.font.pt_serif), Font(R.font.pt_serif_bold, FontWeight.Bold))
+
+internal val medalInk = Color(0xFF3A1D06)
+
 internal val goldText = Color(0xFFFFE5A9)
 internal val calmIvory = Color(0xFFF3E9D7)
 internal val roomTitle = TextStyle(
-    color = goldText, fontSize = 22.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.SemiBold,
+    color = goldText, fontSize = 24.sp, fontFamily = roomHandTitle, fontWeight = FontWeight.Normal,
     textAlign = TextAlign.Center, shadow = Shadow(Color(0xEE231306), Offset(0f, 2f), 4f),
 )
-internal val roomCaption = roomTitle.copy(color = calmIvory, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+internal val roomCaption = roomTitle.copy(color = calmIvory, fontSize = 13.sp, fontFamily = roomKurale)
 
 internal fun Modifier.roomPlace(rect: RoomRect): Modifier =
     absoluteOffset { IntOffset(rect.left.dp.roundToPx(), rect.top.dp.roundToPx()) }
@@ -76,7 +84,7 @@ internal fun RoomPlaque(title: String, modifier: Modifier = Modifier, brass: Boo
 internal fun RoomTool(
     label: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: Int? = null, red: Boolean = false,
     enabled: Boolean = true, mark: String? = null, searchMark: Boolean = false,
-    ageMark: Boolean = false, selected: Boolean = false, dock: Boolean = false, iconModifier: Modifier = Modifier,
+    ageBadge: String? = null, ageMark: Boolean = false, selected: Boolean = false, dock: Boolean = false, iconModifier: Modifier = Modifier,
 ) {
     val touch = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 52.dp)
         .clickable(role = Role.Button, onClick = onClick, enabled = enabled)
@@ -95,20 +103,26 @@ internal fun RoomTool(
         }
     } else Column(touch.padding(horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Box(Modifier.height(if (mark == null && !dock) 34.dp else 43.dp).width(44.dp), contentAlignment = Alignment.Center) {
-            if (dock) {
+            if (ageBadge != null) {
+                RoomArt(R.drawable.room_age_token, Modifier.matchParentSize())
+                Text(ageBadge, Modifier.offset(y = (-1).dp), style = roomCaption.copy(
+                    fontFamily = roomKurale, fontWeight = FontWeight.Normal, fontSize = 15.sp,
+                    color = medalInk, shadow = null,
+                ), maxLines = 1)
+            } else if (dock) {
                 RoomArt(R.drawable.room_roundbtn, Modifier.matchParentSize())
                 if (icon != R.drawable.room_roundbtn) RoomArt(icon, Modifier.size(23.dp).then(iconModifier))
             } else if (ageMark) AgeArt(Modifier.matchParentSize()) else RoomArt(icon, Modifier.matchParentSize().then(iconModifier))
             mark?.let { Text(it, style = roomTitle.copy(fontSize = 26.sp)) }
         }
-        if (selected) {
+        if (selected && ageBadge == null) {
             Box(Modifier.fillMaxWidth().height(19.dp), contentAlignment = Alignment.Center) {
                 RoomArt(R.drawable.room_nameplate, Modifier.matchParentSize(), ContentScale.FillBounds)
                 Text(label, Modifier.padding(horizontal = 3.dp), style = roomCaption.copy(fontSize = 10.sp, color = goldText),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         } else {
-            Text(label, style = roomCaption.copy(fontSize = 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, style = roomCaption.copy(fontSize = 11.sp, color = if (selected) goldText else calmIvory), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

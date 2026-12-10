@@ -2,6 +2,11 @@ package app.nastolki.prototype.catalog
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -14,52 +19,102 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.nastolki.prototype.room.*
+import app.nastolki.prototype.room.tools.PlayRoom
+import app.nastolki.prototype.lookup.LookupDraft
+import app.nastolki.prototype.lookup.LookupMode
+import app.nastolki.prototype.lookup.LookupSheetContent
+import org.json.JSONArray
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LocalCatalog(store: CatalogStore) {
+    var viewId by rememberSaveable { mutableStateOf(PERSONAL_LIBRARY) }
     var query by rememberSaveable { mutableStateOf("") }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var playId by rememberSaveable { mutableStateOf<String?>(null) }
+    var panel by rememberSaveable { mutableStateOf<String?>(null) }
     var showIndex by rememberSaveable { mutableStateOf(false) }
     var rollId by remember { mutableStateOf<String?>(null) }
     var lastRollId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var infoOpen by rememberSaveable { mutableStateOf(false) }
     var editorOpen by rememberSaveable { mutableStateOf(false) }
+    var lookupDraft by remember { mutableStateOf<LookupDraft?>(null) }
     var editorId by rememberSaveable { mutableStateOf<String?>(null) }
     var draft by rememberSaveable(stateSaver = gameFieldsSaver) { mutableStateOf(GameFields()) }
     var deleteOpen by rememberSaveable { mutableStateOf(false) }
     var filters by rememberSaveable(stateSaver = filtersSaver) { mutableStateOf(TableFilters()) }
     var openFilter by rememberSaveable { mutableStateOf<FilterKind?>(null) }
+    val profile by remember(store) { store.profileFlow() }.collectAsState(CatalogProfileState())
+    val circles by remember(store) { store.circlesFlow() }.collectAsState(emptyList())
+    val ownGames by remember(store) { store.observe() }.collectAsState(emptyList())
+    val syncedAt by rememberUpdatedState(profile.syncedAt)
+    val ownIds = remember(ownGames) { ownGames.mapTo(mutableSetOf()) { it.id } }
+    val circle = circles.firstOrNull { it.id == viewId && it.joined && !it.gone }
+    var writeSequence by remember { mutableIntStateOf(0) }
     var readRetry by remember { mutableIntStateOf(0) }
     var writeBusy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val toast = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val life = LocalLifecycleOwner.current.lifecycle
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val json = exportLibrary(store.ownSnapshot(), "Мои игры", System.currentTimeMillis())
+                    requireNotNull(context.contentResolver.openOutputStream(uri)).bufferedWriter(Charsets.UTF_8).use { it.write(json) }
+                }
+                toast.showSnackbar("Копия сохранена")
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { toast.showSnackbar("Не получилось сохранить копию") }
+        }
+    }
+    fun refresh() {
+        scope.launch {
+            if (!profile.signedIn) toast.showSnackbar("Обновлять нечего: войди в профиль, и игры будут в облаке")
+            else try {
+                store.cloud.syncAll()
+                toast.showSnackbar("Полки обновлены")
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { toast.showSnackbar(e.message ?: "Не удалось обновить полки") }
+        }
+    }
+    LaunchedEffect(profile.signedIn, life) {
+        if (!profile.signedIn) return@LaunchedEffect
+        life.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            if (System.currentTimeMillis() - (syncedAt ?: 0L) >= 60_000L) {
+                try { store.cloud.syncAll() } catch (e: CancellationException) { throw e } catch (_: Exception) { }
+            }
+            while (true) {
+                delay(300_000)
+                try { store.cloud.syncAll() } catch (e: CancellationException) { throw e } catch (_: Exception) { }
+            }
+        }
+    }
+    LaunchedEffect(writeSequence) {
+        if (writeSequence > 0 && profile.signedIn) {
+            delay(3_000)
+            try { store.cloud.syncAll() } catch (e: CancellationException) { throw e } catch (_: Exception) { }
+        }
+    }
     val roomPrefs = remember(context) { context.getSharedPreferences("room_accessibility", Context.MODE_PRIVATE) }
     var sound by remember { mutableStateOf(roomPrefs.getBoolean("sound", true)) }
-    var showDemo by remember { mutableStateOf(roomPrefs.getBoolean("show_example", true)) }
-
-    fun switchExample(enabled: Boolean) {
-        showDemo = enabled
-        roomPrefs.edit().putBoolean("show_example", enabled).apply()
-    }
-
     var local by remember { mutableStateOf<List<GameDocument>?>(null) }
     var readError by remember { mutableStateOf(false) }
-    LaunchedEffect(store, readRetry) {
+    LaunchedEffect(store, readRetry, viewId) {
         readError = false
-        store.observe().catch { readError = true }.collect { local = it }
+        local = null
+        store.observeLibrary(viewId).catch { readError = true }.collect { local = it }
     }
-    LaunchedEffect(local?.isNotEmpty()) {
-        if (local?.isNotEmpty() == true && showDemo) switchExample(false)
-    }
-    val demo = local?.isEmpty() == true && showDemo && !readError
-    val pool = remember(local, demo) { roomSource(local.orEmpty(), demoGames, demo) }
+    val pool = local.orEmpty()
     val selected = pool.firstOrNull { it.id == selectedId }
     val tags = remember(pool) { pool.flatMap { it.fields().categories.split(',') }.map(String::trim)
         .filter(String::isNotEmpty).distinctBy(::normalizeTitle).sorted() }
@@ -81,7 +136,8 @@ internal fun LocalCatalog(store: CatalogStore) {
     }
 
     fun edit(game: GameDocument?) {
-        if (game != null && isRoomDemo(game.id)) return
+        if (game != null && game.id !in ownIds) return
+        lookupDraft = null
         editorId = game?.id
         draft = game?.fields() ?: GameFields()
         message = null
@@ -109,11 +165,14 @@ internal fun LocalCatalog(store: CatalogStore) {
         writeBusy = true
         scope.launch {
             try {
-                val saved = store.save(editorId, form)
+                val found = lookupDraft
+                val saved = if (editorId == null && found != null) store.saveDraft(found.toGameDocument(System.currentTimeMillis()), form)
+                else store.save(editorId, form)
+                lookupDraft = null
+                writeSequence++
                 editorOpen = false
                 if (editorId != null) selectedId = saved.id
                 else {
-                    switchExample(false)
                     query = ""
                     filters = TableFilters()
                     scope.launch { toast.showSnackbar("Игра на полке") }
@@ -124,11 +183,11 @@ internal fun LocalCatalog(store: CatalogStore) {
         }
     }
     fun togglePlayed(game: GameDocument) {
-        if (isRoomDemo(game.id) || writeBusy) return
+        if (game.id !in ownIds || writeBusy) return
         writeBusy = true
         val fields = game.fields()
         scope.launch {
-            try { store.save(game.id, fields.copy(played = if (fields.played == "yes") "no" else "yes")) }
+            try { store.save(game.id, fields.copy(played = if (fields.played == "yes") "no" else "yes")); writeSequence++ }
             catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { toast.showSnackbar("Не удалось сохранить отметку.") }
             finally { writeBusy = false }
@@ -136,7 +195,7 @@ internal fun LocalCatalog(store: CatalogStore) {
     }
     fun closeSearch() { searchOpen = false; query = "" }
     BackHandler(
-        (rollId != null || selectedId != null || searchOpen) && !editorOpen && !deleteOpen && !showIndex && !infoOpen && openFilter == null,
+        (rollId != null || selectedId != null || searchOpen) && !editorOpen && !deleteOpen && !showIndex && !infoOpen && openFilter == null && panel == null,
     ) {
         when {
             rollId != null -> rollId = null
@@ -148,11 +207,12 @@ internal fun LocalCatalog(store: CatalogStore) {
     Scaffold(snackbarHost = { SnackbarHost(toast) }, contentWindowInsets = WindowInsets.safeDrawing) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             LivingRoom(
-                pool, matching, filters, local == null && !readError, readError, demo,
+                pool, matching, filters, local == null && !readError, readError, false,
                 selectedId, rollId, searchOpen, query, sound, shelf,
                 onQuery = { query = it }, onSearch = { if (searchOpen) closeSearch() else searchOpen = true },
                 onSelect = ::open, onClose = { selectedId = null }, onIndex = { showIndex = true },
-                onAdd = { edit(null) }, onInfo = { infoOpen = true }, onPlayed = ::togglePlayed,
+                onAdd = { panel = "add" }, onInfo = { infoOpen = true }, onEdit = ::edit,
+                onPlay = { playId = it.id; selectedId = null; panel = "tools" }, onPlayed = ::togglePlayed,
                 onFilter = { openFilter = it }, onRoll = ::roll,
                 onRollFinished = { id ->
                     if (rollId == id) {
@@ -163,56 +223,130 @@ internal fun LocalCatalog(store: CatalogStore) {
                         }
                     }
                 },
-                onMode = { switchExample(!showDemo); filters = TableFilters(); closeSearch() },
                 onReset = { filters = TableFilters() }, onRetry = { readRetry++ },
-                onSound = { sound = !sound; roomPrefs.edit().putBoolean("sound", sound).apply() },
+                shelfName = circle?.name ?: "Мои игры", ownIds = ownIds,
+                onRefreshMedal = ::refresh, onShelves = { panel = "shelves" }, onProfile = { panel = "profile" }, onTools = { playId = null; panel = "tools" },
             )
         }
     }
 
-    if (showIndex) MaterialTheme(colorScheme = vellum) {
-        ModalBottomSheet(
-            onDismissRequest = { showIndex = false },
-            containerColor = Color(0xFFF3E5C8), contentColor = Color(0xFF392413),
-        ) {
-            Column(Modifier.fillMaxWidth().fillMaxHeight(.77f).padding(horizontal = 18.dp)) {
-                Text("Картотека", style = MaterialTheme.typography.headlineMedium)
-                if (matching.isEmpty()) Text(if (pool.isEmpty()) "Коллекция пока пуста." else "По этим условиям игр нет.", Modifier.padding(vertical = 16.dp))
-                else CatalogIndex(matching, index, ::open, Modifier.weight(1f))
+    if (showIndex) RoomPaper("Картотека", { showIndex = false }) {
+        if (matching.isEmpty()) Text(
+            if (pool.isEmpty()) "Полки пока пусты." else "По этим условиям игр нет.", style = paperInk,
+        )
+        else CatalogIndex(matching, index, ::open, Modifier.fillMaxSize())
+    }
+
+    when (panel) {
+        "add" -> RoomPaper("Добавить", { panel = null }) {
+            ArtChoices {
+                val choices = listOf(
+                    Triple("Через ИИ по фото полок", "Твой ИИ-помощник соберёт файл со всеми играми", "import"),
+                    Triple("Коллекция с BGG", "Если игры уже отмечены на BoardGameGeek — по нику", "collection"),
+                    Triple("Из файла", "Копия библиотеки или готовый файл «Настолок»", "file"),
+                    Triple("Штрихкод", "Камерой, одну коробку или подряд", "scan"),
+                    Triple("Найти по названию", "В BoardGameGeek, параметры и обложка подтянутся сами", "bgg"),
+                    Triple("Вручную", "Название и параметры, всё остальное по желанию", "manual"),
+                )
+                choices.forEachIndexed { i, (title, hint, target) ->
+                    if (i == 0 || i == 3) Text(if (i == 0) "Много сразу" else "По одной", style = paperInk)
+                    ArtChoice(title, hint) { if (target == "manual") { panel = null; edit(null) } else panel = target }
+                }
             }
         }
+        "import", "file" -> ImportPanel(panel == "file", ownGames, { panel = null }, store::importLibrary) {
+            panel = null
+            viewId = PERSONAL_LIBRARY
+            writeSequence++
+            scope.launch { toast.showSnackbar("Добавлено: ${it.added}. Дополнено: ${it.supplemented}.") }
+        }
+        "scan", "bgg", "collection" -> {
+            val mode = when (panel) { "scan" -> LookupMode.BARCODE; "collection" -> LookupMode.COLLECTION; else -> LookupMode.SEARCH }
+            RoomPaper(when (mode) {
+                LookupMode.BARCODE -> "Штрихкод"
+                LookupMode.COLLECTION -> "Коллекция с BGG"
+                LookupMode.SEARCH -> "Найти по названию"
+            }, { panel = null }) {
+                LookupSheetContent(
+                    mode, ownGames,
+                    onDraft = { found ->
+                        panel = null
+                        edit(null)
+                        lookupDraft = found
+                        draft = found.fields
+                    },
+                    onCollection = { found ->
+                        scope.launch {
+                            try {
+                                val imported = store.importLibrary(JSONArray(found.map { it.toImportObject() }).toString())
+                                panel = null
+                                viewId = PERSONAL_LIBRARY
+                                writeSequence++
+                                toast.showSnackbar("Добавлено: ${imported.added}. Дополнено: ${imported.supplemented}.")
+                            } catch (e: CancellationException) { throw e }
+                            catch (_: Exception) { toast.showSnackbar("Не удалось добавить коллекцию BGG") }
+                        }
+                    },
+                    onExisting = { game, newCode, cover ->
+                        scope.launch {
+                            val f = game.fields()
+                            val codes = (f.barcodes.split(',').map(String::trim).filter(String::isNotEmpty) + listOfNotNull(newCode)).distinct()
+                            try {
+                                if (newCode != null || (cover != null && f.coverUrl.isBlank())) {
+                                    store.save(game.id, f.copy(barcodes = codes.joinToString(", "), coverUrl = f.coverUrl.ifBlank { cover.orEmpty() }))
+                                    writeSequence++
+                                }
+                                panel = null
+                                open(game)
+                            } catch (e: CancellationException) { throw e }
+                            catch (_: Exception) { toast.showSnackbar("Не удалось обновить игру") }
+                        }
+                    }, modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        "shelves" -> RoomPaper("Полки", { panel = null }) {
+            ArtChoices {
+                ArtChoice("Мои игры", "${ownGames.size} ${gameWord(ownGames.size)}, только твои", selected = viewId == PERSONAL_LIBRARY) {
+                    viewId = PERSONAL_LIBRARY; panel = null
+                }
+                circles.filter { it.joined || it.gone }.forEach { library ->
+                    ArtChoice(library.name, if (library.gone) "код больше не действует" else
+                        library.members.joinToString(", ") { it.name }.ifBlank { "общая библиотека" },
+                        selected = viewId == library.id) { if (!library.gone) { viewId = library.id; panel = null } }
+                }
+                Text("Общие библиотеки", style = paperInk)
+                ArtChoice(if (circles.isEmpty()) "Семья, друзья, клуб" else "Создать или войти по коду",
+                    if (profile.signedIn) "В профиле: новая общая библиотека или вход по коду"
+                    else "Сначала войди в профиль — потом общая библиотека по коду") { panel = "profile" }
+            }
+        }
+        "tools" -> PlayRoom(games = pool, startGame = pool.firstOrNull { it.id == playId }, onReturn = { panel = null })
+        "profile" -> ProfilePanel(store.cloud, profile, circles, sound, onSound = {
+            sound = !sound
+            roomPrefs.edit().putBoolean("sound", sound).apply()
+        }, onExport = { export.launch("nastolki.json") }, close = { panel = null },
+            onView = { viewId = it; panel = null })
+        null -> Unit
+        else -> Unit
     }
 
     if (editorOpen) MaterialTheme(colorScheme = vellum) {
         CatalogForm(draft, { draft = it; message = null }, editorId != null, writeBusy, message,
-            onCancel = { editorOpen = false }, onSave = ::save)
+            onCancel = { editorOpen = false }, onSave = ::save, onDelete = if (editorId != null) ({
+                editorOpen = false; deleteOpen = true
+            }) else null)
     }
 
     openFilter?.let { kind ->
         TableFilterDialog(kind, filters, tags, { filters = it }, { openFilter = null })
     }
 
-    if (infoOpen && selected != null) MaterialTheme(colorScheme = vellum) {
-        val f = selected.fields()
-        AlertDialog(
-            onDismissRequest = { infoOpen = false },
-            title = { Text(selected.title) },
-            text = {
-                Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (f.note.isNotBlank()) Text(f.note)
-                    if (f.categories.isNotBlank()) Text(f.categories)
-                    if (f.barcodes.isNotBlank()) Text("Штрихкоды: ${f.barcodes}")
-                    if (isRoomDemo(selected.id)) Text("Это пример, он не сохранён в твою библиотеку.")
-                    else TextButton(onClick = { infoOpen = false; deleteOpen = true }) { Text("Удалить игру", color = Color(0xFF8A281D)) }
-                }
-            },
-            confirmButton = {
-                if (isRoomDemo(selected.id)) TextButton(onClick = { infoOpen = false }) { Text("Закрыть") }
-                else TextButton(onClick = { edit(selected) }) { Text("Изменить") }
-            },
-            dismissButton = { if (!isRoomDemo(selected.id)) TextButton(onClick = { infoOpen = false }) { Text("Закрыть") } },
-        )
+    if (infoOpen && selected != null) RoomPaper("Заметка", { infoOpen = false }, compact = true) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+            Text(selected.fields().note, style = paperInk)
+            TextButton(onClick = { infoOpen = false }) { Text("Закрыть", color = paperBrown) }
+        }
     }
 
     if (deleteOpen && selected != null) MaterialTheme(colorScheme = vellum) {
@@ -227,6 +361,7 @@ internal fun LocalCatalog(store: CatalogStore) {
                         scope.launch {
                             try {
                                 store.delete(selected.id)
+                                writeSequence++
                                 selectedId = null
                                 deleteOpen = false
                             } catch (cancelled: CancellationException) { throw cancelled }

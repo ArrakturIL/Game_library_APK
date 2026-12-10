@@ -1,7 +1,9 @@
 package app.nastolki.prototype.room
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
@@ -13,11 +15,20 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import app.nastolki.prototype.R
 import app.nastolki.prototype.catalog.GameDocument
 import app.nastolki.prototype.catalog.GameFields
@@ -60,126 +71,148 @@ internal fun chooseRoomGame(games: List<GameDocument>, avoid: String?, rng: Rand
 }
 
 internal enum class FilterKind(val title: String, val art: Int, val short: String) {
-    PLAYERS("Сколько игроков?", R.drawable.room_meeple, "Игроки"),
-    MINUTES("Сколько времени?", R.drawable.room_hourglass, "Время"),
-    LEVEL("Какая сложность?", R.drawable.room_weight, "Сложность"),
-    AGE("Возраст игрока", R.drawable.room_meeple_blank, "Возраст"),
-    CATEGORY("Какие категории?", R.drawable.room_cards, "Категории"),
-    PLAYED("Какие игры показать?", R.drawable.room_medal, "Играли?"),
+    PLAYERS("Сколько игроков", R.drawable.room_meeple, "Игроки"),
+    MINUTES("Сколько есть времени", R.drawable.room_hourglass, "Время"),
+    LEVEL("Сложность", R.drawable.room_weight, "Сложность"),
+    AGE("Младшему игроку", R.drawable.room_age_token, "возраст"),
+    CATEGORY("Категории", R.drawable.room_cards, "Категории"),
+    PLAYED("Играли?", R.drawable.room_medal, "Играли?"),
 }
 
 @Composable
 internal fun TableObjects(
-    filters: TableFilters, hitText: String?, onFilter: (FilterKind) -> Unit,
-    onRoll: () -> Unit, reset: () -> Unit, diceProgress: State<Float>, enabled: Boolean, modifier: Modifier,
+    filters: TableFilters, onFilter: (FilterKind) -> Unit,
+    onRoll: () -> Unit, diceProgress: State<Float>, enabled: Boolean, unit: Float, modifier: Modifier,
 ) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            val kinds = listOf(FilterKind.PLAYERS, FilterKind.MINUTES, FilterKind.LEVEL, FilterKind.AGE, FilterKind.CATEGORY)
-            val values = listOf(
-                filters.players?.let { if (it == 5) "5+" else it.toString() },
-                filters.minutes?.let { "$it м" },
-                filters.level?.let { listOf("Лёгкая", "Средняя", "Сложная")[it] },
-                filters.age?.let { "$it+" },
-                filters.categories.size.takeIf { it > 0 }?.toString(),
-            )
-            kinds.forEachIndexed { index, kind ->
-                RoomTool(values[index] ?: kind.short, { onFilter(kind) }, Modifier.weight(1f), icon = kind.art,
-                    ageMark = kind == FilterKind.AGE, enabled = enabled, selected = values[index] != null)
+    val kinds = listOf(FilterKind.PLAYERS, FilterKind.MINUTES, FilterKind.LEVEL, FilterKind.AGE, FilterKind.CATEGORY, FilterKind.PLAYED)
+    val values = listOf(
+        filters.players?.let { if (it == 5) "5+ игроков" else "$it ${if (it == 1) "игрок" else "игрока"}" },
+        filters.minutes?.let { "до $it мин" },
+        filters.level?.let { listOf("лёгкие", "средние", "сложные")[it] },
+        filters.age?.let { "$it+" },
+        filters.categories.takeIf { it.isNotEmpty() }?.let { if (it.size == 1) it.first() else "${it.size} категории" },
+        filters.played?.let { if (it) "играли" else "не играли" },
+    )
+    Row(modifier, horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.Bottom) {
+        kinds.forEachIndexed { index, kind ->
+            val value = values[index]
+            val label = listOf("игроки", "время", "сложность", "возраст", "категории", "играли")[index]
+            Column(Modifier.width((50 * unit).dp).height((58 * unit).dp)
+                .alpha(if (value == null && !filters.isEmpty) .55f else 1f)
+                .semantics { contentDescription = label }
+                .clickable(role = Role.Button, enabled = enabled) { onFilter(kind) },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+                Box(Modifier.height((40 * unit).dp).width((47 * unit).dp), contentAlignment = Alignment.Center) {
+                    RoomArt(kind.art, Modifier.matchParentSize())
+                    if (kind == FilterKind.AGE || kind == FilterKind.PLAYED) {
+                        Text(if (kind == FilterKind.AGE) value ?: "+" else "✓", Modifier.offset(y = (-1).dp),
+                            style = roomCaption.copy(fontSize = (15 * unit).sp, shadow = null, color = medalInk))
+                    }
+                }
+                val showValue = value != null && kind != FilterKind.AGE
+                val shape = RoundedCornerShape(10.dp)
+                Text(if (showValue) value!! else label, Modifier.padding(top = (2 * unit).dp)
+                    .then(if (showValue) Modifier.background(
+                        Brush.verticalGradient(listOf(Color(0xFFF6D894), Color(0xFFC9973F))), shape).padding(horizontal = 4.dp) else Modifier),
+                    style = roomCaption.copy(fontSize = ((if (showValue) 9.5f else 11.5f) * unit).sp,
+                        fontFamily = if (showValue) roomKurale else roomHand,
+                        shadow = if (showValue) null else roomCaption.shadow,
+                        color = if (showValue) medalInk else if (value != null) goldText else calmIvory), maxLines = 1)
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
-            RoomTool(if (filters.played == null) FilterKind.PLAYED.short else if (filters.played) "Уже играли" else "Не играли",
-                { onFilter(FilterKind.PLAYED) }, Modifier.height(46.dp).width(107.dp), enabled = enabled)
-            if (hitText != null) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(hitText, style = roomCaption)
-                if (!filters.isEmpty) TextButton(onClick = reset, enabled = enabled, contentPadding = PaddingValues(0.dp)) { Text("Сбросить", color = goldText) }
-            }
-            RoomTool("Кубик", onRoll, Modifier.width(64.dp), icon = R.drawable.room_die, enabled = enabled,
-                iconModifier = Modifier.graphicsLayer {
-                    val t = diceProgress.value
-                    rotationZ = 1080f * t
-                    scaleX = 1f + .35f * (1f - kotlin.math.abs(2f * t - 1f))
-                    scaleY = scaleX
-                })
+        Column(Modifier.width((50 * unit).dp).height((56 * unit).dp)
+            .semantics { contentDescription = "случайно" }
+            .clickable(role = Role.Button, enabled = enabled, onClickLabel = "Случайная игра", onClick = onRoll),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+            RoomArt(R.drawable.room_die, Modifier.size((34 * unit).dp).graphicsLayer {
+                val t = diceProgress.value
+                rotationZ = 1080f * t
+                scaleX = 1f + .35f * (1f - kotlin.math.abs(2f * t - 1f))
+                scaleY = scaleX
+            })
+            Text("случайно", Modifier.padding(top = (2 * unit).dp),
+                style = roomCaption.copy(fontFamily = roomHand, fontSize = (11.5f * unit).sp), maxLines = 1)
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TableFilterDialog(
     kind: FilterKind, filters: TableFilters, tags: List<String>,
     change: (TableFilters) -> Unit, close: () -> Unit,
 ) {
-    fun select(next: TableFilters) { change(next); close() }
     val tray = RoundedCornerShape(16.dp)
     val cream = Color(0xFFFFE3A3)
     val dark = Color(0xFF3A1D06)
     val gold = Color(0xFFE8BE6E)
-    MaterialTheme(colorScheme = darkColorScheme(
-        primary = cream, onPrimary = dark, onSurface = cream, onSurfaceVariant = cream, outline = gold,
-        surface = Color(0xFF28140B), surfaceContainerHigh = Color(0xFF28140B),
-    )) {
-        BasicAlertDialog(onDismissRequest = close) {
-            Column(
-                Modifier.fillMaxWidth().border(1.dp, gold, tray)
+    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        (LocalView.current.parent as? DialogWindowProvider)?.window?.setDimAmount(0f)
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+            val l = RoomLayout(maxWidth.value, maxHeight.value)
+            val u = l.unit
+            Box(Modifier.fillMaxSize().clickable(indication = null, interactionSource = null, onClick = close))
+            val anchor = l.felt.top - 10f * u
+            val margin = ((maxWidth.value - 390f * u) / 2f + 14f * u).dp
+            val pointer = (kind.ordinal + .5f) / 7f
+            Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(anchor.dp)
+                .padding(horizontal = margin), verticalArrangement = Arrangement.Bottom) {
+                Column(Modifier.fillMaxWidth().border(1.dp, gold, tray)
                     .background(Brush.verticalGradient(listOf(Color(0xFF3B1D0B), Color(0xFF24110A))), tray)
-                    .padding(14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(kind.title, Modifier.padding(bottom = 8.dp), style = roomTitle)
-                Column(Modifier.fillMaxWidth().heightIn(max = 310.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                when (kind) {
-                    FilterKind.PLAYERS -> {
-                        Choice("Любое количество", filters.players == null) { select(filters.copy(players = null)) }
-                        listOf(1, 2, 3, 4, 5).forEach { value ->
-                            Choice(if (value == 5) "5 и больше" else value.toString(), filters.players == value) { select(filters.copy(players = value)) }
-                        }
-                    }
-                    FilterKind.MINUTES -> {
-                        Choice("Любая длительность", filters.minutes == null) { select(filters.copy(minutes = null)) }
-                        listOf(20, 45, 90).forEach { value ->
-                            Choice("До $value мин", filters.minutes == value) { select(filters.copy(minutes = value)) }
-                        }
-                    }
-                    FilterKind.LEVEL -> {
-                        Choice("Любая сложность", filters.level == null) { select(filters.copy(level = null)) }
-                        listOf("Лёгкая", "Средняя", "Сложная").forEachIndexed { value, label ->
-                            Choice(label, filters.level == value) { select(filters.copy(level = value)) }
-                        }
-                    }
-                    FilterKind.AGE -> {
-                        Choice("Любой возраст", filters.age == null) { select(filters.copy(age = null)) }
-                        listOf(8, 10, 12).forEach { value ->
-                            Choice("Игроку $value лет", filters.age == value) { select(filters.copy(age = value)) }
-                        }
-                    }
-                    FilterKind.PLAYED -> {
-                        Choice("Все", filters.played == null) { select(filters.copy(played = null)) }
-                        Choice("Уже играли", filters.played == true) { select(filters.copy(played = true)) }
-                        Choice("Ещё не играли", filters.played == false) { select(filters.copy(played = false)) }
-                    }
-                    FilterKind.CATEGORY -> {
-                        if (tags.isEmpty()) Text("У игр пока нет категорий.")
-                        tags.forEach { tag ->
-                            val checked = tag in filters.categories
-                            Row(
-                                Modifier.fillMaxWidth().heightIn(min = 49.dp).toggleable(checked, role = Role.Checkbox) {
-                                    change(filters.copy(categories = if (checked) filters.categories - tag else filters.categories + tag))
-                                },
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Checkbox(checked = checked, onCheckedChange = null)
-                                Text(tag, Modifier.padding(start = 10.dp))
+                    .clickable(indication = null, interactionSource = null) {}
+                    .padding(horizontal = (14 * u).dp, vertical = (12 * u).dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(kind.title, Modifier.padding(bottom = 8.dp), style = roomTitle.copy(color = cream, fontSize = (24 * u).sp))
+                    FlowRow(Modifier.fillMaxWidth().heightIn(max = 230.dp).verticalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        when (kind) {
+                            FilterKind.PLAYERS -> listOf(1, 2, 3, 4, 5).forEach { v ->
+                                Choice(if (v == 5) "5+" else v.toString(), filters.players == v) { change(filters.copy(players = v.takeUnless { it == filters.players })) }
+                            }
+                            FilterKind.MINUTES -> listOf(20, 45, 90).forEach { v ->
+                                Choice("до $v мин", filters.minutes == v) { change(filters.copy(minutes = v.takeUnless { it == filters.minutes })) }
+                            }
+                            FilterKind.LEVEL -> listOf("лёгкие", "средние", "сложные").forEachIndexed { v, label ->
+                                Choice(label, filters.level == v) { change(filters.copy(level = v.takeUnless { it == filters.level })) }
+                            }
+                            FilterKind.AGE -> listOf(8, 10, 12).forEach { v ->
+                                Choice("$v+", filters.age == v) { change(filters.copy(age = v.takeUnless { it == filters.age })) }
+                            }
+                            FilterKind.PLAYED -> listOf(true, false).forEach { v ->
+                                Choice(if (v) "играли" else "не играли", filters.played == v) {
+                                    change(filters.copy(played = v.takeUnless { it == filters.played }))
+                                }
+                            }
+                            FilterKind.CATEGORY -> {
+                                if (tags.isEmpty()) Text("У игр пока нет категорий.", color = cream)
+                                tags.forEach { tag ->
+                                    Choice(tag, tag in filters.categories) {
+                                        change(filters.copy(categories = if (tag in filters.categories) filters.categories - tag else filters.categories + tag))
+                                    }
+                                }
                             }
                         }
-                        if (filters.categories.isNotEmpty()) TextButton(onClick = { change(filters.copy(categories = emptyList())) }) { Text("Сбросить категории") }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Choice("любые", false) {
+                            change(when (kind) {
+                                FilterKind.PLAYERS -> filters.copy(players = null)
+                                FilterKind.MINUTES -> filters.copy(minutes = null)
+                                FilterKind.LEVEL -> filters.copy(level = null)
+                                FilterKind.AGE -> filters.copy(age = null)
+                                FilterKind.CATEGORY -> filters.copy(categories = emptyList())
+                                FilterKind.PLAYED -> filters.copy(played = null)
+                            })
+                        }
+                        RoomTool("готово", close, Modifier.width(89.dp).height(42.dp), red = true)
                     }
                 }
+                Canvas(Modifier.fillMaxWidth().height(8.dp)) {
+                    val x = size.width * pointer
+                    drawPath(Path().apply { moveTo(x - size.height, 0f); lineTo(x + size.height, 0f); lineTo(x, size.height); close() }, dark)
                 }
-                RoomTool("Готово", close, Modifier.width(144.dp).padding(top = 8.dp), red = true)
             }
         }
     }
@@ -192,11 +225,12 @@ private fun Choice(text: String, current: Boolean, click: () -> Unit) {
     val brush = if (current) Brush.verticalGradient(listOf(Color(0xFFF6D894), Color(0xFFC9973F)))
         else Brush.verticalGradient(listOf(Color(0xFF28140B), Color(0xFF231009)))
     Box(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).border(1.dp, gold.copy(alpha = .65f), shape)
-            .background(brush, shape).toggleable(current, role = Role.RadioButton) { click() },
+        Modifier.heightIn(min = 39.dp).widthIn(min = 48.dp).border(1.dp, gold.copy(alpha = .65f), shape)
+            .background(brush, shape).toggleable(current, role = Role.RadioButton) { click() }
+            .padding(horizontal = 10.dp, vertical = 3.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = roomCaption.copy(
+        Text(text, style = roomCaption.copy(fontSize = 15.sp,
             shadow = null, color = if (current) Color(0xFF3A1D06) else Color(0xFFF3CE80),
         ))
     }

@@ -58,7 +58,7 @@ def launch():
         raise AssertionError(result)
     node("Мои игры")
 
-def seed_many():
+def seed_games(games):
     # This script has verified that it is on the runner's emulator before it writes any data.
     shell("am", "force-stop", pkg)
     with tempfile.TemporaryDirectory() as tmp:
@@ -73,11 +73,10 @@ def seed_many():
                 raise
             (folder / (db.name + tail)).write_bytes(content)
         with sqlite3.connect(db) as conn:
-            for n in range(1, 401):
-                name = f"Настольная игра {n:03d}: длинное русское название"
-                key = f"qa-collection-{n}"
-                raw = json.dumps({"id": key, "title": name, "year": 2025, "source": "manual",
-                    "createdAt": 1000, "updatedAt": 1000, "categories": [], "barcodes": []}, ensure_ascii=False)
+            for game in games:
+                key = game["id"]
+                name = game["title"]
+                raw = json.dumps(game, ensure_ascii=False)
                 conn.execute("INSERT INTO games (id,libraryId,titleNorm,updatedAt,deletedAt,raw,dirty) VALUES (?, 'mine', ?, 1000, NULL, ?, 1)",
                     (key, name.lower(), raw))
             conn.commit()
@@ -95,96 +94,136 @@ try:
     adb("install", "-r", str(apk), timeout=90)
     shell("pm", "clear", pkg)
     launch()
-    node("Демо · игры не записаны в коллекцию")
-    shot("01-room")
-    # Capture the real native animation once, without the time spent finding the accessibility node.
-    _, (x1, y1, x2, y2) = node("Архипелаг семи ветров")
-    movie = "/sdcard/room-transition.mp4"
-    capture = subprocess.Popen(["adb","shell","screenrecord","--time-limit","5","--size","720x1600",movie],
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    time.sleep(.55)
-    shell("input", "tap", str((x1+x2)//2), str((y1+y2)//2))
+    node("Полки пока пусты.")
+    shot("00-empty")
+    tap("Добавить")
+    tap("Вручную")
+    shot("08b-editor")
+    tap("Название")
+    shell("input", "text", "RoomSmoke42")
+    node("RoomSmoke42")
+    shot("08b-editor-keyboard")
+    tap("Поставить на полку")
+    node("RoomSmoke42")
+    shell("am", "force-stop", pkg)
+    launch()
+    tap("RoomSmoke42")
     node("На полку")
-    node("Архипелаг семи ветров", exactly=False)
-    shot("02-on-table")
+    tap("Править игру")
+    w, h = map(int, size.split("x"))
+    for _ in range(3):
+        shell("input", "swipe", str(w//2), str(h*70//100), str(w//2), str(h*34//100), "320")
+    tap("Удалить игру")
+    node("Удалить игру?")
+    tap("Удалить")
+    node("Полки пока пусты.")
+
+    reference = json.loads(Path("android/tools/room-reference-games.json").read_text())
+    seed_games(reference)
+    launch()
+    node("Агрикола")
+    shot("01-room")
+    # Reproduce owner's non-interactive-shelf symptom with more rows than the window can show.
+    w, h = map(int, size.split("x"))
+    shell("input", "swipe", str(w//2), str(h*51//100), str(w//2), str(h*23//100), "520")
+    end = time.monotonic() + 14
+    tail = {g["title"] for g in reference[24:34]}
+    while time.monotonic() < end:
+        below = next((el.get("content-desc") for el in tree() if el.get("content-desc") in tail), None)
+        if below:
+            break
+    else:
+        raise AssertionError("The cabinet could not scroll to the lower games.")
+    shot("01-scrolled")
+    tap(below)
+    node("На полку")
+    node(below)
+    shot("05-on-table")
     back()
     node("Найти")
-    if capture.wait(15) == 0:
-        adb("pull", movie, str(out / "room-transition.mp4"))
-    # Verify the names and affordances on the original table.
-    tap("Играли?")
-    node("Ещё не играли")
+
+    tap("возраст")
+    node("Младшему игроку")
+    tap("10+")
+    tap("готово")
+    node("10+", exactly=False)
+    shot("04-age-selected")
+    tap("сбросить")
+    tap("игроки")
+    node("Сколько игроков")
+    shot("03-filter-tray")
     back()
-    tap("Возраст")
-    node("Возраст игрока")
-    back()
-    _, (dx1, dy1, dx2, dy2) = node("Кубик")
+    tap("Найти")
+    tap("Поиск по названию")
+    shell("input", "text", "zzzzzzz")
+    node("Подходит 0", exactly=False)
+    shot("02-search-empty")
+    tap("×")
+
+    _, (dx1, dy1, dx2, dy2) = node("случайно")
     roll_movie = "/sdcard/room-random.mp4"
-    roll_capture = subprocess.Popen(["adb", "shell", "screenrecord", "--time-limit", "7", "--size", "720x1600", roll_movie],
-                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    time.sleep(.55)
+    capture = subprocess.Popen(["adb", "shell", "screenrecord", "--time-limit", "7", "--size", "720x1600", roll_movie],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(.45)
     shell("input", "tap", str((dx1 + dx2) // 2), str((dy1 + dy2) // 2))
-    node("Карточка")
-    # The selection spotlight must precede the exact same flight used for manual open; save the native footage.
-    shot("02-random-result")
+    node("На полку")
+    known = {g["title"] for g in reference}
     def roll_title():
-        return next(el.get("text") for el in tree() if "  ·  20" in el.get("text", ""))
-    first_title = roll_title()
+        return next((el.get("text") for el in tree() if el.get("text") in known), None)
+    first = roll_title()
+    assert first
+    shot("05-random-result")
     tap("Ещё раз")
-    deadline = time.monotonic() + 20
-    while time.monotonic() < deadline:
-        current = next((el.get("text") for el in tree() if "  ·  20" in el.get("text", "")), None)
-        if current and current != first_title:
+    end = time.monotonic() + 20
+    while time.monotonic() < end:
+        current = roll_title()
+        if current and current != first:
             break
     else:
         raise AssertionError("A second roll did not open a different game")
     tap("На полку")
-    if roll_capture.wait(15) == 0:
+    if capture.wait(15) == 0:
         adb("pull", roll_movie, str(out / "room-random.mp4"))
+
     tap("Картотека")
-    node("Башня на закате", exactly=False)
-    shot("03-index")
-    tap("Башня на закате", exactly=False)
-    node("На полку")
-    tap("На полку")
-    tap("Игроки")
-    tap("5 и больше")
-    node("Подходит 10")
-    shot("04-filters")
-    tap("Сбросить")
-    tap("Найти")
-    tap("Поиск по названию")
-    shell("input", "text", "zzzzzzz")
-    node("Подходит 0")
-    tap("×")
-    tap("Демо · игры не записаны в коллекцию")
-    node("Твоя полка пока пуста")
-    shot("05-empty")
+    node("Агрикола", exactly=False)
+    shot("06-index")
+    back()
     tap("Добавить")
-    shot("06-editor")
-    # Use the position of the accessible label to focus the text field.
-    tap("Название")
-    shell("input", "text", "RoomSmoke42")
-    node("RoomSmoke42")
-    shot("06-editor-keyboard")
-    tap("Сохранить")
-    node("RoomSmoke42")
-    shell("am", "force-stop", pkg)
+    node("Через ИИ по фото полок")
+    shot("07-add")
+    tap("Через ИИ по фото полок")
+    node("Скопировать промпт")
+    shot("08-import")
+    back()
+    tap("Профиль")
+    node("Логин")
+    shot("09-profile")
+    back()
+    tap("Полки: Мои игры")
+    node("Общие библиотеки")
+    shot("10-shelves")
+    back()
+    tap("Инструментарий")
+    node("Кубики")
+    shot("11-tools")
+    tap("Кубики")
+    tap("Бросить", exactly=False)
+    back()
+    node("Часы")
+    back()
+    node("Найти")
+
+    games = [{"id": f"qa-collection-{n}", "title": f"Настольная игра {n:03d}: длинное русское название", "year": 2025,
+              "source": "manual", "createdAt": 1000, "updatedAt": 1000, "categories": [], "barcodes": []}
+             for n in range(1, 401)]
+    seed_games(games)
     launch()
-    node("RoomSmoke42")
-    tap("RoomSmoke42")
-    node("На полку")
-    tap("Карточка")
-    tap("Удалить игру")
-    node("Удалить игру?")
-    tap("Удалить")
-    node("Твоя полка пока пуста")
-    seed_many()
-    launch()
-    node("400 в коллекции")
-    shot("07-400-games")
+    node("Игр в библиотеке: 443", exactly=False)
+    shot("12-400-games")
     tap("Картотека")
     node("Картотека")
-    print("Android launcher, filters, search, catalog transitions, persistence, deletion and 400 games verified offline.")
+    print("Verified actual cabinet swipe and tap, two rolls, age, controls, forms, persistence and 443 games offline.")
+
 finally:
     (out / "device.log").write_bytes(adb("logcat", "-d", "-t", "1500", timeout=20))

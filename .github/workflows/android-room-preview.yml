@@ -34,7 +34,7 @@ jobs:
       - name: Build and check Compose
         run: |
           cd android
-          ./gradlew --no-daemon -PpreviewVersionCode=107 -PpreviewVersionName=0.1.7             :app:testComposeDemoDebugUnitTest :app:lintComposeDemoDebug :app:assembleComposeDemoDebug
+          ./gradlew --no-daemon -PpreviewVersionCode=108 -PpreviewVersionName=0.1.8             :app:testComposeDemoDebugUnitTest :app:lintComposeDemoDebug :app:assembleComposeDemoDebug
       - name: Enable emulator acceleration on the ephemeral runner
         run: |
           test -e /dev/kvm

@@ -24,8 +24,14 @@ for flavor in "${flavors[@]}"; do
   info="$("$bt/aapt2" dump badging "$apk")"
   grep -Fq "package: name='app.nastolki.prototype.$flavor.preview' versionCode='$code' versionName='$version'" <<<"$info"
   grep -Fq 'launchable-activity:' <<<"$info"
-  if grep -Eq 'application-debuggable|android.permission.INTERNET' <<<"$info"; then
-    echo "Preview unexpectedly debuggable or requesting internet" >&2
+  if grep -q 'application-debuggable' <<<"$info"; then
+    echo "Preview unexpectedly debuggable" >&2
+    exit 1
+  fi
+  if [[ "$flavor" == compose && "$code" -ge 108 ]]; then
+    grep -Fq "uses-permission: name='android.permission.INTERNET'" <<<"$info"
+  elif grep -Fq 'android.permission.INTERNET' <<<"$info"; then
+    echo "This offline preview must not request internet access" >&2
     exit 1
   fi
   printf '%s: %s (%s), correct signature and launcher\n' "$flavor" "$version" "$code"

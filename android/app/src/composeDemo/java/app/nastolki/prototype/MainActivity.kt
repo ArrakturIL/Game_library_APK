@@ -61,7 +61,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(roomBar),
         )
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
-        val catalog = CatalogStore(database)
+        val catalog = CatalogStore(database, context = applicationContext)
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(

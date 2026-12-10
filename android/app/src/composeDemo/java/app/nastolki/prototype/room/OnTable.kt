@@ -3,6 +3,7 @@ package app.nastolki.prototype.room
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -17,6 +18,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,7 +45,15 @@ internal fun FlyingBox(game: GameDocument, position: RoomRect, progress: Float) 
         cameraDistance = 24 * density
     }) {
         if (lid < 1f) Spine(game, Modifier.matchParentSize().alpha(1f - lid))
-        if (lid > 0f) {
+        if (lid > 0f && sampleCover == null && cover.isBlank()) {
+            Box(Modifier.matchParentSize().alpha(lid), contentAlignment = Alignment.Center) {
+                RoomArt(R.drawable.room_box_blank, Modifier.matchParentSize(), ContentScale.FillBounds)
+                Text(game.title, Modifier.fillMaxWidth(.49f).graphicsLayer {
+                    rotationX = -22f * p
+                }, style = roomCaption.copy(fontFamily = roomKurale, color = Color(0xFF5A2C0C), fontSize = 17.sp, shadow = null),
+                    maxLines = 3, overflow = TextOverflow.Ellipsis)
+            }
+        } else if (lid > 0f) {
             Box(
                 Modifier.matchParentSize().alpha(lid).shadow((10f * p).dp, frame)
                     .clip(frame)
@@ -55,7 +67,7 @@ internal fun FlyingBox(game: GameDocument, position: RoomRect, progress: Float) 
                     when {
                         sampleCover != null -> Image(painterResource(sampleCover), "Обложка игры", Modifier.matchParentSize(),
                             contentScale = ContentScale.Crop)
-                        cover.startsWith("data:image/") -> LocalCover(cover, Modifier.matchParentSize())
+                        cover.isNotBlank() -> LocalCover(cover, Modifier.matchParentSize())
                         else -> Box(Modifier.fillMaxSize().padding(8.dp).border(1.dp, ink.copy(alpha = .7f), frame).padding(9.dp),
                             contentAlignment = Alignment.Center) {
                             Text(game.title, color = ink, style = roomTitle.copy(fontSize = 17.sp, shadow = null),
@@ -77,24 +89,52 @@ private fun rangeValue(a: String, b: String): String? = when {
 }
 
 @Composable
-internal fun TableStats(game: GameDocument, modifier: Modifier = Modifier) {
+internal fun TableStats(game: GameDocument, layout: RoomLayout) {
     val f = game.fields()
-    Row(modifier, horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-        rangeValue(f.minPlayers, f.maxPlayers)?.let { Stat(R.drawable.room_meeple, it, "Игроки", Modifier.weight(1f)) }
-        rangeValue(f.minMinutes, f.maxMinutes)?.let { Stat(R.drawable.room_hourglass, it, "Минуты", Modifier.weight(1f)) }
-        f.minAge.takeIf(String::isNotBlank)?.let { Stat(R.drawable.room_meeple_blank, "$it+", "Возраст", Modifier.weight(1f), ageMark = true) }
-        f.complexity.takeIf(String::isNotBlank)?.let { Stat(R.drawable.room_weight, it.replace('.', ','), "Сложность", Modifier.weight(1f)) }
+    val u = layout.unit
+    val mid = layout.selectedMid
+    val complexity = f.complexity.toDoubleOrNull()
+    val level = when { complexity == null -> "сложность"; complexity < 2.2 -> "лёгкая\nсложность"; complexity < 3.4 -> "средняя\nсложность"; else -> "сложная\nсложность" }
+    val stats = listOf(
+        Triple(R.drawable.room_meeple, rangeValue(f.minPlayers, f.maxPlayers) ?: "–", "игроков"),
+        Triple(R.drawable.room_hourglass, rangeValue(f.minMinutes, f.maxMinutes) ?: "–", "минут"),
+        Triple(R.drawable.room_weight, f.complexity.replace('.', ',').ifBlank { "–" }, level),
+        Triple(R.drawable.room_tile, f.minAge.takeIf { it.isNotBlank() }?.let { "$it+" } ?: "–", "возраст"),
+    )
+    stats.forEachIndexed { i, (art, number, label) ->
+        val right = i >= 2
+        val y = (if (i % 2 == 0) 365f else 460f) + mid
+        Row(Modifier.roomPlace(layout.rect(if (right) 289f else 11f, y, 91f, 65f)),
+            horizontalArrangement = Arrangement.spacedBy((4 * u).dp), verticalAlignment = Alignment.Top) {
+            if (!right) RoomArt(art, Modifier.size((39 * u).dp, (45 * u).dp))
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size((44 * u).dp), contentAlignment = Alignment.Center) {
+                    RoomArt(R.drawable.room_medal, Modifier.matchParentSize())
+                    Text(number, style = roomCaption.copy(color = medalInk, fontSize = ((if (number.length > 5) 10f else 14f) * u).sp, shadow = null))
+                }
+                Text(label, style = roomCaption.copy(fontFamily = roomHand, color = goldText, fontSize = (11.5f * u).sp, lineHeight = (12f * u).sp))
+            }
+            if (right) RoomArt(art, Modifier.size((39 * u).dp, (45 * u).dp))
+        }
+    }
+    if (f.categories.isNotBlank()) Box(Modifier.roomPlace(layout.rect(30f, 548f + mid, 330f, 42f)), contentAlignment = Alignment.Center) {
+        Row(Modifier.background(Color(0xCE251406), RoundedCornerShape(12.dp))
+            .border(.6.dp, Color(0xAAA88747), RoundedCornerShape(12.dp)).padding(horizontal = 9.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            RoomArt(R.drawable.room_cards, Modifier.size((32 * u).dp, (36 * u).dp))
+            Text(f.categories.split(',').joinToString(" · ") { it.trim() },
+                style = roomCaption.copy(fontFamily = roomHand, fontSize = (17 * u).sp, color = goldText),
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
 @Composable
-private fun Stat(art: Int, value: String, label: String, modifier: Modifier, ageMark: Boolean = false) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            if (ageMark) AgeArt(Modifier.size(26.dp)) else RoomArt(art, Modifier.size(26.dp))
-            Text(value, style = roomCaption.copy(color = goldText, fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Text(label, style = roomCaption.copy(fontSize = 12.sp), maxLines = 1)
+internal fun TableAction(label: String, icon: String, modifier: Modifier, onClick: () -> Unit, active: Boolean = false) {
+    Box(modifier.semantics { contentDescription = label }.clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center) {
+        RoomArt(R.drawable.room_roundbtn, Modifier.matchParentSize())
+        RoomGlyph(icon, Modifier.size(22.dp), ink = if (active) Color(0xFFF8815B) else goldText)
     }
 }
 
