@@ -216,37 +216,46 @@ internal fun LocalCatalog(store: CatalogStore) {
         }
     }
 
-    Scaffold(snackbarHost = { SnackbarHost(toast) }, contentWindowInsets = WindowInsets.safeDrawing) { padding ->
-        Box(Modifier.fillMaxSize()) {
-            LivingRoom(
-                pool, matching, filters, local == null && !readError, readError, false,
-                selectedId, rollId, searchOpen, query, sound, shelf,
-                onQuery = { query = it }, onSearch = { if (searchOpen) closeSearch() else searchOpen = true },
-                onSelect = ::open, onClose = { selectedId = null }, onIndex = { showIndex = true },
-                onAdd = { panel = "add" }, onInfo = { infoOpen = true }, onEdit = ::edit,
-                onPlay = { playId = it.id; selectedId = null; panel = "tools" }, onPlayed = ::togglePlayed,
-                onFilter = { openFilter = it }, onRoll = ::roll,
-                onRollFinished = { id ->
-                    if (rollId == id) {
-                        rollId = null
-                        matching.firstOrNull { it.id == id }?.let {
-                            lastRollId = id
-                            open(it)
+    RoomCamera(
+        showTools = panel == "tools",
+        library = {
+            Scaffold(snackbarHost = { SnackbarHost(toast) }, contentWindowInsets = WindowInsets.safeDrawing) { padding ->
+                Box(Modifier.fillMaxSize()) {
+                    LivingRoom(
+                        pool, matching, filters, local == null && !readError, readError, false,
+                        selectedId, rollId, searchOpen, query, sound, shelf,
+                        onQuery = { query = it }, onSearch = { if (searchOpen) closeSearch() else searchOpen = true },
+                        onSelect = ::open, onClose = { selectedId = null }, onIndex = { showIndex = true },
+                        onAdd = { panel = "add" }, onInfo = { infoOpen = true }, onEdit = ::edit,
+                        onPlay = { playId = it.id; selectedId = null; panel = "tools" }, onPlayed = ::togglePlayed,
+                        onFilter = { openFilter = it }, onRoll = ::roll,
+                        onRollFinished = { id ->
+                            if (rollId == id) {
+                                rollId = null
+                                matching.firstOrNull { it.id == id }?.let {
+                                    lastRollId = id
+                                    open(it)
+                                }
+                            }
+                        },
+                        onReset = { filters = TableFilters() }, onRetry = { readRetry++ },
+                        shelfName = circle?.name ?: "Мои игры", ownIds = ownIds, owners = owners,
+                        onRefreshMedal = ::refresh, onShelves = { panel = "shelves" }, onProfile = { panel = "profile" }, onTools = { playId = null; panel = "tools" },
+                        contentPadding = padding,
+                    )
+                    openFilter?.let { kind ->
+                        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+                            TableFilterTray(kind, filters, tags, pool, { filters = it }, { openFilter = null }, owners)
                         }
                     }
-                },
-                onReset = { filters = TableFilters() }, onRetry = { readRetry++ },
-                shelfName = circle?.name ?: "Мои игры", ownIds = ownIds, owners = owners,
-                onRefreshMedal = ::refresh, onShelves = { panel = "shelves" }, onProfile = { panel = "profile" }, onTools = { playId = null; panel = "tools" },
-                contentPadding = padding,
-            )
-            openFilter?.let { kind ->
-                Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-                    TableFilterTray(kind, filters, tags, pool, { filters = it }, { openFilter = null }, owners)
                 }
             }
-        }
-    }
+        },
+        tools = {
+            PlayRoom(games = pool, startGame = pool.firstOrNull { it.id == playId },
+                active = panel == "tools", onReturn = { panel = null })
+        },
+    )
 
     if (showIndex) RoomPaper("Картотека", { showIndex = false }) {
         if (matching.isEmpty()) Text(
@@ -351,7 +360,6 @@ internal fun LocalCatalog(store: CatalogStore) {
                     else "Сначала войди в профиль — потом общая библиотека по коду") { panel = "profile" }
             }
         }
-        "tools" -> PlayRoom(games = pool, startGame = pool.firstOrNull { it.id == playId }, onReturn = { panel = null })
         "profile" -> ProfilePanel(store.cloud, profile, circles, sound, onSound = {
             sound = !sound
             roomPrefs.edit().putBoolean("sound", sound).apply()

@@ -17,6 +17,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -53,7 +54,7 @@ private enum class Tool(val label: String, val x: Float, val y: Float, val w: Fl
 }
 
 @Composable
-internal fun PlayRoom(games: List<GameDocument>, startGame: GameDocument? = null, onReturn: () -> Unit) {
+internal fun PlayRoom(games: List<GameDocument>, startGame: GameDocument? = null, active: Boolean = true, onReturn: () -> Unit) {
     val context = LocalContext.current
     val journal = remember(context) { PartyJournal(context) }
     var tool by rememberSaveable(startGame?.id) { mutableStateOf(if (startGame == null) null else Tool.SCORE) }
@@ -62,7 +63,7 @@ internal fun PlayRoom(games: List<GameDocument>, startGame: GameDocument? = null
     val plays = remember(revision, journal) { journal.plays() }
     val players = remember(revision, journal) { journal.players() }
     val back: () -> Unit = { if (tool == null) onReturn() else { tool = null; focus = null } }
-    BackHandler(onBack = back)
+    BackHandler(enabled = active, onBack = back)
     when (tool) {
         null -> PartyCase(plays, players, { tool = it }, onReturn)
         Tool.FIRST -> FirstPlayerTool(back)
@@ -105,9 +106,17 @@ private fun PartyCase(plays: List<PartyPlay>, players: List<PartyPlayer>, onOpen
                     PartyText("За месяц партий: $month" + (champ?.let { " · чаще всех побеждает $it" } ?: ""), 15)
                 }
             }
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                val w = min(maxWidth.value, maxHeight.value * 1044f / 1296f).dp
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
+                val w = min(maxWidth.value * .91f, (maxHeight.value * .83f) * 1044f / 1296f).dp
                 val h = w * (1296f / 1044f)
+                // Same painted table, from above: the felt fills the case's footprint.
+                PartyArt(R.drawable.catalog_table,
+                    Modifier.requiredSize(w * 3.25f, h * 1.44f).offset(y = h * .09f), ContentScale.FillBounds)
+                Canvas(Modifier.requiredSize(w * 1.04f, h * .91f).offset(y = h * .10f)) {
+                    drawRoundRect(Brush.radialGradient(listOf(Color(0xBB0D140A), Color.Transparent),
+                        center = center, radius = size.height * .65f),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
+                }
                 Box(Modifier.size(w, h)) {
                     PartyArt(R.drawable.play_case, Modifier.matchParentSize(), ContentScale.FillBounds)
                     Tool.entries.forEach { t ->
