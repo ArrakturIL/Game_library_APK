@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.devtools.ksp")
 }
 
 val phoneOnly = providers.gradleProperty("phoneOnly").map(String::toBoolean).orElse(false)
@@ -50,7 +51,11 @@ android {
 
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
+ksp { arg("room.schemaLocation", layout.projectDirectory.dir("schemas").asFile.absolutePath) }
+
 dependencies {
+    add("composeDemoImplementation", "androidx.room:room-runtime:2.7.2")
+    add("kspComposeDemo", "androidx.room:room-compiler:2.7.2")
     add("composeDemoImplementation", platform("androidx.compose:compose-bom:2025.05.01"))
     add("composeDemoImplementation", "androidx.activity:activity-compose:1.10.1")
     add("composeDemoImplementation", "androidx.compose.foundation:foundation")
@@ -60,6 +65,7 @@ dependencies {
     // The module-wide Compose compiler also runs for the host-only Godot flavor.
     add("godotDemoImplementation", "androidx.compose.runtime:runtime:1.8.2")
     testImplementation("junit:junit:4.13.2")
+    add("testComposeDemoImplementation", "org.json:json:20240303")
 }
 
 val godotDir = rootProject.layout.projectDirectory.dir("godot")

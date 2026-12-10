@@ -8,6 +8,11 @@ import android.graphics.Paint
 import android.graphics.RuntimeShader
 import android.view.HapticFeedbackConstants
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.saveable.rememberSaveable
+import app.nastolki.prototype.catalog.CatalogDatabase
+import app.nastolki.prototype.catalog.CatalogStore
+import app.nastolki.prototype.catalog.LocalCatalog
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.Animatable
@@ -46,10 +51,32 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
+    private val database by lazy { CatalogDatabase.build(applicationContext) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { MaterialTheme { CaseDemo() } }
+        val catalog = CatalogStore(database)
+        setContent {
+            var showCase by rememberSaveable { mutableStateOf(false) }
+            BackHandler(showCase) { showCase = false }
+            MaterialTheme(
+                colorScheme = darkColorScheme(
+                    primary = Color(0xFFE8C380),
+                    onPrimary = Color(0xFF321D0B),
+                    background = Color(0xFF1B241E),
+                    surface = Color(0xFF222F27),
+                    onSurface = Color(0xFFF1E8D8),
+                ),
+            ) {
+                if (showCase) CaseDemo() else LocalCatalog(catalog) { showCase = true }
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        database.close()
     }
 }
 
