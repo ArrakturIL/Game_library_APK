@@ -6,16 +6,16 @@ internal class CaseLayout(private val width: Float, private val height: Float, p
     private val imageAspect = 806f / 1050f
     val caseWidth = minOf(width * .78f, height * .75f * imageAspect)
     val caseHeight = caseWidth / imageAspect
-    val handleWidth = minOf(34f * density, caseWidth * .12f)
-    val handleHeight = handleWidth * (61f / 34f)
-    val mountOverlap = handleWidth * (7f / 34f)
+    val handleWidth = minOf(32f * density, caseWidth * .12f)
+    val handleHeight = handleWidth * (436f / 180f)
+    val mountOverlap = handleWidth * (11f / 32f)
     private val openLeft = (width - caseWidth) / 2f
     private val closedLeft = width
     val travel = closedLeft - openLeft
     val shelfLeft = minOf(18f * density, width * .06f)
     val shelfWidth = minOf((handleLeft(0f) - 12f * density - shelfLeft).coerceAtLeast(0f), height * .60f * 1086f / 1160f)
-    // The wooden body ends before the painted latch and its contact shadow.
-    val handleCenterY = height / 2f - caseHeight * .04f
+    // Align to the walnut body, excluding the soft bottom contact shadow.
+    val handleCenterY = height / 2f - caseHeight * .034f
 
     fun left(progress: Float): Float = closedLeft - travel * progress.coerceIn(0f, 1f)
     fun handleLeft(progress: Float): Float = left(progress) - handleWidth + mountOverlap

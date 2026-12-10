@@ -68,7 +68,7 @@ Compose + Room, данных из PWA в черновике нет. В БД ос
 но его локальная база не станет автоматически базой отдельного будущего `app.nastolki`.
 
 В пробе футляра корпус целиком скрыт за краем в покое; полки служат макетом для проверки зазора.
-Рисованная ручка использует латунь самого футляра. Два WAV регенерируются командой
+К корпусу прикреплена одна отдельная рисованная ручка; нижняя застёжка удалена. Два WAV регенерируются командой
 `python3 tools/render-case-audio.py app/src/composeDemo/res/raw` из `android/`.
 
 Для проверки черновика: `./gradlew :app:testComposeDemoPreviewUnitTest :app:lintComposeDemoPreview :app:assembleComposeDemoPreview`.

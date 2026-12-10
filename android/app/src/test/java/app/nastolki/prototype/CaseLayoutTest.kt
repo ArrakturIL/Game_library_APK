@@ -14,7 +14,7 @@ class CaseLayoutTest {
             assertTrue(layout.handleLeft(0f) in (width - 40f)..(width - 18f))
             val centerY = layout.handleCenterY
             val bodyTop = (height - layout.caseHeight) / 2f
-            assertEquals(bodyTop + layout.caseHeight * .46f, centerY, .001f)
+            assertEquals(bodyTop + layout.caseHeight * .466f, centerY, .001f)
             assertTrue(layout.shelfLeft + layout.shelfWidth + 12f <= layout.handleLeft(0f) + .001f)
             assertTrue(layout.canGrab(0f, left - 16f, centerY))
             assertFalse(layout.canGrab(0f, left - 16f, centerY + 100f))

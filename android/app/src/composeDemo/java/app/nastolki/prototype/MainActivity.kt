@@ -4,11 +4,7 @@ import android.media.AudioAttributes
 import android.media.SoundPool
 import android.os.Bundle
 import android.os.Build
-import android.graphics.BitmapFactory
 import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.Rect
-import android.graphics.RectF
 import android.graphics.RuntimeShader
 import android.view.HapticFeedbackConstants
 import androidx.activity.ComponentActivity
@@ -99,7 +95,6 @@ class MainActivity : ComponentActivity() {
     ).build() }
     val slideSound = remember { pool.load(view.context, R.raw.case_slide, 1) }
     val closeSound = remember { pool.load(view.context, R.raw.case_close, 1) }
-    val pullArt = remember(view.context.resources) { PaintedPull(view.context.resources) }
     DisposableEffect(pool) { onDispose { pool.release() } }
 
     fun settle(goal: Float, speed: Float = 0f) {
@@ -185,7 +180,8 @@ class MainActivity : ComponentActivity() {
                     Modifier.align(AbsoluteAlignment.CenterLeft)
                         .absoluteOffset { IntOffset(layout.left(p).roundToInt(), 0) }
                         .size(caseWidth, caseHeight), contentScale = ContentScale.FillBounds)
-                Canvas(
+                Image(
+                    painterResource(R.drawable.case_side_pull), null,
                     Modifier.align(AbsoluteAlignment.TopLeft)
                         .absoluteOffset {
                             IntOffset(
@@ -195,9 +191,8 @@ class MainActivity : ComponentActivity() {
                         }
                         .size(handleWidth, handleHeight)
                         .then(if (p < .05f) Modifier.systemGestureExclusion() else Modifier),
-                ) {
-                    drawIntoCanvas { pullArt.draw(it.nativeCanvas, size.width, size.height) }
-                }
+                    contentScale = ContentScale.FillBounds,
+                )
             }
             Text("Настолки", Modifier.align(Alignment.TopCenter).padding(top = 22.dp),
                 color = Color(0xFFFFDB97), fontSize = 30.sp)
@@ -214,41 +209,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-    }
-}
-
-/** Reuse the brass hardware painted on this very case, rotated onto its side. */
-private class PaintedPull(resources: android.content.res.Resources) {
-    private val bitmap = BitmapFactory.decodeResource(resources, R.drawable.demo_case)
-    private val source = Rect(330, 916, 471, 996)
-    private val destination = RectF(0f, 0f, 141f, 80f)
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val outline = Path().apply {
-        moveTo(4f, 14f)
-        quadTo(5f, 3f, 17f, 3f)
-        lineTo(124f, 3f)
-        quadTo(137f, 4f, 139f, 15f)
-        lineTo(139f, 34f)
-        quadTo(137f, 43f, 128f, 44f)
-        lineTo(106f, 44f)
-        lineTo(106f, 63f)
-        quadTo(105f, 77f, 87f, 78f)
-        lineTo(58f, 78f)
-        quadTo(42f, 75f, 40f, 63f)
-        lineTo(40f, 44f)
-        lineTo(14f, 44f)
-        quadTo(4f, 43f, 4f, 34f)
-        close()
-    }
-
-    fun draw(canvas: android.graphics.Canvas, width: Float, height: Float) {
-        val save = canvas.save()
-        canvas.translate(width, 0f)
-        canvas.rotate(90f)
-        canvas.scale(height / destination.width(), width / destination.height())
-        canvas.clipPath(outline)
-        canvas.drawBitmap(bitmap, source, destination, paint)
-        canvas.restoreToCount(save)
     }
 }
 
