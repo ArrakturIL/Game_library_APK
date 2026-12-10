@@ -4,7 +4,7 @@ import type { ComplexityLevel, Game } from '../data/types'
 import meeple from '../assets/scene/meeple.webp'
 import hourglass from '../assets/scene/hourglass.webp'
 import weight from '../assets/scene/weight.webp'
-import ageToken from '../assets/scene/age_token.webp'
+import tile from '../assets/scene/tile.webp'
 import cards from '../assets/scene/cards.webp'
 import die from '../assets/scene/die.webp'
 
@@ -91,7 +91,7 @@ export function FilterTable({ filters: f, categories, owners, meId, onChange, on
     { key: 'players', img: meeple },
     { key: 'minutes', img: hourglass },
     { key: 'complexity', img: weight },
-    { key: 'age', img: ageToken },
+    { key: 'age', img: tile },
     { key: 'categories', img: cards },
     { key: 'played', img: '' },
   ]
@@ -132,13 +132,8 @@ export function FilterTable({ filters: f, categories, owners, meId, onChange, on
                 setOpen(open?.key === it.key ? null : { key: it.key, x: b.offsetLeft + b.offsetWidth / 2 + (b.offsetParent as HTMLElement | null ?? b).offsetLeft })
               }}
             >
-              {it.key === 'age' ? (
-                <span className="age-token" aria-hidden="true">
-                  <img src={it.img} alt="" />
-                  <span className="age-mark">{f.age === undefined ? '+' : `${f.age}+`}</span>
-                </span>
-              ) : it.img ? <img src={it.img} alt="" /> : <span className="tok">{it.key === 'owner' ? '☺' : '✓'}</span>}
-              {v !== undefined && it.key !== 'age' ? <span className="c lv">{v}</span> : <span className="c">{CAP[it.key]}</span>}
+              {it.img ? <img src={it.img} alt="" /> : <span className="tok">{it.key === 'owner' ? '☺' : '✓'}</span>}
+              {v !== undefined ? <span className="c lv">{v}</span> : <span className="c">{CAP[it.key]}</span>}
             </button>
           )
         })}
