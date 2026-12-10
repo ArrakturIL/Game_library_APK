@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -44,6 +45,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.nastolki.prototype.R
+import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -193,26 +195,37 @@ internal fun RoomLight(tilt: State<Offset>, focus: State<Float>, modifier: Modif
     LaunchedEffect(active, moving) {
         if (active && moving) {
             val first = withFrameMillis { it }
-            while (true) withFrameMillis { seconds = ((it - first) % 90000) / 1000f }
+            while (true) {
+                delay(42)
+                seconds = withFrameMillis { ((it - first) % 90000) / 1000f }
+            }
         }
     }
-    Canvas(modifier) {
-        val p = focus.value.coerceIn(0f, 1f)
-        val ambient = tilt.value
-        val center = Offset(size.width * (.46f + ambient.x * .045f), size.height * (.19f + .37f * p))
-        drawRect(Brush.radialGradient(listOf(Color.Transparent, Color(0x66370700), Color(0xDD0D0704)),
-            Offset(size.width * .5f, size.height * .43f), size.height * .73f))
-        if (shader != null && Build.VERSION.SDK_INT >= 33) {
-            drawIntoCanvas { shader.draw(it.nativeCanvas, center, size, p) }
-        } else {
-            drawRect(Brush.radialGradient(listOf(Color(0x30FFC677), Color.Transparent), center, size.width * .76f))
+    Box(modifier) {
+        // Keep the light field on its own layer: drifting dust does not invalidate the full-screen shader.
+        Canvas(Modifier.matchParentSize().graphicsLayer()) {
+            val p = focus.value.coerceIn(0f, 1f)
+            val ambient = tilt.value
+            val center = Offset(size.width * (.46f + ambient.x * .045f), size.height * (.19f + .37f * p))
+            drawRect(Brush.radialGradient(listOf(Color.Transparent, Color(0x66370700), Color(0xDD0D0704)),
+                Offset(size.width * .5f, size.height * .43f), size.height * .73f))
+            if (shader != null && Build.VERSION.SDK_INT >= 33) {
+                drawIntoCanvas { shader.draw(it.nativeCanvas, center, size, p) }
+            } else {
+                drawRect(Brush.radialGradient(listOf(Color(0x30FFC677), Color.Transparent), center, size.width * .76f))
+            }
         }
-        if (active && moving) repeat(11) { i ->
-            val wave = seconds * (.31f + i * .016f) + i * 1.7f
-            val x = size.width * (.23f + i * .052f + sin(wave.toDouble()).toFloat() * .032f)
-            val y = size.height * (.12f + ((i * 17 % 29) / 96f) - (seconds * .004f % .08f))
-            val sparkle = (.12f + (sin((wave * 2 + PI / 3)) + 1).toFloat() * .10f) * (1f - p * .7f)
-            drawCircle(Color(0xFFF8C681).copy(alpha = sparkle), (0.7f + i % 3 * .16f).dp.toPx(), Offset(x, y))
+        if (active && moving) Canvas(Modifier.fillMaxWidth().fillMaxHeight(.46f).graphicsLayer()) {
+            val p = focus.value.coerceIn(0f, 1f)
+            val secondsNow = seconds
+            val roomHeight = size.height / .46f
+            repeat(11) { i ->
+                val wave = secondsNow * (.31f + i * .016f) + i * 1.7f
+                val x = size.width * (.23f + i * .052f + sin(wave.toDouble()).toFloat() * .032f)
+                val y = roomHeight * (.12f + ((i * 17 % 29) / 96f) - (secondsNow * .004f % .08f))
+                val sparkle = (.12f + (sin((wave * 2 + PI / 3)) + 1).toFloat() * .10f) * (1f - p * .7f)
+                drawCircle(Color(0xFFF8C681).copy(alpha = sparkle), (0.7f + i % 3 * .16f).dp.toPx(), Offset(x, y))
+            }
         }
     }
 }

@@ -27,19 +27,24 @@ def shell(*args):
     return adb("shell", *args).decode(errors="replace")
 
 def tree():
-    for attempt in range(3):
+    last = None
+    for attempt in range(6):
         try:
-            shell("uiautomator", "dump", "--compressed", remote)
+            probe = shell("uiautomator", "dump", "--compressed", remote)
             data = adb("exec-out", "cat", remote)
-            break
-        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
-            if attempt == 2:
-                raise
-            time.sleep(.4)
-    (out / "last-window.xml").write_bytes(data)
-    return ET.fromstring(data).iter("node")
+            (out / "last-window.xml").write_bytes(data)
+            result = ET.fromstring(data)
+            if result.tag == "hierarchy":
+                return result.iter("node")
+            last = ValueError(f"Unexpected window root {result.tag!r}")
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired, ET.ParseError) as exc:
+            last = exc
+            detail = getattr(exc, "stderr", b"") or getattr(exc, "output", b"") or b""
+            (out / "uiautomator-retries.log").open("a").write(str(exc) + " " + detail.decode(errors="replace")[:200] + "\n")
+        time.sleep(.8)
+    raise RuntimeError("The Android accessibility tree remained unavailable") from last
 
-def node(text, exactly=True, timeout=27):
+def node(text, exactly=True, timeout=42):
     end = time.monotonic() + timeout
     while time.monotonic() < end:
         for el in tree():
@@ -69,6 +74,7 @@ def launch():
     result = shell("am", "start", "-W", "-n", activity)
     if "Error" in result:
         raise AssertionError(result)
+    time.sleep(2)
     node("Мои игры")
 
 def seed_games(games):
@@ -103,6 +109,8 @@ try:
     shell("wm", "density", density)
     shell("input", "keyevent", "82")
     shell("cmd", "connectivity", "airplane-mode", "enable")
+    (out / "display.txt").write_text(shell("wm", "size") + shell("wm", "density"))
+    time.sleep(5)
     apk = next(Path("android/app/build/outputs/apk/composeDemo/debug").glob("*.apk"))
     adb("install", "-r", str(apk), timeout=90)
     shell("pm", "clear", pkg)
