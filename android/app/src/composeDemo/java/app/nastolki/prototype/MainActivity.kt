@@ -1,0 +1,184 @@
+package app.nastolki.prototype
+
+import android.media.AudioAttributes
+import android.media.SoundPool
+import android.os.Bundle
+import android.os.Build
+import android.graphics.Paint
+import android.graphics.RuntimeShader
+import android.view.HapticFeedbackConstants
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent { MaterialTheme { CaseDemo() } }
+    }
+}
+
+@Composable private fun CaseDemo() {
+    val motion = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    var settling by remember { mutableStateOf<Job?>(null) }
+    var latchedSide by remember { mutableFloatStateOf(0f) }
+    var muted by remember { mutableStateOf(false) }
+    val view = LocalView.current
+    val lamp = remember { if (Build.VERSION.SDK_INT >= 33) Api33Lamp() else null }
+    val pool = remember { SoundPool.Builder().setMaxStreams(1).setAudioAttributes(
+        AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+    ).build() }
+    val sound = remember { pool.load(view.context, R.raw.latch, 1) }
+    DisposableEffect(pool) { onDispose { pool.release() } }
+
+    fun settle(goal: Float, speed: Float = 0f) {
+        settling?.cancel()
+        if (abs(motion.value - goal) < .001f && latchedSide == goal) return
+        settling = scope.launch {
+            motion.animateTo(goal, spring(dampingRatio = .78f, stiffness = 260f),
+                initialVelocity = speed.coerceIn(-8f, 8f))
+            latchedSide = goal
+            if (!muted) pool.play(sound, .53f, .53f, 1, 0, 1f)
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(Color(0xFF23170F))) {
+        Image(painterResource(R.drawable.demo_room), null, Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop)
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+            val p = motion.value.coerceIn(0f, 1f)
+            val caseWidth = maxWidth * .78f
+            val caseHeight = minOf(caseWidth * 1.30f, maxHeight * .75f)
+            val handleWidth = maxWidth * .138f
+            val handleHeight = caseHeight * .66f
+            val travel = maxWidth * .845f
+            Canvas(Modifier.fillMaxSize()) {
+                val center = Offset(size.width * (.85f - .39f * p), size.height * .48f)
+                drawRect(Color.Black.copy(alpha = .32f * p))
+                if (lamp != null && Build.VERSION.SDK_INT >= 33) {
+                    drawIntoCanvas { lamp.draw(it.nativeCanvas, center, size.width, size.height) }
+                } else {
+                    drawRect(Brush.radialGradient(listOf(Color(0x42FFD28C), Color.Transparent),
+                        center, size.width * .72f))
+                }
+            }
+            Box(Modifier.fillMaxSize().pointerInput(Unit) {
+                val travelPx = size.width * .845f
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    val x = down.position.x / size.width
+                    val y = down.position.y / size.height
+                    if (y !in .22f.. .82f || (motion.value < .1f && x < .84f)) return@awaitEachGesture
+                    val tracker = VelocityTracker()
+                    tracker.addPosition(down.uptimeMillis, down.position)
+                    settling?.cancel()
+                    val start = motion.value
+                    var last = down.position
+                    val moves = kotlinx.coroutines.channels.Channel<Float>(kotlinx.coroutines.channels.Channel.CONFLATED)
+                    val mover = scope.launch { for (next in moves) motion.snapTo(next) }
+                    val released = drag(down.id) { change ->
+                        last = change.position
+                        tracker.addPosition(change.uptimeMillis, last)
+                        moves.trySend(CaseMotion.drag(start, last.x - down.position.x, travelPx))
+                        change.consume()
+                    }
+                    moves.close()
+                    val dx = last.x - down.position.x
+                    val current = CaseMotion.drag(start, dx, travelPx)
+                    val velocity = try { tracker.calculateVelocity().x } catch (_: IllegalStateException) { 0f }
+                    val tapSlop = 8.dp.toPx()
+                    scope.launch {
+                        mover.cancelAndJoin()
+                        motion.snapTo(current)
+                        val goal = if (!released) (if (start >= .5f) 1f else 0f)
+                            else if (abs(dx) < tapSlop) (if (start >= .5f) 0f else 1f)
+                            else CaseMotion.target(current, velocity, travelPx)
+                        settle(goal, if (released) -velocity / travelPx else 0f)
+                    }
+                }
+            }) {
+                Image(painterResource(R.drawable.demo_case), null,
+                    Modifier.align(Alignment.CenterStart).offset {
+                        IntOffset((travel.toPx() * (1f - p) + sizeCaseInset(caseWidth.toPx())).roundToInt(), 0)
+                    }.size(caseWidth, caseHeight),
+                    contentScale = ContentScale.Fit, alpha = p.coerceIn(0f, .22f) / .22f)
+                Image(painterResource(R.drawable.demo_handle), null,
+                    Modifier.align(Alignment.CenterEnd).offset {
+                        IntOffset((-.11f * travel.toPx() * p).roundToInt(), 0)
+                    }.size(handleWidth, handleHeight),
+                    contentScale = ContentScale.Fit, alpha = (1f - p * 1.65f).coerceIn(0f, 1f))
+            }
+            Text("Настолки", Modifier.align(Alignment.TopCenter).padding(top = 22.dp),
+                color = Color(0xFFFFDB97), fontSize = 30.sp)
+            Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Compose · проба футляра", color = Color(0xFFFFE2AA), fontSize = 15.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TextButton(onClick = { settle(if (p >= .5f) 0f else 1f) }) {
+                        Text(if (p >= .5f) "Закрыть" else "Открыть", color = Color(0xFFFFDB97))
+                    }
+                    TextButton(onClick = { muted = !muted }) {
+                        Text(if (muted) "Звук выкл." else "Звук вкл.", color = Color(0xFFFFDB97))
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun sizeCaseInset(caseWidthPx: Float) = caseWidthPx * .14f
+
+@android.annotation.TargetApi(33)
+private class Api33Lamp {
+    private val shader = RuntimeShader("""
+        uniform float2 center;
+        uniform float radius;
+        half4 main(float2 xy) {
+            float d = distance(xy, center) / radius;
+            half a = half((1.0 - smoothstep(0.0, 1.0, d)) * 0.27);
+            return half4(1.0, 0.82, 0.55, 1.0) * a;
+        }
+    """.trimIndent())
+    private val paint = Paint().apply { shader = this@Api33Lamp.shader }
+
+    fun draw(canvas: android.graphics.Canvas, center: Offset, width: Float, height: Float) {
+        shader.setFloatUniform("center", center.x, center.y)
+        shader.setFloatUniform("radius", width * .72f)
+        canvas.drawRect(0f, 0f, width, height, paint)
+    }
+}

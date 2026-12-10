@@ -1,0 +1,50 @@
+name: Android prototypes
+on:
+  pull_request:
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  debug-apks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout SHA-256 repository
+        run: |
+          git clone --no-checkout --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" .
+          git fetch --depth=1 origin "${GITHUB_SHA}"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Set up Godot
+        run: |
+          mkdir -p "$RUNNER_TEMP/nastolki-godot"
+          curl --fail --location --retry 3 --silent --show-error \
+            "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip" \
+            -o "$RUNNER_TEMP/nastolki-godot/editor.zip"
+          unzip -q "$RUNNER_TEMP/nastolki-godot/editor.zip" -d "$RUNNER_TEMP/nastolki-godot"
+          echo "GODOT=$RUNNER_TEMP/nastolki-godot/Godot_v4.7.2-stable_linux.x86_64" >> "$GITHUB_ENV"
+      - name: Check Godot case behavior
+        working-directory: android/godot
+        run: |
+          "$GODOT" --headless --editor --import
+          "$GODOT" --headless --script res://tests/case_test.gd
+      - name: Test and assemble debug APKs
+        working-directory: android
+        run: |
+          ./gradlew --no-daemon :app:testComposeDemoDebugUnitTest :app:testGodotDemoDebugUnitTest \
+            :app:lintComposeDemoDebug :app:lintGodotDemoDebug \
+            :app:assembleComposeDemoDebug :app:assembleGodotDemoDebug
+      - name: Verify the Godot scene is inside the APK
+        run: |
+          apk=android/app/build/outputs/apk/godotDemo/debug/app-godotDemo-debug.apk
+          unzip -p "$apk" assets/case.pck > "$RUNNER_TEMP/case.pck"
+          "$GODOT" --headless --main-pack "$RUNNER_TEMP/case.pck" --quit-after 20
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nastolki-debug-apks
+          path: android/app/build/outputs/apk/*/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
