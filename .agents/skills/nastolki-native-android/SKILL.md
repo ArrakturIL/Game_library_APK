@@ -18,6 +18,9 @@ description: "Full spec for building the native «Настолки» Android app
 - Код — в `android/`, workflow — `.github/workflows/android.yml`, ветки — `gpt/…`.
 - Репо в формате SHA-256 → в workflow клонировать вручную (скилл `nastolki-deploy`).
 - Ключ подписи APK — секреты GitHub Actions, резервная копия у владельца.
+- Выдача: мерж в `main` → GitHub Release → Obtainium у владельца; `versionCode` растёт каждой сборкой;
+  `android/` открывается в Android Studio без настроек (SPEC, раздел 10).
+- **Пока основной исполнитель APK — ты (GPT):** веди всё сам, от кода до релиза.
 
 ## Этапы
 Каркас → каталог → фильтры → профиль и синхронизация → ИИ-импорт → штрихкод и BGG → инструментарий партии →
