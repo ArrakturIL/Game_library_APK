@@ -75,11 +75,11 @@ internal class CatalogStore(private val db: CatalogDatabase, private val clock: 
                 .map { GameDocument.read(it.raw) }
         }.flowOn(Dispatchers.Default)
 
-    suspend fun save(id: String?, title: String, note: String): GameDocument = db.withTransaction {
-        if (id == null) GameDocument.manual(title, note, clock()).also { dao.insert(LocalGame.own(it)) }
+    suspend fun save(id: String?, fields: GameFields): GameDocument = db.withTransaction {
+        if (id == null) GameDocument.manual(fields, clock()).also { dao.insert(LocalGame.own(it)) }
         else {
             val row = requireNotNull(dao.find(PERSONAL_LIBRARY, id)) { "Игра больше не в каталоге" }
-            GameDocument.read(row.raw).edit(title, note, clock()).also { check(dao.update(LocalGame.own(it)) == 1) }
+            GameDocument.read(row.raw).edit(fields, clock()).also { check(dao.update(LocalGame.own(it)) == 1) }
         }
     }
 

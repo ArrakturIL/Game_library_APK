@@ -8,8 +8,6 @@ import android.graphics.Paint
 import android.graphics.RuntimeShader
 import android.view.HapticFeedbackConstants
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
-import androidx.compose.runtime.saveable.rememberSaveable
 import app.nastolki.prototype.catalog.CatalogDatabase
 import app.nastolki.prototype.catalog.CatalogStore
 import app.nastolki.prototype.catalog.LocalCatalog
@@ -59,8 +57,6 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val catalog = CatalogStore(database)
         setContent {
-            var showCase by rememberSaveable { mutableStateOf(false) }
-            BackHandler(showCase) { showCase = false }
             MaterialTheme(
                 colorScheme = darkColorScheme(
                     primary = Color(0xFFE8C380),
@@ -70,7 +66,7 @@ class MainActivity : ComponentActivity() {
                     onSurface = Color(0xFFF1E8D8),
                 ),
             ) {
-                if (showCase) CaseDemo() else LocalCatalog(catalog) { showCase = true }
+                LocalCatalog(catalog)
             }
         }
     }

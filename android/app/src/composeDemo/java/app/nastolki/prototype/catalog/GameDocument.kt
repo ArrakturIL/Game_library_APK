@@ -28,6 +28,14 @@ internal class GameDocument private constructor(private val json: JSONObject) {
         return GameDocument(data)
     }
 
+    fun fields() = GameFields.from(json)
+
+    fun edit(fields: GameFields, now: Long): GameDocument {
+        val updated = edit(fields.title, fields.note, now)
+        fields.writeDetails(updated.json)
+        return updated
+    }
+
     fun delete(now: Long): GameDocument {
         if (deletedAt != null) return this
         val time = maxOf(now, updatedAt + 1)
@@ -44,6 +52,12 @@ internal class GameDocument private constructor(private val json: JSONObject) {
                 .put("createdAt", now).put("updatedAt", now)
             if (note.isNotBlank()) data.put("note", note.trim())
             return GameDocument(data)
+        }
+
+        fun manual(fields: GameFields, now: Long): GameDocument {
+            val created = manual(fields.title, fields.note, now)
+            fields.writeDetails(created.json)
+            return created
         }
 
         private fun cleanTitle(title: String): String =

@@ -1,33 +1,32 @@
 package app.nastolki.prototype.catalog
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import app.nastolki.prototype.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun LocalCatalog(store: CatalogStore, onOpenCase: () -> Unit) {
+internal fun LocalCatalog(store: CatalogStore) {
     var query by rememberSaveable { mutableStateOf("") }
+    var showIndex by rememberSaveable { mutableStateOf(false) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var editorOpen by rememberSaveable { mutableStateOf(false) }
     var editorId by rememberSaveable { mutableStateOf<String?>(null) }
-    var title by rememberSaveable { mutableStateOf("") }
-    var note by rememberSaveable { mutableStateOf("") }
+    var draft by rememberSaveable(stateSaver = gameFieldsSaver) { mutableStateOf(GameFields()) }
     var deleteOpen by rememberSaveable { mutableStateOf(false) }
     var readRetry by remember { mutableIntStateOf(0) }
     var writeBusy by remember { mutableStateOf(false) }
@@ -42,27 +41,39 @@ internal fun LocalCatalog(store: CatalogStore, onOpenCase: () -> Unit) {
         store.observe().catch { readError = true }.collect { games = it }
     }
     val match = normalizeTitle(query)
+    val shelfState = rememberLazyListState()
+    val indexState = rememberLazyListState()
+    var lastSearch by rememberSaveable { mutableStateOf(match) }
+    LaunchedEffect(match) {
+        if (lastSearch != match) {
+            shelfState.requestScrollToItem(0)
+            indexState.requestScrollToItem(0)
+            lastSearch = match
+        }
+    }
     val shown = remember(games, match) { games?.filter { normalizeTitle(it.title).contains(match) } }
     val selected = games?.firstOrNull { it.id == selectedId }
 
     fun edit(game: GameDocument?) {
         editorId = game?.id
-        title = game?.title.orEmpty()
-        note = game?.note.orEmpty()
+        draft = game?.fields() ?: GameFields()
         message = null
         editorOpen = true
     }
 
     fun save() {
         if (writeBusy) return
-        if (title.isBlank()) {
-            message = "Введи название игры."
+        val form = draft
+        try {
+            GameDocument.manual(form, 0)
+        } catch (invalid: IllegalArgumentException) {
+            message = invalid.message ?: "Проверь поля игры."
             return
         }
         writeBusy = true
         scope.launch {
             try {
-                val saved = store.save(editorId, title, note)
+                val saved = store.save(editorId, form)
                 editorOpen = false
                 if (editorId != null) selectedId = saved.id else query = ""
             } catch (cancelled: CancellationException) {
@@ -81,23 +92,16 @@ internal fun LocalCatalog(store: CatalogStore, onOpenCase: () -> Unit) {
         contentWindowInsets = WindowInsets.safeDrawing,
     ) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Spacer(Modifier.height(6.dp))
             if (selected != null) {
                 TextButton(onClick = { selectedId = null }) { Text("К коллекции") }
-                Column(
-                    Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Text(selected.title, style = MaterialTheme.typography.headlineMedium)
-                    Text(selected.note.ifBlank { "Заметок пока нет" }, style = MaterialTheme.typography.bodyLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { edit(selected) }) { Text("Изменить") }
-                        TextButton(onClick = { deleteOpen = true }) { Text("Удалить") }
-                    }
-                }
+                GameDetails(
+                    selected, onEdit = { edit(selected) }, onDelete = { deleteOpen = true },
+                    modifier = Modifier.weight(1f),
+                )
             } else {
                 Text("Мои игры", style = MaterialTheme.typography.headlineLarge)
                 if (games != null) Text("Игр в коллекции: ${games?.size}")
@@ -109,64 +113,33 @@ internal fun LocalCatalog(store: CatalogStore, onOpenCase: () -> Unit) {
                     },
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { edit(null) }, enabled = games != null && !readError) { Text("Добавить игру") }
-                    TextButton(onClick = onOpenCase) { Text("Проба футляра") }
+                    FilterChip(selected = !showIndex, onClick = { showIndex = false }, label = { Text("Полки") })
+                    FilterChip(selected = showIndex, onClick = { showIndex = true }, label = { Text("Картотека") })
                 }
+                val body = Modifier.fillMaxWidth().weight(1f)
                 when {
-                    readError -> Column {
+                    readError -> Column(body) {
                         Text("Не удалось открыть каталог.")
                         TextButton(onClick = { readRetry++ }) { Text("Попробовать снова") }
                     }
-                    shown == null -> CircularProgressIndicator()
-                    shown.isEmpty() -> Text(
-                        if (match.isEmpty()) "Коллекция пока пуста. Добавь первую игру."
-                        else "По этому названию ничего не найдено.",
-                    )
-                    else -> LazyVerticalGrid(
-                        columns = GridCells.Adaptive(156.dp),
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        contentPadding = PaddingValues(bottom = 16.dp),
-                    ) {
-                        items(shown, key = { it.id }) { game ->
-                            Card(onClick = { selectedId = game.id }) {
-                                Column(Modifier.fillMaxWidth().heightIn(min = 88.dp).padding(14.dp)) {
-                                    Text(game.title, style = MaterialTheme.typography.titleMedium)
-                                    if (game.note.isNotBlank()) Text(
-                                        game.note, style = MaterialTheme.typography.bodySmall,
-                                        maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    shown == null -> Box(body) { CircularProgressIndicator() }
+                    shown.isEmpty() && match.isNotEmpty() -> Box(body) { Text("По этому названию ничего не найдено.") }
+                    showIndex && shown.isEmpty() -> Box(body) { Text("Коллекция пока пуста.") }
+                    showIndex -> CatalogIndex(shown, indexState, { selectedId = it.id }, body)
+                    else -> CatalogShelves(shown, shelfState, { selectedId = it.id }, body)
                 }
+                if (games?.isEmpty() == true && !readError) Text("Добавь первую игру, чтобы поставить её на полку.")
+                Button(onClick = { edit(null) }, enabled = games != null && !readError, modifier = Modifier.fillMaxWidth()) {
+                    Text("Добавить игру")
+                }
+                Spacer(Modifier.height(2.dp))
             }
         }
     }
 
-    if (editorOpen) AlertDialog(
-        onDismissRequest = { if (!writeBusy) editorOpen = false },
-        title = { Text(if (editorId == null) "Новая игра" else "Изменить игру") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = title, onValueChange = { if (it.length <= 240) title = it },
-                    label = { Text("Название") }, singleLine = true, enabled = !writeBusy,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                )
-                OutlinedTextField(
-                    value = note, onValueChange = { if (it.length <= 4000) note = it },
-                    label = { Text("Заметка (необязательно)") }, enabled = !writeBusy,
-                    minLines = 2, maxLines = 4,
-                    keyboardActions = KeyboardActions.Default,
-                )
-                message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            }
-        },
-        confirmButton = { TextButton(onClick = ::save, enabled = !writeBusy) { Text(if (writeBusy) "Сохраняю…" else "Сохранить") } },
-        dismissButton = { TextButton(onClick = { editorOpen = false }, enabled = !writeBusy) { Text("Отмена") } },
+    if (editorOpen) CatalogForm(
+        draft, { draft = it; message = null }, editorId != null, writeBusy, message,
+        onCancel = { editorOpen = false }, onSave = ::save,
     )
 
     if (deleteOpen && selected != null) AlertDialog(
@@ -196,4 +169,50 @@ internal fun LocalCatalog(store: CatalogStore, onOpenCase: () -> Unit) {
         },
         dismissButton = { TextButton(onClick = { deleteOpen = false }, enabled = !writeBusy) { Text("Отмена") } },
     )
+}
+
+@Composable
+private fun GameDetails(game: GameDocument, onEdit: () -> Unit, onDelete: () -> Unit, modifier: Modifier) {
+    val fields = game.fields()
+    fun description(from: String, to: String, label: String): String? {
+        val range = when {
+            from == to -> from
+            from.isBlank() -> "до $to"
+            to.isBlank() -> "от $from"
+            else -> "$from–$to"
+        }
+        return range.takeIf(String::isNotBlank)?.let { "$label: $it" }
+    }
+    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(fields.title, style = MaterialTheme.typography.headlineMedium)
+        Box(Modifier.fillMaxWidth().height(225.dp)) {
+            Image(painterResource(R.drawable.catalog_table), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+            if (fields.coverUrl.startsWith("data:image/")) {
+                LocalCover(fields.coverUrl, Modifier.align(Alignment.Center).size(172.dp))
+            } else {
+                val (face, ink) = boxInk(game.id)
+                Surface(color = face, shadowElevation = 10.dp, modifier = Modifier.size(152.dp).align(Alignment.Center)) {
+                    Box(Modifier.padding(12.dp), contentAlignment = Alignment.Center) {
+                        Text(fields.title, color = ink, style = MaterialTheme.typography.titleLarge)
+                    }
+                }
+            }
+        }
+        listOfNotNull(
+            fields.year.takeIf(String::isNotBlank)?.let { "Год: $it" },
+            description(fields.minPlayers, fields.maxPlayers, "Игроков"),
+            description(fields.minMinutes, fields.maxMinutes, "Время, мин"),
+            fields.minAge.takeIf(String::isNotBlank)?.let { "Возраст: $it+" },
+            fields.complexity.takeIf(String::isNotBlank)?.let { "Сложность: $it из 5" },
+            fields.categories.takeIf(String::isNotBlank)?.let { "Категории: $it" },
+            fields.played.takeIf { it != "unset" }?.let { "Играли: ${if (it == "yes") "да" else "нет"}" },
+            fields.barcodes.takeIf(String::isNotBlank)?.let { "Штрихкоды: $it" },
+        ).forEach { Text(it) }
+        if (fields.note.isNotBlank()) Text(fields.note, style = MaterialTheme.typography.bodyLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onEdit) { Text("Изменить") }
+            TextButton(onClick = onDelete) { Text("Удалить") }
+        }
+        Spacer(Modifier.height(14.dp))
+    }
 }
