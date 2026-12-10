@@ -135,6 +135,8 @@ try:
     # Use the position of the accessible label to focus the text field.
     tap("Название")
     shell("input", "text", "RoomSmoke42")
+    node("RoomSmoke42")
+    shot("06-editor-keyboard")
     tap("Сохранить")
     node("RoomSmoke42")
     shell("am", "force-stop", pkg)

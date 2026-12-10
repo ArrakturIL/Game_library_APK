@@ -24,7 +24,6 @@ internal fun LocalCatalog(store: CatalogStore) {
     var query by rememberSaveable { mutableStateOf("") }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var showIndex by rememberSaveable { mutableStateOf(false) }
-    var showDemo by rememberSaveable { mutableStateOf(true) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var infoOpen by rememberSaveable { mutableStateOf(false) }
     var editorOpen by rememberSaveable { mutableStateOf(false) }
@@ -41,12 +40,21 @@ internal fun LocalCatalog(store: CatalogStore) {
     val context = LocalContext.current
     val roomPrefs = remember(context) { context.getSharedPreferences("room_accessibility", Context.MODE_PRIVATE) }
     var sound by remember { mutableStateOf(roomPrefs.getBoolean("sound", true)) }
+    var showDemo by remember { mutableStateOf(roomPrefs.getBoolean("show_example", true)) }
+
+    fun switchExample(enabled: Boolean) {
+        showDemo = enabled
+        roomPrefs.edit().putBoolean("show_example", enabled).apply()
+    }
 
     var local by remember { mutableStateOf<List<GameDocument>?>(null) }
     var readError by remember { mutableStateOf(false) }
     LaunchedEffect(store, readRetry) {
         readError = false
         store.observe().catch { readError = true }.collect { local = it }
+    }
+    LaunchedEffect(local?.isNotEmpty()) {
+        if (local?.isNotEmpty() == true && showDemo) switchExample(false)
     }
     val demo = local?.isEmpty() == true && showDemo && !readError
     val pool = remember(local, demo) { roomSource(local.orEmpty(), demoGames, demo) }
@@ -98,7 +106,7 @@ internal fun LocalCatalog(store: CatalogStore) {
                 editorOpen = false
                 if (editorId != null) selectedId = saved.id
                 else {
-                    showDemo = false
+                    switchExample(false)
                     query = ""
                     filters = TableFilters()
                     scope.launch { toast.showSnackbar("Игра на полке") }
@@ -133,7 +141,7 @@ internal fun LocalCatalog(store: CatalogStore) {
                 onSelect = ::open, onClose = { selectedId = null }, onIndex = { showIndex = true },
                 onAdd = { edit(null) }, onInfo = { infoOpen = true }, onPlayed = ::togglePlayed,
                 onFilter = { openFilter = it }, onRoll = ::roll,
-                onMode = { showDemo = !showDemo; filters = TableFilters(); closeSearch() },
+                onMode = { switchExample(!showDemo); filters = TableFilters(); closeSearch() },
                 onReset = { filters = TableFilters() }, onRetry = { readRetry++ },
                 onSound = { sound = !sound; roomPrefs.edit().putBoolean("sound", sound).apply() },
             )

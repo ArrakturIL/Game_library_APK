@@ -12,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -19,6 +20,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -82,69 +85,86 @@ internal fun CatalogForm(
     }
     val blocked = busy || photoBusy
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = { if (!blocked) onCancel() },
-        title = { Text(if (isEdit) "Изменить игру" else "Новая игра") },
-        text = {
-            Column(
-                Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false,
+            dismissOnClickOutside = false),
+    ) {
+        Box(
+            Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Surface(
+                modifier = Modifier.widthIn(max = 510.dp).fillMaxWidth().heightIn(max = 640.dp),
+                shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 2.dp,
             ) {
-                Input("Название", fields.title, { if (it.length <= 240) onChange(fields.copy(title = it)) }, !busy)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Input("Год", fields.year, { onChange(fields.copy(year = it)) }, !busy, Modifier.weight(1f), number = true)
-                    Input("Возраст от", fields.minAge, { onChange(fields.copy(minAge = it)) }, !busy, Modifier.weight(1f), number = true)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Input("Игроков от", fields.minPlayers, { onChange(fields.copy(minPlayers = it)) }, !busy, Modifier.weight(1f), number = true)
-                    Input("Игроков до", fields.maxPlayers, { onChange(fields.copy(maxPlayers = it)) }, !busy, Modifier.weight(1f), number = true)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Input("Минут от", fields.minMinutes, { onChange(fields.copy(minMinutes = it)) }, !busy, Modifier.weight(1f), number = true)
-                    Input("Минут до", fields.maxMinutes, { onChange(fields.copy(maxMinutes = it)) }, !busy, Modifier.weight(1f), number = true)
-                }
-                Selection(
-                    "Сложность",
-                    listOf("" to "Не указана", "1.5" to "Лёгкая", "2.8" to "Средняя", "4" to "Сложная"),
-                    fields.complexity, !busy, { onChange(fields.copy(complexity = it)) },
-                )
-                Input("Категории через запятую", fields.categories, { onChange(fields.copy(categories = it)) }, !busy)
-                Selection(
-                    "Играли",
-                    listOf("unset" to "Не отмечено", "yes" to "Да", "no" to "Нет"),
-                    fields.played, !busy, { onChange(fields.copy(played = it)) },
-                )
-                Input("Штрихкоды через запятую", fields.barcodes, { onChange(fields.copy(barcodes = it)) }, !busy)
-                OutlinedTextField(
-                    value = fields.note, onValueChange = { if (it.length <= 4000) onChange(fields.copy(note = it)) },
-                    label = { Text("Заметка") }, enabled = !busy, minLines = 2, maxLines = 4,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text("Обложка", style = MaterialTheme.typography.titleSmall)
-                LocalCover(fields.coverUrl, Modifier.size(128.dp))
-                TextButton(enabled = !blocked, onClick = {
-                    try {
-                        val (path, uri) = cameraCoverTarget(context)
-                        pendingCamera = path
-                        takePhoto.launch(uri)
-                    } catch (_: Exception) {
-                        pendingCamera.takeIf(String::isNotEmpty)?.let { File(it).delete() }
-                        pendingCamera = ""
-                        photoError = "Камера недоступна. Можно выбрать готовое фото."
+                Column(Modifier.padding(horizontal = 18.dp, vertical = 13.dp)) {
+                    Text(if (isEdit) "Изменить игру" else "Новая игра",
+                        style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 12.dp))
+                    Column(
+                        Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Input("Название", fields.title, { if (it.length <= 240) onChange(fields.copy(title = it)) }, !busy)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Input("Год", fields.year, { onChange(fields.copy(year = it)) }, !busy, Modifier.weight(1f), number = true)
+                            Input("Возраст от", fields.minAge, { onChange(fields.copy(minAge = it)) }, !busy, Modifier.weight(1f), number = true)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Input("Игроков от", fields.minPlayers, { onChange(fields.copy(minPlayers = it)) }, !busy, Modifier.weight(1f), number = true)
+                            Input("Игроков до", fields.maxPlayers, { onChange(fields.copy(maxPlayers = it)) }, !busy, Modifier.weight(1f), number = true)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Input("Минут от", fields.minMinutes, { onChange(fields.copy(minMinutes = it)) }, !busy, Modifier.weight(1f), number = true)
+                            Input("Минут до", fields.maxMinutes, { onChange(fields.copy(maxMinutes = it)) }, !busy, Modifier.weight(1f), number = true)
+                        }
+                        Selection(
+                            "Сложность",
+                            listOf("" to "Не указана", "1.5" to "Лёгкая", "2.8" to "Средняя", "4" to "Сложная"),
+                            fields.complexity, !busy, { onChange(fields.copy(complexity = it)) },
+                        )
+                        Input("Категории через запятую", fields.categories, { onChange(fields.copy(categories = it)) }, !busy)
+                        Selection(
+                            "Играли",
+                            listOf("unset" to "Не отмечено", "yes" to "Да", "no" to "Нет"),
+                            fields.played, !busy, { onChange(fields.copy(played = it)) },
+                        )
+                        Input("Штрихкоды через запятую", fields.barcodes, { onChange(fields.copy(barcodes = it)) }, !busy)
+                        OutlinedTextField(
+                            value = fields.note, onValueChange = { if (it.length <= 4000) onChange(fields.copy(note = it)) },
+                            label = { Text("Заметка") }, enabled = !busy, minLines = 2, maxLines = 4,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text("Обложка", style = MaterialTheme.typography.titleSmall)
+                        LocalCover(fields.coverUrl, Modifier.size(128.dp))
+                        TextButton(enabled = !blocked, onClick = {
+                            try {
+                                val (path, uri) = cameraCoverTarget(context)
+                                pendingCamera = path
+                                takePhoto.launch(uri)
+                            } catch (_: Exception) {
+                                pendingCamera.takeIf(String::isNotEmpty)?.let { File(it).delete() }
+                                pendingCamera = ""
+                                photoError = "Камера недоступна. Можно выбрать готовое фото."
+                            }
+                        }) { Text("Сфотографировать") }
+                        TextButton(enabled = !blocked, onClick = { choosePhoto.launch("image/*") }) { Text("Выбрать фото") }
+                        if (fields.coverUrl.isNotEmpty()) {
+                            TextButton(enabled = !blocked, onClick = { onChange(fields.copy(coverUrl = "")) }) { Text("Убрать обложку") }
+                        }
+                        if (photoBusy) Text("Обрабатываю фото…")
+                        photoError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                        message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     }
-                }) { Text("Сфотографировать") }
-                TextButton(enabled = !blocked, onClick = { choosePhoto.launch("image/*") }) { Text("Выбрать фото") }
-                if (fields.coverUrl.isNotEmpty()) {
-                    TextButton(enabled = !blocked, onClick = { onChange(fields.copy(coverUrl = "")) }) { Text("Убрать обложку") }
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = onCancel, enabled = !blocked) { Text("Отмена") }
+                        TextButton(onClick = onSave, enabled = !blocked) { Text(if (busy) "Сохраняю…" else "Сохранить") }
+                    }
                 }
-                if (photoBusy) Text("Обрабатываю фото…")
-                photoError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
-        },
-        confirmButton = { TextButton(onClick = onSave, enabled = !blocked) { Text(if (busy) "Сохраняю…" else "Сохранить") } },
-        dismissButton = { TextButton(onClick = onCancel, enabled = !blocked) { Text("Отмена") } },
-    )
+        }
+    }
 }
 
 @Composable
