@@ -105,9 +105,18 @@ def seed_games(games):
 
 try:
     assert shell("getprop", "ro.kernel.qemu").strip() == "1", "This destructive test is emulator only."
-    display = shell("wm", "size") + shell("wm", "density")
+    # The emulator skin sets the framebuffer size, but the guest may boot at mdpi.
+    # Set the logical density before installation, leaving the framebuffer alone.
+    shell("wm", "density", density)
+    display_size = shell("wm", "size")
+    display_density = shell("wm", "density")
+    display = display_size + display_density
     (out / "display.txt").write_text(display)
-    assert size in display and density in display, f"AVD configuration is not the intended viewport: {display}"
+    effective_size = display_size.strip().splitlines()[-1].split(": ")[-1]
+    effective_density = display_density.strip().splitlines()[-1].split(": ")[-1]
+    assert (effective_size, effective_density) == (size, density), (
+        f"AVD configuration is not the intended viewport: {display}"
+    )
     shell("input", "keyevent", "82")
     # Let the launcher settle before first use rather than resizing the framebuffer mid-boot.
     time.sleep(7)
