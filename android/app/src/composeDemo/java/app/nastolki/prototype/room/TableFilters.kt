@@ -80,7 +80,7 @@ internal enum class FilterKind(val title: String, val art: Int, val short: Strin
     PLAYERS("Сколько игроков", R.drawable.room_meeple, "Игроки"),
     MINUTES("Сколько есть времени", R.drawable.room_hourglass, "Время"),
     LEVEL("Сложность", R.drawable.room_weight, "Сложность"),
-    AGE("Младшему игроку", R.drawable.room_age_token, "возраст"),
+    AGE("Младшему игроку", R.drawable.room_tile, "возраст"),
     CATEGORY("Категории", R.drawable.room_cards, "Категории"),
     PLAYED("Играли?", R.drawable.room_medal, "Играли?"),
     OWNER("Чьи игры", R.drawable.room_medal, "чьи"),
@@ -101,7 +101,7 @@ internal fun TableObjects(
         filters.players?.let { if (it == 5) "5+ игроков" else "$it ${if (it == 1) "игрок" else "игрока"}" },
         filters.minutes?.let { "до $it мин" },
         filters.level?.let { listOf("лёгкие", "средние", "сложные")[it] },
-        filters.age?.let { "$it+" },
+        filters.age?.let { "с $it лет" },
         filters.categories.takeIf { it.isNotEmpty() }?.let { if (it.size == 1) it.first() else "${it.size} категории" },
         filters.played?.let { if (it) "играли" else "не играли" },
         owners.firstOrNull { it.id == filters.owner }?.label,
@@ -117,20 +117,20 @@ internal fun TableObjects(
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
                 Box(Modifier.height((artHeight * unit).dp).width(((itemWidth - 3) * unit).dp), contentAlignment = Alignment.Center) {
                     RoomArt(kind.art, Modifier.matchParentSize())
-                    if (kind == FilterKind.AGE || kind == FilterKind.PLAYED || kind == FilterKind.OWNER) {
-                        Text(if (kind == FilterKind.AGE) value ?: "+" else if (kind == FilterKind.OWNER) "☺" else "✓", Modifier.offset(y = (-1).dp),
+                    if (kind == FilterKind.PLAYED || kind == FilterKind.OWNER) {
+                        Text(if (kind == FilterKind.OWNER) "☺" else "✓", Modifier.offset(y = (-1).dp),
                             style = roomCaption.copy(fontSize = (15 * unit).sp, shadow = null, color = medalInk))
                     }
                 }
-                val showValue = value != null && kind != FilterKind.AGE
+                val showValue = value != null
                 val shape = RoundedCornerShape(10.dp)
-                Text(if (showValue) value!! else label, Modifier.padding(top = (2 * unit).dp)
+                Text(value ?: label, Modifier.padding(top = (2 * unit).dp)
                     .then(if (showValue) Modifier.background(
                         Brush.verticalGradient(listOf(Color(0xFFF6D894), Color(0xFFC9973F))), shape).padding(horizontal = 4.dp) else Modifier),
                     style = roomCaption.copy(fontSize = ((if (showValue) 9.5f else 11.5f) * unit).sp,
                         fontFamily = if (showValue) roomKurale else roomHand,
                         shadow = if (showValue) null else roomCaption.shadow,
-                        color = if (showValue) medalInk else if (value != null) goldText else calmIvory), maxLines = 1)
+                        color = if (showValue) medalInk else calmIvory), maxLines = 1)
             }
         }
         Column(Modifier.width((itemWidth * unit).dp).height((56 * unit).dp)
