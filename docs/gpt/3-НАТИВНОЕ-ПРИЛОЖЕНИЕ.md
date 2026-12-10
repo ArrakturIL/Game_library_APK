@@ -36,7 +36,7 @@
    партий), только обратно совместимо — PWA на айфонах не должна сломаться.
 4. **Local-first:** всё работает без сети, догоняет при появлении сети.
 5. **Всё бесплатно:** open-source библиотеки, бесплатный Cloudflare, сборка APK в GitHub Actions (публичный репо — минуты
-   бесплатны), установка файлом.
+   бесплатны), выдача через GitHub Releases + Obtainium (раздел 10).
 
 **Сильные стороны натива — использовать на полную:** быстрый холодный старт, плавные 120 Гц анимации на S24,
 нативный сканер штрихкодов, системное «назад» и predictive back, данные не чистятся браузером, фоновая синхронизация,
@@ -563,7 +563,13 @@ data class Play(val id: String, val gameId: String?, val gameTitle: String, val 
 
 ---
 
-## 10. Сборка APK бесплатно (GitHub Actions) и установка файлом
+## 10. Сборки APK: CI → GitHub Releases → Obtainium, плюс Android Studio у владельца
+
+Схема (решено владельцем 10.12): **работаем параллельно.** GPT пишет код и пушит в репозиторий, GitHub Actions бесплатно
+собирает подписанный APK и выкладывает его в **GitHub Releases**. На телефоне владельца (S24 Ultra) стоит **Obtainium**
+(open-source), который следит за Releases и обновляет приложение в одно касание. Параллельно владелец открывает тот же
+репозиторий на ПК в **Android Studio** и запускает в эмуляторе. Пока основной исполнитель APK — **GPT**: ТЗ рассчитано на то,
+что он ведёт всё сам (код, CI, релизы, отчёты).
 
 ### 10.1. Workflow `.github/workflows/android.yml`
 Репозиторий в формате **SHA-256 — `actions/checkout` не работает**, клонировать вручную.
@@ -577,10 +583,15 @@ on:
   pull_request:
     paths: ['android/**', '.github/workflows/android.yml']
   workflow_dispatch:
+permissions:
+  contents: write            # нужно для GitHub Release
 jobs:
   build:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: android } }
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+      VERSION_NAME: 1.0.${{ github.run_number }}
     steps:
       - name: Checkout (SHA-256 repo)
         working-directory: .
@@ -592,52 +603,74 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
       - name: Signing key
-        if: env.KEYSTORE_B64 != ''
         env: { KEYSTORE_B64: '${{ secrets.ANDROID_KEYSTORE_B64 }}' }
+        if: env.KEYSTORE_B64 != ''
         run: echo "$KEYSTORE_B64" | base64 -d > app/release.jks
       - name: Check and build
         env:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          VERSION_CODE: ${{ github.run_number }}
-        run: ./gradlew lint testDebugUnitTest assembleDebug assembleRelease
-      - uses: actions/upload-artifact@v4
-        with:
-          name: nastolki-apk
-          path: android/app/build/outputs/apk/**/*.apk
+        run: ./gradlew lint testDebugUnitTest assembleRelease
+      - name: APK name
+        run: cp app/build/outputs/apk/release/app-release.apk "nastolki-${VERSION_NAME}.apk"
+      - uses: actions/upload-artifact@v4          # черновик из PR — скачать из Actions
+        with: { name: nastolki-apk, path: 'android/nastolki-*.apk' }
+      - name: GitHub Release (только main)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && hashFiles('android/app/release.jks') != ''
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release create "apk-v${VERSION_NAME}" "nastolki-${VERSION_NAME}.apk" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Настолки ${VERSION_NAME}" --notes "Сборка ${GITHUB_SHA::7}. Что нового — в приложении."
 ```
-- Android SDK на `ubuntu-latest` уже есть. `gradle-wrapper.jar` закоммитить.
-- `versionCode` = номер запуска (растёт сам), `versionName` — вручную по смыслу (`1.0`, `1.1`…).
-- Подпись release: в `build.gradle.kts` читать пароли из переменных окружения; если ключа нет — собирать только debug.
-- `setup-java` и `setup-gradle` репозиторий не клонируют, SHA-256 им не мешает (проверить на первом прогоне).
+- **`versionCode` растёт каждой сборкой** (`github.run_number`), `versionName` = `1.0.<номер>` — Obtainium и Android
+  ставят обновление только поверх меньшей версии. В `build.gradle.kts` читать `VERSION_CODE`/`VERSION_NAME`
+  из окружения, по умолчанию `1` / `1.0-dev` (для Android Studio).
+- Release подписывается **одним и тем же ключом** (10.2). Нет ключа в секретах → сборка идёт, но релиз не публикуется
+  (APK с другим ключом не встанет поверх старого).
+- Android SDK на `ubuntu-latest` уже есть. `gradle-wrapper.jar` закоммитить. `setup-java`/`setup-gradle` репозиторий
+  не клонируют, SHA-256 им не мешает.
+- Релизы APK — с тегами `apk-v…`; PWA выкладывается отдельно и релизов не использует.
 
-### 10.2. Ключ подписи (делает владелец один раз, бесплатно)
-- Создать: `keytool -genkeypair -v -keystore nastolki.jks -keyalg RSA -keysize 4096 -validity 36500 -alias nastolki`
-  (ИИ может сделать это сам в CI-песочнице, но тогда ключ надо безопасно передать владельцу — проще, чтобы он сделал сам
-  или чтобы ИИ дал ему точные команды).
-- В GitHub: Settings → Secrets and variables → Actions: `ANDROID_KEYSTORE_B64` (файл в base64), `ANDROID_KEYSTORE_PASSWORD`,
-  `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
-- **Резервная копия `.jks` и паролей — у владельца** (не в репо). Потеряли ключ = новое приложение нельзя поставить поверх
-  старого, только удалить старое (с потерей неотправленного) и поставить заново.
+### 10.2. Ключ подписи (один раз, бесплатно)
+- Создать: `keytool -genkeypair -v -keystore nastolki.jks -keyalg RSA -keysize 4096 -validity 36500 -alias nastolki`.
+- Положить в секреты репо (Settings → Secrets and variables → Actions): `ANDROID_KEYSTORE_B64` (файл в base64),
+  `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Если у GPT есть права — сам через
+  `gh secret set`; если нет — дать владельцу готовые команды (это единственный шаг, где он нужен).
+- **Резервная копия `.jks` и паролей — у владельца**, не в репо. Потеря ключа = обновления не встанут поверх старой версии.
 
-### 10.3. Где брать APK
-- **Черновики:** артефакт сборки (Actions → запуск → `nastolki-apk`), хранится 90 дней, скачивается только тем,
-  у кого доступ к GitHub. Для проверки владельцем — достаточно.
-- **Для семьи:** варианты, **выбирает владелец**:
-  - GitHub Release (репо публичный → ссылка доступна всем, кто её знает);
-  - файл рядом с сайтом (`/download/nastolki.apk` на Pages — с лимитом файла 25 МБ);
-  - просто переслать файл в мессенджере.
-- Обновление внутри приложения: проверять версию (например, маленький `version.json` рядом с APK), показывать
-  «Есть новая версия» со ссылкой. Ставит человек сам (Android не обновляет сторонние APK без спроса).
+### 10.3. Obtainium на телефоне (S24 Ultra и семья)
+Obtainium — бесплатное open-source приложение, ставит и обновляет APK прямо из GitHub Releases.
+1. Поставить Obtainium: https://github.com/ImranR98/Obtainium/releases → последний `app-arm64-v8a-release.apk`
+   (или через F-Droid).
+2. В Obtainium: «Добавить приложение» → URL `https://github.com/ArrakturIL/Game_library_APK` → «Добавить».
+   Если спросит, какой файл — `nastolki-….apk` (фильтр APK: `nastolki-.*\.apk`).
+3. «Установить». Android один раз попросит разрешить установку из Obtainium.
+4. Дальше Obtainium сам проверяет новые релизы и показывает «Обновить» — одно касание.
+5. В «Настолках»: «Профиль» → войти тем же логином, что в PWA. Игры подтянутся.
 
-### 10.4. Установка файлом на Samsung (инструкция для семьи)
-1. Скачать `nastolki.apk` (Chrome / «Мои файлы» / мессенджер).
-2. Открыть файл → Android спросит «Разрешить установку из этого источника?» → Настройки → включить для Chrome
-   (или «Мои файлы») → назад → «Установить».
-3. Play Protect может предупредить «неизвестное приложение» → «Всё равно установить» (приложение не из магазина).
-4. Открыть «Настолки» → «Профиль» → войти тем же логином, что в PWA. Игры подтянутся.
-5. PWA с этого телефона можно удалить (или оставить — это просто второй клиент того же профиля).
+### 10.4. Android Studio на ПК владельца (параллельно)
+Проект `android/` должен **открываться и собираться в Android Studio без дополнительных настроек**: Gradle wrapper
+в репо, без обязательного `local.properties`, без секретов (без ключа собирается debug; подпись — только в CI).
+1. Поставить Git for Windows (свежий: репо в формате SHA-256) и Android Studio (последняя стабильная).
+2. Клонировать **вне OneDrive** (сборка создаёт тысячи файлов):
+   `git clone https://github.com/ArrakturIL/Game_library_APK.git C:\dev\Game_library_APK`
+3. Android Studio → Open → `C:\dev\Game_library_APK\android` → дождаться Gradle Sync.
+4. Device Manager → создать эмулятор (Pixel 8 Pro или похожий, ~412×915 dp) → Run ▶.
+5. Обновиться до свежего кода: в папке репо `git pull` (или Git → Pull в Studio; если встроенный Git в Studio
+   ругается на SHA-256 — делать `git pull` в терминале).
+
+### 10.5. Черновики и выкладка
+- Ветка/PR → APK как артефакт в Actions (скачать вручную) — для проверки нового до мержа.
+- Мерж в `main` → GitHub Release → у владельца в Obtainium «Обновить».
+- Новый дизайн и новые функции — сначала черновиком (артефакт PR или скриншоты), в `main` после «да» владельца.
+- Для людей вне семьи (магазины, публичные ссылки) — решает владелец.
+
+### 10.6. Установка файлом без Obtainium (запасной вариант)
+1. Скачать `nastolki-….apk` со страницы Releases.
+2. Открыть файл → «Разрешить установку из этого источника» → «Установить».
+3. Play Protect может предупредить «неизвестное приложение» → «Всё равно установить».
 
 ---
 
@@ -677,9 +710,8 @@ jobs:
 1. Какие направления нового дизайна тебе интересны (оставить комнату и доработать / смелее, с 3D-коробками и кубиками)?
    Пришли примеры, что нравится.
 2. Название и иконка на телефоне: «Настолки», нынешний кубик — ок?
-3. Ключ подписи APK: сделаешь сам по инструкции (10.2) или сгенерировать в CI и отдать тебе?
-4. Как раздавать APK семье: GitHub Release, файл на сайте или пересылкой?
-5. Синхронизировать журнал партий между телефонами (и с айфонами)?
+3. Ключ подписи APK: положишь секреты сам по командам из 10.2 или дашь GPT права на `gh secret set`?
+4. Синхронизировать журнал партий между телефонами (и с айфонами)?
 
 ---
 
