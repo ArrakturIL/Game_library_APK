@@ -43,6 +43,25 @@ class CloudSyncTest {
         assertEquals(CloudSyncCount(), engine.syncAll())
     }
 
+    @Test fun workerSyncDoesNotPollAndDoesNotFetchSharedCircles() = runBlocking {
+        val store = signedIn()
+        store.putCircle(CloudLocalCircle("circle", "Семья", "ABCDEFGHJK", joined = true))
+        var calls = 0
+        val engine = engine(store) { path, body ->
+            assertEquals("/api/profile/sync", path)
+            assertEquals(1, body.getJSONArray("changes").length())
+            assertFalse(body.has("circles"))
+            calls++
+            reply("""{"name":"Я","seq":4,"more":false,"games":[]}""")
+        }
+        assertEquals(CloudSyncCount(), engine.syncPendingOwned())
+        assertEquals(0, calls)
+        store.putGame(row("local-edit", 1, dirty = true))
+        assertEquals(CloudSyncCount(1, 0), engine.syncPendingOwned())
+        assertEquals(1, calls)
+        assertFalse(store.game("mine", "local-edit")!!.dirty)
+    }
+
     @Test fun changeDuringNetworkIsNotAcknowledgedAndUnknownFieldsSurvive() = runBlocking {
         val store = signedIn()
         store.putGame(row("my", 1, dirty = true))

@@ -87,6 +87,7 @@ internal fun LivingRoom(
     onRetry: () -> Unit,
     shelfName: String,
     ownIds: Set<String>,
+    owners: List<RoomOwner>,
     onRefreshMedal: () -> Unit,
     onShelves: () -> Unit,
     onProfile: () -> Unit,
@@ -293,7 +294,7 @@ internal fun LivingRoom(
                 }
             }
             TableObjects(filters, onFilter, onRoll, diceProgress.asState(), inputReady, layout.unit,
-                Modifier.roomPlace(layout.felt))
+                Modifier.roomPlace(layout.felt), owners)
             if (query.isNotBlank() || !filters.isEmpty) Row(
                 Modifier.roomPlace(layout.hits), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -310,7 +311,8 @@ internal fun LivingRoom(
             if (p >= .93f) {
                 Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = "Вернуть коробку на полку") { onClose() })
             }
-            FlyingBox(selected, layout.boxAt(flight!!.source, p), p)
+            val boxTarget = if (selected.fields().coverUrl.isBlank()) layout.blankBox else layout.openBox
+            FlyingBox(selected, layout.boxAt(flight!!.source, p, boxTarget), p)
             if (p >= .93f) {
                 val fields = selected.fields()
                 val mid = layout.selectedMid
@@ -346,7 +348,7 @@ internal fun LivingRoom(
                     Text("играем", style = roomCaption.copy(fontSize = (13 * u).sp, fontFamily = roomHand))
                 }
                 // Captures an upward flick on the physical box without making the background or tools drag targets.
-                Box(Modifier.roomPlace(layout.openBox).pointerInput(selected.id) {
+                Box(Modifier.roomPlace(boxTarget).pointerInput(selected.id) {
                     var moved = 0f
                     detectVerticalDragGestures(onDragStart = { moved = 0f }, onDragEnd = { if (moved < -42.dp.toPx()) onClose() }) { change, drag ->
                         moved += drag

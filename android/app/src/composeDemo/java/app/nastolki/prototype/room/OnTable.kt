@@ -39,19 +39,23 @@ internal fun FlyingBox(game: GameDocument, position: RoomRect, progress: Float) 
     val frame = RoundedCornerShape(3.dp)
     val cover = game.fields().coverUrl
     val sampleCover = demoCover(game.id)
+    val blank = sampleCover == null && cover.isBlank()
     Box(Modifier.roomPlace(position).graphicsLayer {
-        rotationZ = -6f * p
-        rotationX = 23f * p
+        rotationZ = if (blank) -9f * p * (1f - p) else -8f * p
+        rotationX = if (blank) 0f else 43f * p
         cameraDistance = 24 * density
     }) {
         if (lid < 1f) Spine(game, Modifier.matchParentSize().alpha(1f - lid))
-        if (lid > 0f && sampleCover == null && cover.isBlank()) {
-            Box(Modifier.matchParentSize().alpha(lid), contentAlignment = Alignment.Center) {
+        if (lid > 0f && blank) {
+            BoxWithConstraints(Modifier.matchParentSize().alpha(lid)) {
                 RoomArt(R.drawable.room_box_blank, Modifier.matchParentSize(), ContentScale.FillBounds)
-                Text(game.title, Modifier.fillMaxWidth(.49f).graphicsLayer {
-                    rotationX = -22f * p
-                }, style = roomCaption.copy(fontFamily = roomKurale, color = Color(0xFF5A2C0C), fontSize = 17.sp, shadow = null),
-                    maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Box(Modifier.offset(maxWidth * .25f, maxHeight * (55f/186f))
+                    .size(maxWidth * .55f, maxHeight * (36f/186f)).graphicsLayer { rotationZ = -5f },
+                    contentAlignment = Alignment.Center) {
+                    Text(game.title, Modifier.fillMaxWidth(.88f),
+                        style = roomCaption.copy(fontFamily = roomKurale, color = Color(0xFF5A2C0C), fontSize = 17.sp, shadow = null),
+                        maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
             }
         } else if (lid > 0f) {
             Box(

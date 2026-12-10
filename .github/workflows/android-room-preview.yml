@@ -35,6 +35,8 @@ jobs:
         run: |
           cd android
           ./gradlew --no-daemon -PpreviewVersionCode=108 -PpreviewVersionName=0.1.8             :app:testComposeDemoDebugUnitTest :app:lintComposeDemoDebug :app:assembleComposeDemoDebug
+      - name: Verify Cloud Room migration contract
+        run: python3 android/tools/room-cloud-migration-check.py
       - name: Enable emulator acceleration on the ephemeral runner
         run: |
           test -e /dev/kvm
@@ -46,7 +48,7 @@ jobs:
           arch: x86_64
           target: default
           disable-animations: false
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin ${{ matrix.size }}
           script: python3 android/tools/room-preview-smoke.py "${{ matrix.size }}" "${{ matrix.density }}" "qa-${{ matrix.viewport }}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()

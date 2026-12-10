@@ -18,12 +18,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import app.nastolki.prototype.cloud.scheduleCatalogCloudPush
 import app.nastolki.prototype.room.*
 import app.nastolki.prototype.room.tools.PlayRoom
+import app.nastolki.prototype.lookup.DeferredBarcodeStore
 import app.nastolki.prototype.lookup.LookupDraft
 import app.nastolki.prototype.lookup.LookupMode
 import app.nastolki.prototype.lookup.LookupSheetContent
 import org.json.JSONArray
+import org.json.JSONObject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -100,10 +103,7 @@ internal fun LocalCatalog(store: CatalogStore) {
         }
     }
     LaunchedEffect(writeSequence) {
-        if (writeSequence > 0 && profile.signedIn) {
-            delay(3_000)
-            try { store.cloud.syncAll() } catch (e: CancellationException) { throw e } catch (_: Exception) { }
-        }
+        if (writeSequence > 0 && profile.signedIn) scheduleCatalogCloudPush(context)
     }
     val roomPrefs = remember(context) { context.getSharedPreferences("room_accessibility", Context.MODE_PRIVATE) }
     var sound by remember { mutableStateOf(roomPrefs.getBoolean("sound", true)) }
@@ -115,12 +115,20 @@ internal fun LocalCatalog(store: CatalogStore) {
         store.observeLibrary(viewId).catch { readError = true }.collect { local = it }
     }
     val pool = local.orEmpty()
+    val owners = remember(pool, circle?.id, profile.accountId) {
+        if (circle == null) emptyList() else pool.mapNotNull { item ->
+            val raw = JSONObject(item.raw)
+            raw.optString("ownerId").takeIf(String::isNotBlank)?.let { id ->
+                RoomOwner(id, if (id == profile.accountId) "мои" else raw.optString("ownerName").ifBlank { "?" })
+            }
+        }.distinctBy { it.id }.sortedWith(compareBy({ if (it.id == profile.accountId) 0 else 1 }, { it.label }))
+    }
     val selected = pool.firstOrNull { it.id == selectedId }
     val tags = remember(pool) { pool.flatMap { it.fields().categories.split(',') }.map(String::trim)
         .filter(String::isNotEmpty).distinctBy(::normalizeTitle).sorted() }
     val q = normalizeTitle(query)
     val matching = remember(pool, q, filters) {
-        pool.filter { normalizeTitle(it.title).contains(q) && (filters.isEmpty || filters.accepts(it.fields())) }
+        pool.filter { normalizeTitle(it.title).contains(q) && (filters.isEmpty || filters.accepts(it.fields(), if (filters.owner != null) JSONObject(it.raw).optString("ownerId") else null)) }
     }
     val shelf = rememberLazyListState()
     val index = rememberLazyListState()
@@ -168,6 +176,9 @@ internal fun LocalCatalog(store: CatalogStore) {
                 val found = lookupDraft
                 val saved = if (editorId == null && found != null) store.saveDraft(found.toGameDocument(System.currentTimeMillis()), form)
                 else store.save(editorId, form)
+                found?.fields?.barcodes?.split(',')?.map(String::trim)?.filter(String::isNotEmpty)?.forEach {
+                    DeferredBarcodeStore(context).remove(it)
+                }
                 lookupDraft = null
                 writeSequence++
                 editorOpen = false
@@ -224,7 +235,7 @@ internal fun LocalCatalog(store: CatalogStore) {
                     }
                 },
                 onReset = { filters = TableFilters() }, onRetry = { readRetry++ },
-                shelfName = circle?.name ?: "Мои игры", ownIds = ownIds,
+                shelfName = circle?.name ?: "Мои игры", ownIds = ownIds, owners = owners,
                 onRefreshMedal = ::refresh, onShelves = { panel = "shelves" }, onProfile = { panel = "profile" }, onTools = { playId = null; panel = "tools" },
             )
         }
@@ -302,6 +313,18 @@ internal fun LocalCatalog(store: CatalogStore) {
                             catch (_: Exception) { toast.showSnackbar("Не удалось обновить игру") }
                         }
                     }, modifier = Modifier.fillMaxSize(),
+                    onBatchAdd = { found ->
+                        store.acceptScanned(found.toGameDocument(System.currentTimeMillis()))
+                        writeSequence++
+                    },
+                    onBatchExisting = { game, code, cover ->
+                        val current = store.ownSnapshot().firstOrNull { it.id == game.id }
+                            ?: throw IllegalArgumentException("Игра больше не в каталоге")
+                        val f = current.fields()
+                        val codes = (f.barcodes.split(',').map(String::trim).filter(String::isNotEmpty) + code).distinct()
+                        store.save(current.id, f.copy(barcodes = codes.joinToString(", "), coverUrl = f.coverUrl.ifBlank { cover.orEmpty() }))
+                        writeSequence++
+                    },
                 )
             }
         }
@@ -339,7 +362,7 @@ internal fun LocalCatalog(store: CatalogStore) {
     }
 
     openFilter?.let { kind ->
-        TableFilterDialog(kind, filters, tags, { filters = it }, { openFilter = null })
+        TableFilterDialog(kind, filters, tags, { filters = it }, { openFilter = null }, owners)
     }
 
     if (infoOpen && selected != null) RoomPaper("Заметка", { infoOpen = false }, compact = true) {

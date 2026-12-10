@@ -19,6 +19,14 @@ class TableFiltersTest {
         assertTrue(TableFilters(played=false).accepts(GameFields(title="Игра",played="unset")))
     }
 
+    @Test fun ownerFilterMatchesOnlyTheSelectedLibraryMember() {
+        val filter = TableFilters(owner = "first")
+        val fields = GameFields(title = "Игра")
+        assertTrue(filter.accepts(fields, "first"))
+        assertFalse(filter.accepts(fields, "second"))
+        assertFalse(filter.accepts(fields))
+    }
+
     @Test fun pickerCannotRepeatWhenAnAlternativeExists() {
         val a = GameDocument.manual("Первая", "", 0, "a")
         val b = GameDocument.manual("Вторая", "", 0, "b")

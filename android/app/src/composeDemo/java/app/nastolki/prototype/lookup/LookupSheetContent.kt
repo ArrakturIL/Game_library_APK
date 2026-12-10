@@ -1,5 +1,10 @@
 package app.nastolki.prototype.lookup
 
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.SystemClock
+import android.view.HapticFeedbackConstants
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -12,7 +17,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
@@ -22,10 +29,13 @@ import app.nastolki.prototype.R
 import app.nastolki.prototype.catalog.GameDocument
 import app.nastolki.prototype.catalog.GameFields
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private enum class LookupView { BARCODE, SEARCH, COLLECTION }
+private data class BatchEntry(val code: String, val status: String, val title: String? = null)
+
 
 /** The caller supplies the parchment dialog and confirmation/storage actions. This content never writes collections. */
 @Composable
@@ -37,7 +47,9 @@ internal fun LookupSheetContent(
     onExisting: (GameDocument, String?, String?) -> Unit,
     modifier: Modifier = Modifier,
     client: LookupClient = remember { LookupClient() },
-    camera: (@Composable ((String) -> Unit) -> Unit)? = null,
+    camera: (@Composable ((String) -> Unit) -> Unit)? = { onCode -> NativeLookupCamera(onCode) },
+    onBatchAdd: (suspend (LookupDraft) -> Unit)? = null,
+    onBatchExisting: (suspend (GameDocument, String, String?) -> Unit)? = null,
 ) {
     var view by rememberSaveable(mode) { mutableStateOf(LookupView.valueOf(mode.name)) }
     var typedCode by rememberSaveable(mode) { mutableStateOf("") }
@@ -52,6 +64,23 @@ internal fun LookupSheetContent(
     var searchFailure by remember(mode) { mutableStateOf<LookupFailure?>(null) }
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
+    val context = LocalContext.current
+    val androidView = LocalView.current
+    val deferredStore = remember(context) { DeferredBarcodeStore(context) }
+    var deferred by remember(deferredStore) { mutableStateOf(deferredStore.read()) }
+    val admission = remember(mode) { ScanAdmission() }
+    val batchChannel = remember(mode) { Channel<String>(capacity = 12) }
+    val currentShelf by rememberUpdatedState(existing)
+    val currentBatchAdd by rememberUpdatedState(onBatchAdd)
+    val currentBatchExisting by rememberUpdatedState(onBatchExisting)
+    var batchMode by rememberSaveable(mode) { mutableStateOf(false) }
+    var outstanding by remember(mode) { mutableIntStateOf(0) }
+    var scanned by remember(mode) { mutableIntStateOf(0) }
+    var placed by remember(mode) { mutableIntStateOf(0) }
+    var batchLog by remember(mode) { mutableStateOf<List<BatchEntry>>(emptyList()) }
+    val batchAvailable = onBatchAdd != null && onBatchExisting != null
+    val tone = remember(mode) { runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 28) }.getOrNull() }
+    DisposableEffect(tone, batchChannel) { onDispose { tone?.release(); batchChannel.close() } }
     val uri = LocalUriHandler.current
     val shelf = remember(existing) { LookupShelfIndex(existing) }
 
@@ -66,16 +95,91 @@ internal fun LookupSheetContent(
         working = null
     }
 
-    fun submitBarcode(value: String) {
+    fun replaceLog(code: String, status: String, title: String? = null) {
+        batchLog = batchLog.map { if (it.code == code) BatchEntry(code, status, title) else it }
+    }
+
+    LaunchedEffect(batchChannel, client, deferredStore) {
+        for (code in batchChannel) {
+            var name: String? = null
+            try {
+                val result = client.resolveBarcode(code, currentShelf)
+                val add = currentBatchAdd
+                val attach = currentBatchExisting
+                when {
+                    result is BarcodeResolution.Existing && attach != null -> {
+                        name = result.game.title
+                        attach(result.game, result.barcode, result.cover)
+                        deferred = deferredStore.remove(code)
+                        replaceLog(code, "уже на полке", name)
+                    }
+                    result is BarcodeResolution.Found && result.sure && add != null -> {
+                        name = result.draft.fields.title
+                        add(result.draft)
+                        deferred = deferredStore.remove(code)
+                        placed++
+                        replaceLog(code, "на полке ✓", name)
+                    }
+                    else -> {
+                        name = when (result) {
+                            is BarcodeResolution.Found -> result.draft.fields.title
+                            is BarcodeResolution.Similar -> result.draft.fields.title
+                            is BarcodeResolution.Name -> result.title
+                            is BarcodeResolution.Existing -> result.game.title
+                            is BarcodeResolution.Missing -> null
+                        }
+                        deferred = deferredStore.defer(code, name, System.currentTimeMillis())
+                        replaceLog(code, "разобрать потом", name)
+                    }
+                }
+            } catch (e: CancellationException) {
+                deferredStore.defer(code, name, System.currentTimeMillis())
+                throw e
+            } catch (_: Exception) {
+                deferred = deferredStore.defer(code, name, System.currentTimeMillis())
+                replaceLog(code, "разобрать потом", name)
+            } finally {
+                admission.completeBatch()
+                outstanding--
+            }
+        }
+    }
+
+    fun submitBarcode(value: String, fromCamera: Boolean = false) {
         if (working != null) return
-        val code = canonicalLookupBarcode(value)
-        if (code == null) { notice = "Введи от 8 до 14 цифр штрихкода."; return }
-        focus.clearFocus()
-        carryCode = code
+        val valid = canonicalLookupBarcode(value)
+        if (valid == null) {
+            if (!fromCamera) notice = "Введи от 8 до 14 цифр штрихкода."
+            return
+        }
+        val batch = batchMode && batchAvailable
+        val code = admission.admit(valid, SystemClock.elapsedRealtime(), batch, manual = !fromCamera) ?: return
+        if (fromCamera) {
+            tone?.startTone(ToneGenerator.TONE_PROP_BEEP, 95)
+            androidView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        } else focus.clearFocus()
         notice = null
+        if (batch) {
+            // Keep queued scans across closing the sheet before the HTTP lookup completes.
+            deferredStore.defer(code, null, System.currentTimeMillis())
+            if (!batchChannel.trySend(code).isSuccess) {
+                admission.completeBatch()
+                deferred = deferredStore.defer(code, null, System.currentTimeMillis())
+                return
+            }
+            typedCode = ""
+            outstanding++
+            scanned++
+            batchLog = (listOf(BatchEntry(code, "ищу…")) + batchLog).take(40)
+            return
+        }
+        carryCode = code
         resolution = null
         working = "Ищу игру…"
-        scope.launch { resolution = request { client.resolveBarcode(code, existing) } }
+        scope.launch {
+            try { resolution = request { client.resolveBarcode(code, existing) } }
+            finally { admission.completeSingle() }
+        }
     }
 
     fun openSearch(name: String? = null) {
@@ -117,8 +221,15 @@ internal fun LookupSheetContent(
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         when (view) {
             LookupView.BARCODE -> {
-                if (camera != null && resolution == null && working == null) camera(::submitBarcode)
-                else if (camera == null) Text("Камера в этой сборке не подключена. Введи цифры с коробки.")
+                if (batchAvailable) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(!batchMode, { batchMode = false }, label = { Text("Одна игра") }, enabled = outstanding == 0)
+                    FilterChip(batchMode, { batchMode = true; resolution = null; carryCode = null }, label = { Text("Подряд") }, enabled = working == null)
+                }
+                if (camera != null && (batchMode || resolution == null && working == null)) camera { submitBarcode(it, fromCamera = true) }
+                else if (camera == null) Text("Можно ввести цифры с коробки.")
+                if (camera != null && resolution != null && !batchMode) {
+                    TextButton({ resolution = null; typedCode = ""; carryCode = null }) { Text("Сканировать ещё") }
+                }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         typedCode, { if (it.length <= 23 && it.all { c -> c.isWhitespace() || c in '0'..'9' }) typedCode = it },
@@ -150,7 +261,27 @@ internal fun LookupSheetContent(
                     is BarcodeResolution.Missing -> Text("По этому штрихкоду игра не нашлась.")
                     null -> Unit
                 }
-                TextButton(::manual, enabled = working == null) { Text("Ввести вручную") }
+                TextButton(::manual, enabled = working == null && outstanding == 0) { Text("Ввести вручную") }
+                if (batchLog.isNotEmpty()) {
+                    Text("За этот заход: $scanned. На полки встало: $placed.")
+                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 110.dp)) {
+                        items(batchLog, key = { it.code }) { row ->
+                            LookupRow(row.title ?: row.code, row.status)
+                        }
+                    }
+                }
+                if (deferred.isNotEmpty()) {
+                    Text("Разобрать потом: ${deferred.size}")
+                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 110.dp)) {
+                        items(deferred, key = { it.code }) { row ->
+                            LookupRow(row.title ?: "Неизвестная коробка", row.code, enabled = outstanding == 0) {
+                                batchMode = false
+                                carryCode = row.code
+                                openSearch(row.title)
+                            }
+                        }
+                    }
+                }
             }
 
             LookupView.SEARCH -> {

@@ -118,6 +118,15 @@ internal class CloudSyncEngine(
         else authenticated(profile) { profilePages(profile) }
     }
 
+    /** Worker path: no requests without a session or pending owned edits, never pull a circle. */
+    suspend fun syncPendingOwned(): CloudSyncCount = lock.withLock {
+        val mine = store.transaction {
+            val current = profile()
+            current.takeIf { it.token != null && it.accountId != null && games(it.libraryId, true, 1).isNotEmpty() }
+        } ?: return@withLock CloudSyncCount()
+        authenticated(mine) { profilePages(mine) }
+    }
+
     suspend fun register(login: String, password: String, name: String): CloudSyncCount = lock.withLock {
         val local = attachAllowed()
         if (local.accountId != null) differentAccount()

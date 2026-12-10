@@ -46,15 +46,16 @@ internal class RoomLayout(private val width: Float, private val height: Float) {
     val focusedTable = rect(-365f, 304f + selectedMid, 1120f, 382.4f)
     val detailTitle = rect(20f, 228f + selectedMid, 350f, 64f)
     val openBox = rect(125f, 360f + selectedMid, 140f, 140f)
+    val blankBox = rect(95f, 338f + selectedMid, 200f, 186f)
     val stats = rect(10f, 333f + selectedMid, 370f, 211f)
     val note = rect(11f, 134f + selectedMid, 103f, 77f)
     val fallbackSpine = rect(184f, 260f + mid, 22f, 64f)
 
-    fun boxAt(source: RoomRect, progress: Float): RoomRect {
+    fun boxAt(source: RoomRect, progress: Float, target: RoomRect = openBox): RoomRect {
         val t = progress.coerceIn(0f, 1f)
         if (t == 0f) return source
-        if (t == 1f) return openBox
-        val linear = source.to(openBox, t)
+        if (t == 1f) return target
+        val linear = source.to(target, t)
         return linear.copy(top = linear.top - sin(Math.PI * t).toFloat() * 64f * unit)
     }
 }

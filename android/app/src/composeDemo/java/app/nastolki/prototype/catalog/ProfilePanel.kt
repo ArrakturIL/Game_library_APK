@@ -64,11 +64,11 @@ internal fun ProfilePanel(
             finally { busy = false }
         }
     }
-    fun copyCode(raw: String) {
-        val text = raw.take(5) + "-" + raw.drop(5)
+    fun copyCode(raw: String, asLink: Boolean = false) {
+        val text = if (asLink) NASTOLKI_CLOUD_ORIGIN + "/#join=" + raw else raw.take(5) + "-" + raw.drop(5)
         (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
-            .setPrimaryClip(ClipData.newPlainText("Код библиотеки", text))
-        message = "Код скопирован"
+            .setPrimaryClip(ClipData.newPlainText(if (asLink) "Ссылка в библиотеку" else "Код библиотеки", text))
+        message = if (asLink) "Ссылка скопирована" else "Код скопирован"
     }
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), contentAlignment = Alignment.Center) {
@@ -131,9 +131,15 @@ internal fun ProfilePanel(
                                                 Text("Выйти", style = paperInk)
                                             }
                                         }
-                                        if (circle.canAdminister) TextButton(enabled = !busy, onClick = {
-                                            confirmation = "Удалить общую библиотеку для всех?" to { cloud.deleteCircle(circle.id, confirmed = true) }
-                                        }) { Text("Удалить общую библиотеку", style = paperInk) }
+                                        TextButton(onClick = { copyCode(circle.code, asLink = true) }) { Text("Скопировать ссылку", style = paperInk) }
+                                        if (circle.canAdminister) {
+                                            TextButton(enabled = !busy, onClick = {
+                                                confirmation = "Сменить код? Старая ссылка перестанет работать." to { copyCode(cloud.rekeyCircle(circle.id)) }
+                                            }) { Text("Сменить код", style = paperInk) }
+                                            TextButton(enabled = !busy, onClick = {
+                                                confirmation = "Удалить общую библиотеку для всех?" to { cloud.deleteCircle(circle.id, confirmed = true) }
+                                            }) { Text("Удалить общую библиотеку", style = paperInk) }
+                                        }
                                     }
                                     ProfileField("Название общей библиотеки", circleName, { circleName = it }, busy)
                                     TextButton(onClick = { run { cloud.createCircle(circleName); circleName = ""; message = "Библиотека создана" } }, enabled = !busy) {

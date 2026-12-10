@@ -37,11 +37,12 @@ import kotlin.random.Random
 
 internal data class TableFilters(
     val players: Int? = null, val minutes: Int? = null, val age: Int? = null, val level: Int? = null,
-    val categories: List<String> = emptyList(), val played: Boolean? = null,
+    val categories: List<String> = emptyList(), val played: Boolean? = null, val owner: String? = null,
 ) {
     val isEmpty get() = this == TableFilters()
 
-    fun accepts(fields: GameFields): Boolean {
+    fun accepts(fields: GameFields, ownerId: String? = null): Boolean {
+        if (owner != null && ownerId != owner) return false
         val minPlayers = fields.minPlayers.toIntOrNull()
         val maxPlayers = fields.maxPlayers.toIntOrNull()
         if (players != null) {
@@ -60,10 +61,17 @@ internal data class TableFilters(
     }
 }
 internal val filtersSaver = listSaver<TableFilters, String>(
-    save = { listOf(it.players, it.minutes, it.age, it.level, it.played).map { v -> v?.toString().orEmpty() } + it.categories },
-    restore = { TableFilters(it[0].toIntOrNull(), it[1].toIntOrNull(), it[2].toIntOrNull(), it[3].toIntOrNull(),
-        it.drop(5), it[4].toBooleanStrictOrNull()) },
+    save = { listOf("v2") + listOf(it.players, it.minutes, it.age, it.level, it.played, it.owner)
+        .map { v -> v?.toString().orEmpty() } + it.categories },
+    restore = {
+        val v2 = it.firstOrNull() == "v2"
+        val data = if (v2) it.drop(1) else it
+        TableFilters(data[0].toIntOrNull(), data[1].toIntOrNull(), data[2].toIntOrNull(),
+            data[3].toIntOrNull(), data.drop(if (v2) 6 else 5), data[4].toBooleanStrictOrNull(),
+            if (v2) data[5].takeIf(String::isNotBlank) else null)
+    },
 )
+internal data class RoomOwner(val id: String, val label: String)
 
 internal fun chooseRoomGame(games: List<GameDocument>, avoid: String?, rng: Random = Random.Default): GameDocument? {
     val pool = if (games.size > 1) games.filterNot { it.id == avoid } else games
@@ -77,14 +85,20 @@ internal enum class FilterKind(val title: String, val art: Int, val short: Strin
     AGE("Младшему игроку", R.drawable.room_age_token, "возраст"),
     CATEGORY("Категории", R.drawable.room_cards, "Категории"),
     PLAYED("Играли?", R.drawable.room_medal, "Играли?"),
+    OWNER("Чьи игры", R.drawable.room_medal, "чьи"),
 }
 
 @Composable
 internal fun TableObjects(
     filters: TableFilters, onFilter: (FilterKind) -> Unit,
     onRoll: () -> Unit, diceProgress: State<Float>, enabled: Boolean, unit: Float, modifier: Modifier,
+    owners: List<RoomOwner> = emptyList(),
 ) {
-    val kinds = listOf(FilterKind.PLAYERS, FilterKind.MINUTES, FilterKind.LEVEL, FilterKind.AGE, FilterKind.CATEGORY, FilterKind.PLAYED)
+    val hasOwners = owners.size > 1
+    val itemWidth = if (hasOwners) 42f else 50f
+    val artHeight = if (hasOwners) 34f else 40f
+    val kinds = listOf(FilterKind.PLAYERS, FilterKind.MINUTES, FilterKind.LEVEL, FilterKind.AGE, FilterKind.CATEGORY, FilterKind.PLAYED) +
+        (if (hasOwners) listOf(FilterKind.OWNER) else emptyList())
     val values = listOf(
         filters.players?.let { if (it == 5) "5+ игроков" else "$it ${if (it == 1) "игрок" else "игрока"}" },
         filters.minutes?.let { "до $it мин" },
@@ -92,20 +106,21 @@ internal fun TableObjects(
         filters.age?.let { "$it+" },
         filters.categories.takeIf { it.isNotEmpty() }?.let { if (it.size == 1) it.first() else "${it.size} категории" },
         filters.played?.let { if (it) "играли" else "не играли" },
+        owners.firstOrNull { it.id == filters.owner }?.label,
     )
     Row(modifier, horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.Bottom) {
         kinds.forEachIndexed { index, kind ->
             val value = values[index]
-            val label = listOf("игроки", "время", "сложность", "возраст", "категории", "играли")[index]
-            Column(Modifier.width((50 * unit).dp).height((58 * unit).dp)
+            val label = listOf("игроки", "время", "сложность", "возраст", "категории", "играли", "чьи")[index]
+            Column(Modifier.width((itemWidth * unit).dp).height((58 * unit).dp)
                 .alpha(if (value == null && !filters.isEmpty) .55f else 1f)
                 .semantics { contentDescription = label }
                 .clickable(role = Role.Button, enabled = enabled) { onFilter(kind) },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-                Box(Modifier.height((40 * unit).dp).width((47 * unit).dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.height((artHeight * unit).dp).width(((itemWidth - 3) * unit).dp), contentAlignment = Alignment.Center) {
                     RoomArt(kind.art, Modifier.matchParentSize())
-                    if (kind == FilterKind.AGE || kind == FilterKind.PLAYED) {
-                        Text(if (kind == FilterKind.AGE) value ?: "+" else "✓", Modifier.offset(y = (-1).dp),
+                    if (kind == FilterKind.AGE || kind == FilterKind.PLAYED || kind == FilterKind.OWNER) {
+                        Text(if (kind == FilterKind.AGE) value ?: "+" else if (kind == FilterKind.OWNER) "☺" else "✓", Modifier.offset(y = (-1).dp),
                             style = roomCaption.copy(fontSize = (15 * unit).sp, shadow = null, color = medalInk))
                     }
                 }
@@ -120,7 +135,7 @@ internal fun TableObjects(
                         color = if (showValue) medalInk else if (value != null) goldText else calmIvory), maxLines = 1)
             }
         }
-        Column(Modifier.width((50 * unit).dp).height((56 * unit).dp)
+        Column(Modifier.width((itemWidth * unit).dp).height((56 * unit).dp)
             .semantics { contentDescription = "случайно" }
             .clickable(role = Role.Button, enabled = enabled, onClickLabel = "Случайная игра", onClick = onRoll),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
@@ -140,7 +155,7 @@ internal fun TableObjects(
 @Composable
 internal fun TableFilterDialog(
     kind: FilterKind, filters: TableFilters, tags: List<String>,
-    change: (TableFilters) -> Unit, close: () -> Unit,
+    change: (TableFilters) -> Unit, close: () -> Unit, owners: List<RoomOwner> = emptyList(),
 ) {
     val tray = RoundedCornerShape(16.dp)
     val cream = Color(0xFFFFE3A3)
@@ -154,7 +169,7 @@ internal fun TableFilterDialog(
             Box(Modifier.fillMaxSize().clickable(indication = null, interactionSource = null, onClick = close))
             val anchor = l.felt.top - 10f * u
             val margin = ((maxWidth.value - 390f * u) / 2f + 14f * u).dp
-            val pointer = (kind.ordinal + .5f) / 7f
+            val pointer = (kind.ordinal + .5f) / if (owners.size > 1) 8f else 7f
             Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(anchor.dp)
                 .padding(horizontal = margin), verticalArrangement = Arrangement.Bottom) {
                 Column(Modifier.fillMaxWidth().border(1.dp, gold, tray)
@@ -184,6 +199,9 @@ internal fun TableFilterDialog(
                                     change(filters.copy(played = v.takeUnless { it == filters.played }))
                                 }
                             }
+                            FilterKind.OWNER -> owners.forEach { v ->
+                                Choice(v.label, filters.owner == v.id) { change(filters.copy(owner = v.id.takeUnless { it == filters.owner })) }
+                            }
                             FilterKind.CATEGORY -> {
                                 if (tags.isEmpty()) Text("У игр пока нет категорий.", color = cream)
                                 tags.forEach { tag ->
@@ -204,6 +222,7 @@ internal fun TableFilterDialog(
                                 FilterKind.AGE -> filters.copy(age = null)
                                 FilterKind.CATEGORY -> filters.copy(categories = emptyList())
                                 FilterKind.PLAYED -> filters.copy(played = null)
+                                FilterKind.OWNER -> filters.copy(owner = null)
                             })
                         }
                         RoomTool("готово", close, Modifier.width(89.dp).height(42.dp), red = true)

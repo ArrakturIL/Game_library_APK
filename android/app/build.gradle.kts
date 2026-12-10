@@ -55,6 +55,12 @@ ksp { arg("room.schemaLocation", layout.projectDirectory.dir("schemas").asFile.a
 
 dependencies {
     add("composeDemoImplementation", "androidx.room:room-runtime:2.7.2")
+    add("composeDemoImplementation", "androidx.camera:camera-camera2:1.4.2")
+    add("composeDemoImplementation", "androidx.camera:camera-lifecycle:1.4.2")
+    add("composeDemoImplementation", "androidx.camera:camera-view:1.4.2")
+    // Bundled model: barcode reading works on the first launch without downloading a Play Services model.
+    add("composeDemoImplementation", "com.google.mlkit:barcode-scanning:17.3.0")
+    add("composeDemoImplementation", "androidx.work:work-runtime:2.10.0")
     add("kspComposeDemo", "androidx.room:room-compiler:2.7.2")
     add("composeDemoImplementation", platform("androidx.compose:compose-bom:2025.05.01"))
     add("composeDemoImplementation", "androidx.activity:activity-compose:1.10.1")

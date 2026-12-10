@@ -141,6 +141,20 @@ internal class CatalogStore(
         CloudSyncEngine(JsonCloudApi(transport ?: HttpsCloudTransport(NASTOLKI_CLOUD_ORIGIN)), CatalogCloudRoom(db, secrets), clock)
     }
 
+    companion object {
+        @Volatile private var applicationStore: CatalogStore? = null
+
+        /** Foreground and WorkManager share one Room and one sync mutex per application process. */
+        fun open(context: Context): CatalogStore {
+            applicationStore?.let { return it }
+            return synchronized(this) {
+                applicationStore ?: context.applicationContext.let { app ->
+                    CatalogStore(CatalogDatabase.build(app), context = app).also { applicationStore = it }
+                }
+            }
+        }
+    }
+
     fun profileFlow(): Flow<CatalogProfileState> =
         cloudDao.observeProfile().map { it?.display(secrets) ?: CatalogProfileState() }
             .distinctUntilChanged().flowOn(Dispatchers.IO)
@@ -180,6 +194,30 @@ internal class CatalogStore(
         val row = LocalGame.own(draftForInsert(original, fields, clock(), newId), cloudDao.profile())
         dao.insert(row)
         row.visible()
+    }
+
+    suspend fun acceptScanned(original: GameDocument): GameDocument = db.withTransaction {
+        val fields = original.fields()
+        val codes = fields.barcodes.split(',').map(String::trim).filter(String::isNotEmpty).toSet()
+        val bgg = JSONObject(original.raw).optInt("bggId")
+        val profile = cloudDao.profile()
+        val matching = dao.active(PERSONAL_LIBRARY).firstOrNull {
+            val old = it.visible()
+            val raw = JSONObject(old.raw)
+            old.fields().barcodes.split(',').map(String::trim).any(codes::contains) ||
+                (bgg > 0 && raw.optInt("bggId") == bgg)
+        }
+        if (matching == null) {
+            LocalGame.own(original, profile).also { dao.insert(it) }.visible()
+        } else {
+            val existing = matching.visible()
+            val current = existing.fields()
+            val merged = (current.barcodes.split(',').map(String::trim).filter(String::isNotEmpty) + codes).distinct().joinToString(", ")
+            if (current.barcodes == merged && (current.coverUrl.isNotBlank() || fields.coverUrl.isBlank())) existing
+            else LocalGame.own(existing.edit(current.copy(barcodes = merged,
+                coverUrl = current.coverUrl.ifBlank { fields.coverUrl }), clock()), profile)
+                .also { check(dao.update(it) == 1) }.visible()
+        }
     }
 
     suspend fun delete(id: String) = db.withTransaction {

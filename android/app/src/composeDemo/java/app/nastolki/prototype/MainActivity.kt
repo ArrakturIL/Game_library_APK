@@ -8,7 +8,6 @@ import android.graphics.Paint
 import android.graphics.RuntimeShader
 import android.view.HapticFeedbackConstants
 import androidx.activity.ComponentActivity
-import app.nastolki.prototype.catalog.CatalogDatabase
 import app.nastolki.prototype.catalog.CatalogStore
 import app.nastolki.prototype.catalog.LocalCatalog
 import androidx.activity.compose.setContent
@@ -51,7 +50,6 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
-    private val database by lazy { CatalogDatabase.build(applicationContext) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,7 +59,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(roomBar),
         )
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
-        val catalog = CatalogStore(database, context = applicationContext)
+        val catalog = CatalogStore.open(applicationContext)
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
@@ -77,10 +75,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        database.close()
-    }
 }
 
 @Composable private fun CaseDemo() {

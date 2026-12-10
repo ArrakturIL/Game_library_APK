@@ -19,6 +19,11 @@ dependencyResolutionManagement {
                 includeGroupByRegex("com\\.android(\\..*)?")
                 includeGroupByRegex("androidx\\..*")
                 includeGroup("com.google.testing.platform")
+                includeGroupByRegex("com\\.google\\.mlkit(\\..*)?")
+                includeGroup("com.google.android.gms")
+                includeGroup("com.google.android.datatransport")
+                includeGroup("com.google.android.odml")
+                includeGroupByRegex("com\\.google\\.firebase(\\..*)?")
             }
         }
         mavenCentral()

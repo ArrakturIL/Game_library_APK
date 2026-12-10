@@ -64,8 +64,8 @@ internal fun ArtChoice(title: String, hint: String, selected: Boolean = false, o
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 11.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(title, style = paperInk.copy(fontFamily = roomHand, fontSize = 17.sp, color = Color(0xFF4A1E08)))
-        if (hint.isNotEmpty()) Text(hint, style = paperInk.copy(fontSize = 12.sp, color = Color(0xFF6A4020)))
+        Text(title, style = paperInk.copy(fontFamily = roomHand, fontSize = 16.sp, lineHeight = 20.sp, color = Color(0xFF4A1E08)))
+        if (hint.isNotEmpty()) Text(hint, style = paperInk.copy(fontSize = 12.sp, lineHeight = 15.sp, color = Color(0xFF6A4020)))
     }
 }
 

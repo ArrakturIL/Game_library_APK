@@ -3,7 +3,9 @@
 from pathlib import Path
 import json
 import re
+import shlex
 import sqlite3
+import struct
 import subprocess
 import sys
 import tempfile
@@ -25,8 +27,15 @@ def shell(*args):
     return adb("shell", *args).decode(errors="replace")
 
 def tree():
-    shell("uiautomator", "dump", "--compressed", remote)
-    data = adb("exec-out", "cat", remote)
+    for attempt in range(3):
+        try:
+            shell("uiautomator", "dump", "--compressed", remote)
+            data = adb("exec-out", "cat", remote)
+            break
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            if attempt == 2:
+                raise
+            time.sleep(.4)
     (out / "last-window.xml").write_bytes(data)
     return ET.fromstring(data).iter("node")
 
@@ -47,7 +56,11 @@ def tap(text, exactly=True):
     shell("input", "tap", str((x1+x2)//2), str((y1+y2)//2))
 
 def shot(name):
-    (out / (name + ".png")).write_bytes(adb("exec-out", "screencap", "-p"))
+    data = adb("exec-out", "screencap", "-p")
+    (out / (name + ".png")).write_bytes(data)
+    expected = tuple(map(int, size.split("x")))
+    pixels = struct.unpack(">II", data[16:24])
+    assert pixels == expected, f"Screen is {pixels}, expected {expected}; refusing misleading screenshots"
 
 def back():
     shell("input", "keyevent", "4")
@@ -97,6 +110,8 @@ try:
     node("Полки пока пусты.")
     shot("00-empty")
     tap("Добавить")
+    w, h = map(int, size.split("x"))
+    shell("input", "swipe", str(w//2), str(h*68//100), str(w//2), str(h*39//100), "380")
     tap("Вручную")
     shot("08b-editor")
     tap("Название")
@@ -195,7 +210,16 @@ try:
     tap("Через ИИ по фото полок")
     node("Скопировать промпт")
     shot("08-import")
-    back()
+    tap("Вставить текст")
+    tap("Ответ ИИ или JSON")
+    raw = '{"games":[{"title":"RoomImported"}]}'
+    shell("input", "text", shlex.quote(raw))
+    node("RoomImported", exactly=False)
+    back()  # Hide the soft keyboard before confirming the preview.
+    tap("Проверить список")
+    node("Новые: 1", exactly=False)
+    tap("Поставить на полку")
+    node("Игр в библиотеке: 44", exactly=False)
     tap("Профиль")
     node("Логин")
     shot("09-profile")
@@ -219,11 +243,14 @@ try:
              for n in range(1, 401)]
     seed_games(games)
     launch()
-    node("Игр в библиотеке: 443", exactly=False)
+    node("Игр в библиотеке: 444", exactly=False)
     shot("12-400-games")
     tap("Картотека")
     node("Картотека")
-    print("Verified actual cabinet swipe and tap, two rolls, age, controls, forms, persistence and 443 games offline.")
+    print("Verified actual cabinet swipe and tap, two rolls, age, controls, forms, persistence, import and 444 games offline.")
 
 finally:
-    (out / "device.log").write_bytes(adb("logcat", "-d", "-t", "1500", timeout=20))
+    try:
+        (out / "device.log").write_bytes(adb("logcat", "-d", "-t", "1500", timeout=15))
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+        (out / "device.log").write_text(f"Could not read device log: {exc}\n")
