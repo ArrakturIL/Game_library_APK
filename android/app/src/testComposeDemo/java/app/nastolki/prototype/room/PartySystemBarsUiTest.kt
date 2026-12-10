@@ -50,6 +50,7 @@ class PartySystemBarsUiTest {
                 WindowInsetsCompat.Builder()
                     .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, top, 0, 0))
                     .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, bottom))
+                    .setVisible(WindowInsetsCompat.Type.systemBars(), true)
                     .build(),
             )
         }

@@ -111,7 +111,7 @@ private fun PartyCase(plays: List<PartyPlay>, players: List<PartyPlayer>, onOpen
                 val h = w * (1296f / 1044f)
                 // Same painted table, from above: the felt fills the case's footprint.
                 PartyArt(R.drawable.catalog_table,
-                    Modifier.requiredSize(w * 3.25f, h * 1.44f).offset(y = h * .09f), ContentScale.FillBounds)
+                    Modifier.requiredSize(w * 4.0f, h * 2.06f).offset(y = h * .365f), ContentScale.FillBounds)
                 Canvas(Modifier.requiredSize(w * 1.04f, h * .91f).offset(y = h * .10f)) {
                     drawRoundRect(Brush.radialGradient(listOf(Color(0xBB0D140A), Color.Transparent),
                         center = center, radius = size.height * .65f),
