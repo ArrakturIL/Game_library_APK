@@ -239,6 +239,9 @@ internal fun LocalCatalog(store: CatalogStore) {
                 shelfName = circle?.name ?: "Мои игры", ownIds = ownIds, owners = owners,
                 onRefreshMedal = ::refresh, onShelves = { panel = "shelves" }, onProfile = { panel = "profile" }, onTools = { playId = null; panel = "tools" },
             )
+            openFilter?.let { kind ->
+                TableFilterTray(kind, filters, tags, { filters = it }, { openFilter = null }, owners)
+            }
         }
     }
 
@@ -361,10 +364,6 @@ internal fun LocalCatalog(store: CatalogStore) {
                 pendingDeleteId = editorId
                 editorOpen = false
             }) else null)
-    }
-
-    openFilter?.let { kind ->
-        TableFilterDialog(kind, filters, tags, { filters = it }, { openFilter = null }, owners)
     }
 
     if (infoOpen && selected != null) RoomPaper("Заметка", { infoOpen = false }, compact = true) {

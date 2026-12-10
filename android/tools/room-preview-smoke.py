@@ -214,13 +214,23 @@ try:
     launch()
     node("Агрикола")
 
-    tap("возраст")
-    node("Младшему игроку")
-    tap("10+")
-    tap("готово")
-    node("10+", exactly=False)
-    shot("04-age-selected")
+    baseline_controls = {name: node(name)[1] for name in ("игроки", "возраст", "категории", "случайно")}
+    node("+")
+    for age in ("8+", "10+", "12+"):
+        tap("возраст")
+        node("Младшему игроку")
+        tap(age)
+        tap("готово")
+        # Tray is gone and the number is painted inside the same interactive age token.
+        el, badge = node(age)
+        token = baseline_controls["возраст"]
+        assert el.get("text") == age and token[0] <= badge[0] < badge[2] <= token[2]
+        assert token[1] <= badge[1] < badge[3] <= token[3], "Number is not on the age token"
+        if age == "10+":
+            shot("04-age-selected")
     tap("сбросить")
+    node("+")
+    assert baseline_controls == {name: node(name)[1] for name in baseline_controls}
     tap("игроки")
     node("Сколько игроков")
     shot("03-filter-tray")
