@@ -30,7 +30,7 @@ def tree():
     last = None
     for attempt in range(6):
         try:
-            probe = shell("uiautomator", "dump", "--compressed", remote)
+            shell("uiautomator", "dump", "--compressed", remote)
             data = adb("exec-out", "cat", remote)
             (out / "last-window.xml").write_bytes(data)
             result = ET.fromstring(data)
@@ -74,7 +74,10 @@ def launch():
     result = shell("am", "start", "-W", "-n", activity)
     if "Error" in result:
         raise AssertionError(result)
+    print(result, flush=True)
     time.sleep(2)
+    if not (out / "launcher-first-frame.png").exists():
+        shot("launcher-first-frame")
     node("Мои игры")
 
 def seed_games(games):

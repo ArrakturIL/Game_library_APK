@@ -11,7 +11,7 @@ concurrency:
 jobs:
   device-check:
     timeout-minutes: 25
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
       matrix:
@@ -45,12 +45,21 @@ jobs:
       - name: Run the Android preview through the launcher
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
-          api-level: 35
+          api-level: 34
           arch: x86_64
           target: default
           disable-animations: false
-          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -memory 3072 -cores 2 -no-snapshot -noaudio -no-boot-anim -skin ${{ matrix.size }} -dpi-device ${{ matrix.density }}
+          emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -memory 2048 -cores 2 -no-snapshot -noaudio -no-boot-anim -skin ${{ matrix.size }} -dpi-device ${{ matrix.density }}
           script: python3 android/tools/room-preview-smoke.py "${{ matrix.size }}" "${{ matrix.density }}" "qa-${{ matrix.viewport }}"
+      - name: Capture runner pressure and host kernel messages
+        if: always()
+        run: |
+          mkdir -p "qa-${{ matrix.viewport }}"
+          {
+            free -m
+            df -h .
+            sudo dmesg | tail -n 120
+          } > "qa-${{ matrix.viewport }}/runner.log" 2>&1
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

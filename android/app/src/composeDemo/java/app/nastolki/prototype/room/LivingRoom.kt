@@ -10,11 +10,13 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -23,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -44,6 +47,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -285,11 +289,23 @@ internal fun LivingRoom(
                 if (loading || loadError) {
                     Text(if (loading) "Открываю библиотеку…" else "Не удалось открыть каталог", style = roomCaption)
                     if (loadError) TextButton(onClick = onRetry) { Text("Повторить", color = goldText) }
-                } else Box(Modifier.fillMaxWidth().height(90.dp), contentAlignment = Alignment.Center) {
-                    RoomArt(R.drawable.room_plaque, Modifier.matchParentSize(), ContentScale.FillBounds)
-                    Column(Modifier.padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Полки пока пусты.", style = roomCaption)
-                        Text("Нажми «Добавить», чтобы поставить первую игру.", style = roomCaption)
+                } else {
+                    val radius = RoundedCornerShape((10 * layout.unit).dp)
+                    val emptyText = roomCaption.copy(
+                        color = Color(0xFFF2E3C2), fontSize = (14 * layout.unit).sp,
+                        lineHeight = (18.2f * layout.unit).sp, textAlign = TextAlign.Center,
+                    )
+                    Column(
+                        Modifier.widthIn(max = (195 * layout.unit).dp)
+                            .shadow((6 * layout.unit).dp, radius)
+                            .background(Color(0xBF140A04), radius)
+                            .border(layout.unit.dp, Color(0x73E8BE6E), radius)
+                            .padding(horizontal = (14 * layout.unit).dp, vertical = (13 * layout.unit).dp),
+                        verticalArrangement = Arrangement.spacedBy((3 * layout.unit).dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text("Полки пока пусты.", style = emptyText)
+                        Text("Нажми «Добавить», чтобы поставить первую игру.", style = emptyText)
                     }
                 }
             }
