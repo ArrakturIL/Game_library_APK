@@ -4,7 +4,11 @@ import android.media.AudioAttributes
 import android.media.SoundPool
 import android.os.Bundle
 import android.os.Build
+import android.graphics.BitmapFactory
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.RuntimeShader
 import android.view.HapticFeedbackConstants
 import androidx.activity.ComponentActivity
@@ -20,6 +24,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
@@ -92,7 +97,9 @@ class MainActivity : ComponentActivity() {
         AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
     ).build() }
-    val sound = remember { pool.load(view.context, R.raw.latch, 1) }
+    val slideSound = remember { pool.load(view.context, R.raw.case_slide, 1) }
+    val closeSound = remember { pool.load(view.context, R.raw.case_close, 1) }
+    val pullArt = remember(view.context.resources) { PaintedPull(view.context.resources) }
     DisposableEffect(pool) { onDispose { pool.release() } }
 
     fun settle(goal: Float, speed: Float = 0f) {
@@ -101,8 +108,11 @@ class MainActivity : ComponentActivity() {
         settling = scope.launch {
             motion.animateTo(goal, spring(dampingRatio = .78f, stiffness = 260f),
                 initialVelocity = speed.coerceIn(-8f, 8f))
+            val reachedNewSide = latchedSide != goal
             latchedSide = goal
-            if (!muted) pool.play(sound, .53f, .53f, 1, 0, 1f)
+            if (!muted && reachedNewSide) {
+                pool.play(if (goal == 1f) slideSound else closeSound, .48f, .48f, 1, 0, 1f)
+            }
             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         }
     }
@@ -118,6 +128,14 @@ class MainActivity : ComponentActivity() {
             val caseHeight = with(density) { layout.caseHeight.toDp() }
             val handleWidth = with(density) { layout.handleWidth.toDp() }
             val handleHeight = with(density) { layout.handleHeight.toDp() }
+            val shelfWidth = with(density) { layout.shelfWidth.toDp() }
+            Image(
+                painterResource(R.drawable.demo_shelves), null,
+                Modifier.align(AbsoluteAlignment.CenterLeft)
+                    .absoluteOffset { IntOffset(layout.shelfLeft.roundToInt(), 0) }
+                    .size(shelfWidth, shelfWidth * (1160f / 1086f)),
+                contentScale = ContentScale.FillBounds,
+            )
             Canvas(Modifier.fillMaxSize()) {
                 val center = Offset(size.width * (.85f - .39f * p), size.height * .48f)
                 drawRect(Color.Black.copy(alpha = .32f * p))
@@ -167,10 +185,19 @@ class MainActivity : ComponentActivity() {
                     Modifier.align(AbsoluteAlignment.CenterLeft)
                         .absoluteOffset { IntOffset(layout.left(p).roundToInt(), 0) }
                         .size(caseWidth, caseHeight), contentScale = ContentScale.FillBounds)
-                Image(painterResource(R.drawable.case_pull), null,
-                    Modifier.align(AbsoluteAlignment.CenterLeft)
-                        .absoluteOffset { IntOffset(layout.handleLeft(p).roundToInt(), 0) }
-                        .size(handleWidth, handleHeight), contentScale = ContentScale.FillBounds)
+                Canvas(
+                    Modifier.align(AbsoluteAlignment.TopLeft)
+                        .absoluteOffset {
+                            IntOffset(
+                                layout.handleLeft(p).roundToInt(),
+                                (layout.handleCenterY - layout.handleHeight / 2f).roundToInt(),
+                            )
+                        }
+                        .size(handleWidth, handleHeight)
+                        .then(if (p < .05f) Modifier.systemGestureExclusion() else Modifier),
+                ) {
+                    drawIntoCanvas { pullArt.draw(it.nativeCanvas, size.width, size.height) }
+                }
             }
             Text("Настолки", Modifier.align(Alignment.TopCenter).padding(top = 22.dp),
                 color = Color(0xFFFFDB97), fontSize = 30.sp)
@@ -187,6 +214,41 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+}
+
+/** Reuse the brass hardware painted on this very case, rotated onto its side. */
+private class PaintedPull(resources: android.content.res.Resources) {
+    private val bitmap = BitmapFactory.decodeResource(resources, R.drawable.demo_case)
+    private val source = Rect(330, 916, 471, 996)
+    private val destination = RectF(0f, 0f, 141f, 80f)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val outline = Path().apply {
+        moveTo(4f, 14f)
+        quadTo(5f, 3f, 17f, 3f)
+        lineTo(124f, 3f)
+        quadTo(137f, 4f, 139f, 15f)
+        lineTo(139f, 34f)
+        quadTo(137f, 43f, 128f, 44f)
+        lineTo(106f, 44f)
+        lineTo(106f, 63f)
+        quadTo(105f, 77f, 87f, 78f)
+        lineTo(58f, 78f)
+        quadTo(42f, 75f, 40f, 63f)
+        lineTo(40f, 44f)
+        lineTo(14f, 44f)
+        quadTo(4f, 43f, 4f, 34f)
+        close()
+    }
+
+    fun draw(canvas: android.graphics.Canvas, width: Float, height: Float) {
+        val save = canvas.save()
+        canvas.translate(width, 0f)
+        canvas.rotate(90f)
+        canvas.scale(height / destination.width(), width / destination.height())
+        canvas.clipPath(outline)
+        canvas.drawBitmap(bitmap, source, destination, paint)
+        canvas.restoreToCount(save)
     }
 }
 

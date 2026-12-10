@@ -7,11 +7,15 @@ internal class CaseLayout(private val width: Float, private val height: Float, p
     val caseWidth = minOf(width * .78f, height * .75f * imageAspect)
     val caseHeight = caseWidth / imageAspect
     val handleWidth = minOf(34f * density, caseWidth * .12f)
-    val handleHeight = handleWidth * (74f / 34f)
+    val handleHeight = handleWidth * (61f / 34f)
     val mountOverlap = handleWidth * (7f / 34f)
     private val openLeft = (width - caseWidth) / 2f
-    private val closedLeft = width - minOf(20f * density, caseWidth * .08f)
+    private val closedLeft = width
     val travel = closedLeft - openLeft
+    val shelfLeft = minOf(18f * density, width * .06f)
+    val shelfWidth = minOf((handleLeft(0f) - 12f * density - shelfLeft).coerceAtLeast(0f), height * .60f * 1086f / 1160f)
+    // The wooden body ends before the painted latch and its contact shadow.
+    val handleCenterY = height / 2f - caseHeight * .04f
 
     fun left(progress: Float): Float = closedLeft - travel * progress.coerceIn(0f, 1f)
     fun handleLeft(progress: Float): Float = left(progress) - handleWidth + mountOverlap
@@ -19,7 +23,7 @@ internal class CaseLayout(private val width: Float, private val height: Float, p
     fun canGrab(progress: Float, x: Float, y: Float): Boolean {
         val hitPadding = 10f * density
         val overHandle = x in (handleLeft(progress) - hitPadding)..(left(progress) + hitPadding) &&
-            abs(y - height / 2f) <= handleHeight / 2f + hitPadding
+            abs(y - handleCenterY) <= handleHeight / 2f + hitPadding
         val overCase = progress > .1f && x in left(progress)..(left(progress) + caseWidth) &&
             abs(y - height / 2f) <= caseHeight / 2f
         return overHandle || overCase

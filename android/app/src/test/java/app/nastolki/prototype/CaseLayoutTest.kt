@@ -10,9 +10,12 @@ class CaseLayoutTest {
         for ((width, height) in listOf(360f to 750f, 412f to 861f)) {
             val layout = CaseLayout(width, height, 1f)
             val left = layout.left(0f)
-            assertTrue(left < width && left + layout.caseWidth > width)
-            assertTrue(layout.handleLeft(0f) < width - 32f)
-            val centerY = height / 2f
+            assertTrue("closed body must be entirely offscreen", left >= width)
+            assertTrue(layout.handleLeft(0f) in (width - 40f)..(width - 18f))
+            val centerY = layout.handleCenterY
+            val bodyTop = (height - layout.caseHeight) / 2f
+            assertEquals(bodyTop + layout.caseHeight * .46f, centerY, .001f)
+            assertTrue(layout.shelfLeft + layout.shelfWidth + 12f <= layout.handleLeft(0f) + .001f)
             assertTrue(layout.canGrab(0f, left - 16f, centerY))
             assertFalse(layout.canGrab(0f, left - 16f, centerY + 100f))
             assertFalse(layout.canGrab(0f, width / 2f, centerY))
