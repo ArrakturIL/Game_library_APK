@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
@@ -13,6 +14,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,6 +24,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
@@ -167,7 +171,16 @@ internal fun TableFilterTray(
     BoxWithConstraints(Modifier.fillMaxSize().semantics { paneTitle = kind.title }) {
         val l = RoomLayout(maxWidth.value, maxHeight.value)
         val u = l.unit
-        Box(Modifier.fillMaxSize().clickable(indication = null, interactionSource = null, onClick = close))
+        val closeTray by rememberUpdatedState(close)
+        // An extra touch on the opening strip must not reach the dismiss surface.
+        // Choices, the explicit close button, Back and taps outside the strip still work.
+        Box(Modifier.fillMaxSize().pointerInput(l.felt.top, l.felt.bottom) {
+            val filterTop = l.felt.top.dp.toPx()
+            val filterBottom = l.felt.bottom.dp.toPx()
+            detectTapGestures { tap ->
+                if (tap.y < filterTop || tap.y >= filterBottom) closeTray()
+            }
+        })
         val anchor = l.felt.top - 10f * u
         val margin = ((maxWidth.value - 390f * u) / 2f + 14f * u).dp
         val pointer = (kind.ordinal + .5f) / if (owners.size > 1) 8f else 7f
