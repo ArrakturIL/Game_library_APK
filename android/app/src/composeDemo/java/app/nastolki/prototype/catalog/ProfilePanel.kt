@@ -3,12 +3,17 @@ package app.nastolki.prototype.catalog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
@@ -18,11 +23,19 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -43,7 +56,8 @@ internal fun ProfilePanel(
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val pager = rememberPagerState(pageCount = { 2 })
-    var doRegister by rememberSaveable { mutableStateOf(false) }
+    var authForm by rememberSaveable { mutableStateOf<String?>(null) }
+    val doRegister = authForm == "register"
     var login by rememberSaveable { mutableStateOf(profile.login.orEmpty()) }
     var password by remember { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf(profile.name.orEmpty()) }
@@ -72,40 +86,52 @@ internal fun ProfilePanel(
     }
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), contentAlignment = Alignment.Center) {
-            val w = maxWidth - 8.dp
-            val ht = minOf(w * (1880f / 1457f), maxHeight - 58.dp).coerceAtLeast(138.dp)
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                TextButton(onClick = close, modifier = Modifier.align(Alignment.End)) { Text("×", color = goldText, fontSize = 28.sp) }
-                HorizontalPager(state = pager, modifier = Modifier.width(w).height(ht)) { page ->
-                    Box(Modifier.fillMaxSize()) {
-                        RoomArt(R.drawable.room_folder, Modifier.requiredWidth(w * 2).fillMaxHeight().wrapContentWidth(
-                            if (page == 0) Alignment.Start else Alignment.End, unbounded = true).offset(x = if (page == 0) w / 2 else -w / 2),
-                            ContentScale.FillBounds)
-                        Column(Modifier.fillMaxSize().padding(start = w * .13f, end = w * .11f, top = ht * .085f, bottom = ht * .075f)) {
-                            Box(Modifier.fillMaxWidth().height((ht * .065f).coerceAtLeast(25.dp)), contentAlignment = Alignment.Center) {
-                                Text(if (page == 0) profile.name ?: "Профиль" else "Общие библиотеки",
-                                    style = paperInk.copy(fontFamily = roomHandTitle, fontSize = 22.sp))
+            val w = (maxWidth - 8.dp).coerceAtLeast(1.dp)
+            val paperHeight = w * (1880f / 1457f)
+            val ht = minOf(paperHeight, (maxHeight - 72.dp).coerceAtLeast(1.dp))
+            Column(Modifier.width(w), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.fillMaxWidth().height(ht + 22.dp)) {
+                    HorizontalPager(state = pager, modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(ht)) { page ->
+                        Box(Modifier.fillMaxSize().clipToBounds()) {
+                            ProfileFolderPage(page, paperHeight, Modifier.matchParentSize())
+                            if (page == 0) {
+                                Box(Modifier.offset(x = w * .304f, y = minOf(paperHeight * .085f, ht * .16f))
+                                    .width(w * .404f).height((paperHeight * .067f).coerceAtMost(ht * .16f))
+                                    .padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
+                                    Text(profile.name?.takeIf(String::isNotBlank) ?: "Профиль",
+                                        style = paperInk.copy(fontFamily = roomKurale, fontSize = 17.sp),
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
-                            Column(Modifier.fillMaxSize().padding(top = 9.dp).verticalScroll(rememberScrollState()),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            val top = if (page == 0) minOf(paperHeight * .185f, ht * .36f) else minOf(paperHeight * .083f, ht * .20f)
+                            val bottom = minOf(paperHeight * .07f, ht * .13f)
+                            Column(Modifier.fillMaxSize().padding(start = w * .114f, end = w * .094f, top = top, bottom = bottom)
+                                .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 if (page == 0) {
-                                    if (!profile.signedIn) {
-                                        Text("Войди, чтобы открыть свои игры на других телефонах.", style = paperInk)
+                                    if (!profile.signedIn && authForm == null) {
+                                        Text("Профиль хранит твои игры в облаке: войдёшь с любого телефона — они на месте.", style = paperInk)
+                                        Text("Общая библиотека открывается отдельно, по коду. Твои игры остаются твоими.", style = paperInk)
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            RoomTool("Войти", { authForm = "login" }, Modifier.weight(1f))
+                                            RoomTool("Создать профиль", { authForm = "register" }, Modifier.weight(1f))
+                                        }
+                                    } else if (!profile.signedIn) {
+                                        if (doRegister) ProfileField("Имя", name, { name = it }, busy)
                                         ProfileField("Логин", login, { login = it }, busy)
                                         OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), enabled = !busy,
                                             visualTransformation = PasswordVisualTransformation(), singleLine = true,
                                             label = { Text("Пароль", style = paperInk) }, textStyle = paperInk)
-                                        if (doRegister) ProfileField("Имя", name, { name = it }, busy)
                                         RoomTool(if (doRegister) "Создать профиль" else "Войти", {
                                             val secret = password
                                             password = ""
                                             run {
                                                 if (doRegister) cloud.register(login, secret, name) else cloud.login(login, secret)
+                                                authForm = null
                                                 message = "Профиль подключён"
                                             }
                                         }, Modifier.fillMaxWidth(), red = true, enabled = !busy && login.isNotBlank() && password.isNotBlank())
-                                        TextButton(onClick = { doRegister = !doRegister }, enabled = !busy) {
-                                            Text(if (doRegister) "У меня уже есть профиль" else "Создать профиль", style = paperInk)
+                                        TextButton(onClick = { password = ""; authForm = null }, enabled = !busy) {
+                                            Text("Назад", style = paperInk)
                                         }
                                     } else {
                                         Text("Вошёл как ${profile.login.orEmpty()}", style = paperInk)
@@ -155,11 +181,20 @@ internal fun ProfilePanel(
                             }
                         }
                     }
+                    RoomCloseButton(close, Modifier.align(Alignment.TopEnd).size(44.dp), label = "Закрыть профиль")
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    listOf("Профиль", "Библиотеки").forEachIndexed { index, label ->
-                        TextButton(onClick = { scope.launch { pager.animateScrollToPage(index) } }) {
-                            Text(label, color = if (pager.currentPage == index) calmIvory else goldText)
+                Row(Modifier.height(50.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    listOf("Я", "Общие библиотеки").forEachIndexed { index, label ->
+                        val selected = pager.currentPage == index
+                        val shape = RoundedCornerShape(18.dp)
+                        val background = if (selected) listOf(Color(0xFFF2D08A), Color(0xFFC9973F))
+                            else listOf(Color(0xFF3A1C0A), Color(0x33241004))
+                        Box(Modifier.background(Brush.verticalGradient(background), shape)
+                            .border(1.dp, Color(0x889C6A23), shape)
+                            .selectable(selected, role = Role.Tab) { scope.launch { pager.animateScrollToPage(index) } }
+                            .heightIn(min = 44.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                            Text(label, color = if (selected) paperBrown else goldText, fontFamily = roomKurale, fontSize = 15.sp)
                         }
                     }
                 }
@@ -170,6 +205,19 @@ internal fun ProfilePanel(
         AlertDialog(onDismissRequest = { confirmation = null }, title = { Text(question) },
             confirmButton = { TextButton(onClick = { confirmation = null; run(action) }) { Text("Да") } },
             dismissButton = { TextButton(onClick = { confirmation = null }) { Text("Отмена") } })
+    }
+}
+
+@Composable
+private fun ProfileFolderPage(page: Int, paperHeight: Dp, modifier: Modifier) {
+    val art = ImageBitmap.imageResource(R.drawable.room_folder)
+    val fullHeight = with(LocalDensity.current) { paperHeight.roundToPx().coerceAtLeast(1) }
+    Canvas(modifier) {
+        val half = art.width / 2
+        val start = if (page == 0) 0 else half
+        val cropWidth = if (page == 0) half else art.width - half
+        drawImage(art, srcOffset = IntOffset(start, 0), srcSize = IntSize(cropWidth, art.height),
+            dstSize = IntSize(size.width.toInt().coerceAtLeast(1), fullHeight))
     }
 }
 
