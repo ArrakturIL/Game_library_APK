@@ -3,8 +3,11 @@ package app.nastolki.prototype.room
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.SoundPool
+import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -47,6 +50,8 @@ import app.nastolki.prototype.R
 import app.nastolki.prototype.catalog.GameDocument
 import app.nastolki.prototype.catalog.boxInk
 import app.nastolki.prototype.catalog.shelfRows
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 
 private data class Flight(val id: String, val source: RoomRect, val game: GameDocument)
 
@@ -59,6 +64,7 @@ internal fun LivingRoom(
     loadError: Boolean,
     demo: Boolean,
     selectedId: String?,
+    rollId: String?,
     searchOpen: Boolean,
     query: String,
     soundEnabled: Boolean,
@@ -73,6 +79,7 @@ internal fun LivingRoom(
     onPlayed: (GameDocument) -> Unit,
     onFilter: (FilterKind) -> Unit,
     onRoll: () -> Unit,
+    onRollFinished: (String) -> Unit,
     onMode: () -> Unit,
     onReset: () -> Unit,
     onRetry: () -> Unit,
@@ -86,6 +93,9 @@ internal fun LivingRoom(
     var sceneOrigin by remember { mutableStateOf(Offset.Zero) }
     val flightProgress = remember { Animatable(0f) }
     var flight by remember { mutableStateOf<Flight?>(null) }
+    val diceProgress = remember { Animatable(0f) }
+    var highlightedId by remember { mutableStateOf<String?>(null) }
+    val finishRoll by rememberUpdatedState(onRollFinished)
     val context = LocalContext.current
     val view = LocalView.current
     val focus = LocalFocusManager.current
@@ -109,6 +119,7 @@ internal fun LivingRoom(
         val layout = remember(width, height) { RoomLayout(width, height) }
         val p = flightProgress.value.coerceIn(0f, 1f)
         val interactive = flight == null && selectedId == null
+        val inputReady = interactive && rollId == null
         val activeGame = flight?.let { byId[it.id] ?: it.game }
 
         fun rectOf(rect: Rect?): RoomRect? {
@@ -162,6 +173,35 @@ internal fun LivingRoom(
             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         }
 
+        LaunchedEffect(rollId) {
+            if (rollId != null) {
+                try {
+                    // The PWA puts the previous box back first, rolls the die, then lights the selected spine.
+                    snapshotFlow { flight == null }.first { it }
+                    focus.clearFocus()
+                    val moving = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+                    if (moving) {
+                        diceProgress.snapTo(0f)
+                        diceProgress.animateTo(1f, tween(600, easing = CubicBezierEasing(0f, 0f, .58f, 1f)))
+                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    }
+                    highlightedId = rollId
+                    val row = rows.indexOfFirst { it.any { cell -> rollId in cell } }
+                    val visible = shelf.layoutInfo.visibleItemsInfo.any {
+                        it.index == row && it.offset >= shelf.layoutInfo.viewportStartOffset &&
+                            it.offset + it.size <= shelf.layoutInfo.viewportEndOffset
+                    }
+                    if (row >= 0 && !visible) {
+                        if (moving) shelf.animateScrollToItem(row) else shelf.scrollToItem(row)
+                    }
+                    if (moving) delay(800)
+                    finishRoll(rollId)
+                } finally {
+                    highlightedId = null
+                }
+            }
+        }
+
         LaunchedEffect(searchOpen) { if (searchOpen) focusRequester.requestFocus() }
 
         RoomArt(
@@ -174,11 +214,12 @@ internal fun LivingRoom(
         )
         Box(Modifier.fillMaxSize().graphicsLayer {
             alpha = 1f - p * .75f
-            translationY = -p * 22.dp.toPx()
+            translationY = -p * 22.dp.toPx() + tilt.value.y * 1.5.dp.toPx()
+            translationX = tilt.value.x * 2.dp.toPx()
             scaleX = 1f + p * .04f; scaleY = scaleX; transformOrigin = TransformOrigin(.5f, .55f)
         }) {
             RoomArt(R.drawable.room_cab_frame, Modifier.roomPlace(layout.cabinet), ContentScale.FillBounds)
-            BookcaseWindow(byId, rows, ids, flight?.id, interactive, shelf, bounds, { game ->
+            BookcaseWindow(byId, rows, ids, flight?.id, highlightedId, inputReady, tilt, shelf, bounds, { game ->
                 clickedFrom = bounds[game.id]?.let { game.id to it }
                 onSelect(game)
             }, Modifier.roomPlace(layout.window))
@@ -186,8 +227,8 @@ internal fun LivingRoom(
                 clickedFrom = rect?.let { game.id to it }
                 onSelect(game)
             }
-            SideShelf(left, false, layout.cabinet, flight?.id, interactive, openSide)
-            SideShelf(frequent, true, layout.cabinet, flight?.id, interactive, openSide)
+            SideShelf(left, false, layout.cabinet, flight?.id, inputReady, openSide)
+            SideShelf(frequent, true, layout.cabinet, flight?.id, inputReady, openSide)
         }
         RoomArt(R.drawable.catalog_table, Modifier.roomPlace(layout.table.to(layout.focusedTable, p)), ContentScale.FillBounds)
         RoomLight(tilt, focusProgress, Modifier.fillMaxSize())
@@ -243,7 +284,7 @@ internal fun LivingRoom(
             }
             TableObjects(
                 filters, if (!searchOpen && (ids != null || !filters.isEmpty)) "Подходит ${matching.size}" else null,
-                onFilter, onRoll, onReset,
+                onFilter, onRoll, onReset, diceProgress.asState(), inputReady,
                 Modifier.roomPlace(RoomRect(8f, layout.table.top + 12f, width - 16f, layout.table.height - 14f)),
             )
             if (!loading && !loadError) Text(
@@ -254,9 +295,9 @@ internal fun LivingRoom(
                     else Modifier),
             )
             Row(Modifier.roomPlace(layout.tools), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-                RoomTool("Картотека", onIndex, Modifier.weight(1f), icon = R.drawable.room_drawer)
-                RoomTool("Найти", onSearch, Modifier.weight(1.25f).height(49.dp), red = true)
-                RoomTool("Добавить", onAdd, Modifier.weight(1f).height(49.dp))
+                RoomTool("Картотека", onIndex, Modifier.weight(1f), icon = R.drawable.room_drawer, enabled = inputReady)
+                RoomTool("Добавить", onAdd, Modifier.weight(1f), icon = R.drawable.room_roundbtn, mark = "+", enabled = inputReady)
+                RoomTool("Найти", onSearch, Modifier.weight(1.65f).height(49.dp), red = true, searchMark = true, enabled = inputReady)
             }
         }
 
@@ -284,11 +325,11 @@ internal fun LivingRoom(
                     }
                 })
                 Row(Modifier.roomPlace(layout.tools), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RoomTool("На полку", onClose, Modifier.weight(1.04f).height(52.dp), red = true)
+                    RoomTool("На полку", onClose, Modifier.weight(1.04f), icon = R.drawable.room_roundbtn, mark = "↶", dock = true)
                     RoomTool("Карточка", { onInfo(selected) }, Modifier.weight(1f).height(52.dp))
-                    if (demo) RoomTool("Ещё раз", onRoll, Modifier.weight(.94f), icon = R.drawable.room_die)
-                    else RoomTool(if (fields.played == "yes") "Играли ✓" else "Играли",
-                        { onPlayed(selected) }, Modifier.weight(.90f).height(52.dp))
+                    if (!demo) RoomTool(if (fields.played == "yes") "Играли ✓" else "Играли",
+                        { onPlayed(selected) }, Modifier.weight(.90f).height(52.dp), red = true)
+                    RoomTool("Ещё раз", onRoll, Modifier.weight(.94f), icon = R.drawable.room_die, dock = true, enabled = rollId == null)
                 }
                 if (!demo) {
                     val isLiked = favorites.any { it.id == selected.id }

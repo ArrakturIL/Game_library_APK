@@ -7,6 +7,9 @@ import org.junit.Test
 import kotlin.random.Random
 
 class TableFiltersTest {
+    @Test fun playedFilterHasAnOrdinaryRussianLabel() {
+        assertEquals("Играли?", FilterKind.PLAYED.short)
+    }
     @Test fun tableKeepsUnknownFieldsAndRespectsAllSelectedTags() {
         assertTrue(TableFilters(players=2, minutes=45, age=8, level=0).accepts(GameFields(title="Игра")))
         assertFalse(TableFilters(players=5).accepts(GameFields(title="Вдвоём", maxPlayers="2")))

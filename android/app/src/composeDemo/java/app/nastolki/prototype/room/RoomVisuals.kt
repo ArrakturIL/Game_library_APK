@@ -22,6 +22,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -71,14 +73,55 @@ internal fun RoomPlaque(title: String, modifier: Modifier = Modifier, brass: Boo
 }
 
 @Composable
-internal fun RoomTool(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: Int? = null, red: Boolean = false) {
-    val touch = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 52.dp).clickable(role = Role.Button, onClick = onClick)
+internal fun RoomTool(
+    label: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: Int? = null, red: Boolean = false,
+    enabled: Boolean = true, mark: String? = null, searchMark: Boolean = false,
+    ageMark: Boolean = false, selected: Boolean = false, dock: Boolean = false, iconModifier: Modifier = Modifier,
+) {
+    val touch = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 52.dp)
+        .clickable(role = Role.Button, onClick = onClick, enabled = enabled)
     if (icon == null) Box(touch, contentAlignment = Alignment.Center) {
         RoomArt(if (red) R.drawable.room_redbtn else R.drawable.room_plaque, Modifier.matchParentSize(), ContentScale.FillBounds)
-        Text(label, style = roomCaption.copy(color = goldText, fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(horizontal = 7.dp))
-    } else Column(touch.padding(horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        RoomArt(icon, Modifier.height(31.dp).width(42.dp))
-        Text(label, style = roomCaption.copy(fontSize = 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (searchMark) Canvas(Modifier.size(17.dp)) {
+                val pen = 1.8.dp.toPx()
+                drawCircle(calmIvory, radius = size.width * .32f, center = Offset(size.width * .40f, size.height * .40f),
+                    style = Stroke(pen))
+                drawLine(calmIvory, Offset(size.width * .65f, size.height * .65f),
+                    Offset(size.width * .91f, size.height * .91f), pen, StrokeCap.Round)
+            }
+            Text(label, style = roomCaption.copy(color = goldText, fontWeight = FontWeight.SemiBold))
+        }
+    } else Column(touch.padding(horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Box(Modifier.height(if (mark == null && !dock) 34.dp else 43.dp).width(44.dp), contentAlignment = Alignment.Center) {
+            if (dock) {
+                RoomArt(R.drawable.room_roundbtn, Modifier.matchParentSize())
+                if (icon != R.drawable.room_roundbtn) RoomArt(icon, Modifier.size(23.dp).then(iconModifier))
+            } else if (ageMark) AgeArt(Modifier.matchParentSize()) else RoomArt(icon, Modifier.matchParentSize().then(iconModifier))
+            mark?.let { Text(it, style = roomTitle.copy(fontSize = 26.sp)) }
+        }
+        if (selected) {
+            Box(Modifier.fillMaxWidth().height(19.dp), contentAlignment = Alignment.Center) {
+                RoomArt(R.drawable.room_nameplate, Modifier.matchParentSize(), ContentScale.FillBounds)
+                Text(label, Modifier.padding(horizontal = 3.dp), style = roomCaption.copy(fontSize = 10.sp, color = goldText),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        } else {
+            Text(label, style = roomCaption.copy(fontSize = 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+internal fun AgeArt(modifier: Modifier = Modifier) {
+    // Two sizes cut from the original painted meeple, not a number that looks like a filter value.
+    BoxWithConstraints(modifier) {
+        val unit = minOf(maxWidth, maxHeight)
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            RoomArt(R.drawable.room_meeple_blank, Modifier.offset(x = -unit * .16f).size(unit * .72f))
+            RoomArt(R.drawable.room_meeple, Modifier.offset(x = unit * .22f, y = -unit * .01f).size(unit * .46f))
+        }
     }
 }
 

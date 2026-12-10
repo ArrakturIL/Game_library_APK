@@ -24,6 +24,8 @@ internal fun LocalCatalog(store: CatalogStore) {
     var query by rememberSaveable { mutableStateOf("") }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var showIndex by rememberSaveable { mutableStateOf(false) }
+    var rollId by remember { mutableStateOf<String?>(null) }
+    var lastRollId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var infoOpen by rememberSaveable { mutableStateOf(false) }
     var editorOpen by rememberSaveable { mutableStateOf(false) }
@@ -88,9 +90,14 @@ internal fun LocalCatalog(store: CatalogStore) {
     }
     fun open(game: GameDocument) { showIndex = false; selectedId = game.id }
     fun roll() {
-        val game = chooseRoomGame(matching, selectedId)
-        if (game != null) open(game)
-        else scope.launch { toast.showSnackbar(if (pool.isEmpty()) "Добавь игры, чтобы бросить кубик." else "Нет игр под эти условия.") }
+        if (rollId != null) return
+        val game = chooseRoomGame(matching, selectedId ?: lastRollId)
+        if (game != null) {
+            selectedId = null
+            rollId = game.id
+        } else scope.launch {
+            toast.showSnackbar(if (pool.isEmpty()) "Добавь игры, чтобы бросить кубик." else "Нет игр под эти условия.")
+        }
     }
     fun save() {
         if (writeBusy) return
@@ -129,18 +136,33 @@ internal fun LocalCatalog(store: CatalogStore) {
     }
     fun closeSearch() { searchOpen = false; query = "" }
     BackHandler(
-        (selectedId != null || searchOpen) && !editorOpen && !deleteOpen && !showIndex && !infoOpen && openFilter == null,
-    ) { if (selectedId != null) selectedId = null else closeSearch() }
+        (rollId != null || selectedId != null || searchOpen) && !editorOpen && !deleteOpen && !showIndex && !infoOpen && openFilter == null,
+    ) {
+        when {
+            rollId != null -> rollId = null
+            selectedId != null -> selectedId = null
+            else -> closeSearch()
+        }
+    }
 
     Scaffold(snackbarHost = { SnackbarHost(toast) }, contentWindowInsets = WindowInsets.safeDrawing) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             LivingRoom(
                 pool, matching, filters, local == null && !readError, readError, demo,
-                selectedId, searchOpen, query, sound, shelf,
+                selectedId, rollId, searchOpen, query, sound, shelf,
                 onQuery = { query = it }, onSearch = { if (searchOpen) closeSearch() else searchOpen = true },
                 onSelect = ::open, onClose = { selectedId = null }, onIndex = { showIndex = true },
                 onAdd = { edit(null) }, onInfo = { infoOpen = true }, onPlayed = ::togglePlayed,
                 onFilter = { openFilter = it }, onRoll = ::roll,
+                onRollFinished = { id ->
+                    if (rollId == id) {
+                        rollId = null
+                        matching.firstOrNull { it.id == id }?.let {
+                            lastRollId = id
+                            open(it)
+                        }
+                    }
+                },
                 onMode = { switchExample(!showDemo); filters = TableFilters(); closeSearch() },
                 onReset = { filters = TableFilters() }, onRetry = { readRetry++ },
                 onSound = { sound = !sound; roomPrefs.edit().putBoolean("sound", sound).apply() },
@@ -167,7 +189,7 @@ internal fun LocalCatalog(store: CatalogStore) {
     }
 
     openFilter?.let { kind ->
-        MaterialTheme(colorScheme = vellum) { TableFilterDialog(kind, filters, tags, { filters = it }, { openFilter = null }) }
+        TableFilterDialog(kind, filters, tags, { filters = it }, { openFilter = null })
     }
 
     if (infoOpen && selected != null) MaterialTheme(colorScheme = vellum) {

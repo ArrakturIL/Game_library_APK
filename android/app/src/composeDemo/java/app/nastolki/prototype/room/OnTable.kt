@@ -82,16 +82,16 @@ internal fun TableStats(game: GameDocument, modifier: Modifier = Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
         rangeValue(f.minPlayers, f.maxPlayers)?.let { Stat(R.drawable.room_meeple, it, "Игроки", Modifier.weight(1f)) }
         rangeValue(f.minMinutes, f.maxMinutes)?.let { Stat(R.drawable.room_hourglass, it, "Минуты", Modifier.weight(1f)) }
-        f.minAge.takeIf(String::isNotBlank)?.let { Stat(R.drawable.room_tile, "$it+", "Возраст", Modifier.weight(1f)) }
+        f.minAge.takeIf(String::isNotBlank)?.let { Stat(R.drawable.room_meeple_blank, "$it+", "Возраст", Modifier.weight(1f), ageMark = true) }
         f.complexity.takeIf(String::isNotBlank)?.let { Stat(R.drawable.room_weight, it.replace('.', ','), "Сложность", Modifier.weight(1f)) }
     }
 }
 
 @Composable
-private fun Stat(art: Int, value: String, label: String, modifier: Modifier) {
+private fun Stat(art: Int, value: String, label: String, modifier: Modifier, ageMark: Boolean = false) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            RoomArt(art, Modifier.size(26.dp))
+            if (ageMark) AgeArt(Modifier.size(26.dp)) else RoomArt(art, Modifier.size(26.dp))
             Text(value, style = roomCaption.copy(color = goldText, fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text(label, style = roomCaption.copy(fontSize = 12.sp), maxLines = 1)

@@ -111,6 +111,36 @@ try:
     node("Найти")
     if capture.wait(15) == 0:
         adb("pull", movie, str(out / "room-transition.mp4"))
+    # Verify the names and affordances on the original table.
+    tap("Играли?")
+    node("Ещё не играли")
+    back()
+    tap("Возраст")
+    node("Возраст игрока")
+    back()
+    _, (dx1, dy1, dx2, dy2) = node("Кубик")
+    roll_movie = "/sdcard/room-random.mp4"
+    roll_capture = subprocess.Popen(["adb", "shell", "screenrecord", "--time-limit", "7", "--size", "720x1600", roll_movie],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(.55)
+    shell("input", "tap", str((dx1 + dx2) // 2), str((dy1 + dy2) // 2))
+    node("Карточка")
+    # The selection spotlight must precede the exact same flight used for manual open; save the native footage.
+    shot("02-random-result")
+    def roll_title():
+        return next(el.get("text") for el in tree() if "  ·  20" in el.get("text", ""))
+    first_title = roll_title()
+    tap("Ещё раз")
+    deadline = time.monotonic() + 20
+    while time.monotonic() < deadline:
+        current = next((el.get("text") for el in tree() if "  ·  20" in el.get("text", "")), None)
+        if current and current != first_title:
+            break
+    else:
+        raise AssertionError("A second roll did not open a different game")
+    tap("На полку")
+    if roll_capture.wait(15) == 0:
+        adb("pull", roll_movie, str(out / "room-random.mp4"))
     tap("Картотека")
     node("Башня на закате", exactly=False)
     shot("03-index")

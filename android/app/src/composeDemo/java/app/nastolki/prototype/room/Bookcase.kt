@@ -1,16 +1,20 @@
 package app.nastolki.prototype.room
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -31,7 +35,9 @@ internal fun BookcaseWindow(
     rows: List<List<List<String>>>,
     hits: Set<String>?,
     hiddenId: String?,
+    highlightedId: String?,
     interactive: Boolean,
+    tilt: State<Offset>,
     state: LazyListState,
     bounds: MutableMap<String, androidx.compose.ui.geometry.Rect>,
     onGame: (GameDocument) -> Unit,
@@ -49,6 +55,15 @@ internal fun BookcaseWindow(
                 val row = rows[index]
                 Box(Modifier.fillMaxWidth().height(rowHeight)) {
                     RoomArt(R.drawable.catalog_shelf, Modifier.matchParentSize(), ContentScale.FillBounds)
+                    Canvas(Modifier.matchParentSize()) {
+                        val ambient = tilt.value
+                        val y = size.height * .10f
+                        drawRect(Brush.radialGradient(
+                            listOf(Color(0x36FFD796), Color.Transparent),
+                            center = Offset(size.width * (.50f + ambient.x * .25f), y + ambient.y * size.height * .07f),
+                            radius = size.width * .55f,
+                        ), size = size.copy(height = size.height * .72f))
+                    }
                     repeat(2) { n ->
                         Row(
                             Modifier.align(Alignment.BottomStart).offset(
@@ -65,6 +80,7 @@ internal fun BookcaseWindow(
                                         Modifier.width(unity * spineWidth(id)).height(rowHeight * .717f)
                                             .onGloballyPositioned { bounds[id] = it.boundsInRoot() }
                                             .alpha(if (!isVisible) 0f else if (isHit) 1f else .28f)
+                                            .then(if (highlightedId == id) Modifier.border(2.dp, Color(0xFFFFD47A)) else Modifier)
                                             .then(
                                                 if (interactive && isVisible)
                                                     Modifier.semantics { contentDescription = game.title }

@@ -1,14 +1,21 @@
 package app.nastolki.prototype.room
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.nastolki.prototype.R
@@ -56,15 +63,15 @@ internal enum class FilterKind(val title: String, val art: Int, val short: Strin
     PLAYERS("Сколько игроков?", R.drawable.room_meeple, "Игроки"),
     MINUTES("Сколько времени?", R.drawable.room_hourglass, "Время"),
     LEVEL("Какая сложность?", R.drawable.room_weight, "Сложность"),
-    AGE("Возраст игрока", R.drawable.room_tile, "Возраст"),
+    AGE("Возраст игрока", R.drawable.room_meeple_blank, "Возраст"),
     CATEGORY("Какие категории?", R.drawable.room_cards, "Категории"),
-    PLAYED("Какие игры показать?", R.drawable.room_medal, "Игранность"),
+    PLAYED("Какие игры показать?", R.drawable.room_medal, "Играли?"),
 }
 
 @Composable
 internal fun TableObjects(
     filters: TableFilters, hitText: String?, onFilter: (FilterKind) -> Unit,
-    onRoll: () -> Unit, reset: () -> Unit, modifier: Modifier,
+    onRoll: () -> Unit, reset: () -> Unit, diceProgress: State<Float>, enabled: Boolean, modifier: Modifier,
 ) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -77,31 +84,53 @@ internal fun TableObjects(
                 filters.categories.size.takeIf { it > 0 }?.toString(),
             )
             kinds.forEachIndexed { index, kind ->
-                RoomTool(values[index] ?: kind.short, { onFilter(kind) }, Modifier.weight(1f), icon = kind.art)
+                RoomTool(values[index] ?: kind.short, { onFilter(kind) }, Modifier.weight(1f), icon = kind.art,
+                    ageMark = kind == FilterKind.AGE, enabled = enabled, selected = values[index] != null)
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
-            RoomTool(if (filters.played == null) "Игранность" else if (filters.played) "Сыгранные" else "Не играли",
-                { onFilter(FilterKind.PLAYED) }, Modifier.height(46.dp).width(107.dp))
+            RoomTool(if (filters.played == null) FilterKind.PLAYED.short else if (filters.played) "Уже играли" else "Не играли",
+                { onFilter(FilterKind.PLAYED) }, Modifier.height(46.dp).width(107.dp), enabled = enabled)
             if (hitText != null) Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(hitText, style = roomCaption)
-                if (!filters.isEmpty) TextButton(onClick = reset, contentPadding = PaddingValues(0.dp)) { Text("Сбросить", color = goldText) }
+                if (!filters.isEmpty) TextButton(onClick = reset, enabled = enabled, contentPadding = PaddingValues(0.dp)) { Text("Сбросить", color = goldText) }
             }
-            RoomTool("Кубик", onRoll, Modifier.width(64.dp), icon = R.drawable.room_die)
+            RoomTool("Кубик", onRoll, Modifier.width(64.dp), icon = R.drawable.room_die, enabled = enabled,
+                iconModifier = Modifier.graphicsLayer {
+                    val t = diceProgress.value
+                    rotationZ = 1080f * t
+                    scaleX = 1f + .35f * (1f - kotlin.math.abs(2f * t - 1f))
+                    scaleY = scaleX
+                })
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TableFilterDialog(
     kind: FilterKind, filters: TableFilters, tags: List<String>,
     change: (TableFilters) -> Unit, close: () -> Unit,
 ) {
     fun select(next: TableFilters) { change(next); close() }
-    AlertDialog(
-        onDismissRequest = close, title = { Text(kind.title) },
-        text = {
-            Column(Modifier.heightIn(max = 310.dp).verticalScroll(rememberScrollState())) {
+    val tray = RoundedCornerShape(16.dp)
+    val cream = Color(0xFFFFE3A3)
+    val dark = Color(0xFF3A1D06)
+    val gold = Color(0xFFE8BE6E)
+    MaterialTheme(colorScheme = darkColorScheme(
+        primary = cream, onPrimary = dark, onSurface = cream, onSurfaceVariant = cream, outline = gold,
+        surface = Color(0xFF28140B), surfaceContainerHigh = Color(0xFF28140B),
+    )) {
+        BasicAlertDialog(onDismissRequest = close) {
+            Column(
+                Modifier.fillMaxWidth().border(1.dp, gold, tray)
+                    .background(Brush.verticalGradient(listOf(Color(0xFF3B1D0B), Color(0xFF24110A))), tray)
+                    .padding(14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(kind.title, Modifier.padding(bottom = 8.dp), style = roomTitle)
+                Column(Modifier.fillMaxWidth().heightIn(max = 310.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 when (kind) {
                     FilterKind.PLAYERS -> {
                         Choice("Любое количество", filters.players == null) { select(filters.copy(players = null)) }
@@ -149,19 +178,26 @@ internal fun TableFilterDialog(
                         if (filters.categories.isNotEmpty()) TextButton(onClick = { change(filters.copy(categories = emptyList())) }) { Text("Сбросить категории") }
                     }
                 }
+                }
+                RoomTool("Готово", close, Modifier.width(144.dp).padding(top = 8.dp), red = true)
             }
-        },
-        confirmButton = { TextButton(onClick = close) { Text("Готово") } },
-    )
+        }
+    }
 }
 
 @Composable
 private fun Choice(text: String, current: Boolean, click: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 49.dp).toggleable(current, role = Role.RadioButton) { click() },
-        verticalAlignment = Alignment.CenterVertically,
+    val shape = RoundedCornerShape(22.dp)
+    val gold = Color(0xFFE8BE6E)
+    val brush = if (current) Brush.verticalGradient(listOf(Color(0xFFF6D894), Color(0xFFC9973F)))
+        else Brush.verticalGradient(listOf(Color(0xFF28140B), Color(0xFF231009)))
+    Box(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).border(1.dp, gold.copy(alpha = .65f), shape)
+            .background(brush, shape).toggleable(current, role = Role.RadioButton) { click() },
+        contentAlignment = Alignment.Center,
     ) {
-        RadioButton(selected = current, onClick = null)
-        Text(text, Modifier.padding(start = 10.dp))
+        Text(text, Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = roomCaption.copy(
+            shadow = null, color = if (current) Color(0xFF3A1D06) else Color(0xFFF3CE80),
+        ))
     }
 }
