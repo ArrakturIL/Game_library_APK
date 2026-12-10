@@ -1,0 +1,58 @@
+name: Android room preview
+on:
+  push:
+    branches: [gpt/android-living-room-preview]
+    paths: ['android/**', '.github/workflows/android-room-preview.yml']
+permissions:
+  contents: read
+concurrency:
+  group: android-room-preview-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  device-check:
+    timeout-minutes: 25
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - viewport: compact
+            size: 900x2000
+            density: 400
+          - viewport: s24-size
+            size: 1080x2400
+            density: 420
+    steps:
+      - name: Clone the SHA-256 repository
+        run: |
+          git clone --no-checkout "https://github.com/${GITHUB_REPOSITORY}.git" .
+          git checkout --detach "$GITHUB_SHA"
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build and check Compose
+        run: |
+          cd android
+          ./gradlew --no-daemon -PpreviewVersionCode=106 -PpreviewVersionName=0.1.6             :app:testComposeDemoDebugUnitTest :app:lintComposeDemoDebug :app:assembleComposeDemoDebug
+      - name: Enable emulator acceleration on the ephemeral runner
+        run: |
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - name: Run the Android preview through the launcher
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: default
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: python3 android/tools/room-preview-smoke.py "${{ matrix.size }}" "${{ matrix.density }}" "qa-${{ matrix.viewport }}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: android-room-${{ matrix.viewport }}
+          path: |
+            qa-${{ matrix.viewport }}/
+            android/app/build/test-results/testComposeDemoDebugUnitTest/*.xml
+          retention-days: 7
