@@ -147,16 +147,29 @@ try:
     # Reproduce owner's non-interactive-shelf symptom with more rows than the window can show.
     w, h = map(int, size.split("x"))
     shell("input", "swipe", str(w//2), str(h*51//100), str(w//2), str(h*23//100), "520")
-    end = time.monotonic() + 14
+    time.sleep(2.5)  # Let the snap animation settle before selecting a box.
+    end = time.monotonic() + 18
     tail = {g["title"] for g in reference[24:34]}
     while time.monotonic() < end:
-        below = next((el.get("content-desc") for el in tree() if el.get("content-desc") in tail), None)
-        if below:
+        candidates = []
+        for el in tree():
+            label = el.get("content-desc")
+            if label not in tail or el.get("clickable") != "true":
+                continue
+            x1, y1, x2, y2 = map(int, re.findall(r"-?\d+", el.get("bounds", "")))
+            if (y2 - y1) >= h * .065 and y1 > h * .20 and y2 < h * .62:
+                candidates.append((abs((y1 + y2) / 2 - h * .42), label, (x1, y1, x2, y2)))
+        if candidates:
+            _, below, hit = min(candidates)
             break
     else:
-        raise AssertionError("The cabinet could not scroll to the lower games.")
+        raise AssertionError("The cabinet could not scroll to a fully visible lower game.")
     shot("01-scrolled")
-    tap(below)
+    _, stable = node(below)
+    assert stable == list(hit), f"Cabinet was still moving: {hit} → {stable}"
+    x1, y1, x2, y2 = stable
+    print(f"Opening lower shelf game {below} at {stable}", flush=True)
+    shell("input", "tap", str((x1+x2)//2), str((y1+y2)//2))
     node("На полку")
     node(below)
     shot("05-on-table")

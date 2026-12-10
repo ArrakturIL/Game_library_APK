@@ -102,7 +102,7 @@ internal fun TableStats(game: GameDocument, layout: RoomLayout) {
     val stats = listOf(
         Triple(R.drawable.room_meeple, rangeValue(f.minPlayers, f.maxPlayers) ?: "–", "игроков"),
         Triple(R.drawable.room_hourglass, rangeValue(f.minMinutes, f.maxMinutes) ?: "–", "минут"),
-        Triple(R.drawable.room_weight, f.complexity.replace('.', ',').ifBlank { "–" }, level),
+        Triple(R.drawable.room_weight, complexity?.let { String.format(java.util.Locale.ROOT, "%.1f", it).replace('.', ',') } ?: "–", level),
         Triple(R.drawable.room_tile, f.minAge.takeIf { it.isNotBlank() }?.let { "$it+" } ?: "–", "возраст"),
     )
     stats.forEachIndexed { i, (art, number, label) ->

@@ -200,7 +200,7 @@ private fun FormChip(label: String, selected: Boolean, enabled: Boolean, change:
         .border(1.dp, if (selected) Color(0xFF8C5A1E) else Color(0x805A3714), shape)
         .toggleable(value = selected, enabled = enabled, role = Role.Checkbox) { change() }
         .padding(horizontal = 10.dp, vertical = 5.dp)) {
-        Text(label, style = paperInk.copy(fontFamily = roomHand, fontSize = 16.sp))
+        Text(label, style = paperInk.copy(fontFamily = roomHand, fontSize = 16.sp, fontWeight = FontWeight.Bold))
     }
 }
 

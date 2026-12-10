@@ -39,10 +39,11 @@ internal fun RoomPaper(
                     .fillMaxWidth().fillMaxHeight(if (compact) .70f else 1f),
             ) {
                 RoomArt(R.drawable.room_panel, Modifier.matchParentSize(), ContentScale.FillBounds)
-                Box(Modifier.align(Alignment.TopEnd).offset(x = (-16 * u).dp, y = (13 * u).dp).size(44.dp)
+                Box(Modifier.align(Alignment.TopEnd).offset(x = (2 * u).dp, y = (-4 * u).dp).size((44 * u).dp)
                     .semantics { contentDescription = "Закрыть" }.clickable(role = Role.Button, onClick = close),
                     contentAlignment = Alignment.Center) {
-                    Text("×", style = roomTitle.copy(color = paperBrown, fontSize = 26.sp, shadow = null))
+                    RoomArt(R.drawable.room_roundbtn, Modifier.matchParentSize(), ContentScale.FillBounds)
+                    Text("×", style = roomTitle.copy(color = Color(0xFFF6D58E), fontSize = (22 * u).sp))
                 }
                 Column(Modifier.fillMaxSize().padding(horizontal = (38 * u).dp, vertical = paddingY),
                     horizontalAlignment = Alignment.CenterHorizontally) {
