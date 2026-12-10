@@ -61,6 +61,7 @@ def tap(text, exactly=True):
     shell("input", "tap", str((x1+x2)//2), str((y1+y2)//2))
 
 def shot(name):
+    time.sleep(.85)  # Let the frame catch up with the accessibility tree.
     data = adb("exec-out", "screencap", "-p")
     (out / (name + ".png")).write_bytes(data)
     expected = tuple(map(int, size.split("x")))
@@ -135,7 +136,7 @@ try:
     shell("input", "swipe", str(w//2), str(h*68//100), str(w//2), str(h*39//100), "380")
     tap("Вручную")
     shot("08b-editor")
-    tap("Название")
+    tap("Поле: Название")
     shell("input", "text", "RoomSmoke42")
     node("RoomSmoke42")
     shot("08b-editor-keyboard")
@@ -146,9 +147,15 @@ try:
     tap("RoomSmoke42")
     node("На полку")
     tap("Править игру")
+    node("Правка игры")
     w, h = map(int, size.split("x"))
-    for _ in range(3):
-        shell("input", "swipe", str(w//2), str(h*70//100), str(w//2), str(h*34//100), "320")
+    for _ in range(8):
+        try:
+            node("Удалить игру", timeout=1)
+            break
+        except AssertionError:
+            shell("input", "swipe", str(w*73//100), str(h*78//100), str(w*73//100), str(h*36//100), "450")
+    shot("08b-editor-delete")
     tap("Удалить игру")
     node("Удалить игру?")
     tap("Удалить")
