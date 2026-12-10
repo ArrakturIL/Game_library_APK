@@ -93,6 +93,7 @@ try:
     shell("cmd", "connectivity", "airplane-mode", "enable")
     apk = next(Path("android/app/build/outputs/apk/composeDemo/debug").glob("*.apk"))
     adb("install", "-r", str(apk), timeout=90)
+    shell("pm", "clear", pkg)
     launch()
     node("Демо · игры не записаны в коллекцию")
     shot("01-room")

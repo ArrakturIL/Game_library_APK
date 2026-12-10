@@ -13,6 +13,7 @@ import app.nastolki.prototype.catalog.CatalogStore
 import app.nastolki.prototype.catalog.LocalCatalog
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.SystemBarStyle
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
@@ -54,7 +55,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        val roomBar = android.graphics.Color.rgb(28, 17, 11)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(roomBar),
+            navigationBarStyle = SystemBarStyle.dark(roomBar),
+        )
+        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         val catalog = CatalogStore(database)
         setContent {
             MaterialTheme(

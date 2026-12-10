@@ -172,16 +172,12 @@ internal fun LivingRoom(
             },
             ContentScale.Crop,
         )
-        RoomArt(R.drawable.room_cab_frame, Modifier.roomPlace(layout.cabinet).graphicsLayer {
-            alpha = 1f - p * .69f
-            scaleX = 1f + p * .04f; scaleY = scaleX; transformOrigin = TransformOrigin(.5f, 1f)
-            translationY = -p * 22.dp.toPx()
-        }, ContentScale.FillBounds)
         Box(Modifier.fillMaxSize().graphicsLayer {
-            alpha = 1f - p * .78f
+            alpha = 1f - p * .75f
             translationY = -p * 22.dp.toPx()
             scaleX = 1f + p * .04f; scaleY = scaleX; transformOrigin = TransformOrigin(.5f, .55f)
         }) {
+            RoomArt(R.drawable.room_cab_frame, Modifier.roomPlace(layout.cabinet), ContentScale.FillBounds)
             BookcaseWindow(byId, rows, ids, flight?.id, interactive, shelf, bounds, { game ->
                 clickedFrom = bounds[game.id]?.let { game.id to it }
                 onSelect(game)
@@ -217,6 +213,13 @@ internal fun LivingRoom(
                     )
                     TextButton(onClick = onSearch, modifier = Modifier.align(Alignment.CenterEnd)) { Text("×", color = goldText, fontSize = 22.sp) }
                 }
+                if (query.isNotBlank()) Box(
+                    Modifier.roomPlace(RoomRect(width * .30f, layout.header.bottom + 3f, width * .40f, 24f))
+                        .background(Color(0xDD241207)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("Подходит ${matching.size}", style = roomCaption, maxLines = 1)
+                }
             } else {
                 RoomPlaque("Мои игры", Modifier.roomPlace(RoomRect(width * .19f, 2f, width * .62f, layout.header.height - 1f)))
                 Box(
@@ -239,7 +242,7 @@ internal fun LivingRoom(
                 else if (!loading) TextButton(onClick = onAdd) { Text("Добавить первую игру", color = goldText) }
             }
             TableObjects(
-                filters, if (ids != null || !filters.isEmpty || query.isNotBlank()) "Подходит ${matching.size}" else null,
+                filters, if (!searchOpen && (ids != null || !filters.isEmpty)) "Подходит ${matching.size}" else null,
                 onFilter, onRoll, onReset,
                 Modifier.roomPlace(RoomRect(8f, layout.table.top + 12f, width - 16f, layout.table.height - 14f)),
             )

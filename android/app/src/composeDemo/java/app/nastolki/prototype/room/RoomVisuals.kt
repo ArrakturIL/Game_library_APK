@@ -78,7 +78,7 @@ internal fun RoomTool(label: String, onClick: () -> Unit, modifier: Modifier = M
         Text(label, style = roomCaption.copy(color = goldText, fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(horizontal = 7.dp))
     } else Column(touch.padding(horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         RoomArt(icon, Modifier.height(31.dp).width(42.dp))
-        Text(label, style = roomCaption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, style = roomCaption.copy(fontSize = 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
