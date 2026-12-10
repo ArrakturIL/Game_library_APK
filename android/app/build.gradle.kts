@@ -40,6 +40,7 @@ android {
         }
     }
     buildFeatures { compose = true }
+    testOptions { unitTests.isIncludeAndroidResources = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -72,6 +73,9 @@ dependencies {
     add("godotDemoImplementation", "androidx.compose.runtime:runtime:1.8.2")
     testImplementation("junit:junit:4.13.2")
     add("testComposeDemoImplementation", "org.json:json:20240303")
+    add("testComposeDemoImplementation", "androidx.compose.ui:ui-test-junit4")
+    add("testComposeDemoImplementation", "androidx.test.ext:junit:1.2.1")
+    add("testComposeDemoImplementation", "org.robolectric:robolectric:4.16.1")
 }
 
 val godotDir = rootProject.layout.projectDirectory.dir("godot")
