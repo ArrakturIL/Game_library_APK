@@ -152,13 +152,17 @@ internal fun TableObjects(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TableFilterTray(
-    kind: FilterKind, filters: TableFilters, tags: List<String>,
+    kind: FilterKind, filters: TableFilters, tags: List<String>, games: List<GameDocument>,
     change: (TableFilters) -> Unit, close: () -> Unit, owners: List<RoomOwner> = emptyList(),
 ) {
     val tray = RoundedCornerShape(16.dp)
     val cream = Color(0xFFFFE3A3)
     val dark = Color(0xFF3A1D06)
     val gold = Color(0xFFE8BE6E)
+    fun choose(next: TableFilters) {
+        change(next)
+        if (kind != FilterKind.CATEGORY) close()
+    }
     BackHandler(onBack = close)
     BoxWithConstraints(Modifier.fillMaxSize().semantics { paneTitle = kind.title }) {
         val l = RoomLayout(maxWidth.value, maxHeight.value)
@@ -180,30 +184,33 @@ internal fun TableFilterTray(
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     when (kind) {
                         FilterKind.PLAYERS -> listOf(1, 2, 3, 4, 5).forEach { v ->
-                            Choice(if (v == 5) "5+" else v.toString(), filters.players == v) { change(filters.copy(players = v.takeUnless { it == filters.players })) }
+                            Choice(if (v == 5) "5+" else v.toString(), filters.players == v) { choose(filters.copy(players = v.takeUnless { it == filters.players })) }
                         }
                         FilterKind.MINUTES -> listOf(20, 45, 90).forEach { v ->
-                            Choice("до $v мин", filters.minutes == v) { change(filters.copy(minutes = v.takeUnless { it == filters.minutes })) }
+                            Choice("до $v мин", filters.minutes == v) { choose(filters.copy(minutes = v.takeUnless { it == filters.minutes })) }
                         }
                         FilterKind.LEVEL -> listOf("лёгкие", "средние", "сложные").forEachIndexed { v, label ->
-                            Choice(label, filters.level == v) { change(filters.copy(level = v.takeUnless { it == filters.level })) }
+                            Choice(label, filters.level == v) { choose(filters.copy(level = v.takeUnless { it == filters.level })) }
                         }
                         FilterKind.AGE -> listOf(8, 10, 12).forEach { v ->
-                            Choice("$v+", filters.age == v) { change(filters.copy(age = v.takeUnless { it == filters.age })) }
+                            Choice("$v+", filters.age == v) { choose(filters.copy(age = v.takeUnless { it == filters.age })) }
                         }
                         FilterKind.PLAYED -> listOf(true, false).forEach { v ->
                             Choice(if (v) "играли" else "не играли", filters.played == v) {
-                                change(filters.copy(played = v.takeUnless { it == filters.played }))
+                                choose(filters.copy(played = v.takeUnless { it == filters.played }))
                             }
                         }
                         FilterKind.OWNER -> owners.forEach { v ->
-                            Choice(v.label, filters.owner == v.id) { change(filters.copy(owner = v.id.takeUnless { it == filters.owner })) }
+                            Choice(v.label, filters.owner == v.id) { choose(filters.copy(owner = v.id.takeUnless { it == filters.owner })) }
                         }
                         FilterKind.CATEGORY -> {
                             if (tags.isEmpty()) Text("У игр пока нет категорий.", color = cream)
                             tags.forEach { tag ->
-                                Choice(tag, tag in filters.categories) {
-                                    change(filters.copy(categories = if (tag in filters.categories) filters.categories - tag else filters.categories + tag))
+                                val withTag = (filters.categories + tag).distinct()
+                                val categoryOnly = TableFilters(categories = withTag)
+                                val count = games.count { categoryOnly.accepts(it.fields()) }
+                                Choice(tag, tag in filters.categories, count) {
+                                    change(filters.copy(categories = if (tag in filters.categories) filters.categories - tag else withTag))
                                 }
                             }
                         }
@@ -221,6 +228,7 @@ internal fun TableFilterTray(
                             FilterKind.PLAYED -> filters.copy(played = null)
                             FilterKind.OWNER -> filters.copy(owner = null)
                         })
+                        close()
                     }
                     RoomTool("готово", close, Modifier.width(89.dp).height(42.dp), red = true)
                 }
@@ -234,7 +242,7 @@ internal fun TableFilterTray(
 }
 
 @Composable
-private fun Choice(text: String, current: Boolean, click: () -> Unit) {
+private fun Choice(text: String, current: Boolean, count: Int? = null, click: () -> Unit) {
     val shape = RoundedCornerShape(22.dp)
     val gold = Color(0xFFE8BE6E)
     val brush = if (current) Brush.verticalGradient(listOf(Color(0xFFF6D894), Color(0xFFC9973F)))
@@ -245,8 +253,10 @@ private fun Choice(text: String, current: Boolean, click: () -> Unit) {
             .padding(horizontal = 10.dp, vertical = 3.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = roomCaption.copy(fontSize = 15.sp,
-            shadow = null, color = if (current) Color(0xFF3A1D06) else Color(0xFFF3CE80),
-        ))
+        val ink = if (current) Color(0xFF3A1D06) else Color(0xFFF3CE80)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(text, style = roomCaption.copy(fontSize = 15.sp, shadow = null, color = ink))
+            if (count != null) Text(count.toString(), style = roomCaption.copy(fontSize = 10.sp, shadow = null, color = ink))
+        }
     }
 }

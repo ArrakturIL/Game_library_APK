@@ -60,6 +60,20 @@ def tap(text, exactly=True):
     _, (x1, y1, x2, y2) = node(text, exactly)
     shell("input", "tap", str((x1+x2)//2), str((y1+y2)//2))
 
+def open_table_tray(control, title):
+    # A cut animation on a software emulator can swallow the first physical tap.
+    # Save the failed first result before one retry, rather than silently masking it.
+    for attempt in range(2):
+        _, bounds = node(control)
+        print(f"Tap {control} at {bounds} (attempt {attempt + 1})", flush=True)
+        tap(control)
+        try:
+            node(title, timeout=9)
+            return
+        except AssertionError:
+            shot(f"tray-diagnostic-{control}-{attempt + 1}")
+    raise AssertionError(f"Tap on {control!r} did not open {title!r}")
+
 def type_slowly(text):
     # Let Android finish resizing for the keyboard before sending hardware key events.
     # Send one character at a time so the software graphics runner cannot overrun Compose.
@@ -176,6 +190,30 @@ try:
     back()
     node("Найти")
 
+    baseline_controls = {name: node(name)[1] for name in ("игроки", "возраст", "категории", "случайно")}
+    node("+")
+    for age in ("8+", "10+", "12+"):
+        open_table_tray("возраст", "Младшему игроку")
+        tap(age)
+        # Tray is gone and the number is painted inside the same interactive age token.
+        el, badge = node(age)
+        token = baseline_controls["возраст"]
+        assert el.get("text") == age and token[0] <= badge[0] < badge[2] <= token[2]
+        assert token[1] <= badge[1] < badge[3] <= token[3], "Number is not on the age token"
+        if age == "10+":
+            shot("04-age-selected")
+    tap("сбросить")
+    node("+")
+    assert baseline_controls == {name: node(name)[1] for name in baseline_controls}
+    open_table_tray("игроки", "Сколько игроков")
+    shot("03-filter-tray")
+    back()
+    open_table_tray("категории", "Категории")
+    tap("стратегия")
+    node("готово")  # Categories are multi-select; the tray must stay open.
+    shot("04-category-tray")
+    tap("любые")
+
     shell("am", "force-stop", pkg)
     shell("pm", "clear", pkg)
     launch()
@@ -214,27 +252,6 @@ try:
     launch()
     node("Агрикола")
 
-    baseline_controls = {name: node(name)[1] for name in ("игроки", "возраст", "категории", "случайно")}
-    node("+")
-    for age in ("8+", "10+", "12+"):
-        tap("возраст")
-        node("Младшему игроку")
-        tap(age)
-        tap("готово")
-        # Tray is gone and the number is painted inside the same interactive age token.
-        el, badge = node(age)
-        token = baseline_controls["возраст"]
-        assert el.get("text") == age and token[0] <= badge[0] < badge[2] <= token[2]
-        assert token[1] <= badge[1] < badge[3] <= token[3], "Number is not on the age token"
-        if age == "10+":
-            shot("04-age-selected")
-    tap("сбросить")
-    node("+")
-    assert baseline_controls == {name: node(name)[1] for name in baseline_controls}
-    tap("игроки")
-    node("Сколько игроков")
-    shot("03-filter-tray")
-    back()
     tap("Найти")
     tap("Поиск по названию")
     type_slowly("zzzzzzz")

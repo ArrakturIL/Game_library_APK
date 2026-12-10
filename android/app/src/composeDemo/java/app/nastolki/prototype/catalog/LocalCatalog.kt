@@ -240,7 +240,7 @@ internal fun LocalCatalog(store: CatalogStore) {
                 onRefreshMedal = ::refresh, onShelves = { panel = "shelves" }, onProfile = { panel = "profile" }, onTools = { playId = null; panel = "tools" },
             )
             openFilter?.let { kind ->
-                TableFilterTray(kind, filters, tags, { filters = it }, { openFilter = null }, owners)
+                TableFilterTray(kind, filters, tags, pool, { filters = it }, { openFilter = null }, owners)
             }
         }
     }
