@@ -12,10 +12,12 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.nastolki.prototype.MainActivity
+import app.nastolki.prototype.R
 import app.nastolki.prototype.catalog.CatalogStore
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,6 +31,8 @@ class AgeFilterUiTest {
 
     @Test
     fun tappingAgeOpensTheYoungestPlayerTray() {
+        assertEquals(R.drawable.room_tile, FilterKind.AGE.art)
+        compose.onNodeWithText("+").assertDoesNotExist()
         compose.onNodeWithText("Младшему игроку").assertDoesNotExist()
         compose.onNodeWithContentDescription("возраст", useUnmergedTree = true)
             .assertIsDisplayed()
@@ -74,10 +78,11 @@ class AgeFilterUiTest {
             compose.onNodeWithText("Младшему игроку").assertIsDisplayed()
             touchText(age)
             compose.onNodeWithText("Младшему игроку").assertDoesNotExist()
-            compose.onNodeWithText(age).assertIsDisplayed()
+            compose.onNodeWithText("с ${age.removeSuffix("+")} лет").assertIsDisplayed()
         }
         touchText("сбросить")
-        compose.onNodeWithText("+").assertIsDisplayed()
+        compose.onNodeWithText("возраст").assertIsDisplayed()
+        compose.onNodeWithText("+").assertDoesNotExist()
     }
 
     private fun touchText(text: String) = compose.onNodeWithText(text).performTouchInput { click() }
