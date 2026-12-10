@@ -278,7 +278,8 @@ internal fun LivingRoom(
                             }
                         },
                     )
-                    TextButton(onClick = onSearch, modifier = Modifier.align(Alignment.CenterEnd)) { Text("×", color = goldText, fontSize = 22.sp) }
+                    RoomCloseButton(onSearch, Modifier.align(Alignment.CenterEnd).size(44.dp),
+                        label = "Закрыть поиск", brass = false)
                 }
             }
             if (!searchOpen) RoomHeader(layout, games.size, shelfName, inputReady, onShelves, onRefreshMedal)
@@ -373,8 +374,8 @@ internal fun LivingRoom(
                 })
                 Row(Modifier.roomPlace(layout.tools), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
                     RoomNavControl("На полку", "back", u, action = onClose)
-                    if (selected.id in ownIds) RoomTool(if (fields.played == "yes") "☑ Уже играли" else "□ Уже играли",
-                        { onPlayed(selected) }, Modifier.padding(bottom = (14 * u).dp).width((176 * u).dp).height((59 * u).dp), red = true)
+                    if (selected.id in ownIds) PlayedPill(fields.played == "yes", u, { onPlayed(selected) },
+                        Modifier.padding(bottom = (14 * u).dp).width((176 * u).dp).height((59 * u).dp))
                     RoomNavControl("Ещё раз", "die", u, enabled = rollId == null, action = onRoll)
                 }
 

@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.nastolki.prototype.R
+import app.nastolki.prototype.room.RoomCloseButton
 import app.nastolki.prototype.catalog.GameDocument
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -148,11 +149,8 @@ internal fun PartyShell(title: String, onClose: () -> Unit, content: @Composable
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             BoxWithConstraints(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) {
                 PartyPlate(title, Modifier.width((maxWidth - 86.dp).coerceAtMost(300.dp)).height(56.dp))
-                Box(Modifier.align(Alignment.CenterEnd).size(42.dp).semantics { contentDescription = "Закрыть" }
-                    .clickable(role = Role.Button, onClick = onClose), contentAlignment = Alignment.Center) {
-                    PartyArt(R.drawable.play_roundbtn, Modifier.matchParentSize())
-                    PartyText("×", 26, face = "kurale_regular")
-                }
+                RoomCloseButton(onClose, Modifier.align(Alignment.CenterEnd).size(44.dp),
+                    label = "Закрыть инструментарий")
             }
             content()
         }
