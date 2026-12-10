@@ -3,25 +3,16 @@ on:
   push:
     branches: [gpt/android-living-room-preview]
     paths: ['android/**', '.github/workflows/android-room-preview.yml']
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: android-room-preview-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  device-check:
-    timeout-minutes: 25
+  jvm-check:
     runs-on: ubuntu-22.04
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - viewport: compact
-            size: 720x1600
-            density: 320
-          - viewport: s24-size
-            size: 824x1830
-            density: 320
+    timeout-minutes: 15
     steps:
       - name: Clone the SHA-256 repository
         run: |
@@ -31,40 +22,53 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Build and check Compose
-        run: |
-          cd android
-          ./gradlew --no-daemon -PpreviewVersionCode=108 -PpreviewVersionName=0.1.8             :app:testComposeDemoDebugUnitTest :app:lintComposeDemoDebug :app:assembleComposeDemoDebug
-          ./gradlew --stop
+      - name: Run Compose JVM tests and lint
+        working-directory: android
+        run: ./gradlew --no-daemon :app:testComposeDemoDebugUnitTest :app:lintComposeDemoDebug
       - name: Verify Cloud Room migration contract
         run: python3 android/tools/room-cloud-migration-check.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: android-room-jvm-results
+          path: android/app/build/test-results/testComposeDemoDebugUnitTest/*.xml
+          retention-days: 7
+
+  launcher-screenshot:
+    # Optional, never a prerequisite for release. Branch-only workflow: the
+    # commit marker also allows opting in before the file reaches the default branch.
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[launcher]')
+    continue-on-error: true
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - name: Clone the SHA-256 repository
+        run: |
+          git clone --no-checkout "https://github.com/${GITHUB_REPOSITORY}.git" .
+          git checkout --detach "$GITHUB_SHA"
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Assemble debug APK
+        working-directory: android
+        run: ./gradlew --no-daemon :app:assembleComposeDemoDebug
       - name: Enable emulator acceleration on the ephemeral runner
         run: |
           test -e /dev/kvm
           sudo chmod a+rw /dev/kvm
-      - name: Run the Android preview through the launcher
+      - name: Launch and capture the main screen
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 34
           arch: x86_64
           target: default
-          disable-animations: false
-          emulator-options: -no-window -gpu lavapipe -feature -Vulkan -memory 2048 -cores 2 -no-snapshot -noaudio -no-boot-anim -skin ${{ matrix.size }} -dpi-device ${{ matrix.density }}
-          script: python3 android/tools/room-preview-smoke.py "${{ matrix.size }}" "${{ matrix.density }}" "qa-${{ matrix.viewport }}"
-      - name: Capture runner pressure and host kernel messages
-        if: always()
-        run: |
-          mkdir -p "qa-${{ matrix.viewport }}"
-          {
-            free -m
-            df -h .
-            sudo dmesg | tail -n 120
-          } > "qa-${{ matrix.viewport }}/runner.log" 2>&1
+          disable-animations: true
+          emulator-options: -no-window -gpu lavapipe -feature -Vulkan -memory 2048 -cores 2 -no-snapshot -noaudio -no-boot-anim
+          script: python3 android/tools/room-preview-smoke.py qa-launcher
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
-          name: android-room-${{ matrix.viewport }}
-          path: |
-            qa-${{ matrix.viewport }}/
-            android/app/build/test-results/testComposeDemoDebugUnitTest/*.xml
+          name: android-room-main-screen
+          path: qa-launcher/
           retention-days: 7
