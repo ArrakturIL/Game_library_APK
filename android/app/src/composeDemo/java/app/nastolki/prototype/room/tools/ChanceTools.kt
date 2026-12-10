@@ -1,12 +1,12 @@
 package app.nastolki.prototype.room.tools
 
-import android.media.AudioManager
+import android.content.Context
 import android.media.AudioAttributes
 import android.media.SoundPool
-import android.media.ToneGenerator
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -29,6 +29,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -43,6 +45,7 @@ import app.nastolki.prototype.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.security.SecureRandom
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.*
 
 private enum class PickMode(val option: String, val title: String) {
@@ -157,15 +160,15 @@ internal fun GlassPartyTool(back: () -> Unit) {
     val angle = remember { Animatable(if (reversed) 180f else 0f) }
     var custom by rememberSaveable { mutableStateOf(false) }
     var minutes by rememberSaveable { mutableStateOf("") }
-    val sound = remember { runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 26) }.getOrNull() }
-    DisposableEffect(sound) { onDispose { sound?.release() } }
+    val sound = remember(local) { PartySound(local, R.raw.party_sand_end) }
+    DisposableEffect(sound) { onDispose { sound.release() } }
     LaunchedEffect(end) {
         if (end == 0L) return@LaunchedEffect
         while (true) {
             left = remainingSand(end, SystemClock.elapsedRealtime())
             if (left == 0L) {
                 end = 0L; ring = true
-                if (local.getSharedPreferences("room_accessibility", 0).getBoolean("sound", true)) sound?.startTone(ToneGenerator.TONE_PROP_ACK, 250)
+                sound.play(.32f)
                 view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                 break
             }
@@ -199,25 +202,8 @@ internal fun GlassPartyTool(back: () -> Unit) {
                 .semantics { contentDescription = "Перевернуть часы" }.clickable(role = Role.Button, onClick = turn)) {
                 PartyArt(R.drawable.play_hourglass_empty, Modifier.matchParentSize(), androidx.compose.ui.layout.ContentScale.FillBounds)
                 val level = left.toFloat() / total.coerceAtLeast(1L)
-                Canvas(Modifier.matchParentSize().graphicsLayer { rotationZ = if (reversed) 180f else 0f }) {
-                    val x = size.width / 2
-                    fun sand(top: Boolean, amount: Float) {
-                        if (amount < .002f) return
-                        val y = size.height * if (top) .444f else .773f
-                        val width = size.width * (if (top) .28f else .29f) * sqrt(amount)
-                        val pileHeight = size.height * (if (top) .144f else .155f) * amount
-                        val p = Path().apply {
-                            moveTo(x - width, y - if (top) pileHeight else 0f)
-                            quadraticTo(x, y - pileHeight * (if (top) 1.14f else 1.6f), x + width, y - if (top) pileHeight else 0f)
-                            if (top) quadraticTo(x + width * .37f, y - pileHeight * .5f, x, y)
-                            else quadraticTo(x, y + size.height * .015f, x - width, y)
-                            if (top) quadraticTo(x - width * .37f, y - pileHeight * .5f, x - width, y - pileHeight)
-                            close()
-                        }
-                        drawPath(p, Brush.verticalGradient(listOf(Color(0xFFFFD882), Color(0xFFAC632C)), y - pileHeight, y + 1f))
-                    }
-                    sand(true, level); sand(false, 1f - level)
-                    if (end != 0L) drawLine(Color(0xFFECC174), Offset(x, size.height * .501f), Offset(x, size.height * .73f), size.width * .009f)
+                Canvas(Modifier.matchParentSize()) {
+                    drawPartySand(level, reversed, end != 0L, total - left)
                 }
             }
         }
@@ -247,23 +233,27 @@ internal fun DicePartyTool(back: () -> Unit) {
     val pref = remember(local) { local.getSharedPreferences("nastolki-party-effects", 0) }
     var count by rememberSaveable { mutableIntStateOf(pref.getInt("diceCount", 2).coerceIn(1, 6)) }
     var serial by remember { mutableIntStateOf(0) }
-    var values by remember { mutableStateOf(emptyList<Int>()) }
+    var settled by remember { mutableStateOf(false) }
     val random = remember { SecureRandom() }
+    var values by remember { mutableStateOf(List(count) { 1 + (it * 3 + 1) % 6 }) }
     val progress = remember { Animatable(1f) }
-    val sound = remember {
-        SoundPool.Builder().setMaxStreams(3)
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
-    }
-    val wood = remember(local, sound) { sound.load(local, R.raw.case_close, 1) }
+    val sound = remember(local) { PartySound(local, R.raw.party_dice_felt) }
     DisposableEffect(sound) { onDispose { sound.release() } }
     LaunchedEffect(serial) {
         if (serial == 0) return@LaunchedEffect
+        settled = false
         values = List(count) { random.nextInt(6) + 1 }
         progress.snapTo(0f)
-        progress.animateTo(1f, tween(820))
-        if (local.getSharedPreferences("room_accessibility", 0).getBoolean("sound", true)) sound.play(wood, .40f, .40f, 1, 0, 1.14f)
-        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        var previousHit = 0
+        progress.animateTo(1f, tween(820, easing = LinearEasing)) {
+            val hit = (value * 3f + .001f).toInt().coerceIn(0, 3)
+            if (hit > previousHit) {
+                previousHit = hit
+                sound.play(.51f - hit * .09f, 1f + hit * .025f)
+                if (hit == 1 || hit == 3) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            }
+        }
+        settled = true
     }
     fun change(next: Int) {
         count = next.coerceIn(1, 6); pref.edit().putInt("diceCount", count).apply(); serial++
@@ -287,7 +277,7 @@ internal fun DicePartyTool(back: () -> Unit) {
                 }
             }
             Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (values.isNotEmpty() && !progress.isRunning) Box(Modifier.size(62.dp), contentAlignment = Alignment.Center) {
+                if (settled) Box(Modifier.size(62.dp), contentAlignment = Alignment.Center) {
                     PartyArt(R.drawable.play_medal, Modifier.matchParentSize())
                     PartyText(values.sum().toString(), 26, color = partyInk, face = "kurale_regular")
                 }
@@ -323,17 +313,40 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDie(value: Int,
     val opposite = 7 - value
     val aux = (1..6).filter { it != value && it != opposite }
     val numbers = listOf(value, opposite, aux[0], 7 - aux[0], aux.first { it != aux[0] && it != 7 - aux[0] }, aux.last { it != aux[0] && it != 7 - aux[0] })
-    (0..5).map { n -> n to corner.map { (x, y) -> face(n, x, y) } }
-        .sortedBy { (_, points) -> points.sumOf { it.z.toDouble() } }
-        .takeLast(3).forEach { (n, pts) ->
-            val xy = pts.map(::projected)
-            val p = Path().apply { moveTo(xy.first().x, xy.first().y); xy.drop(1).forEach { lineTo(it.x,it.y) }; close() }
-            drawPath(p, when (n) { 0 -> Color(0xFFF6E1AA); 4, 5 -> Color(0xFFCCAC77); else -> Color(0xFF987141) })
-            pips(numbers[n]).forEach { (x, y) ->
-                val c = projected(face(n, x, y))
-                drawCircle(if (numbers[n] == 1) Color(0xFF9D251B) else Color(0xFF382116), edge * .12f, c)
+    fun polygon(points: List<Offset>) = Path().apply {
+        moveTo(points.first().x, points.first().y)
+        points.drop(1).forEach { lineTo(it.x, it.y) }
+        close()
+    }
+    // Perspective eye at z=5. Each unit face's plane is one unit from the centre.
+    (0..5).filter { n -> face(n, 0f, 0f).z * 5f > 1f }
+        .sortedBy { n -> face(n, 0f, 0f).z }
+        .forEach { n ->
+            val normal = face(n, 0f, 0f)
+            val xy = corner.map { (x, y) -> projected(face(n, x, y)) }
+            val facePath = polygon(xy)
+            val light = (.56f + (-normal.x * .24f - normal.y * .34f + normal.z * .32f)).coerceIn(.25f, 1f)
+            val ivory = androidx.compose.ui.graphics.lerp(Color(0xFFAD895D), Color(0xFFFFF4D8), light)
+            val shade = androidx.compose.ui.graphics.lerp(ivory, Color(0xFF80613C), .23f)
+            drawPath(facePath, Brush.linearGradient(listOf(ivory, shade),
+                Offset(center.x - edge, center.y - edge), Offset(center.x + edge, center.y + edge)))
+            drawPath(facePath, Color(0x4D55391E), style = Stroke(edge * .023f))
+            clipPath(facePath) {
+                pips(numbers[n]).forEach { (x, y) ->
+                    val r = if (numbers[n] == 1) .22f else .135f
+                    val outline = List(14) { i ->
+                        val phase = i * (2 * PI.toFloat()) / 14
+                        projected(face(n, x + r * cos(phase), y + r * sin(phase)))
+                    }
+                    val c = projected(face(n, x, y))
+                    val radius = (outline.maxOf { (it - c).getDistance() }).coerceAtLeast(1f)
+                    val colors = if (numbers[n] == 1) listOf(Color(0xFF5A180F), Color(0xFFC25545))
+                        else listOf(Color(0xFF190F09), Color(0xFF64432E))
+                    drawPath(polygon(outline), Brush.radialGradient(colors, c - Offset(radius * .20f, radius * .24f), radius))
+                }
             }
         }
+
 }
 private fun pips(n: Int): List<Pair<Float, Float>> {
     val d = .48f
@@ -345,4 +358,25 @@ private fun pips(n: Int): List<Pair<Float, Float>> {
         5 -> listOf(-d to -d, d to -d, 0f to 0f, -d to d, d to d)
         else -> listOf(-d to -d, d to -d, -d to 0f, d to 0f, -d to d, d to d)
     }
+}
+
+private class PartySound(private val context: Context, raw: Int) {
+    private val ready = AtomicBoolean()
+    private val pool = SoundPool.Builder().setMaxStreams(2)
+        .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
+    private val id: Int
+
+    init {
+        pool.setOnLoadCompleteListener { _, _, status -> ready.set(status == 0) }
+        id = pool.load(context, raw, 1)
+    }
+
+    fun play(volume: Float, rate: Float = 1f) {
+        if (ready.get() && context.getSharedPreferences("room_accessibility", 0).getBoolean("sound", true)) {
+            pool.play(id, volume, volume, 1, 0, rate)
+        }
+    }
+
+    fun release() = pool.release()
 }
