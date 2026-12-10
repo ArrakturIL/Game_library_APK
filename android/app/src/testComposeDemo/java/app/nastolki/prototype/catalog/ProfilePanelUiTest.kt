@@ -33,4 +33,13 @@ class ProfilePanelUiTest {
         compose.onNodeWithContentDescription("Закрыть профиль").performTouchInput { click() }
         compose.onNodeWithText("Общие библиотеки").assertDoesNotExist()
     }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi")
+    fun profileControlsRemainVisibleOnTheLargerPhoneLayout() {
+        compose.onNodeWithText("Профиль").performTouchInput { click() }
+        compose.onNodeWithText("Я").assertIsDisplayed()
+        compose.onNodeWithText("Общие библиотеки").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Закрыть профиль").assertIsDisplayed()
+    }
 }

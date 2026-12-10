@@ -52,6 +52,14 @@ class AgeFilterUiTest {
 
         compose.onRoot().performTouchInput { click(Offset(center.x, height * .18f)) }
         compose.onNodeWithText("Младшему игроку").assertDoesNotExist()
+
+        touchDescription("возраст")
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText("Младшему игроку").assertDoesNotExist()
+
+        touchDescription("возраст")
+        touchText("готово")
+        compose.onNodeWithText("Младшему игроку").assertDoesNotExist()
     }
 
     @Test
