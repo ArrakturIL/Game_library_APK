@@ -96,6 +96,7 @@ internal fun LivingRoom(
     onShelves: () -> Unit,
     onProfile: () -> Unit,
     onTools: () -> Unit,
+    contentPadding: PaddingValues,
 ) {
     val rows = remember(games) { shelfRows(games.map { it.id }) }
     val byId = remember(games) { games.associateBy { it.id } }
@@ -125,8 +126,8 @@ internal fun LivingRoom(
     val focusRequester = remember { FocusRequester() }
 
     val latestTools by rememberUpdatedState(onTools)
-    BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().background(Color(0xFF1B1009))
-        .pointerInput(selectedId, rollId, searchOpen) {
+    RoomBackdrop(contentPadding, flightProgress.asState(), tilt,
+        Modifier.fillMaxSize().clipToBounds().pointerInput(selectedId, rollId, searchOpen) {
             if (selectedId == null && rollId == null && !searchOpen) {
                 var delta = 0f
                 detectHorizontalDragGestures(onDragStart = { delta = 0f }, onDragEnd = {
@@ -228,14 +229,6 @@ internal fun LivingRoom(
 
         LaunchedEffect(searchOpen) { if (searchOpen) focusRequester.requestFocus() }
 
-        RoomArt(
-            R.drawable.room_room,
-            Modifier.fillMaxSize().graphicsLayer {
-                scaleX = 1f + p * .08f; scaleY = scaleX
-                translationX = tilt.value.x * 6.dp.toPx(); translationY = tilt.value.y * 3.dp.toPx()
-            },
-            ContentScale.FillHeight,
-        )
         Box(Modifier.fillMaxSize().graphicsLayer {
             translationY = p * layout.selectionShift.dp.toPx() + tilt.value.y * 1.5.dp.toPx()
             translationX = tilt.value.x * 2.dp.toPx()
@@ -273,7 +266,9 @@ internal fun LivingRoom(
                         cursorBrush = SolidColor(goldText),
                         decorationBox = { field ->
                             Box {
-                                if (query.isEmpty()) Text("Название игры…", color = calmIvory.copy(alpha = .72f))
+                                if (query.isEmpty()) Text("Название игры…", style = TextStyle(
+                                    color = calmIvory.copy(alpha = .72f), fontSize = (18 * layout.unit).sp, fontFamily = roomSerif,
+                                ))
                                 field()
                             }
                         },
@@ -381,6 +376,27 @@ internal fun LivingRoom(
 
             }
         }
+    }
+}
+
+@Composable
+private fun RoomBackdrop(
+    contentPadding: PaddingValues,
+    flight: State<Float>,
+    tilt: State<Offset>,
+    stageModifier: Modifier,
+    content: @Composable BoxWithConstraintsScope.() -> Unit,
+) {
+    Box(Modifier.fillMaxSize().clipToBounds().background(Color(0xFF1B1009))) {
+        RoomArt(
+            R.drawable.room_room,
+            Modifier.matchParentSize().graphicsLayer {
+                scaleX = 1f + flight.value.coerceIn(0f, 1f) * .08f; scaleY = scaleX
+                translationX = tilt.value.x * 6.dp.toPx(); translationY = tilt.value.y * 3.dp.toPx()
+            },
+            ContentScale.FillHeight,
+        )
+        BoxWithConstraints(Modifier.padding(contentPadding).consumeWindowInsets(contentPadding).then(stageModifier), content = content)
     }
 }
 

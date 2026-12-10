@@ -217,7 +217,7 @@ internal fun LocalCatalog(store: CatalogStore) {
     }
 
     Scaffold(snackbarHost = { SnackbarHost(toast) }, contentWindowInsets = WindowInsets.safeDrawing) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        Box(Modifier.fillMaxSize()) {
             LivingRoom(
                 pool, matching, filters, local == null && !readError, readError, false,
                 selectedId, rollId, searchOpen, query, sound, shelf,
@@ -238,9 +238,12 @@ internal fun LocalCatalog(store: CatalogStore) {
                 onReset = { filters = TableFilters() }, onRetry = { readRetry++ },
                 shelfName = circle?.name ?: "Мои игры", ownIds = ownIds, owners = owners,
                 onRefreshMedal = ::refresh, onShelves = { panel = "shelves" }, onProfile = { panel = "profile" }, onTools = { playId = null; panel = "tools" },
+                contentPadding = padding,
             )
             openFilter?.let { kind ->
-                TableFilterTray(kind, filters, tags, pool, { filters = it }, { openFilter = null }, owners)
+                Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+                    TableFilterTray(kind, filters, tags, pool, { filters = it }, { openFilter = null }, owners)
+                }
             }
         }
     }

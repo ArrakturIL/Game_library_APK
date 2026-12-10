@@ -88,7 +88,7 @@ private fun PartyCase(plays: List<PartyPlay>, players: List<PartyPlayer>, onOpen
     }) {
         PartyArt(R.drawable.play_room, Modifier.matchParentSize(), ContentScale.Crop)
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color(0x77100502), Color(0xBD0A0502)))))
-        Column(Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp),
+        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             PartyPlate("Инструментарий", Modifier.fillMaxWidth(.78f).widthIn(max = 300.dp).height(56.dp))
             if (plays.isEmpty()) PartyText("Журнал пока пуст — запиши первую партию", 15, Modifier.padding(horizontal = 6.dp))
@@ -145,7 +145,7 @@ internal fun PartyShell(title: String, onClose: () -> Unit, content: @Composable
                 0f to Color.Transparent, .45f to Color.Transparent, 1f to Color(0xB3000000),
                 center = Offset(size.width * .50f, size.height * .45f), radius = size.height * .75f))
         }
-        Column(Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 14.dp),
+        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             BoxWithConstraints(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) {
                 PartyPlate(title, Modifier.width((maxWidth - 86.dp).coerceAtMost(300.dp)).height(56.dp))

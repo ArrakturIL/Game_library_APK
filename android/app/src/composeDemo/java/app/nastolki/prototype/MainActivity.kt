@@ -10,6 +10,7 @@ import android.view.HapticFeedbackConstants
 import androidx.activity.ComponentActivity
 import app.nastolki.prototype.catalog.CatalogStore
 import app.nastolki.prototype.catalog.LocalCatalog
+import app.nastolki.prototype.room.roomTypography
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
@@ -53,15 +54,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val roomBar = android.graphics.Color.rgb(28, 17, 11)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(roomBar),
-            navigationBarStyle = SystemBarStyle.dark(roomBar),
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         val catalog = CatalogStore.open(applicationContext)
         setContent {
             MaterialTheme(
+                typography = roomTypography,
                 colorScheme = darkColorScheme(
                     primary = Color(0xFFE8C380),
                     onPrimary = Color(0xFF321D0B),

@@ -14,6 +14,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.*
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
@@ -54,6 +55,27 @@ internal val roomKurale = FontFamily(Font(R.font.kurale_regular))
 internal val roomHand = FontFamily(Font(R.font.bad_script))
 internal val roomHandTitle = FontFamily(Font(R.font.marck_script))
 internal val roomSerif = FontFamily(Font(R.font.pt_serif), Font(R.font.pt_serif_bold, FontWeight.Bold))
+
+// Material controls (text fields, dialog buttons, snackbars) share the book typeface.
+internal val roomTypography = Typography().let { t ->
+    Typography(
+        displayLarge = t.displayLarge.copy(fontFamily = roomKurale),
+        displayMedium = t.displayMedium.copy(fontFamily = roomKurale),
+        displaySmall = t.displaySmall.copy(fontFamily = roomKurale),
+        headlineLarge = t.headlineLarge.copy(fontFamily = roomKurale),
+        headlineMedium = t.headlineMedium.copy(fontFamily = roomKurale),
+        headlineSmall = t.headlineSmall.copy(fontFamily = roomKurale),
+        titleLarge = t.titleLarge.copy(fontFamily = roomKurale),
+        titleMedium = t.titleMedium.copy(fontFamily = roomSerif),
+        titleSmall = t.titleSmall.copy(fontFamily = roomSerif),
+        bodyLarge = t.bodyLarge.copy(fontFamily = roomSerif),
+        bodyMedium = t.bodyMedium.copy(fontFamily = roomSerif),
+        bodySmall = t.bodySmall.copy(fontFamily = roomSerif),
+        labelLarge = t.labelLarge.copy(fontFamily = roomSerif),
+        labelMedium = t.labelMedium.copy(fontFamily = roomSerif),
+        labelSmall = t.labelSmall.copy(fontFamily = roomSerif),
+    )
+}
 
 internal val medalInk = Color(0xFF3A1D06)
 
