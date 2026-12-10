@@ -1,5 +1,6 @@
 package app.nastolki.prototype.room
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
@@ -7,6 +8,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -39,6 +41,17 @@ class AgeFilterUiTest {
             .performTouchInput { click() }
 
         compose.onNodeWithText("Младшему игроку").assertIsDisplayed()
+    }
+
+    @Test
+    fun repeatedTouchOnTheOpeningFilterDoesNotDismissTheTray() {
+        touchDescription("возраст")
+        compose.onNodeWithText("Младшему игроку").assertIsDisplayed()
+        touchDescription("возраст")
+        compose.onNodeWithText("Младшему игроку").assertIsDisplayed()
+
+        compose.onRoot().performTouchInput { click(Offset(center.x, height * .18f)) }
+        compose.onNodeWithText("Младшему игроку").assertDoesNotExist()
     }
 
     @Test
