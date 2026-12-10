@@ -60,6 +60,14 @@ def tap(text, exactly=True):
     _, (x1, y1, x2, y2) = node(text, exactly)
     shell("input", "tap", str((x1+x2)//2), str((y1+y2)//2))
 
+def type_slowly(text):
+    # Let Android finish resizing for the keyboard before sending hardware key events.
+    # Send one character at a time so the software graphics runner cannot overrun Compose.
+    time.sleep(2)
+    for char in text:
+        shell("input", "text", shlex.quote(char))
+        time.sleep(.16)
+
 def shot(name):
     time.sleep(.85)  # Let the frame catch up with the accessibility tree.
     data = adb("exec-out", "screencap", "-p")
@@ -131,36 +139,6 @@ try:
     shell("cmd", "connectivity", "airplane-mode", "enable")
     node("Полки пока пусты.")
     shot("00-empty")
-    tap("Добавить")
-    w, h = map(int, size.split("x"))
-    shell("input", "swipe", str(w//2), str(h*68//100), str(w//2), str(h*39//100), "380")
-    tap("Вручную")
-    shot("08b-editor")
-    tap("Поле: Название")
-    shell("input", "text", "RoomSmoke42")
-    node("RoomSmoke42")
-    shot("08b-editor-keyboard")
-    tap("Поставить на полку")
-    node("RoomSmoke42")
-    shell("am", "force-stop", pkg)
-    launch()
-    tap("RoomSmoke42")
-    node("На полку")
-    tap("Править игру")
-    node("Правка игры")
-    w, h = map(int, size.split("x"))
-    for _ in range(8):
-        try:
-            node("Удалить игру", timeout=1)
-            break
-        except AssertionError:
-            shell("input", "swipe", str(w*73//100), str(h*78//100), str(w*73//100), str(h*36//100), "450")
-    shot("08b-editor-delete")
-    tap("Удалить игру")
-    node("Удалить игру?")
-    tap("Удалить")
-    node("Полки пока пусты.")
-
     reference = json.loads(Path("android/tools/room-reference-games.json").read_text())
     seed_games(reference)
     launch()
@@ -185,6 +163,44 @@ try:
     back()
     node("Найти")
 
+    shell("am", "force-stop", pkg)
+    shell("pm", "clear", pkg)
+    launch()
+    node("Полки пока пусты.")
+    tap("Добавить")
+    w, h = map(int, size.split("x"))
+    shell("input", "swipe", str(w//2), str(h*68//100), str(w//2), str(h*39//100), "380")
+    tap("Вручную")
+    shot("08b-editor")
+    tap("Поле: Название")
+    type_slowly("RoomSmoke42")
+    node("RoomSmoke42")
+    shot("08b-editor-keyboard")
+    tap("Поставить на полку")
+    node("RoomSmoke42")
+    shell("am", "force-stop", pkg)
+    launch()
+    tap("RoomSmoke42")
+    node("На полку")
+    tap("Править игру")
+    node("Правка игры")
+    w, h = map(int, size.split("x"))
+    for _ in range(8):
+        try:
+            node("Удалить игру", timeout=1)
+            break
+        except AssertionError:
+            shell("input", "swipe", str(w*73//100), str(h*78//100), str(w*73//100), str(h*36//100), "450")
+    shot("08b-editor-delete")
+    tap("Удалить игру")
+    node("Удалить игру?")
+    tap("Удалить")
+    node("Полки пока пусты.")
+
+    seed_games(reference)
+    launch()
+    node("Агрикола")
+
     tap("возраст")
     node("Младшему игроку")
     tap("10+")
@@ -198,7 +214,7 @@ try:
     back()
     tap("Найти")
     tap("Поиск по названию")
-    shell("input", "text", "zzzzzzz")
+    type_slowly("zzzzzzz")
     node("Подходит 0", exactly=False)
     shot("02-search-empty")
     tap("×")
@@ -241,7 +257,7 @@ try:
     tap("Вставить текст")
     tap("Ответ ИИ или JSON")
     raw = '{"games":[{"title":"RoomImported"}]}'
-    shell("input", "text", shlex.quote(raw))
+    type_slowly(raw)
     node("RoomImported", exactly=False)
     back()  # Hide the soft keyboard before confirming the preview.
     tap("Проверить список")
