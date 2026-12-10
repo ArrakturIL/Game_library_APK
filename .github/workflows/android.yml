@@ -40,6 +40,7 @@ jobs:
       - name: Verify the Godot scene is inside the APK
         run: |
           apk=android/app/build/outputs/apk/godotDemo/debug/app-godotDemo-debug.apk
+          python3 android/tools/verify-godot-launch.py "$apk"
           unzip -p "$apk" assets/case.pck > "$RUNNER_TEMP/case.pck"
           "$GODOT" --headless --main-pack "$RUNNER_TEMP/case.pck" --quit-after 20
       - uses: actions/upload-artifact@v4

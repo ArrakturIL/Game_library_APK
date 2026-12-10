@@ -25,7 +25,8 @@ cd android
 - Источник: https://github.com/ArrakturIL/Game_library_APK. В Obtainium включить
   предварительные релизы. Фильтр заголовка: `^Настолки Android Preview v`.
 - Добавить источник отдельно для каждого прототипа. Фильтр APK: `^nastolki-compose-preview\.apk$`
-  или `^nastolki-godot-preview\.apk$`. Оба APK выходят в одном предварительном релизе;
+  или `^nastolki-godot-preview\.apk$`. Включить поиск подходящего предыдущего релиза:
+  исправление одного варианта может выходить отдельно;
   не выбирать настройку «только последняя версия» GitHub, если она скрывает prerelease.
 - У тестовых APK свои идентификаторы с суффиксом `.preview`. Они подписываются постоянным
   **для тестового канала** ключом (не отладочным и не будущим ключом основного приложения).
@@ -34,8 +35,8 @@ cd android
 - Сборка: `./gradlew -PphoneOnly=true -PpreviewVersionName=0.1.1 -PpreviewVersionCode=101
   :app:assembleComposeDemoPreview :app:assembleGodotDemoPreview`. Подписывать только APK,
   выровненные через `zipalign -P 16`. Проверка итоговых файлов: `tools/verify-preview.sh
-  <каталог> <versionCode> <versionName> <SHA-256 сертификата>`.
-- Публиковать два подписанных APK как **Pre-release** с отдельной Android-ветки; не сливать в `main`
+  <каталог> <versionCode> <versionName> <SHA-256 сертификата> [godot]`. Для отдельного Godot APK добавить `godot`.
+- Публиковать подписанный APK каждого изменённого варианта как **Pre-release** с отдельной Android-ветки; не сливать в `main`
   и не менять PWA. Это эксперимент футляра, не готовый каталог.
 
 ## Что попробовать на S24

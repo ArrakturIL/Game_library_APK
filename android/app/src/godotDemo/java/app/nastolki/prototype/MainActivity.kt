@@ -1,25 +1,16 @@
 package app.nastolki.prototype
 
-import android.os.Bundle
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import org.godotengine.godot.Godot
 import org.godotengine.godot.GodotActivity
 import org.godotengine.godot.plugin.GodotPlugin
 import org.godotengine.godot.plugin.UsedByGodot
-import java.io.File
 
 class MainActivity : GodotActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        assets.open("case.pck").use { source ->
-            File(filesDir, "case.pck").outputStream().use { source.copyTo(it) }
-        }
-        super.onCreate(savedInstanceState)
-    }
-
     override fun getCommandLine(): MutableList<String> =
         super.getCommandLine().toMutableList().apply {
-            addAll(listOf("--main-pack", File(filesDir, "case.pck").absolutePath))
+            addAll(listOf("--main-pack", "res://case.pck"))
         }
 
     override fun getHostPlugins(engine: Godot): Set<GodotPlugin> = setOf(Feedback(engine))
