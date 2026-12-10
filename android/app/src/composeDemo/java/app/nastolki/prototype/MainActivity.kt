@@ -22,7 +22,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -31,6 +33,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.IntOffset
@@ -82,11 +85,12 @@ class MainActivity : ComponentActivity() {
             contentScale = ContentScale.Crop)
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
             val p = motion.value.coerceIn(0f, 1f)
-            val caseWidth = maxWidth * .78f
-            val caseHeight = minOf(caseWidth * 1.30f, maxHeight * .75f)
-            val handleWidth = maxWidth * .138f
-            val handleHeight = caseHeight * .66f
-            val travel = maxWidth * .845f
+            val density = LocalDensity.current
+            val layout = with(density) { CaseLayout(maxWidth.toPx(), maxHeight.toPx(), this.density) }
+            val caseWidth = with(density) { layout.caseWidth.toDp() }
+            val caseHeight = with(density) { layout.caseHeight.toDp() }
+            val handleWidth = with(density) { layout.handleWidth.toDp() }
+            val handleHeight = with(density) { layout.handleHeight.toDp() }
             Canvas(Modifier.fillMaxSize()) {
                 val center = Offset(size.width * (.85f - .39f * p), size.height * .48f)
                 drawRect(Color.Black.copy(alpha = .32f * p))
@@ -97,13 +101,12 @@ class MainActivity : ComponentActivity() {
                         center, size.width * .72f))
                 }
             }
-            Box(Modifier.fillMaxSize().pointerInput(Unit) {
-                val travelPx = size.width * .845f
+            Box(Modifier.fillMaxSize().clipToBounds().pointerInput(Unit) {
+                val geometry = CaseLayout(size.width.toFloat(), size.height.toFloat(), this.density)
+                val travelPx = geometry.travel
                 awaitEachGesture {
                     val down = awaitFirstDown()
-                    val x = down.position.x / size.width
-                    val y = down.position.y / size.height
-                    if (y !in .22f.. .82f || (motion.value < .1f && x < .84f)) return@awaitEachGesture
+                    if (!geometry.canGrab(motion.value, down.position.x, down.position.y)) return@awaitEachGesture
                     val tracker = VelocityTracker()
                     tracker.addPosition(down.uptimeMillis, down.position)
                     settling?.cancel()
@@ -132,16 +135,15 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }) {
+                // The pull and case have one position; the viewport clips both at the right edge.
                 Image(painterResource(R.drawable.demo_case), null,
-                    Modifier.align(Alignment.CenterStart).offset {
-                        IntOffset((travel.toPx() * (1f - p) + sizeCaseInset(caseWidth.toPx())).roundToInt(), 0)
-                    }.size(caseWidth, caseHeight),
-                    contentScale = ContentScale.Fit, alpha = p.coerceIn(0f, .22f) / .22f)
-                Image(painterResource(R.drawable.demo_handle), null,
-                    Modifier.align(Alignment.CenterEnd).offset {
-                        IntOffset((-.11f * travel.toPx() * p).roundToInt(), 0)
-                    }.size(handleWidth, handleHeight),
-                    contentScale = ContentScale.Fit, alpha = (1f - p * 1.65f).coerceIn(0f, 1f))
+                    Modifier.align(AbsoluteAlignment.CenterLeft)
+                        .absoluteOffset { IntOffset(layout.left(p).roundToInt(), 0) }
+                        .size(caseWidth, caseHeight), contentScale = ContentScale.FillBounds)
+                Image(painterResource(R.drawable.case_pull), null,
+                    Modifier.align(AbsoluteAlignment.CenterLeft)
+                        .absoluteOffset { IntOffset(layout.handleLeft(p).roundToInt(), 0) }
+                        .size(handleWidth, handleHeight), contentScale = ContentScale.FillBounds)
             }
             Text("Настолки", Modifier.align(Alignment.TopCenter).padding(top = 22.dp),
                 color = Color(0xFFFFDB97), fontSize = 30.sp)
@@ -160,8 +162,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
-
-private fun sizeCaseInset(caseWidthPx: Float) = caseWidthPx * .14f
 
 @android.annotation.TargetApi(33)
 private class Api33Lamp {

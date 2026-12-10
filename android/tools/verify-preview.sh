@@ -8,7 +8,12 @@ code="${2:?Android versionCode required}"
 version="${3:?Version name required}"
 cert="${4:?Expected SHA-256 signing certificate required}"
 flavors=(compose godot)
-if [[ "${5:-}" == godot ]]; then flavors=(godot); fi
+case "${5:-both}" in
+  compose) flavors=(compose) ;;
+  godot) flavors=(godot) ;;
+  both) ;;
+  *) echo "Expected compose, godot, or both" >&2; exit 1 ;;
+esac
 for flavor in "${flavors[@]}"; do
   apk="$dir/nastolki-$flavor-preview.apk"
   test -s "$apk" || { echo "Missing preview APK: $apk" >&2; exit 1; }
@@ -25,6 +30,7 @@ for flavor in "${flavors[@]}"; do
   fi
   printf '%s: %s (%s), correct signature and launcher\n' "$flavor" "$version" "$code"
 done
+if [[ "${5:-}" == compose ]]; then exit 0; fi
 python3 "$(dirname "$0")/verify-godot-launch.py" "$dir/nastolki-godot-preview.apk"
 grep -Fq "'arm64-v8a'" <<<"$("$bt/aapt2" dump badging "$dir/nastolki-godot-preview.apk")"
 scratch="$(mktemp -d)"
