@@ -91,7 +91,7 @@ internal fun CatalogShelves(games: List<GameDocument>, state: LazyListState, onO
 }
 
 @Composable
-private fun Spine(game: GameDocument, modifier: Modifier) {
+internal fun Spine(game: GameDocument, modifier: Modifier) {
     val measurer = rememberTextMeasurer()
     val (face, ink) = boxInk(game.id)
     Canvas(modifier) {

@@ -1,0 +1,96 @@
+package app.nastolki.prototype.room
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import app.nastolki.prototype.R
+import app.nastolki.prototype.catalog.GameDocument
+import app.nastolki.prototype.catalog.Spine
+import app.nastolki.prototype.catalog.spineWidth
+
+@Composable
+internal fun BookcaseWindow(
+    games: Map<String, GameDocument>,
+    rows: List<List<List<String>>>,
+    hits: Set<String>?,
+    hiddenId: String?,
+    interactive: Boolean,
+    state: LazyListState,
+    bounds: MutableMap<String, androidx.compose.ui.geometry.Rect>,
+    onGame: (GameDocument) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(modifier.clipToBounds()) {
+        val rowHeight = maxHeight / 4
+        val unity = maxWidth / 230.9f
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(), state = state,
+            flingBehavior = rememberSnapFlingBehavior(state),
+            userScrollEnabled = interactive,
+        ) {
+            items(rows.size) { index ->
+                val row = rows[index]
+                Box(Modifier.fillMaxWidth().height(rowHeight)) {
+                    RoomArt(R.drawable.catalog_shelf, Modifier.matchParentSize(), ContentScale.FillBounds)
+                    repeat(2) { n ->
+                        Row(
+                            Modifier.align(Alignment.BottomStart).offset(
+                                x = unity * (if (n == 0) 12f else 123.5f),
+                                y = -rowHeight * .106f,
+                            ).width(unity * 95f),
+                            horizontalArrangement = Arrangement.spacedBy(unity),
+                        ) {
+                            row.getOrNull(n).orEmpty().forEach { id ->
+                                games[id]?.let { game ->
+                                    val isVisible = hiddenId != id
+                                    val isHit = hits == null || id in hits
+                                    Spine(game,
+                                        Modifier.width(unity * spineWidth(id)).height(rowHeight * .717f)
+                                            .onGloballyPositioned { bounds[id] = it.boundsInRoot() }
+                                            .alpha(if (!isVisible) 0f else if (isHit) 1f else .28f)
+                                            .then(
+                                                if (interactive && isVisible)
+                                                    Modifier.semantics { contentDescription = game.title }
+                                                        .clickable(role = Role.Button, onClickLabel = "Взять коробку") { onGame(game) }
+                                                else Modifier,
+                                            ),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Box(
+            Modifier.matchParentSize().background(
+                Brush.verticalGradient(0f to Color(0x550E0602), .075f to Color.Transparent,
+                    .93f to Color.Transparent, 1f to Color(0x660E0602)),
+            ),
+        )
+        if (rows.size > 4) {
+            val fraction = (state.firstVisibleItemIndex / (rows.size - 4).toFloat()).coerceIn(0f, 1f)
+            Box(
+                Modifier.align(Alignment.TopEnd).offset(y = (maxHeight - 29.dp) * fraction)
+                    .width(2.dp).height(29.dp).background(Color(0xFFEAC581)),
+            )
+        }
+    }
+}

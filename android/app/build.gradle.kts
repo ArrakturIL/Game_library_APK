@@ -23,7 +23,7 @@ android {
         create("composeDemo") {
             dimension = "renderer"
             applicationIdSuffix = ".compose"
-            manifestPlaceholders["prototypeName"] = "Настолки · Compose"
+            manifestPlaceholders["prototypeName"] = "Настолки · Preview"
         }
         create("godotDemo") {
             dimension = "renderer"
