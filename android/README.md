@@ -53,11 +53,12 @@ python3 tools/room-cloud-migration-check.py
   Фильтр заголовка `^Настолки Android Preview v`, фильтр APK `^nastolki-compose-preview\.apk$`.
 - Идентификатор приложения `app.nastolki.prototype.compose.preview`. Не менять: иначе Obtainium поставит
   его как новое приложение, и база на телефоне останется в старом.
-- Выпуск только из CI (`.github/workflows/android-release.yml`): тег `v0.1.11-preview` на коммит в `main` →
-  тесты, сборка `:app:assemblePreview`, подпись тестовым ключом из секретов GitHub, сверка сертификата,
-  prerelease. `versionCode` считается из версии (`0.1.11` → `111`).
-- Проверка подписи без релиза: Actions → Android release → Run workflow с версией; APK — в артефактах.
-- Локально `assemblePreview` без переменных `ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
-  `ANDROID_KEY_PASSWORD` останавливается с понятной ошибкой: APK без тестового ключа не обновит приложение.
+- Выпуск только из CI (`.github/workflows/android-release.yml`): Actions → Android release → Run workflow,
+  версия (`0.1.11`) и галочка «Опубликовать». Или тег `v0.1.11-preview` на коммит в `main`. Внутри: тесты,
+  `:app:assemblePreview`, подпись, сверка сертификата, prerelease. `versionCode` из версии (`0.1.11` → `111`).
+- Ключ: `signing/preview.p12` (PKCS#12, AES-256), пароль — секрет `ANDROID_KEYSTORE_PASSWORD`, сертификат закреплён
+  в `signing/preview-cert.sha256`. Если ключа нет, первый ручной запуск из `main` создаёт его сам.
+- Локально `assemblePreview` без `ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
+  `ANDROID_KEY_PASSWORD` останавливается с понятной ошибкой.
 
 Звуки футляра регенерируются: `python3 tools/render-case-audio.py app/src/main/res/raw`.
