@@ -35,7 +35,7 @@ jobs:
           java-version: '21'
       - name: Tests, lint, debug APK
         working-directory: android
-        run: ./gradlew --no-daemon :app:testComposeDemoDebugUnitTest :app:lintComposeDemoDebug :app:assembleComposeDemoDebug
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
       - name: Room migration contract
         run: python3 android/tools/room-cloud-migration-check.py
       - uses: actions/upload-artifact@v4
@@ -43,9 +43,9 @@ jobs:
         with:
           name: android-check
           path: |
-            android/app/build/test-results/testComposeDemoDebugUnitTest/*.xml
-            android/app/build/reports/lint-results-composeDemoDebug.html
-            android/app/build/outputs/apk/composeDemo/debug/*.apk
+            android/app/build/test-results/testDebugUnitTest/*.xml
+            android/app/build/reports/lint-results-debug.html
+            android/app/build/outputs/apk/debug/*.apk
           retention-days: 14
 
   launcher-screenshot:
@@ -66,7 +66,7 @@ jobs:
           java-version: '21'
       - name: Assemble debug APK
         working-directory: android
-        run: ./gradlew --no-daemon :app:assembleComposeDemoDebug
+        run: ./gradlew --no-daemon :app:assembleDebug
       - name: Enable emulator acceleration
         run: |
           test -e /dev/kvm

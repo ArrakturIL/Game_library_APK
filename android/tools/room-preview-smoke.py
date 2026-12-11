@@ -16,7 +16,7 @@ package = "app.nastolki.prototype.compose"
 activity = package + "/app.nastolki.prototype.MainActivity"
 
 assert adb("shell", "getprop", "ro.kernel.qemu").strip() == b"1", "Emulator only"
-apk = next(Path("android/app/build/outputs/apk/composeDemo/debug").glob("*.apk"))
+apk = next(Path("android/app/build/outputs/apk/debug").glob("*.apk"))
 adb("install", "-r", str(apk), timeout=60)
 launch = adb("shell", "am", "start", "-W", "-n", activity)
 (out / "launch.txt").write_bytes(launch)

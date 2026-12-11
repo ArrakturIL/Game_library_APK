@@ -6,8 +6,8 @@ import sqlite3
 from pathlib import Path
 
 ANDROID = Path(__file__).resolve().parents[1]
-SCHEMAS = ANDROID / "app/schemas/app.nastolki.prototype.catalog.CatalogDatabase"
-SOURCE = ANDROID / "app/src/composeDemo/java/app/nastolki/prototype/catalog/CatalogDatabase.kt"
+SCHEMAS = ANDROID / "app/schemas/app.nastolki.prototype.data.catalog.CatalogDatabase"
+SOURCE = ANDROID / "app/src/main/java/app/nastolki/prototype/data/catalog/CatalogDatabase.kt"
 
 
 def schema(version):
