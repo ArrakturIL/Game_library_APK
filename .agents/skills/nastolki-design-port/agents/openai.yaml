@@ -1,0 +1,5 @@
+interface:
+  display_name: "Перенос дизайна PWA в APK"
+  short_description: "Экраны APK один к одному с PWA, склейка «PWA | APK», только эффекты сверху"
+policy:
+  allow_implicit_invocation: true
