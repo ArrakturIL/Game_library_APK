@@ -44,9 +44,10 @@ def record(name, seconds, action):
 
 package = "app.nastolki.prototype.compose"
 adb("shell", "am", "force-stop", package)
-adb("shell", "am", "start", "-W", "-n", package + "/app.nastolki.prototype.MainActivity")
-time.sleep(4)
 adb("logcat", "-c")
+adb("shell", "am", "start", "-W", "-n", package + "/app.nastolki.prototype.MainActivity")
+# The 3D room warms up hidden ~1.5 s after the shelves appear; on the software GPU that takes a few seconds.
+time.sleep(10)
 report = []
 at = center(dump(), "Инструментарий")
 if at is None:
@@ -57,7 +58,9 @@ else:
     record("to-shelves", 5, lambda: adb("shell", "input", "keyevent", "KEYCODE_BACK"))
     report.append("back on shelves: " + ("yes" if 'content-desc="Инструментарий"' in dump() else "NO"))
 (out / "logcat.txt").write_bytes(adb("logcat", "-d", "-v", "time", timeout=60))
-crash = b"FATAL EXCEPTION" in (out / "logcat.txt").read_bytes()
+log = (out / "logcat.txt").read_bytes()
+crash = b"FATAL EXCEPTION" in log
+report.extend(line.decode(errors="replace").strip() for line in log.splitlines() if b"CaseScene" in line)
 report.append("crash: " + ("YES" if crash else "no"))
 text = "\n".join(report)
 (out / "case.txt").write_text(text + "\n")

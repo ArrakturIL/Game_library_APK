@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
@@ -36,6 +37,9 @@ import androidx.compose.ui.unit.IntSize
 import app.nastolki.prototype.feature.room.case3d.CaseSounds
 import app.nastolki.prototype.feature.room.case3d.CaseTimeline
 import app.nastolki.prototype.feature.room.case3d.CaseTransition
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 private enum class Station { SHELVES, MOVING, TOOLS }
 
@@ -60,6 +64,10 @@ internal fun RoomCamera(
     var shelves by remember { mutableStateOf<ImageBitmap?>(null) }
     var chrome by remember { mutableFloatStateOf(1f) }
     var broken by remember { mutableStateOf(false) }
+    // The 3D room is prepared shortly after the shelves appear (not at launch) and then kept, hidden.
+    var warm by remember { mutableStateOf(false) }
+    var ready by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(1500); warm = true }
     val clock = remember { Animatable(if (showTools) CaseTimeline.END else 0f) }
     var size by remember { mutableStateOf(IntSize(1, 1)) }
     var caseBounds by remember { mutableStateOf<Rect?>(null) }
@@ -73,6 +81,8 @@ internal fun RoomCamera(
             if (playSound) sounds.tap()
             animate(1f, 0f, animationSpec = tween(140)) { v, _ -> chrome = v }
             shelves = runCatching { picture.toImageBitmap() }.getOrNull()
+            warm = true
+            if (withTimeoutOrNull(4000) { snapshotFlow { ready || broken }.first { it } } == null) broken = true
             station = Station.MOVING
             clock.snapTo(start); sounds.reset(start)
             clock.animateTo(CaseTimeline.END, tween(((CaseTimeline.END - start) * 1000).toInt(), easing = LinearEasing)) {
@@ -101,7 +111,8 @@ internal fun RoomCamera(
                 .drawWithContent { picture.record { this@drawWithContent.drawContent() }; drawLayer(picture) },
                 content = library)
         }
-        if (station == Station.MOVING && !broken) CaseTransition(t, frame, shelves, onBroken = { broken = true })
+        if (warm && !broken) CaseTransition(t, frame, shelves, moving = station == Station.MOVING,
+            onReady = { ready = true }, onBroken = { broken = true })
         if (showTools || station != Station.SHELVES) Box(
             Modifier.matchParentSize()
                 .then(if (station != Station.TOOLS) Modifier.clearAndSetSemantics {} else Modifier)

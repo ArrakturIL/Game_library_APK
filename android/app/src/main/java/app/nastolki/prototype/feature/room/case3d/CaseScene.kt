@@ -1,6 +1,7 @@
 package app.nastolki.prototype.feature.room.case3d
 
 import android.content.Context
+import android.util.Log
 import android.view.Choreographer
 import android.view.Surface
 import android.view.TextureView
@@ -46,10 +47,26 @@ internal class CaseScene(context: Context, private val textureView: TextureView)
     private val latch: Node
     private var aspect = 412f / 915f
     private var running = false
+    private var loading = true
+    private var warmFrames = 0
+    private val born = System.nanoTime()
 
     /** Seconds on the [CaseTimeline]; set by Compose every frame. */
     @Volatile var time = 0f
     @Volatile var frame = CaseTimeline.Frame()
+
+    /**
+     * True once textures are uploaded and every material has been drawn at least once. Loading and the first
+     * shader compiles take from a fraction of a second (phone) to seconds (emulator) and block the main thread,
+     * so they happen ahead of time, hidden, and the move starts only after this.
+     */
+    var ready = false
+        private set
+    var onReady: (() -> Unit)? = null
+
+    /** Renders every frame while true; once [ready], an inactive scene stops asking for frames. */
+    var active = false
+        set(value) { field = value; if (value) start() }
 
     init {
         view.scene = scene
@@ -101,7 +118,13 @@ internal class CaseScene(context: Context, private val textureView: TextureView)
     override fun doFrame(frameTimeNanos: Long) {
         if (!running) return
         Choreographer.getInstance().postFrameCallback(this)
-        val t = time
+        if (loading) {
+            resourceLoader.asyncUpdateLoad()
+            if (resourceLoader.asyncGetLoadProgress() < 1f) return
+            asset.releaseSourceData(); loading = false
+        }
+        if (ready && !active) { stop(); return }
+        val t = if (ready) time else WARM_POSES[warmFrames % WARM_POSES.size]
         val pose = CaseTimeline.pose(t, aspect, frame)
         val c = pose.eye + pose.forward
         camera.lookAt(pose.eye.x.toDouble(), pose.eye.y.toDouble(), pose.eye.z.toDouble(),
@@ -109,7 +132,13 @@ internal class CaseScene(context: Context, private val textureView: TextureView)
         lid.rotateX(-CaseTimeline.lid(t))
         latch.rotateX(CaseTimeline.latch(t))
         val chain = swapChain ?: return
-        if (ui.isReadyToRender && renderer.beginFrame(chain, frameTimeNanos)) { renderer.render(view); renderer.endFrame() }
+        if (!ui.isReadyToRender || !renderer.beginFrame(chain, frameTimeNanos)) return
+        renderer.render(view); renderer.endFrame()
+        if (!ready && ++warmFrames >= WARM_POSES.size * 2) {
+            ready = true
+            Log.i("CaseScene", "ready in ${(System.nanoTime() - born) / 1_000_000} ms")
+            onReady?.invoke()
+        }
     }
 
     fun destroy() {
@@ -134,8 +163,8 @@ internal class CaseScene(context: Context, private val textureView: TextureView)
         val bytes = context.assets.open("scene/case_room.glb").use { it.readBytes() }
         val buffer = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).put(bytes).also { it.rewind() }
         val loaded = checkNotNull(assetLoader.createAsset(buffer)) { "case_room.glb did not load" }
-        resourceLoader.loadResources(loaded)
-        loaded.releaseSourceData()
+        // Textures decode in the background; doFrame finishes the upload a piece at a time.
+        resourceLoader.asyncBeginLoad(loaded)
         scene.addEntities(loaded.entities)
         return loaded
     }
@@ -160,6 +189,8 @@ internal class CaseScene(context: Context, private val textureView: TextureView)
     }
 
     companion object {
+        /** Camera times drawn while warming up, so the lid inside, the lamp and the wall all get their shaders. */
+        private val WARM_POSES = floatArrayOf(0f, 1.2f, 2.2f, CaseTimeline.END)
         init { Filament.init(); Gltfio.init() }
     }
 }

@@ -22,19 +22,30 @@ import androidx.compose.ui.viewinterop.AndroidView
 
 /**
  * One frame of the toolbox move at [time]: the 3D room (Filament) and, while it is still in view, the shelves
- * picture turning away on wall A. [onBroken] fires if the 3D engine cannot start, so the caller can fall back.
+ * picture turning away on wall A. Composed ahead of the move and kept hidden while not [moving], so the scene
+ * loads and compiles its shaders before it is needed; [onReady] says it can start. [onBroken] fires if the 3D
+ * engine cannot start, so the caller can fall back.
  */
 @Composable
-internal fun CaseTransition(time: Float, frame: CaseTimeline.Frame, shelves: ImageBitmap?, onBroken: () -> Unit, modifier: Modifier = Modifier) {
+internal fun CaseTransition(
+    time: Float,
+    frame: CaseTimeline.Frame,
+    shelves: ImageBitmap?,
+    moving: Boolean,
+    onReady: () -> Unit,
+    onBroken: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var scene by remember { mutableStateOf<CaseScene?>(null) }
     Box(modifier.fillMaxSize()) {
         AndroidView(factory = { context ->
             TextureView(context).also { view ->
-                runCatching { CaseScene(context, view).also { it.start() } }
+                view.alpha = 0f
+                runCatching { CaseScene(context, view).also { it.onReady = onReady; it.start() } }
                     .onSuccess { scene = it }.onFailure { onBroken() }
             }
-        }, modifier = Modifier.fillMaxSize())
-        if (shelves != null) Canvas(Modifier.fillMaxSize()) {
+        }, update = { it.alpha = if (moving) 1f else 0f }, modifier = Modifier.fillMaxSize())
+        if (moving && shelves != null) Canvas(Modifier.fillMaxSize()) {
             val corners = CaseTimeline.wall(time, size.width / size.height, frame) ?: return@Canvas
             val bitmap = shelves.asAndroidBitmap()
             val w = bitmap.width.toFloat(); val h = bitmap.height.toFloat()
@@ -43,7 +54,7 @@ internal fun CaseTransition(time: Float, frame: CaseTimeline.Frame, shelves: Ima
             drawIntoCanvas { it.nativeCanvas.drawBitmap(bitmap, matrix, picturePaint) }
         }
     }
-    SideEffect { scene?.let { it.time = time; it.frame = frame } }
+    SideEffect { scene?.let { it.time = time; it.frame = frame; it.active = moving } }
     DisposableEffect(Unit) { onDispose { scene?.destroy(); scene = null } }
 }
 
