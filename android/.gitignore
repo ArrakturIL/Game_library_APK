@@ -1,6 +1,4 @@
 .gradle/
 **/build/
 local.properties
-godot/.godot/
-.godot-home/
 .kotlin/
