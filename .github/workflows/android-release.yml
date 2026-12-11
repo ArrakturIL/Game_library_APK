@@ -1,10 +1,11 @@
 name: Android release
 # Тестовый канал Obtainium. APK собирает и подписывает только этот workflow.
-#  • тег v<версия>-preview на коммит в main → сборка, проверка подписи, prerelease в GitHub Releases;
-#  • ручной запуск (Actions → Android release → Run workflow) → та же сборка и проверка, но без релиза:
-#    APK лежит в артефактах прогона. Так проверяют секреты подписи.
-# Секреты репозитория: ANDROID_KEYSTORE_BASE64 (preview.p12 в base64), ANDROID_KEYSTORE_PASSWORD,
-# ANDROID_KEY_ALIAS (nastolki-preview), ANDROID_KEY_PASSWORD.
+#  • Actions → Android release → Run workflow: версия (например 0.1.11) и галочка «Опубликовать».
+#    Без галочки — та же сборка и проверка подписи, APK в артефактах, релиза нет.
+#  • Тег v<версия>-preview на коммит в main делает то же самое с публикацией.
+# Ключ: android/signing/preview.p12 (PKCS#12, зашифрован AES-256 паролем), сертификат — android/signing/preview-cert.sha256.
+# Пароль — единственный секрет: ANDROID_KEYSTORE_PASSWORD (не короче 20 символов).
+# Если ключа ещё нет, первый запуск из main создаёт его и коммитит в main (пароль в лог не попадает).
 on:
   push:
     tags: ['v*-preview']
@@ -13,18 +14,22 @@ on:
       version:
         description: 'Версия без v и без -preview, например 0.1.11'
         required: true
+      publish:
+        description: 'Опубликовать prerelease для Obtainium'
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
   group: android-release
   cancel-in-progress: false
 env:
-  # SHA-256 сертификата тестового ключа: им подписаны все APK с 0.1.1. Другой ключ = Obtainium не обновит приложение.
-  PREVIEW_CERT_SHA256: ae744b2d0ad9f8b642d70948ef315f7ccb37974a41268a467c154a6492f03ae4
+  KEYSTORE: android/signing/preview.p12
+  CERT_FILE: android/signing/preview-cert.sha256
 jobs:
   release:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       # SHA-256 repository: actions/checkout cannot fetch it, a plain clone can.
       - name: Checkout
@@ -34,48 +39,75 @@ jobs:
       - name: Version and source check
         run: |
           set -euo pipefail
+          git merge-base --is-ancestor "${GITHUB_SHA}" origin/main || {
+            echo "::error::Коммит ${GITHUB_SHA} не в main. Релиз — только из main."; exit 1; }
           if [ "${GITHUB_EVENT_NAME}" = push ]; then
-            version="${GITHUB_REF_NAME#v}"; version="${version%-preview}"
-            git merge-base --is-ancestor "${GITHUB_SHA}" origin/main || {
-              echo "::error::Тег ${GITHUB_REF_NAME} стоит на коммите, которого нет в main. Релиз — только из main."; exit 1; }
+            version="${GITHUB_REF_NAME#v}"; version="${version%-preview}"; publish=true
           else
-            version="${{ inputs.version }}"
+            version="${{ inputs.version }}"; publish="${{ inputs.publish }}"
           fi
-          [[ "$version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || { echo "::error::Версия должна быть вида 0.1.11, получено: $version"; exit 1; }
+          [[ "$version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || {
+            echo "::error::Версия должна быть вида 0.1.11, получено: $version"; exit 1; }
           code=$(( BASH_REMATCH[1] * 10000 + BASH_REMATCH[2] * 100 + BASH_REMATCH[3] ))
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-          echo "VERSION_CODE=$code" >> "$GITHUB_ENV"
-          echo "Версия $version, versionCode $code, коммит ${GITHUB_SHA}"
-      - name: Signing key from secrets
+          {
+            echo "VERSION=$version"; echo "VERSION_CODE=$code"; echo "PUBLISH=$publish"; echo "TAG=v$version-preview"
+          } >> "$GITHUB_ENV"
+          echo "Версия $version, versionCode $code, публикация: $publish"
+      - name: Signing password
         env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          set -euo pipefail
-          missing=""
-          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
-            [ -n "${!name}" ] || missing="$missing ANDROID_${name}"
-          done
-          if [ -n "$missing" ]; then
-            echo "::error::Нет секретов подписи:$missing. Добавь их в Settings → Secrets and variables → Actions. Без тестового ключа APK не обновит приложение на телефонах."
+          if [ -z "$PW" ]; then
+            echo "::error::Нет секрета ANDROID_KEYSTORE_PASSWORD. Добавь его: Settings → Secrets and variables → Actions → New repository secret."
             exit 1
           fi
-          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/preview.p12"
-          {
-            echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/preview.p12"
-            echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
-            echo "ANDROID_KEY_ALIAS=$KEY_ALIAS"
-            echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD"
-          } >> "$GITHUB_ENV"
+          if [ "${#PW}" -lt 20 ]; then
+            echo "::error::Пароль в ANDROID_KEYSTORE_PASSWORD короче 20 символов. Замени на длиннее."; exit 1
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
+      - name: Create the key on first run
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ -e "$KEYSTORE" ]; then echo "Ключ уже есть."; exit 0; fi
+          [ "${GITHUB_EVENT_NAME}" = workflow_dispatch ] && [ "${GITHUB_REF}" = refs/heads/main ] || {
+            echo "::error::Ключа нет. Создать его можно только ручным запуском из main."; exit 1; }
+          [ "$(git rev-parse origin/main)" = "${GITHUB_SHA}" ] || {
+            echo "::error::main ушёл вперёд во время запуска, запусти ещё раз."; exit 1; }
+          mkdir -p android/signing
+          bash android/tools/preview-key.sh create "$KEYSTORE"
+          bash android/tools/preview-key.sh cert "$KEYSTORE" > "$CERT_FILE"
+          echo "Новый сертификат: $(cat "$CERT_FILE")"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$KEYSTORE" "$CERT_FILE"
+          git commit -q -m "Android: новый тестовый ключ подписи (создан в CI, зашифрован паролем из секрета)"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/main
+          echo "BUILD_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - name: Check key and pinned certificate
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          expected="$(tr -d '[:space:]' < "$CERT_FILE")"
+          actual="$(bash android/tools/preview-key.sh cert "$KEYSTORE")"
+          [ "$expected" = "$actual" ] || {
+            echo "::error::Сертификат ключа ($actual) не совпадает с закреплённым ($expected). Неверный пароль или подменённый ключ."; exit 1; }
+          echo "EXPECTED_CERT=$expected" >> "$GITHUB_ENV"
+          echo "BUILD_SHA=${BUILD_SHA:-$GITHUB_SHA}" >> "$GITHUB_ENV"
       - name: Tests, lint, signed preview APK
         working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: nastolki-preview
         run: |
+          export ANDROID_KEYSTORE_FILE="$GITHUB_WORKSPACE/$KEYSTORE"
           ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assemblePreview \
             -PpreviewVersionName="$VERSION" -PpreviewVersionCode="$VERSION_CODE"
       - name: Room migration contract
@@ -86,16 +118,15 @@ jobs:
           mkdir -p out
           cp android/app/build/outputs/apk/preview/app-preview.apk out/nastolki-compose-preview.apk
           ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}" bash android/tools/verify-preview.sh \
-            out "$VERSION_CODE" "$VERSION-preview" "$PREVIEW_CERT_SHA256"
+            out "$VERSION_CODE" "$VERSION-preview" "$EXPECTED_CERT"
           (cd out && sha256sum nastolki-compose-preview.apk > SHA256SUMS && cat SHA256SUMS)
-          rm -f "$RUNNER_TEMP/preview.p12"
       - uses: actions/upload-artifact@v4
         with:
           name: nastolki-compose-preview-${{ env.VERSION }}
           path: out/
           retention-days: 30
       - name: Prerelease for Obtainium
-        if: github.event_name == 'push'
+        if: env.PUBLISH == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -103,9 +134,13 @@ jobs:
           cat > notes.md <<EOF
           Тестовая сборка для канала Obtainium (Compose), versionCode ${VERSION_CODE}.
 
-          Собрана и подписана в CI из коммита [${GITHUB_SHA:0:7}](https://github.com/${GITHUB_REPOSITORY}/tree/${GITHUB_SHA}).
-          Тесты, lint, миграции Room и сертификат подписи проверены в [прогоне](https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}).
+          Собрана и подписана в CI из коммита [${BUILD_SHA:0:7}](https://github.com/${GITHUB_REPOSITORY}/tree/${BUILD_SHA}).
+          Тесты, lint, миграции Room и сертификат подписи (${EXPECTED_CERT:0:16}…) проверены в [прогоне](https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}).
           EOF
-          gh release create "$GITHUB_REF_NAME" out/nastolki-compose-preview.apk out/SHA256SUMS \
-            --repo "$GITHUB_REPOSITORY" --prerelease --verify-tag \
-            --title "Настолки Android Preview $GITHUB_REF_NAME" --notes-file notes.md
+          if [ "${GITHUB_EVENT_NAME}" = push ]; then
+            gh release create "$TAG" out/nastolki-compose-preview.apk out/SHA256SUMS --repo "$GITHUB_REPOSITORY" \
+              --prerelease --verify-tag --title "Настолки Android Preview $TAG" --notes-file notes.md
+          else
+            gh release create "$TAG" out/nastolki-compose-preview.apk out/SHA256SUMS --repo "$GITHUB_REPOSITORY" \
+              --prerelease --target "$BUILD_SHA" --title "Настолки Android Preview $TAG" --notes-file notes.md
+          fi

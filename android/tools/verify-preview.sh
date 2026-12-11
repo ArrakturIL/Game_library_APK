@@ -3,6 +3,7 @@
 set -euo pipefail
 sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK required}}"
 bt="$sdk/build-tools/35.0.0"
+[ -d "$bt" ] || bt="$(ls -d "$sdk"/build-tools/* | sort -V | tail -1)"
 dir="${1:?APK directory required}"
 code="${2:?Android versionCode required}"
 version="${3:?Version name required}"

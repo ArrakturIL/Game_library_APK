@@ -48,6 +48,35 @@ jobs:
             android/app/build/outputs/apk/debug/*.apk
           retention-days: 14
 
+
+  # Same signing path as android-release.yml, with a throwaway key: proves a signed preview APK builds and verifies.
+  preview-signing:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        run: |
+          git clone --no-checkout --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" .
+          git fetch --depth=1 origin "${GITHUB_SHA}"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Throwaway key, signed preview APK, verification
+        run: |
+          set -euo pipefail
+          export ANDROID_KEYSTORE_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$ANDROID_KEYSTORE_PASSWORD"
+          export ANDROID_KEY_PASSWORD="$ANDROID_KEYSTORE_PASSWORD" ANDROID_KEY_ALIAS=nastolki-preview
+          export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/throwaway.p12"
+          bash android/tools/preview-key.sh create "$ANDROID_KEYSTORE_FILE"
+          cert="$(bash android/tools/preview-key.sh cert "$ANDROID_KEYSTORE_FILE")"
+          (cd android && ./gradlew --no-daemon :app:assemblePreview -PpreviewVersionName=0.0.1 -PpreviewVersionCode=9999)
+          mkdir -p out && cp android/app/build/outputs/apk/preview/app-preview.apk out/nastolki-compose-preview.apk
+          ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}" bash android/tools/verify-preview.sh out 9999 0.0.1-preview "$cert"
+
   launcher-screenshot:
     if: github.event_name == 'workflow_dispatch' && inputs.launcher
     needs: check
