@@ -189,6 +189,7 @@ internal class CaseScene(context: Context) : Choreographer.FrameCallback {
             onReady?.invoke()
             return
         }
+        if (CaseFilm.on) engine.flushAndWait()
         rendered++
         if (!shownOnce) { shownOnce = true; onShown?.invoke() }
     }

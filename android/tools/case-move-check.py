@@ -67,20 +67,6 @@ else:
     report.append("back on shelves: " + ("yes" if 'content-desc="Инструментарий"' in dump() else "NO"))
 (out / "logcat.txt").write_bytes(adb("logcat", "-d", "-v", "time", timeout=60))
 
-# Film for the owner: the same move, one step per drawn frame (see CaseFilm), recorded raw and retimed later.
-adb("shell", "am", "force-stop", package)
-adb("logcat", "-c")
-adb("shell", "am", "start", "-W", "-n", package + "/app.nastolki.prototype.MainActivity", "--ez", "case_film", "true")
-report.append("film: " + wait_for_case_scene())
-at = center(dump(), "Инструментарий")
-if at is not None:
-    rec = subprocess.Popen(["adb", "shell", "screenrecord", "--time-limit", "175", "/sdcard/film.mp4"])
-    time.sleep(1)
-    adb("shell", "input", "tap", str(at[0]), str(at[1]))
-    rec.wait(timeout=240)
-    time.sleep(2)
-    (out / "film.mp4").write_bytes(adb("exec-out", "cat", "/sdcard/film.mp4", timeout=120))
-    report.append("film toolbox open: " + ("yes" if 'content-desc="Кто первый"' in dump() else "NO"))
 log = (out / "logcat.txt").read_bytes()
 crash = b"FATAL EXCEPTION" in log
 report.extend(line.decode(errors="replace").strip() for line in log.splitlines() if b"CaseScene" in line)

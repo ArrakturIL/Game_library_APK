@@ -13,6 +13,10 @@ on:
         description: 'Запустить ещё и эмулятор: установка, запуск, скриншот главного экрана'
         type: boolean
         default: false
+      film:
+        description: 'Снять переход к инструментарию покадрово для черновика (долго, ~30 мин)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -153,4 +157,45 @@ jobs:
         with:
           name: android-main-screen
           path: qa-launcher/
+          retention-days: 7
+
+  case-film:
+    if: github.event_name == 'workflow_dispatch' && inputs.film
+    needs: check
+    continue-on-error: true
+    runs-on: ubuntu-22.04
+    timeout-minutes: 50
+    steps:
+      - name: Checkout
+        run: |
+          git clone --no-checkout --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" .
+          git fetch --depth=1 origin "${GITHUB_SHA}"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      # Caches Gradle dependencies between runs: Maven Central answers 429 to repeated big downloads.
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Assemble debug APK
+        working-directory: android
+        run: ./gradlew --no-daemon :app:assembleDebug
+      - name: Enable emulator acceleration
+        run: |
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - name: Film the toolbox move
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          disable-animations: true
+          emulator-options: -no-window -gpu lavapipe -feature -Vulkan -memory 2048 -cores 2 -no-snapshot -noaudio -no-boot-anim
+          script: python3 android/tools/case-film.py qa-film
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-case-film
+          path: qa-film/
           retention-days: 7

@@ -104,7 +104,7 @@ internal object CaseTimeline {
         val x = t - LATCH
         if (x <= 0f) return 0f
         val wobble = sin(clamp(x / .25f) * PI.toFloat() * 3) * .12f * (1 - clamp(x / .25f))
-        return Math.toRadians(-75.0).toFloat() * easeOut(clamp(x / .12f)) + wobble
+        return Math.toRadians(-28.0).toFloat() * easeOut(clamp(x / .12f)) + wobble
     }
 
     /** How visible the shelves screen still is (it fades its buttons first, then turns away with the wall). */

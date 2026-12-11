@@ -2,6 +2,7 @@ package app.nastolki.prototype.feature.room.case3d
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
+import android.util.Log
 import androidx.compose.runtime.withFrameNanos
 
 /**
@@ -17,7 +18,10 @@ internal object CaseFilm {
             clock.snapTo(minOf(target, clock.value + 1f / FPS))
             val seen = scene?.rendered ?: return
             var waited = 0
-            while ((scene.rendered) <= seen && waited++ < 600) withFrameNanos { }
+            while (scene.rendered <= seen + 1 && waited++ < 900) withFrameNanos { }
+            // Lets the window compose the TextureView's new buffer before the next one replaces it.
+            repeat(2) { withFrameNanos { } }
         }
+        Log.i("CaseFilm", "done")
     }
 }
