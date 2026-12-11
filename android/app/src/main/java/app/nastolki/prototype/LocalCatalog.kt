@@ -1,5 +1,6 @@
 package app.nastolki.prototype
 
+import app.nastolki.prototype.feature.room.gameWord
 import app.nastolki.prototype.ui.ArtChoice
 import app.nastolki.prototype.ui.ArtChoices
 import app.nastolki.prototype.feature.card.CatalogForm

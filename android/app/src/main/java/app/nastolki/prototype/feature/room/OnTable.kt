@@ -1,5 +1,6 @@
 package app.nastolki.prototype.feature.room
 
+import app.nastolki.prototype.ui.roomPlace
 import app.nastolki.prototype.ui.RoomArt
 import app.nastolki.prototype.ui.RoomLayout
 import app.nastolki.prototype.ui.RoomRect

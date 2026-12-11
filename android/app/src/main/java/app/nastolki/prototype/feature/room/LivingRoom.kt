@@ -1,5 +1,6 @@
 package app.nastolki.prototype.feature.room
 
+import app.nastolki.prototype.ui.roomPlace
 import app.nastolki.prototype.feature.filters.FilterKind
 import app.nastolki.prototype.ui.PlayedPill
 import app.nastolki.prototype.ui.RoomArt
