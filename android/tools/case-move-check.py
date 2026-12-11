@@ -42,13 +42,21 @@ def record(name, seconds, action):
         (out / f"{name}-{i:02d}.png").write_bytes(png)
 
 
+def wait_for_case_scene(limit=90):
+    """The 3D room warms up hidden after start; on the software GPU that hogs the app for a while."""
+    start = time.time()
+    while time.time() - start < limit:
+        if b"CaseScene" in adb("logcat", "-d", "-s", "CaseScene:I"):
+            return f"case scene warm after {time.time() - start:.0f} s"
+        time.sleep(2)
+    return "case scene: not ready in time"
+
+
 package = "app.nastolki.prototype.compose"
 adb("shell", "am", "force-stop", package)
 adb("logcat", "-c")
 adb("shell", "am", "start", "-W", "-n", package + "/app.nastolki.prototype.MainActivity")
-# The 3D room warms up hidden ~1.5 s after the shelves appear; on the software GPU that takes a few seconds.
-time.sleep(10)
-report = []
+report = [wait_for_case_scene()]
 at = center(dump(), "Инструментарий")
 if at is None:
     report.append("case edge: not found")

@@ -27,15 +27,25 @@ def bounds(xml, desc):
     return (x1 + x2) // 2, y1 + (y2 - y1) * 2 // 5
 
 
+def wait_for_case_scene(limit=90):
+    """The 3D room warms up hidden after start; on the software GPU that hogs the app for a while."""
+    start = time.time()
+    while time.time() - start < limit:
+        if b"CaseScene" in adb("logcat", "-d", "-s", "CaseScene:I"):
+            return f"case scene warm after {time.time() - start:.0f} s"
+        time.sleep(2)
+    return "case scene: not ready in time"
+
+
 # The owner's phone runs with animations on; the emulator job turns them off.
 for key in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
     adb("shell", "settings", "put", "global", key, "1")
 package = "app.nastolki.prototype.compose"
 adb("shell", "am", "force-stop", package)
-adb("shell", "am", "start", "-W", "-n", package + "/app.nastolki.prototype.MainActivity")
-time.sleep(3)
 adb("logcat", "-c")
-report = []
+adb("shell", "am", "start", "-W", "-n", package + "/app.nastolki.prototype.MainActivity")
+report = [wait_for_case_scene()]
+adb("logcat", "-c")
 for label, title in [("игроки", "Сколько игроков"), ("время", "Сколько есть времени"), ("сложность", "Сложность"),
                      ("возраст", "Младшему игроку"), ("категории", "Категории"), ("играли", "Играли?")]:
     xml = dump()

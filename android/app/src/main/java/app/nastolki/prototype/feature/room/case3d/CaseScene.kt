@@ -50,13 +50,15 @@ internal class CaseScene(context: Context, private val textureView: TextureView)
     private var loading = true
     private var warmFrames = 0
     private val born = System.nanoTime()
+    private var full = Viewport(0, 0, 1, 1)
 
     /** Seconds on the [CaseTimeline]; set by Compose every frame. */
     @Volatile var time = 0f
     @Volatile var frame = CaseTimeline.Frame()
 
     /**
-     * True once textures are uploaded and every material has been drawn at least once. Loading and the first
+     * True once textures are uploaded and every material has been drawn at least once (into a tiny corner of the
+     * view: shaders compile the same, and the software GPU of the emulator does not drown in pixels). Loading and the first
      * shader compiles take from a fraction of a second (phone) to seconds (emulator) and block the main thread,
      * so they happen ahead of time, hidden, and the move starts only after this.
      */
@@ -85,7 +87,7 @@ internal class CaseScene(context: Context, private val textureView: TextureView)
             .color(1f, .79f, .54f).intensityCandela(9f)
             .position(CaseTimeline.TABLE_X - .05f, 2.55f, .08f).direction(.05f, -1.77f, -.08f)
             .spotLightCone(.25f, .95f).falloff(6f).castShadows(true)
-            .shadowOptions(LightManager.ShadowOptions().apply { mapSize = 2048 })
+            .shadowOptions(LightManager.ShadowOptions().apply { mapSize = 1024 })
             .build(engine, lights[0])
         LightManager.Builder(LightManager.Type.POINT)
             .color(1f, .6f, .31f).intensityCandela(.8f).position(.6f, 2.2f, -1.2f).falloff(5f)
@@ -104,7 +106,8 @@ internal class CaseScene(context: Context, private val textureView: TextureView)
             }
             override fun onResized(width: Int, height: Int) {
                 aspect = width.toFloat() / height
-                view.viewport = Viewport(0, 0, width, height)
+                full = Viewport(0, 0, width, height)
+                view.viewport = if (ready) full else Viewport(0, 0, minOf(width, 90), minOf(height, 200))
                 camera.setProjection(CaseTimeline.FOV, aspect.toDouble(), .02, 40.0, Camera.Fov.VERTICAL)
             }
         }
@@ -136,6 +139,7 @@ internal class CaseScene(context: Context, private val textureView: TextureView)
         renderer.render(view); renderer.endFrame()
         if (!ready && ++warmFrames >= WARM_POSES.size * 2) {
             ready = true
+            view.viewport = full
             Log.i("CaseScene", "ready in ${(System.nanoTime() - born) / 1_000_000} ms")
             onReady?.invoke()
         }
