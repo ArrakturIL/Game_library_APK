@@ -117,7 +117,7 @@ internal fun FirstPlayerTool(back: () -> Unit) {
                     ImageMeeple(color, Modifier.align(Alignment.TopCenter).size(if (selected) 65.dp else 58.dp))
                     if (result.isNotEmpty() && mode == PickMode.ORDER) {
                         Box(Modifier.align(Alignment.TopCenter).size(30.dp), contentAlignment = Alignment.Center) {
-                            PartyArt(R.drawable.play_medal, Modifier.matchParentSize())
+                            PartyArt(R.drawable.room_medal, Modifier.matchParentSize())
                             PartyText((result.indexOf(index) + 1).toString(), 15, color = partyInk, face = "kurale_regular")
                         }
                     }
@@ -141,7 +141,7 @@ internal fun FirstPlayerTool(back: () -> Unit) {
 
 @Composable
 internal fun ImageMeeple(color: Color, modifier: Modifier = Modifier) {
-    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.play_meeple_blank), null, modifier,
+    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.room_meeple_blank), null, modifier,
         colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(color, androidx.compose.ui.graphics.BlendMode.Modulate))
 }
 
@@ -278,7 +278,7 @@ internal fun DicePartyTool(back: () -> Unit) {
             }
             Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (settled) Box(Modifier.size(62.dp), contentAlignment = Alignment.Center) {
-                    PartyArt(R.drawable.play_medal, Modifier.matchParentSize())
+                    PartyArt(R.drawable.room_medal, Modifier.matchParentSize())
                     PartyText(values.sum().toString(), 26, color = partyInk, face = "kurale_regular")
                 }
                 PartyText("Тап по сукну — бросить", 17)

@@ -1,6 +1,5 @@
 package app.nastolki.prototype.room
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,7 +16,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -38,8 +36,7 @@ internal fun FlyingBox(game: GameDocument, position: RoomRect, progress: Float) 
     val (face, ink) = boxInk(game.id)
     val frame = RoundedCornerShape(3.dp)
     val cover = game.fields().coverUrl
-    val sampleCover = demoCover(game.id)
-    val blank = sampleCover == null && cover.isBlank()
+    val blank = cover.isBlank()
     Box(Modifier.roomPlace(position).graphicsLayer {
         rotationZ = if (blank) -9f * p * (1f - p) else -8f * p
         rotationX = if (blank) 0f else 43f * p
@@ -69,8 +66,6 @@ internal fun FlyingBox(game: GameDocument, position: RoomRect, progress: Float) 
                     contentAlignment = Alignment.Center,
                 ) {
                     when {
-                        sampleCover != null -> Image(painterResource(sampleCover), "Обложка игры", Modifier.matchParentSize(),
-                            contentScale = ContentScale.Crop)
                         cover.isNotBlank() -> LocalCover(cover, Modifier.matchParentSize())
                         else -> Box(Modifier.fillMaxSize().padding(8.dp).border(1.dp, ink.copy(alpha = .7f), frame).padding(9.dp),
                             contentAlignment = Alignment.Center) {

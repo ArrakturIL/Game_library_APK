@@ -175,7 +175,7 @@ internal fun JournalTool(games: List<GameDocument>, plays: List<PartyPlay>, play
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            PartyArt(R.drawable.play_panel, Modifier.matchParentSize(), ContentScale.FillBounds)
+            PartyArt(R.drawable.room_panel, Modifier.matchParentSize(), ContentScale.FillBounds)
             Column(Modifier.fillMaxSize().padding(start = 33.dp, end = 33.dp, top = 49.dp, bottom = 36.dp)) {
                 Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -245,7 +245,7 @@ internal fun JournalTool(games: List<GameDocument>, plays: List<PartyPlay>, play
         }
         Row(Modifier.clickable(role = Role.Button) { add = true }, verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PartyArt(R.drawable.play_quill, Modifier.size(46.dp))
+            PartyArt(R.drawable.room_quill, Modifier.size(46.dp))
             PartyText("Записать партию", 19)
         }
     }
@@ -365,7 +365,7 @@ private fun NumericEntry(label: String, initial: Double?, close: () -> Unit, don
 private fun PartyPaper(title: String, close: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxWidth(.94f).widthIn(max = 400.dp).heightIn(max = 660.dp)) {
-            PartyArt(R.drawable.play_panel, Modifier.matchParentSize(), ContentScale.FillBounds)
+            PartyArt(R.drawable.room_panel, Modifier.matchParentSize(), ContentScale.FillBounds)
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(34.dp, 44.dp, 34.dp, 36.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PartyText(title, 26, color = partyInk, face = "marck_script")

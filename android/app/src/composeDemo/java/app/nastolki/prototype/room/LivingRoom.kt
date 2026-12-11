@@ -429,9 +429,7 @@ private fun SideShelf(
                     else Modifier),
             contentAlignment = Alignment.Center,
         ) {
-            val cover = demoCover(game.id)
-            if (cover != null) RoomArt(cover, Modifier.matchParentSize(), ContentScale.Crop)
-            else Text(game.title.take(1), color = ink, style = roomTitle.copy(fontSize = 14.sp))
+            Text(game.title.take(1), color = ink, style = roomTitle.copy(fontSize = 14.sp))
         }
     }
 }

@@ -87,7 +87,7 @@ private fun PartyCase(plays: List<PartyPlay>, players: List<PartyPlayer>, onOpen
             if (travel > size.width * .25f) liveBack()
         }) { change, delta -> change.consume(); travel += delta }
     }) {
-        PartyArt(R.drawable.play_room, Modifier.matchParentSize(), ContentScale.Crop)
+        PartyArt(R.drawable.room_room, Modifier.matchParentSize(), ContentScale.Crop)
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color(0x77100502), Color(0xBD0A0502)))))
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -118,7 +118,7 @@ private fun PartyCase(plays: List<PartyPlay>, players: List<PartyPlayer>, onOpen
                         cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
                 }
                 Box(Modifier.size(w, h)) {
-                    PartyArt(R.drawable.play_case, Modifier.matchParentSize(), ContentScale.FillBounds)
+                    PartyArt(R.drawable.room_case, Modifier.matchParentSize(), ContentScale.FillBounds)
                     Tool.entries.forEach { t ->
                         Box(Modifier.offset(w * t.x, h * t.y).size(w * t.w, h * t.h)
                             .semantics { contentDescription = t.label }
@@ -133,7 +133,7 @@ private fun PartyCase(plays: List<PartyPlay>, players: List<PartyPlayer>, onOpen
             Column(Modifier.align(Alignment.Start).clickable(role = Role.Button, onClick = back),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(54.dp), contentAlignment = Alignment.Center) {
-                    PartyArt(R.drawable.play_roundbtn, Modifier.matchParentSize())
+                    PartyArt(R.drawable.room_roundbtn, Modifier.matchParentSize())
                     PartyText("‹", 28, face = "kurale_regular")
                 }
                 PartyText("К полкам", 13)
@@ -174,7 +174,7 @@ internal fun PartyArt(@DrawableRes id: Int, modifier: Modifier = Modifier, scale
 @Composable
 internal fun PartyPlate(label: String, modifier: Modifier) {
     Box(modifier, contentAlignment = Alignment.Center) {
-        PartyArt(R.drawable.play_nameplate, Modifier.matchParentSize(), ContentScale.FillBounds)
+        PartyArt(R.drawable.room_nameplate, Modifier.matchParentSize(), ContentScale.FillBounds)
         PartyText(label, 26, Modifier.padding(horizontal = 24.dp), face = "marck_script")
     }
 }
@@ -204,7 +204,7 @@ internal fun PartyButton(label: String, modifier: Modifier = Modifier, selected:
     Box(modifier.heightIn(min = 44.dp).then(if (red) Modifier else Modifier
         .background(Brush.verticalGradient(fill), shape).border(1.dp, Color(0xFFC9963F), shape))
         .clickable(enabled = enabled, role = Role.Button, onClick = click), contentAlignment = Alignment.Center) {
-        if (red) PartyArt(R.drawable.play_redbtn, Modifier.matchParentSize(), ContentScale.FillBounds)
+        if (red) PartyArt(R.drawable.room_redbtn, Modifier.matchParentSize(), ContentScale.FillBounds)
         PartyText(label, if (red) 20 else 16, Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
             if (selected) partyInk else partyGold.copy(alpha = if (enabled) 1f else .45f),
             if (red) "kurale_regular" else "bad_script")
