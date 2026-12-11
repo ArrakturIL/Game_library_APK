@@ -34,6 +34,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.IntSize
+import app.nastolki.prototype.feature.room.case3d.CaseScene
 import app.nastolki.prototype.feature.room.case3d.CaseSounds
 import app.nastolki.prototype.feature.room.case3d.CaseTimeline
 import app.nastolki.prototype.feature.room.case3d.CaseTransition
@@ -64,10 +65,17 @@ internal fun RoomCamera(
     var shelves by remember { mutableStateOf<ImageBitmap?>(null) }
     var chrome by remember { mutableFloatStateOf(1f) }
     var broken by remember { mutableStateOf(false) }
-    // The 3D room is prepared shortly after the shelves appear (not at launch) and then kept, hidden.
-    var warm by remember { mutableStateOf(false) }
+    // The 3D room is prepared shortly after the shelves appear (not at launch), off screen, and then kept.
+    var scene by remember { mutableStateOf<CaseScene?>(null) }
     var ready by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { delay(1500); warm = true }
+    var shown by remember { mutableStateOf(false) }
+    fun prepare() {
+        if (scene != null || broken) return
+        runCatching { CaseScene(context).also { it.onReady = { ready = true }; it.onShown = { shown = true }; it.start() } }
+            .onSuccess { scene = it }.onFailure { broken = true }
+    }
+    LaunchedEffect(Unit) { delay(1500); prepare() }
+    DisposableEffect(Unit) { onDispose { scene?.destroy(); scene = null } }
     val clock = remember { Animatable(if (showTools) CaseTimeline.END else 0f) }
     var size by remember { mutableStateOf(IntSize(1, 1)) }
     var caseBounds by remember { mutableStateOf<Rect?>(null) }
@@ -81,10 +89,13 @@ internal fun RoomCamera(
             if (playSound) sounds.tap()
             animate(1f, 0f, animationSpec = tween(140)) { v, _ -> chrome = v }
             shelves = runCatching { picture.toImageBitmap() }.getOrNull()
-            warm = true
+            prepare()
             if (withTimeoutOrNull(4000) { snapshotFlow { ready || broken }.first { it } } == null) broken = true
-            station = Station.MOVING
             clock.snapTo(start); sounds.reset(start)
+            shown = false
+            station = Station.MOVING
+            // The view needs a frame or two for its surface; the shelves picture covers it meanwhile.
+            if (!broken) withTimeoutOrNull(1500) { snapshotFlow { shown }.first { it } }
             clock.animateTo(CaseTimeline.END, tween(((CaseTimeline.END - start) * 1000).toInt(), easing = LinearEasing)) {
                 if (playSound) sounds.advance(value)
             }
@@ -93,7 +104,9 @@ internal fun RoomCamera(
         } else if (!showTools && station != Station.SHELVES) {
             if (shelves == null) shelves = runCatching { picture.toImageBitmap() }.getOrNull()
             chrome = 0f
+            shown = false
             station = Station.MOVING
+            if (!broken) withTimeoutOrNull(1500) { snapshotFlow { shown }.first { it } }
             // Back is quicker than the way there, and quiet.
             clock.animateTo(start, tween(((clock.value - start) * 1000 / 1.7f).toInt(), easing = LinearEasing))
             station = Station.SHELVES
@@ -111,8 +124,8 @@ internal fun RoomCamera(
                 .drawWithContent { picture.record { this@drawWithContent.drawContent() }; drawLayer(picture) },
                 content = library)
         }
-        if (warm && !broken) CaseTransition(t, frame, shelves, moving = station == Station.MOVING,
-            onReady = { ready = true }, onBroken = { broken = true })
+        val room = scene
+        if (station == Station.MOVING && room != null && !broken) CaseTransition(room, t, frame, shelves)
         if (showTools || station != Station.SHELVES) Box(
             Modifier.matchParentSize()
                 .then(if (station != Station.TOOLS) Modifier.clearAndSetSemantics {} else Modifier)

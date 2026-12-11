@@ -29,15 +29,17 @@ import java.nio.ByteOrder
  * (android/tools/build-case-scene.py). The shelves picture itself is not drawn here: Compose draws it on top,
  * pixel-exact, while it is still in view.
  */
-internal class CaseScene(context: Context, private val textureView: TextureView) : Choreographer.FrameCallback {
+internal class CaseScene(context: Context) : Choreographer.FrameCallback {
     private val engine = Engine.create()
     private val renderer = engine.createRenderer()
     private val scene = engine.createScene()
     private val view = engine.createView()
     private val cameraEntity = EntityManager.get().create()
     private val camera = engine.createCamera(cameraEntity)
-    private val ui = UiHelper(UiHelper.ContextErrorPolicy.DONT_CHECK)
+    private var ui: UiHelper? = null
     private var swapChain: SwapChain? = null
+    /** Off-screen target for the warm-up: nothing in the view tree until the move itself. */
+    private val warmChain = engine.createSwapChain(WARM_W, WARM_H, 0L)
     private val assetLoader = AssetLoader(engine, UbershaderProvider(engine), EntityManager.get())
     private val resourceLoader = ResourceLoader(engine)
     private val asset: FilamentAsset
@@ -51,20 +53,24 @@ internal class CaseScene(context: Context, private val textureView: TextureView)
     private var warmFrames = 0
     private val born = System.nanoTime()
     private var full = Viewport(0, 0, 1, 1)
+    private var shownOnce = false
 
     /** Seconds on the [CaseTimeline]; set by Compose every frame. */
     @Volatile var time = 0f
     @Volatile var frame = CaseTimeline.Frame()
 
     /**
-     * True once textures are uploaded and every material has been drawn at least once (into a tiny corner of the
-     * view: shaders compile the same, and the software GPU of the emulator does not drown in pixels). Loading and the first
+     * True once textures are uploaded and every material has been drawn at least once, off screen and tiny
+     * (shaders compile the same; the emulator's software GPU does not drown in pixels). Loading and the first
      * shader compiles take from a fraction of a second (phone) to seconds (emulator) and block the main thread,
-     * so they happen ahead of time, hidden, and the move starts only after this.
+     * so they happen ahead of time and the move starts only after this.
      */
     var ready = false
         private set
     var onReady: (() -> Unit)? = null
+
+    /** Called once the attached view has shown its first frame. */
+    var onShown: (() -> Unit)? = null
 
     /** Renders every frame while true; once [ready], an inactive scene stops asking for frames. */
     var active = false
@@ -95,23 +101,43 @@ internal class CaseScene(context: Context, private val textureView: TextureView)
         lights.forEach(scene::addEntity)
         indirect = IndirectLight.Builder().irradiance(1, floatArrayOf(.6f, .5f, .38f)).intensity(1f).build(engine)
         scene.indirectLight = indirect
-        ui.renderCallback = object : UiHelper.RendererCallback {
-            override fun onNativeWindowChanged(surface: Surface) {
-                swapChain?.let(engine::destroySwapChain)
-                swapChain = engine.createSwapChain(surface)
+        view.viewport = Viewport(0, 0, WARM_W, WARM_H)
+        camera.setProjection(CaseTimeline.FOV, WARM_W.toDouble() / WARM_H, .02, 40.0, Camera.Fov.VERTICAL)
+    }
+
+    /** Shows the scene in [textureView] (the move); [detach] when the view goes away. */
+    fun attach(textureView: TextureView) {
+        detach()
+        shownOnce = false
+        ui = UiHelper(UiHelper.ContextErrorPolicy.DONT_CHECK).also { helper ->
+            helper.renderCallback = object : UiHelper.RendererCallback {
+                override fun onNativeWindowChanged(surface: Surface) {
+                    swapChain?.let(engine::destroySwapChain)
+                    swapChain = engine.createSwapChain(surface)
+                }
+                override fun onDetachedFromSurface() {
+                    swapChain?.let { engine.destroySwapChain(it); engine.flushAndWait() }
+                    swapChain = null
+                }
+                override fun onResized(width: Int, height: Int) {
+                    aspect = width.toFloat() / height
+                    full = Viewport(0, 0, width, height)
+                    if (ready) useFull()
+                }
             }
-            override fun onDetachedFromSurface() {
-                swapChain?.let { engine.destroySwapChain(it); engine.flushAndWait() }
-                swapChain = null
-            }
-            override fun onResized(width: Int, height: Int) {
-                aspect = width.toFloat() / height
-                full = Viewport(0, 0, width, height)
-                view.viewport = if (ready) full else Viewport(0, 0, minOf(width, 90), minOf(height, 200))
-                camera.setProjection(CaseTimeline.FOV, aspect.toDouble(), .02, 40.0, Camera.Fov.VERTICAL)
-            }
+            helper.attachTo(textureView)
         }
-        ui.attachTo(textureView)
+    }
+
+    fun detach() {
+        ui?.detach(); ui = null
+        swapChain?.let { engine.destroySwapChain(it); engine.flushAndWait() }
+        swapChain = null
+    }
+
+    private fun useFull() {
+        view.viewport = full
+        camera.setProjection(CaseTimeline.FOV, aspect.toDouble(), .02, 40.0, Camera.Fov.VERTICAL)
     }
 
     fun start() { if (!running) { running = true; Choreographer.getInstance().postFrameCallback(this) } }
@@ -134,27 +160,30 @@ internal class CaseScene(context: Context, private val textureView: TextureView)
             c.x.toDouble(), c.y.toDouble(), c.z.toDouble(), pose.up.x.toDouble(), pose.up.y.toDouble(), pose.up.z.toDouble())
         lid.rotateX(-CaseTimeline.lid(t))
         latch.rotateX(CaseTimeline.latch(t))
-        val chain = swapChain ?: return
-        if (!ui.isReadyToRender || !renderer.beginFrame(chain, frameTimeNanos)) return
+        val chain = if (ready) swapChain?.takeIf { ui?.isReadyToRender == true } ?: return else warmChain
+        if (!renderer.beginFrame(chain, frameTimeNanos)) return
         renderer.render(view); renderer.endFrame()
         if (!ready && ++warmFrames >= WARM_POSES.size * 2) {
             ready = true
-            view.viewport = full
+            useFull()
             Log.i("CaseScene", "ready in ${(System.nanoTime() - born) / 1_000_000} ms")
             onReady?.invoke()
+        } else if (ready && !shownOnce) {
+            shownOnce = true
+            onShown?.invoke()
         }
     }
 
     fun destroy() {
         stop()
-        ui.detach()
+        detach()
+        engine.destroySwapChain(warmChain)
         scene.indirectLight = null
         engine.destroyIndirectLight(indirect)
         lights.forEach { engine.destroyEntity(it); EntityManager.get().destroy(it) }
         assetLoader.destroyAsset(asset)
         resourceLoader.destroy()
         assetLoader.destroy()
-        swapChain?.let(engine::destroySwapChain)
         engine.destroyRenderer(renderer)
         engine.destroyView(view)
         engine.destroyScene(scene)
@@ -194,6 +223,8 @@ internal class CaseScene(context: Context, private val textureView: TextureView)
 
     companion object {
         /** Camera times drawn while warming up, so the lid inside, the lamp and the wall all get their shaders. */
+        private const val WARM_W = 90
+        private const val WARM_H = 200
         private val WARM_POSES = floatArrayOf(0f, 1.2f, 2.2f, CaseTimeline.END)
         init { Filament.init(); Gltfio.init() }
     }
