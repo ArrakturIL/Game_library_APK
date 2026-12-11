@@ -1,56 +1,121 @@
 package app.nastolki.prototype.feature.room
 
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.IntSize
+import app.nastolki.prototype.feature.room.case3d.CaseSounds
+import app.nastolki.prototype.feature.room.case3d.CaseTimeline
+import app.nastolki.prototype.feature.room.case3d.CaseTransition
 
+private enum class Station { SHELVES, MOVING, TOOLS }
+
+/**
+ * Shelves ⇄ toolbox (owner, 11.12): the camera turns 90° to the second table, walks up, leans over the case and
+ * the lid opens; the way back runs the same path in reverse. 3D through Filament; if it cannot start, a plain
+ * crossfade keeps the app usable.
+ */
 @Composable
 internal fun RoomCamera(
     showTools: Boolean,
+    sound: Boolean,
     library: @Composable BoxScope.() -> Unit,
-    tools: @Composable BoxScope.() -> Unit,
+    tools: @Composable BoxScope.(onCaseBounds: (Rect) -> Unit) -> Unit,
 ) {
-    val turn by animateFloatAsState(if (showTools) 1f else 0f,
-        tween(570, easing = CubicBezierEasing(.37f, 0f, .24f, 1f)), label = "Поворот между столами")
-    val moving = turn > .001f && turn < .999f
-    Box(Modifier.fillMaxSize().clipToBounds().background(Color(0xFF1B1009))) {
-        Box(Modifier.matchParentSize().then(if (showTools) Modifier.clearAndSetSemantics {} else Modifier)
-            .graphicsLayer {
-                val pose = roomCameraPose(turn, tools = false)
-                rotationY = pose.yaw
-                translationX = pose.shift * size.width
-                scaleX = pose.zoom; scaleY = pose.zoom
-                alpha = pose.opacity
-                cameraDistance = size.width * 2.8f
-            }, content = library)
-        if (showTools || turn > .001f) Box(
-            Modifier.matchParentSize().then(if (!showTools) Modifier.clearAndSetSemantics {} else Modifier)
+    val context = LocalContext.current
+    val sounds = remember(context) { CaseSounds(context) }
+    DisposableEffect(sounds) { onDispose { sounds.release() } }
+    val playSound by rememberUpdatedState(sound)
+    val picture = rememberGraphicsLayer()
+    var station by remember { mutableStateOf(if (showTools) Station.TOOLS else Station.SHELVES) }
+    var shelves by remember { mutableStateOf<ImageBitmap?>(null) }
+    var chrome by remember { mutableFloatStateOf(1f) }
+    var broken by remember { mutableStateOf(false) }
+    val clock = remember { Animatable(if (showTools) CaseTimeline.END else 0f) }
+    var size by remember { mutableStateOf(IntSize(1, 1)) }
+    var caseBounds by remember { mutableStateOf<Rect?>(null) }
+    val frame = caseBounds?.let { b ->
+        CaseTimeline.Frame(b.height / size.height, b.center.x / size.width, b.center.y / size.height)
+    } ?: CaseTimeline.Frame()
+
+    LaunchedEffect(showTools) {
+        val start = CaseTimeline.TURN_START - .05f
+        if (showTools && station != Station.TOOLS) {
+            if (playSound) sounds.tap()
+            animate(1f, 0f, animationSpec = tween(140)) { v, _ -> chrome = v }
+            shelves = runCatching { picture.toImageBitmap() }.getOrNull()
+            station = Station.MOVING
+            clock.snapTo(start); sounds.reset(start)
+            clock.animateTo(CaseTimeline.END, tween(((CaseTimeline.END - start) * 1000).toInt(), easing = LinearEasing)) {
+                if (playSound) sounds.advance(value)
+            }
+            station = Station.TOOLS
+            chrome = 1f
+        } else if (!showTools && station != Station.SHELVES) {
+            if (shelves == null) shelves = runCatching { picture.toImageBitmap() }.getOrNull()
+            chrome = 0f
+            station = Station.MOVING
+            // Back is quicker than the way there, and quiet.
+            clock.animateTo(start, tween(((clock.value - start) * 1000 / 1.7f).toInt(), easing = LinearEasing))
+            station = Station.SHELVES
+            animate(0f, 1f, animationSpec = tween(220)) { v, _ -> chrome = v }
+        }
+    }
+
+    Box(Modifier.fillMaxSize().clipToBounds().background(Color(0xFF1B1009)).onSizeChanged { size = it }) {
+        val t = clock.value
+        val shelvesVisible = station == Station.SHELVES || (station == Station.MOVING && (broken || shelves == null) && t < CaseTimeline.TURN_START)
+        CompositionLocalProvider(LocalRoomChrome provides chrome) {
+            Box(Modifier.matchParentSize()
+                .then(if (station != Station.SHELVES) Modifier.clearAndSetSemantics {} else Modifier)
+                .graphicsLayer { alpha = if (shelvesVisible || station == Station.SHELVES) 1f else 0f }
+                .drawWithContent { picture.record { this@drawWithContent.drawContent() }; drawLayer(picture) },
+                content = library)
+        }
+        if (station == Station.MOVING && !broken) CaseTransition(t, frame, shelves, onBroken = { broken = true })
+        if (showTools || station != Station.SHELVES) Box(
+            Modifier.matchParentSize()
+                .then(if (station != Station.TOOLS) Modifier.clearAndSetSemantics {} else Modifier)
                 .graphicsLayer {
-                    val pose = roomCameraPose(turn, tools = true)
-                    rotationY = pose.yaw
-                    translationX = pose.shift * size.width
-                    scaleX = pose.zoom; scaleY = pose.zoom
-                    alpha = pose.opacity
-                    cameraDistance = size.width * 2.8f
+                    alpha = when {
+                        station == Station.TOOLS -> 1f
+                        broken -> ((t - CaseTimeline.TURN_START) / (CaseTimeline.END - CaseTimeline.TURN_START)).coerceIn(0f, 1f)
+                        else -> CaseTimeline.reveal(t)
+                    }
                 }
                 // Gives the second room the whole plane for hit testing, including empty felt.
                 .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } },
-            content = tools,
-        )
-        if (moving) Box(Modifier.matchParentSize().pointerInput(Unit) {
+        ) { tools { caseBounds = it } }
+        if (station == Station.MOVING) Box(Modifier.matchParentSize().pointerInput(Unit) {
             awaitPointerEventScope {
                 while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
             }

@@ -35,6 +35,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.nastolki.prototype.R
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.draw.alpha
 
 internal fun gameWord(count: Int) = when {
     count % 100 in 11..14 -> "игр"
@@ -43,17 +45,23 @@ internal fun gameWord(count: Int) = when {
     else -> "игр"
 }
 
+/** Buttons and plates over the room; the camera fades them before the shelves turn away as a picture. */
+internal val LocalRoomChrome = compositionLocalOf { 1f }
+
+@Composable
+private fun Modifier.chrome() = alpha(LocalRoomChrome.current)
+
 @Composable
 internal fun RoomHeader(layout: RoomLayout, count: Int, shelfName: String, enabled: Boolean, views: () -> Unit, refresh: () -> Unit) {
     val u = layout.unit
-    for (x in listOf(119f, 260f, 352f)) Canvas(Modifier.roomPlace(layout.rect(x, 0f, 10f, if (x == 352f) 27f else 18f))) {
+    for (x in listOf(119f, 260f, 352f)) Canvas(Modifier.roomPlace(layout.rect(x, 0f, 10f, if (x == 352f) 27f else 18f)).chrome()) {
         val pen = size.width * .18f
         drawRoundRect(Color(0xFFC2914C), Offset(size.width * .21f, size.height * .25f),
             androidx.compose.ui.geometry.Size(size.width * .61f, size.width * 1.03f),
             CornerRadius(size.width * .27f), style = Stroke(pen))
         drawLine(Color(0xFFE4B96A), Offset(size.width * .51f, 0f), Offset(size.width * .51f, size.height * .38f), pen, StrokeCap.Round)
     }
-    Box(Modifier.roomPlace(layout.plaque).semantics { contentDescription = "Полки: $shelfName" }
+    Box(Modifier.roomPlace(layout.plaque).chrome().semantics { contentDescription = "Полки: $shelfName" }
         .clickable(role = Role.Button, enabled = enabled, onClick = views), contentAlignment = Alignment.Center) {
         RoomArt(R.drawable.room_plaque, Modifier.matchParentSize(), ContentScale.Fit)
         Text(shelfName, Modifier.padding(start = (30 * u).dp, end = (40 * u).dp),
@@ -63,12 +71,12 @@ internal fun RoomHeader(layout: RoomLayout, count: Int, shelfName: String, enabl
             RoomGlyph("down", Modifier.size((18 * u).dp))
         }
     }
-    Box(Modifier.roomPlace(layout.medal).semantics { contentDescription = "Игр в библиотеке: $count. Нажми, чтобы обновить" }
+    Box(Modifier.roomPlace(layout.medal).chrome().semantics { contentDescription = "Игр в библиотеке: $count. Нажми, чтобы обновить" }
         .clickable(role = Role.Button, enabled = enabled, onClick = refresh), contentAlignment = Alignment.Center) {
         RoomArt(R.drawable.room_medal, Modifier.matchParentSize())
         Text(count.toString(), style = roomCaption.copy(fontSize = (15 * u).sp, color = medalInk, shadow = null))
     }
-    Box(Modifier.roomPlace(layout.medalCaption), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.roomPlace(layout.medalCaption).chrome(), contentAlignment = Alignment.TopCenter) {
         Text(gameWord(count), style = roomCaption.copy(fontSize = (10 * u).sp, color = Color(0xFFD9B77A)))
     }
 }
@@ -76,7 +84,7 @@ internal fun RoomHeader(layout: RoomLayout, count: Int, shelfName: String, enabl
 @Composable
 internal fun RoomBottom(layout: RoomLayout, enabled: Boolean, index: () -> Unit, add: () -> Unit, search: () -> Unit, profile: () -> Unit) {
     val u = layout.unit
-    Row(Modifier.roomPlace(layout.tools), horizontalArrangement = Arrangement.SpaceBetween,
+    Row(Modifier.roomPlace(layout.tools).chrome(), horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Bottom) {
         RoomNavControl("Картотека", "drawer", u, enabled, index)
         RoomNavControl("Добавить", "add", u, enabled, add)
@@ -125,7 +133,7 @@ internal fun RoomGlyph(glyph: String, modifier: Modifier = Modifier, ink: Color 
 @Composable
 internal fun RoomCaseEdge(layout: RoomLayout, enabled: Boolean, open: () -> Unit) {
     val shape = RoundedCornerShape(topStart = 11.dp, bottomStart = 11.dp)
-    Box(Modifier.roomPlace(layout.caseEdge).clip(shape).background(Brush.horizontalGradient(
+    Box(Modifier.roomPlace(layout.caseEdge).chrome().clip(shape).background(Brush.horizontalGradient(
         .0f to Color(0xFF6E4414), .18f to Color(0xFFB9852F), .42f to Color(0xFFF3D58A),
         .62f to Color(0xFFD7A646), 1f to Color(0xFF8E5E1C)))
         .semantics { contentDescription = "Инструментарий" }.clickable(role = Role.Button, enabled = enabled, onClick = open),

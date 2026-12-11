@@ -24,6 +24,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -61,7 +64,8 @@ private enum class Tool(val label: String, val x: Float, val y: Float, val w: Fl
 }
 
 @Composable
-internal fun PlayRoom(games: List<GameDocument>, startGame: GameDocument? = null, active: Boolean = true, onReturn: () -> Unit) {
+internal fun PlayRoom(games: List<GameDocument>, startGame: GameDocument? = null, active: Boolean = true,
+    onCaseBounds: (Rect) -> Unit = {}, onReturn: () -> Unit) {
     val context = LocalContext.current
     val journal = remember(context) { PartyJournal(context) }
     var tool by rememberSaveable(startGame?.id) { mutableStateOf(if (startGame == null) null else Tool.SCORE) }
@@ -72,7 +76,7 @@ internal fun PlayRoom(games: List<GameDocument>, startGame: GameDocument? = null
     val back: () -> Unit = { if (tool == null) onReturn() else { tool = null; focus = null } }
     BackHandler(enabled = active, onBack = back)
     when (tool) {
-        null -> PartyCase(plays, players, { tool = it }, onReturn)
+        null -> PartyCase(plays, players, { tool = it }, onCaseBounds, onReturn)
         Tool.FIRST -> FirstPlayerTool(back)
         Tool.SCORE -> ScoreTool(games, startGame, players, journal, { revision++ }, back) { id ->
             revision++
@@ -86,7 +90,7 @@ internal fun PlayRoom(games: List<GameDocument>, startGame: GameDocument? = null
 }
 
 @Composable
-private fun PartyCase(plays: List<PartyPlay>, players: List<PartyPlayer>, onOpen: (Tool) -> Unit, back: () -> Unit) {
+private fun PartyCase(plays: List<PartyPlay>, players: List<PartyPlayer>, onOpen: (Tool) -> Unit, onCaseBounds: (Rect) -> Unit, back: () -> Unit) {
     val liveBack by rememberUpdatedState(back)
     Box(Modifier.fillMaxSize().pointerInput(Unit) {
         var travel = 0f
@@ -124,7 +128,7 @@ private fun PartyCase(plays: List<PartyPlay>, players: List<PartyPlayer>, onOpen
                         center = center, radius = size.height * .65f),
                         cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
                 }
-                Box(Modifier.size(w, h)) {
+                Box(Modifier.size(w, h).onGloballyPositioned { onCaseBounds(it.boundsInRoot()) }) {
                     PartyArt(R.drawable.room_case, Modifier.matchParentSize(), ContentScale.FillBounds)
                     Tool.entries.forEach { t ->
                         Box(Modifier.offset(w * t.x, h * t.y).size(w * t.w, h * t.h)

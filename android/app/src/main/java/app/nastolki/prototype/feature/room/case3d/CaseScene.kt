@@ -1,0 +1,165 @@
+package app.nastolki.prototype.feature.room.case3d
+
+import android.content.Context
+import android.view.Choreographer
+import android.view.Surface
+import android.view.TextureView
+import com.google.android.filament.Camera
+import com.google.android.filament.Engine
+import com.google.android.filament.EntityManager
+import com.google.android.filament.Filament
+import com.google.android.filament.IndirectLight
+import com.google.android.filament.LightManager
+import com.google.android.filament.Renderer
+import com.google.android.filament.SwapChain
+import com.google.android.filament.View
+import com.google.android.filament.Viewport
+import com.google.android.filament.android.UiHelper
+import com.google.android.filament.gltfio.AssetLoader
+import com.google.android.filament.gltfio.FilamentAsset
+import com.google.android.filament.gltfio.Gltfio
+import com.google.android.filament.gltfio.ResourceLoader
+import com.google.android.filament.gltfio.UbershaderProvider
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+/**
+ * The 3D room behind the toolbox move: wall B, a table under a lamp, the case. Built from assets/scene/case_room.glb
+ * (android/tools/build-case-scene.py). The shelves picture itself is not drawn here: Compose draws it on top,
+ * pixel-exact, while it is still in view.
+ */
+internal class CaseScene(context: Context, private val textureView: TextureView) : Choreographer.FrameCallback {
+    private val engine = Engine.create()
+    private val renderer = engine.createRenderer()
+    private val scene = engine.createScene()
+    private val view = engine.createView()
+    private val cameraEntity = EntityManager.get().create()
+    private val camera = engine.createCamera(cameraEntity)
+    private val ui = UiHelper(UiHelper.ContextErrorPolicy.DONT_CHECK)
+    private var swapChain: SwapChain? = null
+    private val assetLoader = AssetLoader(engine, UbershaderProvider(engine), EntityManager.get())
+    private val resourceLoader = ResourceLoader(engine)
+    private val asset: FilamentAsset
+    private val lights = IntArray(2) { EntityManager.get().create() }
+    private val indirect: IndirectLight
+    private val lid: Node
+    private val latch: Node
+    private var aspect = 412f / 915f
+    private var running = false
+
+    /** Seconds on the [CaseTimeline]; set by Compose every frame. */
+    @Volatile var time = 0f
+    @Volatile var frame = CaseTimeline.Frame()
+
+    init {
+        view.scene = scene
+        view.camera = camera
+        view.setShadowType(View.ShadowType.DPCF)
+        view.antiAliasing = View.AntiAliasing.FXAA
+        renderer.clearOptions = renderer.clearOptions.apply { clearColor = doubleArrayOf(.04, .024, .016, 1.0); clear = true }
+        camera.setExposure(1f)
+        asset = loadAsset(context)
+        asset.getFirstEntityByName("WallA").takeIf { it != 0 }?.let(scene::removeEntity)
+        val rm = engine.renderableManager
+        asset.renderableEntities.forEach { e -> rm.getInstance(e).takeIf { it != 0 }?.let { rm.setCastShadows(it, true); rm.setReceiveShadows(it, true) } }
+        lid = Node(asset.getFirstEntityByName("LidHinge"))
+        latch = Node(asset.getFirstEntityByName("LatchPivot"))
+        LightManager.Builder(LightManager.Type.SPOT)
+            .color(1f, .79f, .54f).intensityCandela(9f)
+            .position(CaseTimeline.TABLE_X - .05f, 2.55f, .08f).direction(.05f, -1.77f, -.08f)
+            .spotLightCone(.25f, .95f).falloff(6f).castShadows(true)
+            .shadowOptions(LightManager.ShadowOptions().apply { mapSize = 2048 })
+            .build(engine, lights[0])
+        LightManager.Builder(LightManager.Type.POINT)
+            .color(1f, .6f, .31f).intensityCandela(.8f).position(.6f, 2.2f, -1.2f).falloff(5f)
+            .build(engine, lights[1])
+        lights.forEach(scene::addEntity)
+        indirect = IndirectLight.Builder().irradiance(1, floatArrayOf(.6f, .5f, .38f)).intensity(1f).build(engine)
+        scene.indirectLight = indirect
+        ui.renderCallback = object : UiHelper.RendererCallback {
+            override fun onNativeWindowChanged(surface: Surface) {
+                swapChain?.let(engine::destroySwapChain)
+                swapChain = engine.createSwapChain(surface)
+            }
+            override fun onDetachedFromSurface() {
+                swapChain?.let { engine.destroySwapChain(it); engine.flushAndWait() }
+                swapChain = null
+            }
+            override fun onResized(width: Int, height: Int) {
+                aspect = width.toFloat() / height
+                view.viewport = Viewport(0, 0, width, height)
+                camera.setProjection(CaseTimeline.FOV, aspect.toDouble(), .02, 40.0, Camera.Fov.VERTICAL)
+            }
+        }
+        ui.attachTo(textureView)
+    }
+
+    fun start() { if (!running) { running = true; Choreographer.getInstance().postFrameCallback(this) } }
+
+    fun stop() { running = false; Choreographer.getInstance().removeFrameCallback(this) }
+
+    override fun doFrame(frameTimeNanos: Long) {
+        if (!running) return
+        Choreographer.getInstance().postFrameCallback(this)
+        val t = time
+        val pose = CaseTimeline.pose(t, aspect, frame)
+        val c = pose.eye + pose.forward
+        camera.lookAt(pose.eye.x.toDouble(), pose.eye.y.toDouble(), pose.eye.z.toDouble(),
+            c.x.toDouble(), c.y.toDouble(), c.z.toDouble(), pose.up.x.toDouble(), pose.up.y.toDouble(), pose.up.z.toDouble())
+        lid.rotateX(-CaseTimeline.lid(t))
+        latch.rotateX(CaseTimeline.latch(t))
+        val chain = swapChain ?: return
+        if (ui.isReadyToRender && renderer.beginFrame(chain, frameTimeNanos)) { renderer.render(view); renderer.endFrame() }
+    }
+
+    fun destroy() {
+        stop()
+        ui.detach()
+        scene.indirectLight = null
+        engine.destroyIndirectLight(indirect)
+        lights.forEach { engine.destroyEntity(it); EntityManager.get().destroy(it) }
+        assetLoader.destroyAsset(asset)
+        resourceLoader.destroy()
+        assetLoader.destroy()
+        swapChain?.let(engine::destroySwapChain)
+        engine.destroyRenderer(renderer)
+        engine.destroyView(view)
+        engine.destroyScene(scene)
+        engine.destroyCameraComponent(cameraEntity)
+        EntityManager.get().destroy(cameraEntity)
+        engine.destroy()
+    }
+
+    private fun loadAsset(context: Context): FilamentAsset {
+        val bytes = context.assets.open("scene/case_room.glb").use { it.readBytes() }
+        val buffer = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).put(bytes).also { it.rewind() }
+        val loaded = checkNotNull(assetLoader.createAsset(buffer)) { "case_room.glb did not load" }
+        resourceLoader.loadResources(loaded)
+        loaded.releaseSourceData()
+        scene.addEntities(loaded.entities)
+        return loaded
+    }
+
+    /** A hinge in the model: keeps its place from the file, turns around its local X axis. */
+    private inner class Node(private val entity: Int) {
+        private val tm = engine.transformManager
+        private val base = FloatArray(16).also { if (entity != 0) tm.getTransform(tm.getInstance(entity), it) }
+        private val out = FloatArray(16)
+        fun rotateX(angle: Float) {
+            if (entity == 0) return
+            val c = kotlin.math.cos(angle); val s = kotlin.math.sin(angle)
+            // base * Rx(angle), column-major.
+            for (r in 0 until 4) {
+                val b1 = base[4 + r]; val b2 = base[8 + r]
+                out[r] = base[r]; out[12 + r] = base[12 + r]
+                out[4 + r] = b1 * c + b2 * s
+                out[8 + r] = -b1 * s + b2 * c
+            }
+            tm.setTransform(tm.getInstance(entity), out)
+        }
+    }
+
+    companion object {
+        init { Filament.init(); Gltfio.init() }
+    }
+}

@@ -244,6 +244,7 @@ internal fun LocalCatalog(store: CatalogStore) {
 
     RoomCamera(
         showTools = panel == "tools",
+        sound = sound,
         library = {
             Scaffold(snackbarHost = { SnackbarHost(toast) }, contentWindowInsets = WindowInsets.safeDrawing) { padding ->
                 Box(Modifier.fillMaxSize()) {
@@ -277,9 +278,9 @@ internal fun LocalCatalog(store: CatalogStore) {
                 }
             }
         },
-        tools = {
+        tools = { onCaseBounds ->
             PlayRoom(games = pool, startGame = pool.firstOrNull { it.id == playId },
-                active = panel == "tools", onReturn = { panel = null })
+                active = panel == "tools", onCaseBounds = onCaseBounds, onReturn = { panel = null })
         },
     )
 
