@@ -1,0 +1,88 @@
+name: Android
+# Обязательная проверка Android: JVM-тесты, lint, сборка, контракт миграций Room.
+# Эмулятор — только ручной запуск (Actions → Android → Run workflow), он никогда не блокирует PR.
+on:
+  pull_request:
+    paths: ['android/**', '.github/workflows/android.yml']
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+    inputs:
+      launcher:
+        description: 'Запустить ещё и эмулятор: установка, запуск, скриншот главного экрана'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # SHA-256 repository: actions/checkout cannot fetch it, a plain clone can.
+      - name: Checkout
+        run: |
+          git clone --no-checkout --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" .
+          git fetch --depth=1 origin "${GITHUB_SHA}"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Tests, lint, debug APK
+        working-directory: android
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+      - name: Room migration contract
+        run: python3 android/tools/room-cloud-migration-check.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-check
+          path: |
+            android/app/build/test-results/testDebugUnitTest/*.xml
+            android/app/build/reports/lint-results-debug.html
+            android/app/build/outputs/apk/debug/*.apk
+          retention-days: 14
+
+  launcher-screenshot:
+    if: github.event_name == 'workflow_dispatch' && inputs.launcher
+    needs: check
+    continue-on-error: true
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        run: |
+          git clone --no-checkout --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" .
+          git fetch --depth=1 origin "${GITHUB_SHA}"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Assemble debug APK
+        working-directory: android
+        run: ./gradlew --no-daemon :app:assembleDebug
+      - name: Enable emulator acceleration
+        run: |
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - name: Launch and capture the main screen
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          disable-animations: true
+          emulator-options: -no-window -gpu lavapipe -feature -Vulkan -memory 2048 -cores 2 -no-snapshot -noaudio -no-boot-anim
+          script: python3 android/tools/room-preview-smoke.py qa-launcher
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-main-screen
+          path: qa-launcher/
+          retention-days: 7

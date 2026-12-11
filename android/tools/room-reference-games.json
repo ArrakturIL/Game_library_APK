@@ -1,0 +1,766 @@
+[
+  {
+    "id": "ref-0",
+    "title": "Агрикола",
+    "minPlayers": 2,
+    "maxPlayers": 4,
+    "minMinutes": 20,
+    "maxMinutes": 45,
+    "minAge": 8,
+    "complexity": 1.0,
+    "categories": [
+      "стратегия"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000,
+    "played": true,
+    "note": "Хорошо идёт вчетвером. Правила объяснять 10 минут."
+  },
+  {
+    "id": "ref-1",
+    "title": "Азул",
+    "minPlayers": 3,
+    "maxPlayers": 5,
+    "minMinutes": 35,
+    "maxMinutes": 65,
+    "minAge": 10,
+    "complexity": 1.8,
+    "categories": [
+      "семейная"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000
+  },
+  {
+    "id": "ref-2",
+    "title": "Бэнг!",
+    "minPlayers": 4,
+    "maxPlayers": 6,
+    "minMinutes": 50,
+    "maxMinutes": 85,
+    "minAge": 12,
+    "complexity": 2.6,
+    "categories": [
+      "вечеринка"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000
+  },
+  {
+    "id": "ref-3",
+    "title": "Билет на поезд",
+    "minPlayers": 2,
+    "maxPlayers": 7,
+    "minMinutes": 65,
+    "maxMinutes": 105,
+    "minAge": 8,
+    "complexity": 3.4000000000000004,
+    "categories": [
+      "кооператив"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000,
+    "played": true
+  },
+  {
+    "id": "ref-4",
+    "title": "Брюгге",
+    "minPlayers": 3,
+    "maxPlayers": 4,
+    "minMinutes": 80,
+    "maxMinutes": 125,
+    "minAge": 10,
+    "complexity": 4.2,
+    "categories": [
+      "карточная"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000,
+    "note": "Хорошо идёт вчетвером. Правила объяснять 10 минут."
+  },
+  {
+    "id": "ref-5",
+    "title": "Взрывные котята",
+    "minPlayers": 4,
+    "maxPlayers": 5,
+    "minMinutes": 20,
+    "maxMinutes": 45,
+    "minAge": 12,
+    "complexity": 1.0,
+    "categories": [
+      "стратегия",
+      "экономика"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000
+  },
+  {
+    "id": "ref-6",
+    "title": "Гномы-вредители",
+    "minPlayers": 2,
+    "maxPlayers": 6,
+    "minMinutes": 35,
+    "maxMinutes": 65,
+    "minAge": 8,
+    "complexity": 1.8,
+    "categories": [
+      "стратегия"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000,
+    "played": true
+  },
+  {
+    "id": "ref-7",
+    "title": "Диксит",
+    "minPlayers": 3,
+    "maxPlayers": 7,
+    "minMinutes": 50,
+    "maxMinutes": 85,
+    "minAge": 10,
+    "complexity": 2.6,
+    "categories": [
+      "семейная"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000
+  },
+  {
+    "id": "ref-8",
+    "title": "Доминион",
+    "minPlayers": 4,
+    "maxPlayers": 4,
+    "minMinutes": 65,
+    "maxMinutes": 105,
+    "minAge": 12,
+    "complexity": 3.4000000000000004,
+    "categories": [
+      "вечеринка"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000,
+    "note": "Хорошо идёт вчетвером. Правила объяснять 10 минут."
+  },
+  {
+    "id": "ref-9",
+    "title": "Дженга",
+    "minPlayers": 2,
+    "maxPlayers": 5,
+    "minMinutes": 80,
+    "maxMinutes": 125,
+    "minAge": 8,
+    "complexity": 4.2,
+    "categories": [
+      "кооператив"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000,
+    "played": true
+  },
+  {
+    "id": "ref-10",
+    "title": "Имаджинариум",
+    "minPlayers": 3,
+    "maxPlayers": 6,
+    "minMinutes": 20,
+    "maxMinutes": 45,
+    "minAge": 10,
+    "complexity": 1.0,
+    "categories": [
+      "карточная"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000
+  },
+  {
+    "id": "ref-11",
+    "title": "Каркассон",
+    "minPlayers": 4,
+    "maxPlayers": 7,
+    "minMinutes": 35,
+    "maxMinutes": 65,
+    "minAge": 12,
+    "complexity": 1.8,
+    "categories": [
+      "стратегия",
+      "экономика"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000
+  },
+  {
+    "id": "ref-12",
+    "title": "Кодовые имена",
+    "minPlayers": 2,
+    "maxPlayers": 4,
+    "minMinutes": 50,
+    "maxMinutes": 85,
+    "minAge": 8,
+    "complexity": 2.6,
+    "categories": [
+      "стратегия"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000,
+    "played": true,
+    "note": "Хорошо идёт вчетвером. Правила объяснять 10 минут."
+  },
+  {
+    "id": "ref-13",
+    "title": "Колонизаторы",
+    "minPlayers": 3,
+    "maxPlayers": 5,
+    "minMinutes": 65,
+    "maxMinutes": 105,
+    "minAge": 10,
+    "complexity": 3.4000000000000004,
+    "categories": [
+      "семейная"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000
+  },
+  {
+    "id": "ref-14",
+    "title": "Крылья",
+    "minPlayers": 4,
+    "maxPlayers": 6,
+    "minMinutes": 80,
+    "maxMinutes": 125,
+    "minAge": 12,
+    "complexity": 4.2,
+    "categories": [
+      "вечеринка"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000
+  },
+  {
+    "id": "ref-15",
+    "title": "Манчкин",
+    "minPlayers": 2,
+    "maxPlayers": 7,
+    "minMinutes": 20,
+    "maxMinutes": 45,
+    "minAge": 8,
+    "complexity": 1.0,
+    "categories": [
+      "кооператив"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000,
+    "played": true
+  },
+  {
+    "id": "ref-16",
+    "title": "Мафия",
+    "minPlayers": 3,
+    "maxPlayers": 4,
+    "minMinutes": 35,
+    "maxMinutes": 65,
+    "minAge": 10,
+    "complexity": 1.8,
+    "categories": [
+      "карточная"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000,
+    "note": "Хорошо идёт вчетвером. Правила объяснять 10 минут."
+  },
+  {
+    "id": "ref-17",
+    "title": "Немезида",
+    "minPlayers": 4,
+    "maxPlayers": 5,
+    "minMinutes": 50,
+    "maxMinutes": 85,
+    "minAge": 12,
+    "complexity": 2.6,
+    "categories": [
+      "стратегия",
+      "экономика"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000
+  },
+  {
+    "id": "ref-18",
+    "title": "Пандемия",
+    "minPlayers": 2,
+    "maxPlayers": 6,
+    "minMinutes": 65,
+    "maxMinutes": 105,
+    "minAge": 8,
+    "complexity": 3.4000000000000004,
+    "categories": [
+      "стратегия"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000,
+    "played": true
+  },
+  {
+    "id": "ref-19",
+    "title": "Покорение Марса",
+    "minPlayers": 3,
+    "maxPlayers": 7,
+    "minMinutes": 80,
+    "maxMinutes": 125,
+    "minAge": 10,
+    "complexity": 4.2,
+    "categories": [
+      "семейная"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000
+  },
+  {
+    "id": "ref-20",
+    "title": "Рыцарь-маг",
+    "minPlayers": 4,
+    "maxPlayers": 4,
+    "minMinutes": 20,
+    "maxMinutes": 45,
+    "minAge": 12,
+    "complexity": 1.0,
+    "categories": [
+      "вечеринка"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000,
+    "note": "Хорошо идёт вчетвером. Правила объяснять 10 минут."
+  },
+  {
+    "id": "ref-21",
+    "title": "Свинтус",
+    "minPlayers": 2,
+    "maxPlayers": 5,
+    "minMinutes": 35,
+    "maxMinutes": 65,
+    "minAge": 8,
+    "complexity": 1.8,
+    "categories": [
+      "кооператив"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000,
+    "played": true
+  },
+  {
+    "id": "ref-22",
+    "title": "Сквозь века",
+    "minPlayers": 3,
+    "maxPlayers": 6,
+    "minMinutes": 50,
+    "maxMinutes": 85,
+    "minAge": 10,
+    "complexity": 2.6,
+    "categories": [
+      "карточная"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000
+  },
+  {
+    "id": "ref-23",
+    "title": "Соображарий",
+    "minPlayers": 4,
+    "maxPlayers": 7,
+    "minMinutes": 65,
+    "maxMinutes": 105,
+    "minAge": 12,
+    "complexity": 3.4000000000000004,
+    "categories": [
+      "стратегия",
+      "экономика"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000
+  },
+  {
+    "id": "ref-24",
+    "title": "Спящие королевы",
+    "minPlayers": 2,
+    "maxPlayers": 4,
+    "minMinutes": 80,
+    "maxMinutes": 125,
+    "minAge": 8,
+    "complexity": 4.2,
+    "categories": [
+      "стратегия"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000,
+    "played": true,
+    "note": "Хорошо идёт вчетвером. Правила объяснять 10 минут."
+  },
+  {
+    "id": "ref-25",
+    "title": "Тайный Санта",
+    "minPlayers": 3,
+    "maxPlayers": 5,
+    "minMinutes": 20,
+    "maxMinutes": 45,
+    "minAge": 10,
+    "complexity": 1.0,
+    "categories": [
+      "семейная"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000
+  },
+  {
+    "id": "ref-26",
+    "title": "Труд",
+    "minPlayers": 4,
+    "maxPlayers": 6,
+    "minMinutes": 35,
+    "maxMinutes": 65,
+    "minAge": 12,
+    "complexity": 1.8,
+    "categories": [
+      "вечеринка"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000
+  },
+  {
+    "id": "ref-27",
+    "title": "Уно",
+    "minPlayers": 2,
+    "maxPlayers": 7,
+    "minMinutes": 50,
+    "maxMinutes": 85,
+    "minAge": 8,
+    "complexity": 2.6,
+    "categories": [
+      "кооператив"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000,
+    "played": true
+  },
+  {
+    "id": "ref-28",
+    "title": "Фиеста мёртвых",
+    "minPlayers": 3,
+    "maxPlayers": 4,
+    "minMinutes": 65,
+    "maxMinutes": 105,
+    "minAge": 10,
+    "complexity": 3.4000000000000004,
+    "categories": [
+      "карточная"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000,
+    "note": "Хорошо идёт вчетвером. Правила объяснять 10 минут."
+  },
+  {
+    "id": "ref-29",
+    "title": "Цитадели",
+    "minPlayers": 4,
+    "maxPlayers": 5,
+    "minMinutes": 80,
+    "maxMinutes": 125,
+    "minAge": 12,
+    "complexity": 4.2,
+    "categories": [
+      "стратегия",
+      "экономика"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000
+  },
+  {
+    "id": "ref-30",
+    "title": "Шакал",
+    "minPlayers": 2,
+    "maxPlayers": 6,
+    "minMinutes": 20,
+    "maxMinutes": 45,
+    "minAge": 8,
+    "complexity": 1.0,
+    "categories": [
+      "стратегия"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000,
+    "played": true
+  },
+  {
+    "id": "ref-31",
+    "title": "Эволюция",
+    "minPlayers": 3,
+    "maxPlayers": 7,
+    "minMinutes": 35,
+    "maxMinutes": 65,
+    "minAge": 10,
+    "complexity": 1.8,
+    "categories": [
+      "семейная"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000
+  },
+  {
+    "id": "ref-32",
+    "title": "Элизиум",
+    "minPlayers": 4,
+    "maxPlayers": 4,
+    "minMinutes": 50,
+    "maxMinutes": 85,
+    "minAge": 12,
+    "complexity": 2.6,
+    "categories": [
+      "вечеринка"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000,
+    "note": "Хорошо идёт вчетвером. Правила объяснять 10 минут."
+  },
+  {
+    "id": "ref-33",
+    "title": "Activity",
+    "minPlayers": 2,
+    "maxPlayers": 5,
+    "minMinutes": 65,
+    "maxMinutes": 105,
+    "minAge": 8,
+    "complexity": 3.4000000000000004,
+    "categories": [
+      "кооператив"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000,
+    "played": true
+  },
+  {
+    "id": "ref-34",
+    "title": "Alias",
+    "minPlayers": 3,
+    "maxPlayers": 6,
+    "minMinutes": 80,
+    "maxMinutes": 125,
+    "minAge": 10,
+    "complexity": 4.2,
+    "categories": [
+      "карточная"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000
+  },
+  {
+    "id": "ref-35",
+    "title": "Brass",
+    "minPlayers": 4,
+    "maxPlayers": 7,
+    "minMinutes": 20,
+    "maxMinutes": 45,
+    "minAge": 12,
+    "complexity": 1.0,
+    "categories": [
+      "стратегия",
+      "экономика"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000
+  },
+  {
+    "id": "ref-36",
+    "title": "Cascadia",
+    "minPlayers": 2,
+    "maxPlayers": 4,
+    "minMinutes": 35,
+    "maxMinutes": 65,
+    "minAge": 8,
+    "complexity": 1.8,
+    "categories": [
+      "стратегия"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000,
+    "played": true,
+    "note": "Хорошо идёт вчетвером. Правила объяснять 10 минут."
+  },
+  {
+    "id": "ref-37",
+    "title": "Everdell",
+    "minPlayers": 3,
+    "maxPlayers": 5,
+    "minMinutes": 50,
+    "maxMinutes": 85,
+    "minAge": 10,
+    "complexity": 2.6,
+    "categories": [
+      "семейная"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000
+  },
+  {
+    "id": "ref-38",
+    "title": "Gloomhaven",
+    "minPlayers": 4,
+    "maxPlayers": 6,
+    "minMinutes": 65,
+    "maxMinutes": 105,
+    "minAge": 12,
+    "complexity": 3.4000000000000004,
+    "categories": [
+      "вечеринка"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000
+  },
+  {
+    "id": "ref-39",
+    "title": "Root",
+    "minPlayers": 2,
+    "maxPlayers": 7,
+    "minMinutes": 80,
+    "maxMinutes": 125,
+    "minAge": 8,
+    "complexity": 4.2,
+    "categories": [
+      "кооператив"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000,
+    "played": true
+  },
+  {
+    "id": "ref-40",
+    "title": "Splendor",
+    "minPlayers": 3,
+    "maxPlayers": 4,
+    "minMinutes": 20,
+    "maxMinutes": 45,
+    "minAge": 10,
+    "complexity": 1.0,
+    "categories": [
+      "карточная"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000,
+    "note": "Хорошо идёт вчетвером. Правила объяснять 10 минут."
+  },
+  {
+    "id": "ref-41",
+    "title": "Terraforming Mars",
+    "minPlayers": 4,
+    "maxPlayers": 5,
+    "minMinutes": 35,
+    "maxMinutes": 65,
+    "minAge": 12,
+    "complexity": 1.8,
+    "categories": [
+      "стратегия",
+      "экономика"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000
+  },
+  {
+    "id": "ref-42",
+    "title": "Wingspan",
+    "minPlayers": 2,
+    "maxPlayers": 6,
+    "minMinutes": 50,
+    "maxMinutes": 85,
+    "minAge": 8,
+    "complexity": 2.6,
+    "categories": [
+      "стратегия"
+    ],
+    "barcodes": [],
+    "source": "manual",
+    "createdAt": 1000,
+    "updatedAt": 1000,
+    "played": true
+  }
+]

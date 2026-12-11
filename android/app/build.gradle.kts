@@ -1,0 +1,60 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.devtools.ksp")
+}
+
+android {
+    namespace = "app.nastolki.prototype"
+    compileSdk = 35
+    defaultConfig {
+        // Test channel id; Obtainium updates by it, do not change.
+        applicationId = "app.nastolki.prototype.compose"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = providers.gradleProperty("previewVersionCode").map(String::toInt).orNull
+            ?: System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionName = providers.gradleProperty("previewVersionName").getOrElse("0.1-prototype")
+        manifestPlaceholders["appName"] = "Настолки · Preview"
+    }
+    buildTypes {
+        create("preview") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".preview"
+            versionNameSuffix = "-preview"
+        }
+    }
+    buildFeatures { compose = true }
+    testOptions { unitTests.isIncludeAndroidResources = true }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    // Compress native libraries for the prototype delivered as a downloaded APK.
+    packaging { jniLibs.useLegacyPackaging = true }
+}
+
+kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
+
+ksp { arg("room.schemaLocation", layout.projectDirectory.dir("schemas").asFile.absolutePath) }
+
+dependencies {
+    implementation("androidx.room:room-runtime:2.7.2")
+    implementation("androidx.camera:camera-camera2:1.4.2")
+    implementation("androidx.camera:camera-lifecycle:1.4.2")
+    implementation("androidx.camera:camera-view:1.4.2")
+    // Bundled model: barcode reading works on the first launch without downloading a Play Services model.
+    implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    implementation("androidx.work:work-runtime:2.10.0")
+    ksp("androidx.room:room-compiler:2.7.2")
+    implementation(platform("androidx.compose:compose-bom:2025.05.01"))
+    implementation("androidx.activity:activity-compose:1.10.1")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.material3:material3")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("androidx.test.ext:junit:1.2.1")
+    testImplementation("org.robolectric:robolectric:4.16.1")
+}

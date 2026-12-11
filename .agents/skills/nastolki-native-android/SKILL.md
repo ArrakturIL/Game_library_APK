@@ -20,10 +20,11 @@ description: "Full spec for building the native «Настолки» Android app
   Владельцу — без 3D-моделирования, только пошаговые инструкции.
 - Синхронизация с PWA — через существующий API (SPEC, разделы 4–5). Сервер расширять можно, только обратно совместимо.
 - **Незнакомые поля игры сохранять** (колонка `raw`), иначе PWA и APK затрут друг другу данные.
-- Код — в `android/`, workflow — `.github/workflows/android.yml`, ветки — `gpt/…`.
+- Код — в `android/`, workflow — `.github/workflows/android.yml`, ветки — `gpt/…`. Куда класть файлы, лимиты
+  размеров, коммиты, CI и релизы — скилл `nastolki-android-order` (`AGENTS.md`, раздел 12).
 - Репо в формате SHA-256 → в workflow клонировать вручную (скилл `nastolki-deploy`).
 - Ключ подписи APK — секреты GitHub Actions, резервная копия у владельца.
-- Выдача: мерж в `main` → GitHub Release → Obtainium у владельца; `versionCode` растёт каждой сборкой;
+- Выдача: prerelease в GitHub Releases → Obtainium у владельца (правила тега — `nastolki-android-order`); `versionCode` растёт каждой сборкой;
   `android/` открывается в Android Studio без настроек (SPEC, раздел 10).
 - **Пока основной исполнитель APK — ты (GPT):** веди всё сам, от кода до релиза.
 

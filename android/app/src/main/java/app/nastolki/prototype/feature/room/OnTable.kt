@@ -1,0 +1,150 @@
+package app.nastolki.prototype.feature.room
+
+import app.nastolki.prototype.ui.roomPlace
+import app.nastolki.prototype.ui.RoomArt
+import app.nastolki.prototype.ui.RoomLayout
+import app.nastolki.prototype.ui.RoomRect
+import app.nastolki.prototype.ui.goldText
+import app.nastolki.prototype.ui.medalInk
+import app.nastolki.prototype.ui.roomCaption
+import app.nastolki.prototype.ui.roomHand
+import app.nastolki.prototype.ui.roomKurale
+import app.nastolki.prototype.ui.roomTitle
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.nastolki.prototype.R
+import app.nastolki.prototype.data.catalog.GameDocument
+import app.nastolki.prototype.data.catalog.GameFields
+import app.nastolki.prototype.feature.card.LocalCover
+import app.nastolki.prototype.feature.shelves.Spine
+import app.nastolki.prototype.feature.shelves.boxInk
+
+@Composable
+internal fun FlyingBox(game: GameDocument, position: RoomRect, progress: Float) {
+    val p = progress.coerceIn(0f, 1f)
+    val lid = ((p - .12f) / .40f).coerceIn(0f, 1f)
+    val (face, ink) = boxInk(game.id)
+    val frame = RoundedCornerShape(3.dp)
+    val cover = game.fields().coverUrl
+    val blank = cover.isBlank()
+    Box(Modifier.roomPlace(position).graphicsLayer {
+        rotationZ = if (blank) -9f * p * (1f - p) else -8f * p
+        rotationX = if (blank) 0f else 43f * p
+        cameraDistance = 24 * density
+    }) {
+        if (lid < 1f) Spine(game, Modifier.matchParentSize().alpha(1f - lid))
+        if (lid > 0f && blank) {
+            BoxWithConstraints(Modifier.matchParentSize().alpha(lid)) {
+                RoomArt(R.drawable.room_box_blank, Modifier.matchParentSize(), ContentScale.FillBounds)
+                Box(Modifier.offset(maxWidth * .25f, maxHeight * (55f/186f))
+                    .size(maxWidth * .55f, maxHeight * (36f/186f)).graphicsLayer { rotationZ = -5f },
+                    contentAlignment = Alignment.Center) {
+                    Text(game.title, Modifier.fillMaxWidth(.88f),
+                        style = roomCaption.copy(fontFamily = roomKurale, color = Color(0xFF5A2C0C), fontSize = 17.sp, shadow = null),
+                        maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        } else if (lid > 0f) {
+            Box(
+                Modifier.matchParentSize().alpha(lid).shadow((10f * p).dp, frame)
+                    .clip(frame)
+                    .background(Brush.verticalGradient(listOf(face, androidx.compose.ui.graphics.lerp(face, Color.Black, .47f)))),
+            ) {
+                Box(
+                    Modifier.fillMaxWidth().fillMaxHeight(.93f).clip(frame).background(face)
+                        .border(1.dp, Color(0xAA150D07), frame),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    when {
+                        cover.isNotBlank() -> LocalCover(cover, Modifier.matchParentSize())
+                        else -> Box(Modifier.fillMaxSize().padding(8.dp).border(1.dp, ink.copy(alpha = .7f), frame).padding(9.dp),
+                            contentAlignment = Alignment.Center) {
+                            Text(game.title, color = ink, style = roomTitle.copy(fontSize = 17.sp, shadow = null),
+                                maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    Box(Modifier.matchParentSize().background(Brush.linearGradient(listOf(Color(0x20FFEAC2), Color.Transparent, Color(0x220B0604)))))
+                }
+            }
+        }
+    }
+}
+
+private fun rangeValue(a: String, b: String): String? = when {
+    a == b -> a.ifBlank { null }
+    a.isBlank() -> "до $b"
+    b.isBlank() -> "от $a"
+    else -> "$a–$b"
+}
+
+@Composable
+internal fun TableStats(game: GameDocument, layout: RoomLayout) {
+    val f = game.fields()
+    val u = layout.unit
+    val mid = layout.selectedMid
+    val complexity = f.complexity.toDoubleOrNull()
+    val level = when { complexity == null -> "сложность"; complexity < 2.2 -> "лёгкая\nсложность"; complexity < 3.4 -> "средняя\nсложность"; else -> "сложная\nсложность" }
+    val stats = listOf(
+        Triple(R.drawable.room_meeple, rangeValue(f.minPlayers, f.maxPlayers) ?: "–", "игроков"),
+        Triple(R.drawable.room_hourglass, rangeValue(f.minMinutes, f.maxMinutes) ?: "–", "минут"),
+        Triple(R.drawable.room_weight, complexity?.let { String.format(java.util.Locale.ROOT, "%.1f", it).replace('.', ',') } ?: "–", level),
+        Triple(R.drawable.room_tile, f.minAge.takeIf { it.isNotBlank() }?.let { "$it+" } ?: "–", "возраст"),
+    )
+    stats.forEachIndexed { i, (art, number, label) ->
+        val right = i >= 2
+        val y = (if (i % 2 == 0) 365f else 460f) + mid
+        Row(Modifier.roomPlace(layout.rect(if (right) 289f else 11f, y, 91f, 65f)),
+            horizontalArrangement = Arrangement.spacedBy((4 * u).dp), verticalAlignment = Alignment.Top) {
+            if (!right) RoomArt(art, Modifier.size((39 * u).dp, (45 * u).dp))
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size((44 * u).dp), contentAlignment = Alignment.Center) {
+                    RoomArt(R.drawable.room_medal, Modifier.matchParentSize())
+                    Text(number, style = roomCaption.copy(color = medalInk, fontSize = ((if (number.length > 5) 10f else 14f) * u).sp, shadow = null))
+                }
+                Text(label, style = roomCaption.copy(fontFamily = roomHand, color = goldText, fontSize = (11.5f * u).sp, lineHeight = (12f * u).sp))
+            }
+            if (right) RoomArt(art, Modifier.size((39 * u).dp, (45 * u).dp))
+        }
+    }
+    if (f.categories.isNotBlank()) Box(Modifier.roomPlace(layout.rect(30f, 548f + mid, 330f, 42f)), contentAlignment = Alignment.Center) {
+        Row(Modifier.background(Color(0xCE251406), RoundedCornerShape(12.dp))
+            .border(.6.dp, Color(0xAAA88747), RoundedCornerShape(12.dp)).padding(horizontal = 9.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            RoomArt(R.drawable.room_cards, Modifier.size((32 * u).dp, (36 * u).dp))
+            Text(f.categories.split(',').joinToString(" · ") { it.trim() },
+                style = roomCaption.copy(fontFamily = roomHand, fontSize = (17 * u).sp, color = goldText),
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+internal fun TableAction(label: String, icon: String, modifier: Modifier, onClick: () -> Unit, active: Boolean = false) {
+    Box(modifier.semantics { contentDescription = label }.clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center) {
+        RoomArt(R.drawable.room_roundbtn, Modifier.matchParentSize())
+        RoomGlyph(icon, Modifier.size(22.dp), ink = if (active) Color(0xFFF8815B) else goldText)
+    }
+}
+
+internal fun GameFields.playedLabel() = if (played == "yes") "Уже играли" else "Отметить сыгранной"
