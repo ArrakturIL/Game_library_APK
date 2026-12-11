@@ -255,7 +255,7 @@ internal fun LocalCatalog(store: CatalogStore) {
                         onSelect = ::open, onClose = { selectedId = null }, onIndex = { showIndex = true },
                         onAdd = { panel = "add" }, onInfo = { infoOpen = true }, onEdit = ::edit,
                         onPlay = { playId = it.id; selectedId = null; panel = "tools" }, onPlayed = ::togglePlayed,
-                        onFilter = { openFilter = it }, onRoll = ::roll,
+                        onFilter = { android.util.Log.d("NastolkiFilter", "onFilter $it", Throwable()); openFilter = it }, onRoll = ::roll,
                         onRollFinished = { id ->
                             if (rollId == id) {
                                 rollId = null
@@ -272,7 +272,7 @@ internal fun LocalCatalog(store: CatalogStore) {
                     )
                     openFilter?.let { kind ->
                         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-                            TableFilterTray(kind, filters, tags, pool, { filters = it }, { openFilter = null }, owners)
+                            TableFilterTray(kind, filters, tags, pool, { filters = it }, { android.util.Log.d("NastolkiFilter", "close called", Throwable()); openFilter = null }, owners)
                         }
                     }
                 }
