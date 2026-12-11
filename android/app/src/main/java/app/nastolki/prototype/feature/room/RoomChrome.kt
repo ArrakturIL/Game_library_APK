@@ -1,5 +1,7 @@
 package app.nastolki.prototype.feature.room
 
+import app.nastolki.prototype.ui.RoomIcon
+
 import app.nastolki.prototype.ui.roomPlace
 import app.nastolki.prototype.ui.RoomArt
 import app.nastolki.prototype.ui.RoomLayout
@@ -107,27 +109,17 @@ internal fun RoomNavControl(label: String, glyph: String, unit: Float, enabled: 
 
 @Composable
 internal fun RoomGlyph(glyph: String, modifier: Modifier = Modifier, ink: Color = Color(0xFFF6D58E)) {
-    Canvas(modifier) {
-        val u = size.width / 24f
-        val pen = (if (glyph == "down") 3f else if (glyph == "profile") 2.2f else if (glyph == "search") 2.6f else 2.4f) * u
-        fun line(x1: Float, y1: Float, x2: Float, y2: Float) =
-            drawLine(ink, Offset(x1 * u, y1 * u), Offset(x2 * u, y2 * u), pen, StrokeCap.Round)
-        fun path(block: Path.() -> Unit) = drawPath(Path().apply(block), ink, style = Stroke(pen, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        when (glyph) {
-            "add" -> { line(12f, 5f, 12f, 19f); line(5f, 12f, 19f, 12f) }
-            "down" -> path { moveTo(6*u,9*u); lineTo(12*u,15*u); lineTo(18*u,9*u) }
-            "search" -> { drawCircle(ink, 6.5f*u, Offset(11*u,11*u), style = Stroke(pen)); line(20f,20f,16f,16f) }
-            "profile" -> {
-                drawCircle(ink, 4*u, Offset(12*u,8*u), style = Stroke(pen))
-                path { moveTo(4.5f*u,20*u); cubicTo(6*u,16*u,9.5f*u,15*u,12*u,15*u); cubicTo(14.5f*u,15*u,18*u,16*u,19.5f*u,20*u) }
-            }
-            "back" -> path { moveTo(9*u,14*u); lineTo(4*u,9*u); lineTo(9*u,4*u); moveTo(4*u,9*u); lineTo(14*u,9*u); cubicTo(22*u,9*u,22*u,21*u,14*u,21*u); lineTo(11*u,21*u) }
-            "edit" -> path { moveTo(4*u,20*u); lineTo(8*u,20*u); lineTo(19*u,9*u); lineTo(15*u,5*u); lineTo(4*u,16*u); close(); moveTo(13.5f*u,6.5f*u); lineTo(17.5f*u,10.5f*u) }
-            "heart" -> path { moveTo(12*u,20*u); cubicTo(8*u,17*u,4.5f*u,14*u,4.5f*u,10*u); cubicTo(4.5f*u,6*u,9*u,4*u,12*u,7.6f*u); cubicTo(15*u,4*u,19.5f*u,6*u,19.5f*u,10*u); cubicTo(19.5f*u,14*u,16*u,17*u,12*u,20*u); close() }
-            "die" -> Unit
-            "case" -> path { moveTo(10*u,7*u); lineTo(5*u,12*u); lineTo(10*u,17*u); moveTo(17*u,7*u); lineTo(12*u,12*u); lineTo(17*u,17*u) }
-        }
+    val icon = when (glyph) {
+        "add" -> RoomIcon.ADD
+        "down" -> RoomIcon.DOWN
+        "search" -> RoomIcon.SEARCH
+        "profile" -> RoomIcon.PROFILE
+        "back" -> RoomIcon.RETURN
+        "edit" -> RoomIcon.EDIT
+        "heart" -> RoomIcon.HEART
+        else -> return
     }
+    RoomIcon(icon, ink, modifier)
 }
 
 @Composable
@@ -141,6 +133,8 @@ internal fun RoomCaseEdge(layout: RoomLayout, enabled: Boolean, open: () -> Unit
         for (edge in listOf(Alignment.TopCenter, Alignment.BottomCenter)) Canvas(Modifier.align(edge).padding(6.dp).size(5.dp)) {
             drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF1C4), Color(0xFFB8863A), Color(0xFF5C3A10))))
         }
-        RoomGlyph("case", Modifier.size(16.dp), ink = Color(0xFF42250F))
+        // App.tsx #casedge svg: 12x16, nudged left by 5% of its width, with a light stroke under the dark one.
+        RoomIcon(RoomIcon.CASE, Color(0xFF4A2C0A), Modifier.offset(x = (-0.6).dp).size(12.dp, 16.dp),
+            highlight = Color(0xBFFFECB4) to (.5f to 1f))
     }
 }

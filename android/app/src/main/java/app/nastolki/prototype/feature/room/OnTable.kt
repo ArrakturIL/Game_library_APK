@@ -1,5 +1,7 @@
 package app.nastolki.prototype.feature.room
 
+import app.nastolki.prototype.ui.RoomIcon
+
 import app.nastolki.prototype.ui.roomPlace
 import app.nastolki.prototype.ui.RoomArt
 import app.nastolki.prototype.ui.RoomLayout
@@ -143,7 +145,10 @@ internal fun TableAction(label: String, icon: String, modifier: Modifier, onClic
     Box(modifier.semantics { contentDescription = label }.clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center) {
         RoomArt(R.drawable.room_roundbtn, Modifier.matchParentSize())
-        RoomGlyph(icon, Modifier.size(22.dp), ink = if (active) Color(0xFFF8815B) else goldText)
+        // GameOnTable.tsx: pencil 20, heart 22; a favourite heart is filled red with a light rim.
+        if (icon == "heart") RoomIcon(RoomIcon.HEART, if (active) Color(0xFFFFD9A0) else Color(0xFFF6D58E), Modifier.size(22.dp),
+            fill = if (active) Color(0xFFD8402C) else null)
+        else RoomGlyph(icon, Modifier.size(20.dp))
     }
 }
 

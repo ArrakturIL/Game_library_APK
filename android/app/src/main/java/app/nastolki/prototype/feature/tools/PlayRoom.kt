@@ -1,5 +1,7 @@
 package app.nastolki.prototype.feature.tools
 
+import app.nastolki.prototype.ui.RoomIcon
+
 import app.nastolki.prototype.data.party.DAY_MS
 import app.nastolki.prototype.data.party.PartyJournal
 import app.nastolki.prototype.data.party.PartyPlay
@@ -139,7 +141,7 @@ private fun PartyCase(plays: List<PartyPlay>, players: List<PartyPlayer>, onOpen
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(54.dp), contentAlignment = Alignment.Center) {
                     PartyArt(R.drawable.room_roundbtn, Modifier.matchParentSize())
-                    PartyText("‹", 28, face = "kurale_regular")
+                    RoomIcon(RoomIcon.LEFT, Color(0xFFF6D58E), Modifier.size(22.dp))
                 }
                 PartyText("К полкам", 13)
             }
