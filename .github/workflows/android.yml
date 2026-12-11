@@ -139,7 +139,7 @@ jobs:
           target: default
           disable-animations: true
           emulator-options: -no-window -gpu lavapipe -feature -Vulkan -memory 2048 -cores 2 -no-snapshot -noaudio -no-boot-anim
-          script: python3 android/tools/room-preview-smoke.py qa-launcher
+          script: python3 android/tools/room-preview-smoke.py qa-launcher && python3 android/tools/filter-tap-check.py qa-launcher/filters
       - uses: actions/upload-artifact@v4
         if: always()
         with:
