@@ -1,0 +1,5 @@
+interface:
+  display_name: "Порядок в Android-проекте"
+  short_description: "Куда класть код и картинки, лимиты размеров, ветки, коммиты, CI и релизы APK"
+policy:
+  allow_implicit_invocation: true
