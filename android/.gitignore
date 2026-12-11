@@ -2,3 +2,9 @@
 **/build/
 local.properties
 .kotlin/
+*.apk
+*.aab
+*.jks
+*.keystore
+*.log
+.idea/
