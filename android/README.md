@@ -53,9 +53,11 @@ python3 tools/room-cloud-migration-check.py
   Фильтр заголовка `^Настолки Android Preview v`, фильтр APK `^nastolki-compose-preview\.apk$`.
 - Идентификатор приложения `app.nastolki.prototype.compose.preview`. Не менять: иначе Obtainium поставит
   его как новое приложение, и база на телефоне останется в старом.
-- Сборка: `./gradlew -PpreviewVersionName=0.1.11 -PpreviewVersionCode=111 :app:assemblePreview`,
-  подпись тестовым ключом после `zipalign -P 16`, проверка `tools/verify-preview.sh <каталог> <versionCode> <versionName> <SHA-256 сертификата>`.
-- Тег `v<версия>-preview` ставится на тот коммит, из которого собран APK, и только в Android-ветке или main
-  после мержа. Цель — выпуск из CI по тегу, когда тестовый ключ окажется в секретах GitHub.
+- Выпуск только из CI (`.github/workflows/android-release.yml`): тег `v0.1.11-preview` на коммит в `main` →
+  тесты, сборка `:app:assemblePreview`, подпись тестовым ключом из секретов GitHub, сверка сертификата,
+  prerelease. `versionCode` считается из версии (`0.1.11` → `111`).
+- Проверка подписи без релиза: Actions → Android release → Run workflow с версией; APK — в артефактах.
+- Локально `assemblePreview` без переменных `ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
+  `ANDROID_KEY_PASSWORD` останавливается с понятной ошибкой: APK без тестового ключа не обновит приложение.
 
 Звуки футляра регенерируются: `python3 tools/render-case-audio.py app/src/main/res/raw`.
