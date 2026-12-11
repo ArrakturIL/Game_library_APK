@@ -69,6 +69,10 @@ internal class CaseScene(context: Context) : Choreographer.FrameCallback {
         private set
     var onReady: (() -> Unit)? = null
 
+    /** Frames drawn into the attached view so far (film mode waits on it). */
+    @Volatile var rendered = 0L
+        private set
+
     /** Called once the attached view has shown its first frame. */
     var onShown: (() -> Unit)? = null
 
@@ -163,15 +167,16 @@ internal class CaseScene(context: Context) : Choreographer.FrameCallback {
         val chain = if (ready) swapChain?.takeIf { ui?.isReadyToRender == true } ?: return else warmChain
         if (!renderer.beginFrame(chain, frameTimeNanos)) return
         renderer.render(view); renderer.endFrame()
-        if (!ready && ++warmFrames >= WARM_POSES.size * 2) {
+        if (!ready) {
+            if (++warmFrames < WARM_POSES.size * 2) return
             ready = true
             useFull()
             Log.i("CaseScene", "ready in ${(System.nanoTime() - born) / 1_000_000} ms")
             onReady?.invoke()
-        } else if (ready && !shownOnce) {
-            shownOnce = true
-            onShown?.invoke()
+            return
         }
+        rendered++
+        if (!shownOnce) { shownOnce = true; onShown?.invoke() }
     }
 
     fun destroy() {

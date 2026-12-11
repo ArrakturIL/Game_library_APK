@@ -1,5 +1,6 @@
 package app.nastolki.prototype
 
+import android.content.pm.ApplicationInfo
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -10,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.graphics.Color
 import app.nastolki.prototype.data.catalog.CatalogStore
+import app.nastolki.prototype.feature.room.case3d.CaseFilm
 
 import app.nastolki.prototype.ui.roomTypography
 
@@ -22,6 +24,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+        CaseFilm.on = intent.getBooleanExtra("case_film", false) && applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         val catalog = CatalogStore.open(applicationContext)
         setContent {
             MaterialTheme(

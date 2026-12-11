@@ -34,6 +34,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.IntSize
+import app.nastolki.prototype.feature.room.case3d.CaseFilm
 import app.nastolki.prototype.feature.room.case3d.CaseScene
 import app.nastolki.prototype.feature.room.case3d.CaseSounds
 import app.nastolki.prototype.feature.room.case3d.CaseTimeline
@@ -96,7 +97,8 @@ internal fun RoomCamera(
             station = Station.MOVING
             // The view needs a frame or two for its surface; the shelves picture covers it meanwhile.
             if (!broken) withTimeoutOrNull(1500) { snapshotFlow { shown }.first { it } }
-            clock.animateTo(CaseTimeline.END, tween(((CaseTimeline.END - start) * 1000).toInt(), easing = LinearEasing)) {
+            if (CaseFilm.on) CaseFilm.step(clock, CaseTimeline.END, scene)
+            else clock.animateTo(CaseTimeline.END, tween(((CaseTimeline.END - start) * 1000).toInt(), easing = LinearEasing)) {
                 if (playSound) sounds.advance(value)
             }
             station = Station.TOOLS
