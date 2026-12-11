@@ -5,6 +5,15 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+// Test-channel signing for the `preview` build type. CI passes these from GitHub secrets
+// (see .github/workflows/android-release.yml); nothing secret is ever stored in the repo.
+val previewKeystore = providers.environmentVariable("ANDROID_KEYSTORE_FILE")
+val previewKeystorePassword = providers.environmentVariable("ANDROID_KEYSTORE_PASSWORD")
+val previewKeyAlias = providers.environmentVariable("ANDROID_KEY_ALIAS")
+val previewKeyPassword = providers.environmentVariable("ANDROID_KEY_PASSWORD")
+val previewSigningReady = previewKeystore.isPresent && previewKeystorePassword.isPresent &&
+    previewKeyAlias.isPresent && previewKeyPassword.isPresent
+
 android {
     namespace = "app.nastolki.prototype"
     compileSdk = 35
@@ -18,9 +27,19 @@ android {
         versionName = providers.gradleProperty("previewVersionName").getOrElse("0.1-prototype")
         manifestPlaceholders["appName"] = "Настолки · Preview"
     }
+    signingConfigs {
+        if (previewSigningReady) create("preview") {
+            storeFile = file(previewKeystore.get())
+            storeType = "PKCS12"
+            storePassword = previewKeystorePassword.get()
+            keyAlias = previewKeyAlias.get()
+            keyPassword = previewKeyPassword.get()
+        }
+    }
     buildTypes {
         create("preview") {
             initWith(getByName("release"))
+            if (previewSigningReady) signingConfig = signingConfigs.getByName("preview")
             applicationIdSuffix = ".preview"
             versionNameSuffix = "-preview"
         }
@@ -57,4 +76,14 @@ dependencies {
     testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("androidx.test.ext:junit:1.2.1")
     testImplementation("org.robolectric:robolectric:4.16.1")
+}
+
+// A preview APK without the test-channel key cannot update the app on phones: stop with a clear reason.
+gradle.taskGraph.whenReady {
+    val wantsPreview = allTasks.any { it.project == project && it.name.endsWith("Preview") &&
+        (it.name.startsWith("assemble") || it.name.startsWith("package")) }
+    if (wantsPreview && !previewSigningReady) throw GradleException(
+        "Preview APK needs the test-channel key: set ANDROID_KEYSTORE_FILE, ANDROID_KEYSTORE_PASSWORD, " +
+            "ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD (in CI they come from GitHub secrets)."
+    )
 }
