@@ -80,6 +80,7 @@ internal fun LocalCatalog(store: CatalogStore) {
     var pendingDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
     var filters by rememberSaveable(stateSaver = filtersSaver) { mutableStateOf(TableFilters()) }
     var openFilter by rememberSaveable { mutableStateOf<FilterKind?>(null) }
+    LaunchedEffect(openFilter) { android.util.Log.d("NastolkiFilter", "openFilter=$openFilter") }
     val profile by remember(store) { store.profileFlow() }.collectAsState(CatalogProfileState())
     val circles by remember(store) { store.circlesFlow() }.collectAsState(emptyList())
     val ownGames by remember(store) { store.observe() }.collectAsState(emptyList())

@@ -34,6 +34,7 @@ package = "app.nastolki.prototype.compose"
 adb("shell", "am", "force-stop", package)
 adb("shell", "am", "start", "-W", "-n", package + "/app.nastolki.prototype.MainActivity")
 time.sleep(3)
+adb("logcat", "-c")
 report = []
 for label, title in [("игроки", "Сколько игроков"), ("время", "Сколько есть времени"), ("сложность", "Сложность"),
                      ("возраст", "Младшему игроку"), ("категории", "Категории"), ("играли", "Играли?")]:
@@ -44,6 +45,7 @@ for label, title in [("игроки", "Сколько игроков"), ("вре
         (out / f"{label}-missing.xml").write_text(xml)
         continue
     adb("shell", "input", "tap", str(at[0]), str(at[1]))
+    (out / f"{label}-0.png").write_bytes(adb("exec-out", "screencap", "-p"))
     states = []
     for wait in (0.3, 1.5):
         time.sleep(wait)
@@ -53,6 +55,8 @@ for label, title in [("игроки", "Сколько игроков"), ("вре
     if states[-1] == "open":
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
         time.sleep(0.8)
+(out / "logcat-filter.txt").write_bytes(adb("logcat", "-d", "-v", "time", "-s", "NastolkiFilter:D", "AndroidRuntime:E"))
+(out / "logcat-all.txt").write_bytes(adb("logcat", "-d", "-v", "time", timeout=60))
 text = "\n".join(report)
 (out / "filters.txt").write_text(text + "\n")
 print(text)

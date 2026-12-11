@@ -126,7 +126,7 @@ internal fun TableObjects(
             Column(Modifier.width((itemWidth * unit).dp).height((58 * unit).dp)
                 .alpha(if (value == null && !filters.isEmpty) .55f else 1f)
                 .semantics { contentDescription = label }
-                .clickable(role = Role.Button, enabled = enabled) { onFilter(kind) },
+                .clickable(role = Role.Button, enabled = enabled) { android.util.Log.d("NastolkiFilter", "click $kind"); onFilter(kind) },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
                 Box(Modifier.height((artHeight * unit).dp).width(((itemWidth - 3) * unit).dp), contentAlignment = Alignment.Center) {
                     RoomArt(kind.art, Modifier.matchParentSize())
@@ -174,9 +174,13 @@ internal fun TableFilterTray(
     val gold = Color(0xFFE8BE6E)
     fun choose(next: TableFilters) {
         change(next)
-        if (kind != FilterKind.CATEGORY) close()
+        if (kind != FilterKind.CATEGORY) { android.util.Log.d("NastolkiFilter", "close: choice"); close() }
     }
-    BackHandler(onBack = close)
+    androidx.compose.runtime.DisposableEffect(kind) {
+        android.util.Log.d("NastolkiFilter", "tray shown $kind")
+        onDispose { android.util.Log.d("NastolkiFilter", "tray gone $kind") }
+    }
+    BackHandler { android.util.Log.d("NastolkiFilter", "close: back"); close() }
     BoxWithConstraints(Modifier.fillMaxSize().semantics { paneTitle = kind.title }) {
         val l = RoomLayout(maxWidth.value, maxHeight.value)
         val u = l.unit
@@ -187,6 +191,7 @@ internal fun TableFilterTray(
             val filterTop = l.felt.top.dp.toPx()
             val filterBottom = l.felt.bottom.dp.toPx()
             detectTapGestures { tap ->
+                android.util.Log.d("NastolkiFilter", "outside tap y=${tap.y} band=$filterTop..$filterBottom")
                 if (tap.y < filterTop || tap.y >= filterBottom) closeTray()
             }
         })
