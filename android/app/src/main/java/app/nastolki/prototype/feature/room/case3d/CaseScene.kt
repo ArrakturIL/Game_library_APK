@@ -5,7 +5,13 @@ import android.util.Log
 import android.view.Choreographer
 import android.view.Surface
 import android.view.TextureView
+import android.graphics.Bitmap
 import com.google.android.filament.Camera
+import com.google.android.filament.ColorGrading
+import com.google.android.filament.Texture
+import com.google.android.filament.TextureSampler
+import com.google.android.filament.ToneMapper
+import com.google.android.filament.android.TextureHelper
 import com.google.android.filament.Engine
 import com.google.android.filament.EntityManager
 import com.google.android.filament.Filament
@@ -45,7 +51,10 @@ internal class CaseScene(context: Context) : Choreographer.FrameCallback {
     private val asset: FilamentAsset
     private val lights = IntArray(2) { EntityManager.get().create() }
     private val indirect: IndirectLight
+    private val colorGrading: ColorGrading
     private val lid: Node
+    private val wallA: Node
+    private var shelvesTexture: Texture? = null
     private val latch: Node
     private var aspect = 412f / 915f
     private var running = false
@@ -85,10 +94,13 @@ internal class CaseScene(context: Context) : Choreographer.FrameCallback {
         view.camera = camera
         view.setShadowType(View.ShadowType.DPCF)
         view.antiAliasing = View.AntiAliasing.FXAA
+        // Linear: the shelves picture on wall A (unlit) comes out with exactly the colours of the screen it replaces.
+        colorGrading = ColorGrading.Builder().toneMapper(ToneMapper.Linear()).build(engine)
+        view.colorGrading = colorGrading
         renderer.clearOptions = renderer.clearOptions.apply { clearColor = doubleArrayOf(.04, .024, .016, 1.0); clear = true }
         camera.setExposure(1f)
         asset = loadAsset(context)
-        asset.getFirstEntityByName("WallA").takeIf { it != 0 }?.let(scene::removeEntity)
+        wallA = Node(asset.getFirstEntityByName("WallA"))
         val rm = engine.renderableManager
         asset.renderableEntities.forEach { e -> rm.getInstance(e).takeIf { it != 0 }?.let { rm.setCastShadows(it, true); rm.setReceiveShadows(it, true) } }
         lid = Node(asset.getFirstEntityByName("LidHinge"))
@@ -126,6 +138,8 @@ internal class CaseScene(context: Context) : Choreographer.FrameCallback {
                 override fun onResized(width: Int, height: Int) {
                     aspect = width.toFloat() / height
                     full = Viewport(0, 0, width, height)
+                    // The model's wall A fits a 390×844 screen; stretch it to this one so the picture fills the view.
+                    wallA.scaleX(aspect / MODEL_ASPECT)
                     if (ready) useFull()
                 }
             }
@@ -179,6 +193,22 @@ internal class CaseScene(context: Context) : Choreographer.FrameCallback {
         if (!shownOnce) { shownOnce = true; onShown?.invoke() }
     }
 
+    /** Puts the screen being left (the shelves) on wall A; null leaves the wall plain. */
+    fun setShelves(picture: Bitmap?) {
+        val entity = wallA.entity
+        if (picture == null || entity == 0) return
+        val bitmap = if (picture.config == Bitmap.Config.ARGB_8888) picture else picture.copy(Bitmap.Config.ARGB_8888, false)
+        val old = shelvesTexture
+        val texture = Texture.Builder().width(bitmap.width).height(bitmap.height).levels(1)
+            .sampler(Texture.Sampler.SAMPLER_2D).format(Texture.InternalFormat.SRGB8_A8).build(engine)
+        TextureHelper.setBitmap(engine, texture, 0, bitmap)
+        val rm = engine.renderableManager
+        rm.getMaterialInstanceAt(rm.getInstance(entity), 0)
+            .setParameter("baseColorMap", texture, TextureSampler(TextureSampler.MinFilter.LINEAR, TextureSampler.MagFilter.LINEAR, TextureSampler.WrapMode.CLAMP_TO_EDGE))
+        shelvesTexture = texture
+        old?.let(engine::destroyTexture)
+    }
+
     fun destroy() {
         stop()
         detach()
@@ -189,6 +219,8 @@ internal class CaseScene(context: Context) : Choreographer.FrameCallback {
         assetLoader.destroyAsset(asset)
         resourceLoader.destroy()
         assetLoader.destroy()
+        shelvesTexture?.let(engine::destroyTexture)
+        engine.destroyColorGrading(colorGrading)
         engine.destroyRenderer(renderer)
         engine.destroyView(view)
         engine.destroyScene(scene)
@@ -208,7 +240,7 @@ internal class CaseScene(context: Context) : Choreographer.FrameCallback {
     }
 
     /** A hinge in the model: keeps its place from the file, turns around its local X axis. */
-    private inner class Node(private val entity: Int) {
+    private inner class Node(val entity: Int) {
         private val tm = engine.transformManager
         private val base = FloatArray(16).also { if (entity != 0) tm.getTransform(tm.getInstance(entity), it) }
         private val out = FloatArray(16)
@@ -224,10 +256,19 @@ internal class CaseScene(context: Context) : Choreographer.FrameCallback {
             }
             tm.setTransform(tm.getInstance(entity), out)
         }
+
+        /** Stretches along its local X axis, from the place in the file. */
+        fun scaleX(k: Float) {
+            if (entity == 0) return
+            base.copyInto(out)
+            for (r in 0 until 3) out[r] = base[r] * k
+            tm.setTransform(tm.getInstance(entity), out)
+        }
     }
 
     companion object {
         /** Camera times drawn while warming up, so the lid inside, the lamp and the wall all get their shaders. */
+        private const val MODEL_ASPECT = 390f / 844f
         private const val WARM_W = 90
         private const val WARM_H = 200
         private val WARM_POSES = floatArrayOf(0f, 1.2f, 2.2f, CaseTimeline.END)

@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -93,6 +94,7 @@ internal fun RoomCamera(
             prepare()
             if (withTimeoutOrNull(4000) { snapshotFlow { ready || broken }.first { it } } == null) broken = true
             clock.snapTo(start); sounds.reset(start)
+            scene?.setShelves(shelves?.asAndroidBitmap())
             shown = false
             station = Station.MOVING
             // The view needs a frame or two for its surface; the shelves picture covers it meanwhile.
@@ -105,6 +107,7 @@ internal fun RoomCamera(
             chrome = 1f
         } else if (!showTools && station != Station.SHELVES) {
             if (shelves == null) shelves = runCatching { picture.toImageBitmap() }.getOrNull()
+            scene?.setShelves(shelves?.asAndroidBitmap())
             chrome = 0f
             shown = false
             station = Station.MOVING
@@ -118,7 +121,9 @@ internal fun RoomCamera(
 
     Box(Modifier.fillMaxSize().clipToBounds().background(Color(0xFF1B1009)).onSizeChanged { size = it }) {
         val t = clock.value
-        val shelvesVisible = station == Station.SHELVES || (station == Station.MOVING && (broken || shelves == null) && t < CaseTimeline.TURN_START)
+        // While moving, the live shelves stay up until the 3D view has its first frame (or for good if it has none).
+        val shelvesVisible = station == Station.SHELVES ||
+            (station == Station.MOVING && ((broken || shelves == null) && t < CaseTimeline.TURN_START || !broken && !shown))
         CompositionLocalProvider(LocalRoomChrome provides chrome) {
             Box(Modifier.matchParentSize()
                 .then(if (station != Station.SHELVES) Modifier.clearAndSetSemantics {} else Modifier)
@@ -127,7 +132,7 @@ internal fun RoomCamera(
                 content = library)
         }
         val room = scene
-        if (station == Station.MOVING && room != null && !broken) CaseTransition(room, t, frame, shelves)
+        if (station == Station.MOVING && room != null && !broken) CaseTransition(room, t, frame)
         if (showTools || station != Station.SHELVES) Box(
             Modifier.matchParentSize()
                 .then(if (station != Station.TOOLS) Modifier.clearAndSetSemantics {} else Modifier)

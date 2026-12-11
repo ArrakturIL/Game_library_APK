@@ -24,6 +24,11 @@ DB, TX, TOP = 3.2, 2.05, 0.78
 CL = 0.56; CW = CL * 900 / 1117; CT = 0.075; LT = 0.035
 
 
+def lin(r, g, b, a=1.):
+    """glTF colour factors are linear; these are picked as sRGB from the PWA pictures."""
+    return tuple((c / 255) ** 2.2 for c in (r, g, b)) + (a,)
+
+
 def img(name):
     return Image.open(os.path.join(SCENE, name)).convert('RGBA')
 
@@ -163,19 +168,19 @@ def main():
     m_wall_dim = b.material(color=(.53, .53, .53, 1), tex=t_wall, rough=.8, emissive=(.41, .38, .35))
     m_floor = b.material(color=(.6, .5, .44, 1), tex=t_floor, rough=.55, emissive=(.29, .23, .19))
     m_felt = b.material(color=(.29, .66, .47, 1), tex=t_felt, rough=.95)
-    m_wood = b.material(color=(.35, .18, .08, 1), rough=.45, metal=.05)
-    m_dark = b.material(color=(.23, .11, .04, 1), rough=.5)
-    m_side = b.material(color=(.42, .21, .09, 1), rough=.38, metal=.08)
+    m_wood = b.material(color=lin(150, 92, 60), tex=t_floor, rough=.45, metal=.05)
+    m_dark = b.material(color=lin(110, 70, 48), tex=t_floor, rough=.5)
+    m_side = b.material(color=lin(150, 72, 34), rough=.38, metal=.08)
     m_inside = b.material(tex=t_case, rough=.7, mask=.4)
     m_lid = b.material(tex=t_lid, rough=.45, mask=.4)
-    m_lid_in = b.material(color=(.12, .35, .24, 1), tex=t_felt, rough=1)
-    m_brass = b.material(color=(.69, .54, .23, 1), rough=.4, metal=.7)
-    m_shade = b.material(color=(.12, .29, .19, 1), rough=.6, metal=.2, double=True)
-    m_bulb = b.material(color=(1, .94, .78, 1), unlit=True)
+    m_lid_in = b.material(color=lin(120, 160, 135), tex=t_felt, rough=1)
+    m_brass = b.material(color=lin(215, 170, 90), rough=.4, metal=.7)
+    m_shade = b.material(color=lin(40, 85, 60), rough=.6, metal=.2, double=True)
+    m_bulb = b.material(color=lin(255, 240, 200), unlit=True)
 
     b.node('WallA', b.mesh(*plane(WA, HA), m_wallA), t=(0, EYE, -DA))
-    ext_w = DB - WA / 2
-    b.node('WallAExt', b.mesh(*plane(ext_w, HA, 1.4, 1), m_wall_dim), t=(WA / 2 + ext_w / 2, EYE, -DA - .001))
+    # Wall A goes on behind the shelves picture too, so a phone wider than the picture never shows a hole.
+    b.node('WallAExt', b.mesh(*plane(DB + WA, HA, 2.8, 1), m_wall_dim), t=((DB - WA) / 2, EYE, -DA - .002))
     b.node('WallB', b.mesh(*plane(6.2, 3.4, 3.2, 1), m_wall), t=(DB, 1.5, 0), r=quat_y(-math.pi / 2))
     b.node('Floor', b.mesh(*plane(8, 8, 4, 6), m_floor), t=(1.5, -.26, 0), r=quat_x(-math.pi / 2))
 
