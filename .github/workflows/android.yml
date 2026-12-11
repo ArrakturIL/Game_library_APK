@@ -33,6 +33,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      # Caches Gradle dependencies between runs: Maven Central answers 429 to repeated big downloads.
+      - uses: gradle/actions/setup-gradle@v4
       - name: Tests, lint, debug APK
         working-directory: android
         run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
@@ -48,6 +50,39 @@ jobs:
             android/app/build/outputs/apk/debug/*.apk
           retention-days: 14
 
+  # Still frames of the APK on the same 43 games as the PWA reference, glued "PWA | APK" for the owner.
+  # Never blocks a PR: a screen that fails to render is a note in the artifact, not a red check.
+  screens:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        run: |
+          git clone --no-checkout --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" .
+          git fetch --depth=1 origin "${GITHUB_SHA}"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      # Caches Gradle dependencies between runs: Maven Central answers 429 to repeated big downloads.
+      - uses: gradle/actions/setup-gradle@v4
+      - name: APK still frames (Robolectric, 412x915 dp)
+        working-directory: android
+        run: ./gradlew --no-daemon :app:testDebugUnitTest --tests '*ReferenceScreensTest*' "-Pnastolki.shots=$GITHUB_WORKSPACE/shots/apk"
+      - name: Glue PWA | APK
+        if: always()
+        run: |
+          pip install --quiet pillow
+          python3 android/tools/reference-collage.py design/reference/pwa/412x915 shots/apk shots/collage
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-screens
+          path: shots/
+          retention-days: 14
 
   # Same signing path as android-release.yml, with a throwaway key: proves a signed preview APK builds and verifies.
   preview-signing:
@@ -64,6 +99,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      # Caches Gradle dependencies between runs: Maven Central answers 429 to repeated big downloads.
+      - uses: gradle/actions/setup-gradle@v4
       - name: Throwaway key, signed preview APK, verification
         run: |
           set -euo pipefail
@@ -93,6 +130,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      # Caches Gradle dependencies between runs: Maven Central answers 429 to repeated big downloads.
+      - uses: gradle/actions/setup-gradle@v4
       - name: Assemble debug APK
         working-directory: android
         run: ./gradlew --no-daemon :app:assembleDebug
@@ -108,7 +147,7 @@ jobs:
           target: default
           disable-animations: true
           emulator-options: -no-window -gpu lavapipe -feature -Vulkan -memory 2048 -cores 2 -no-snapshot -noaudio -no-boot-anim
-          script: python3 android/tools/room-preview-smoke.py qa-launcher
+          script: python3 android/tools/room-preview-smoke.py qa-launcher && python3 android/tools/filter-tap-check.py qa-launcher/filters
       - uses: actions/upload-artifact@v4
         if: always()
         with:

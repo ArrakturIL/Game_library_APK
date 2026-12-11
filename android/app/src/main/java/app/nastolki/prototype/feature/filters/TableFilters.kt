@@ -257,7 +257,10 @@ internal fun TableFilterTray(
             }
             Canvas(Modifier.fillMaxWidth().height(8.dp)) {
                 val x = size.width * pointer
-                drawPath(Path().apply { moveTo(x - size.height, 0f); lineTo(x + size.height, 0f); lineTo(x, size.height); close() }, dark)
+                drawPath(Path().apply { moveTo(x - size.height, 0f); lineTo(x + size.height, 0f); lineTo(x, size.height)
+                    // `this.`: a bare close() here resolves to the tray's close parameter and shut the tray on every frame.
+                    this.close()
+                }, dark)
             }
         }
     }

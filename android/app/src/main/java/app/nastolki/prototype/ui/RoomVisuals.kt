@@ -116,13 +116,7 @@ internal fun RoomTool(
         RoomArt(if (red) R.drawable.room_redbtn else R.drawable.room_plaque, Modifier.matchParentSize(), ContentScale.FillBounds)
         Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (searchMark) Canvas(Modifier.size(17.dp)) {
-                val pen = 1.8.dp.toPx()
-                drawCircle(calmIvory, radius = size.width * .32f, center = Offset(size.width * .40f, size.height * .40f),
-                    style = Stroke(pen))
-                drawLine(calmIvory, Offset(size.width * .65f, size.height * .65f),
-                    Offset(size.width * .91f, size.height * .91f), pen, StrokeCap.Round)
-            }
+            if (searchMark) RoomIcon(RoomIcon.SEARCH, calmIvory, Modifier.size(17.dp))
             Text(label, style = roomCaption.copy(color = goldText, fontWeight = FontWeight.SemiBold))
         }
     } else Column(touch.padding(horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
