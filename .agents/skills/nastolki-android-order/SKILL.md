@@ -37,10 +37,11 @@ description: "Rules for keeping the «Настолки» Android project tidy: w
 - Эмулятор — только ручной запуск workflow Android с галочкой. Логику проверяют Robolectric-тесты.
 
 ## Релиз APK
-- Только CI: тег `v<версия>-preview` на коммит в `main` с зелёным CI → `android-release.yml` собирает, подписывает
-  ключом из секретов, сверяет сертификат и создаёт prerelease. Локальные APK в релизы не выкладывать.
+- Только CI (`android-release.yml`): Actions → «Android release» → Run workflow, версия + «Опубликовать»,
+  или тег `v<версия>-preview` на коммит в `main` с зелёным CI. Локальные APK в релизы не выкладывать.
 - `versionCode` = из версии (`0.1.11` → `111`), версия только растёт. `applicationId` и путь `MainActivity` не трогать.
-- Нет секретов подписи — workflow падает с понятной ошибкой; не обходить, сказать владельцу.
+- Ключ `android/signing/preview.p12` и пароль-секрет `ANDROID_KEYSTORE_PASSWORD` не трогать и не пересоздавать.
+  Workflow упал на ключе или пароле — не обходить, сказать владельцу.
 
 ## После работы
 - `docs/STATUS.md` → раздел «Нативное приложение»: переписать сводку (до 30 строк), не добавлять дневник.

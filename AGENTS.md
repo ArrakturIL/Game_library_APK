@@ -216,8 +216,9 @@ empty smooth center area for text. No text. Transparent background, PNG, aspect 
 - **Никаких секретов в репозитории и в файлах для владельца:** токены, пароли, ключи подписи APK, id аккаунтов
   Cloudflare — только в секретах GitHub Actions / Cloudflare.
 - Токен BGG (`BGG_TOKEN`) — только на сервере (секрет проекта Pages). Телефон и APK его не видят никогда.
-- Ключ подписи APK — секрет GitHub Actions (base64), **его потеря = нельзя обновить установленное приложение**.
-  Резервную копию ключа хранит владелец.
+- Ключ подписи тестового APK — `android/signing/preview.p12`, зашифрован; пароль — секрет GitHub Actions
+  `ANDROID_KEYSTORE_PASSWORD`, копия пароля у владельца. **Потеря пароля = нельзя обновить установленное приложение.**
+  Ключ будущего основного (магазинного) приложения — отдельный, только в секретах.
 - Пароли пользователей сервер хранит только как PBKDF2-хеш; ключ сессии на сервере — только SHA-256-хеш.
 - Пробные записи при живой проверке облака (`login` вида `probe-…`) — удалять за собой.
 - Чужие сервисы (BGG, GameUPC, Tesera) — **не обходить их защиту от ботов**, уважать лимиты и условия API.
@@ -290,11 +291,13 @@ empty smooth center area for text. No text. Transparent background, PNG, aspect 
 - Выпуск: тег `v<версия>-preview` (например `v0.1.11-preview`) на коммит, который **уже в `main`** и с зелёным CI.
   Workflow сам проверит, что коммит в `main`, прогонит тесты, соберёт, сверит SHA-256 сертификата и создаст prerelease.
   `versionCode` считается из версии: `0.1.11` → `111`. Версия только растёт.
-- Проверить подпись без релиза: Actions → «Android release» → Run workflow, указать версию; APK будет в артефактах.
-- Секреты (Settings → Secrets and variables → Actions): `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
-  `ANDROID_KEY_ALIAS` (`nastolki-preview`), `ANDROID_KEY_PASSWORD`. Ключ — тестовый `preview.p12` (PKCS#12),
-  SHA-256 сертификата `ae744b2d0ad9f8b642d70948ef315f7ccb37974a41268a467c154a6492f03ae4`. Другой ключ = Obtainium
-  не обновит приложение. Сам ключ и пароль — никогда в репозиторий, в чат и в файлы для владельца.
+- Выпуск с телефона: Actions → «Android release» → Run workflow, версия и галочка «Опубликовать» (тег ставит сам).
+  Без галочки — только проверка, APK в артефактах.
+- Ключ (с 11.12, новый): `android/signing/preview.p12` — PKCS#12, alias `nastolki-preview`, зашифрован AES-256
+  паролем. Пароль — единственный секрет `ANDROID_KEYSTORE_PASSWORD` (Settings → Secrets and variables → Actions),
+  он же у владельца. Сертификат закреплён в `android/signing/preview-cert.sha256`; workflow сверяет его перед сборкой
+  и после. Ключ и пароль не менять и не пересоздавать: другой ключ = на всех телефонах придётся переустанавливать
+  приложение. Пароль никогда не выводить в чат, лог, репозиторий и файлы.
 
 ### 12.7 Документы
 
