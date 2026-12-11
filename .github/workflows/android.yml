@@ -48,6 +48,37 @@ jobs:
             android/app/build/outputs/apk/debug/*.apk
           retention-days: 14
 
+  # Still frames of the APK on the same 43 games as the PWA reference, glued "PWA | APK" for the owner.
+  # Never blocks a PR: a screen that fails to render is a note in the artifact, not a red check.
+  screens:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        run: |
+          git clone --no-checkout --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" .
+          git fetch --depth=1 origin "${GITHUB_SHA}"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: APK still frames (Robolectric, 412x915 dp)
+        working-directory: android
+        run: ./gradlew --no-daemon :app:testDebugUnitTest --tests '*ReferenceScreensTest*' "-Pnastolki.shots=$GITHUB_WORKSPACE/shots/apk"
+      - name: Glue PWA | APK
+        if: always()
+        run: |
+          pip install --quiet pillow
+          python3 android/tools/reference-collage.py design/reference/pwa/412x915 shots/apk shots/collage
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-screens
+          path: shots/
+          retention-days: 14
 
   # Same signing path as android-release.yml, with a throwaway key: proves a signed preview APK builds and verifies.
   preview-signing:

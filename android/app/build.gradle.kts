@@ -45,7 +45,18 @@ android {
         }
     }
     buildFeatures { compose = true }
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        // Reference screens for "PWA | APK" comparisons: only when CI passes -Pnastolki.shots=<dir>.
+        unitTests.all { test ->
+            val shots = providers.gradleProperty("nastolki.shots").orNull
+            if (shots != null) {
+                test.systemProperty("nastolki.shots", shots)
+                test.systemProperty("roborazzi.test.record", "true")
+                test.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+            }
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -76,6 +87,8 @@ dependencies {
     testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("androidx.test.ext:junit:1.2.1")
     testImplementation("org.robolectric:robolectric:4.16.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.81.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.81.0")
 }
 
 // A preview APK without the test-channel key cannot update the app on phones: stop with a clear reason.
