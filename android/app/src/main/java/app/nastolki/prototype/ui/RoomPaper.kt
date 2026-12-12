@@ -65,7 +65,7 @@ internal fun RoomPaper(
                 Column(Modifier.fillMaxSize().padding(horizontal = (38 * u).dp, vertical = paddingY),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(title, Modifier.padding(bottom = (10 * u).dp), style = roomTitle.copy(
-                        color = Color(0xFF4A1E08), fontSize = (29 * u).sp, shadow = null), maxLines = 2)
+                        color = Color(0xFF26140A), fontSize = (30 * u).sp, shadow = Shadow(Color(0xCC26140A), Offset.Zero, 1f)), maxLines = 2)
                     Box(Modifier.fillMaxSize(), content = content)
                 }
             }
@@ -108,31 +108,39 @@ internal fun PaperGroup(label: String, modifier: Modifier = Modifier) {
  */
 @Composable
 internal fun PaperButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
-    link: Boolean = false, red: Boolean = false, ghost: Boolean = false) {
+    link: Boolean = false, red: Boolean = false, ghost: Boolean = false, sure: Boolean = false, small: Boolean = false, compact: Boolean = false) {
     val tap = roomTap(Sfx.CLICK, .16f, 1.15f)
     val radius = if (link) 14.dp else 8.dp
     val shape = RoundedCornerShape(radius)
     val fill = when {
+        sure -> listOf(Color(0xFFD0502F), Color(0xFF8A2412))
         red -> listOf(Color(0xFFB0412A), Color(0xFF7A1E10))
         ghost -> listOf(Color(0x99FFF8E6), Color(0x99FFF8E6))
         link -> listOf(Color(0xFFF2D08A), Color(0xFFC9973F))
         else -> listOf(Color(0xFFE8C27A), Color(0xFFB98A3E))
     }
-    val ink = when { red -> Color(0xFFFFE3A3); ghost -> Color(0xFF6A4020); else -> Color(0xFF3B1E06) }
+    val ink = when { sure -> Color(0xFFFFF1CF); red -> Color(0xFFFFE3A3); ghost -> Color(0xFF6A4020); else -> Color(0xFF3B1E06) }
+    val dark = red || sure
     Box(
         modifier.alpha(if (enabled) 1f else .45f).padding(bottom = 2.dp)
-            .drawBehind { drawRoundRect(if (red) Color(0x80280A05) else Color(0x80462310), Offset(0f, 2.dp.toPx()), size, CornerRadius(radius.toPx())) }
+            .drawBehind {
+                // .pf-link.sure: a soft warm ring around the armed (second-tap) button.
+                if (sure) drawRoundRect(Color(0x80FFAA78), Offset(-2.dp.toPx(), -2.dp.toPx()),
+                    androidx.compose.ui.geometry.Size(size.width + 4.dp.toPx(), size.height + 4.dp.toPx()), CornerRadius(radius.toPx() + 2.dp.toPx()))
+                drawRoundRect(if (dark) Color(0x80280A05) else Color(0x80462310), Offset(0f, 2.dp.toPx()), size, CornerRadius(radius.toPx()))
+            }
             .background(Brush.verticalGradient(fill), shape)
-            .border(1.dp, if (red) Color(0xFF4A0E06) else if (link) Color(0xFF8A5A1E) else Color(0xFF7A4A22), shape)
-            .drawBehind { if (!ghost) drawLine(Color(if (red) 0x80FFBE96 else 0xB3FFF5D2), Offset(radius.toPx() * .6f, 1.5f), Offset(size.width - radius.toPx() * .6f, 1.5f), 1.2f) }
+            .border(1.dp, if (dark) Color(0xFF4A0E06) else if (link) Color(0xFF8A5A1E) else Color(0xFF7A4A22), shape)
+            .drawBehind { if (!ghost && !sure) drawLine(Color(if (red) 0x80FFBE96 else 0xB3FFF5D2), Offset(radius.toPx() * .6f, 1.5f), Offset(size.width - radius.toPx() * .6f, 1.5f), 1.2f) }
             .clickable(role = Role.Button, enabled = enabled) { tap(); onClick() }
-            .heightIn(min = if (link) 36.dp else 44.dp).padding(horizontal = if (link) 12.dp else 8.dp, vertical = if (link) 5.dp else 7.dp),
+            .heightIn(min = if (small) 28.dp else if (link || compact) 36.dp else 44.dp)
+            .padding(horizontal = if (small) 10.dp else if (link) 12.dp else 8.dp, vertical = if (small) 2.dp else if (link) 5.dp else 7.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, textAlign = TextAlign.Center, style = paperInk.copy(fontFamily = roomHand, fontSize = if (link) 14.5.sp else 15.5.sp,
+        Text(label, textAlign = TextAlign.Center, style = paperInk.copy(fontFamily = roomHand, fontSize = if (small) 13.sp else if (link) 14.5.sp else 15.5.sp,
             fontWeight = FontWeight.Bold,
             color = ink, textAlign = TextAlign.Center,
-            shadow = if (red || ghost) null else Shadow(Color(0xE6FFF3CD), Offset(0f, 1.5f), 0f)))
+            shadow = if (dark || ghost) null else Shadow(Color(0xE6FFF3CD), Offset(0f, 1.5f), 0f)))
     }
 }
 
