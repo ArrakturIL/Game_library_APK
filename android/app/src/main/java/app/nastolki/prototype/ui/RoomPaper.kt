@@ -112,7 +112,8 @@ internal fun PaperButton(label: String, onClick: () -> Unit, modifier: Modifier 
             .heightIn(min = if (link) 36.dp else 44.dp).padding(horizontal = if (link) 12.dp else 8.dp, vertical = if (link) 5.dp else 7.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, textAlign = TextAlign.Center, style = paperInk.copy(fontFamily = roomHand, fontSize = if (link) 14.sp else 15.sp,
+        Text(label, textAlign = TextAlign.Center, style = paperInk.copy(fontFamily = roomHand, fontSize = if (link) 14.5.sp else 15.5.sp,
+            fontWeight = FontWeight.Bold,
             color = ink, textAlign = TextAlign.Center,
             shadow = if (red || ghost) null else Shadow(Color(0xE6FFF3CD), Offset(0f, 1.5f), 0f)))
     }

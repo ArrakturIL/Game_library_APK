@@ -115,7 +115,7 @@ private fun CardStack(letter: String, group: List<GameDocument>, last: Boolean, 
         else tops.last() + STRIP + if (group.size == 1) lead else 0.dp
         Box(Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(bottomStart = 10.dp, bottomEnd = 10.dp))) {
             group.forEachIndexed { i, game -> IndexCard(game, if (i == 0) letter else null, w, tops[i], onOpen) }
-            if (!last) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 3.dp).height(5.dp)
+            if (!last) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = w * .035f).height(5.dp)
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x47461C0A)))))
         }
     }
@@ -125,11 +125,12 @@ private fun CardStack(letter: String, group: List<GameDocument>, last: Boolean, 
 private fun IndexCard(game: GameDocument, tab: String?, w: Dp, top: Dp, onOpen: (GameDocument) -> Unit) {
     val h = if (tab != null) w * .6f else w * .525f
     // Soft shadow of this card on the one above it (PWA drop-shadow 0 -2px 3px).
-    if (top > 0.dp) Box(Modifier.offset(y = top - 4.dp).fillMaxWidth().height(4.dp)
+    if (top > 0.dp) Box(Modifier.offset(y = top - 4.dp).fillMaxWidth().padding(horizontal = w * .035f).height(4.dp)
         .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x4D281405)))))
     Box(Modifier.offset(y = top).fillMaxWidth().height(h).clickable(role = Role.Button, onClickLabel = "Открыть игру") { onOpen(game) }) {
         RoomArt(if (tab != null) R.drawable.room_kc_div else R.drawable.room_kc_card, Modifier.fillMaxSize(), ContentScale.FillBounds)
-        if (tab != null) Box(Modifier.offset(x = w * .216f, y = h * .054f).size(w * .162f, h * .096f), contentAlignment = Alignment.Center) {
+        // PWA positions the tab in % of the card box (600:315), not of the taller divider picture.
+        if (tab != null) Box(Modifier.offset(x = w * .216f, y = w * .525f * .054f).size(w * .162f, w * .525f * .096f), contentAlignment = Alignment.Center) {
             val latin = tab == LATIN_SECTION
             Text(tab, maxLines = 1, style = paperInk.copy(fontFamily = roomKurale, color = tabInk, fontSize = if (latin) 9.5.sp else 13.sp,
                 textAlign = TextAlign.Center, shadow = Shadow(Color(0xA6FFECAA), androidx.compose.ui.geometry.Offset(0f, 1.5f), 0f)))
@@ -143,7 +144,7 @@ private fun CardLine(game: GameDocument, modifier: Modifier) {
     val f = game.fields()
     Row(modifier.fillMaxWidth().height(36.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(game.title, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
-            style = paperInk.copy(fontFamily = roomHand, color = titleInk, fontSize = 15.sp, lineHeight = 18.sp))
+            style = paperInk.copy(fontFamily = roomHand, color = titleInk, fontSize = 16.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold))
         Column(Modifier.width(68.dp), horizontalAlignment = Alignment.End) {
             MetaValue(range(f.minPlayers, f.maxPlayers), " игр.")
             MetaValue(range(f.minMinutes, f.maxMinutes), " мин")
@@ -158,7 +159,7 @@ private fun MetaValue(value: String, unit: String) {
             append(value)
             withStyle(SpanStyle(fontSize = 10.sp, color = metaInk.copy(alpha = .85f))) { append(unit) }
         }
-    }, maxLines = 1, style = paperInk.copy(fontFamily = roomSerif, color = metaInk, fontSize = 11.5.sp, lineHeight = 18.sp))
+    }, maxLines = 1, style = paperInk.copy(fontFamily = roomSerif, color = metaInk, fontSize = 12.sp, lineHeight = 18.sp))
 }
 
 @Composable
@@ -168,7 +169,7 @@ private fun EmptyDrawer(hasGames: Boolean) {
         Column {
             Box(Modifier.fillMaxWidth().height(w * .6f)) {
                 RoomArt(R.drawable.room_kc_div, Modifier.fillMaxSize(), ContentScale.FillBounds)
-                Box(Modifier.offset(x = w * .216f, y = w * .6f * .054f).size(w * .162f, w * .6f * .096f), contentAlignment = Alignment.Center) {
+                Box(Modifier.offset(x = w * .216f, y = w * .525f * .054f).size(w * .162f, w * .525f * .096f), contentAlignment = Alignment.Center) {
                     Text("А", style = paperInk.copy(fontFamily = roomKurale, color = tabInk, fontSize = 13.sp))
                 }
                 Text(if (hasGames) "Под фильтры ничего не подходит" else "Пока пусто",
