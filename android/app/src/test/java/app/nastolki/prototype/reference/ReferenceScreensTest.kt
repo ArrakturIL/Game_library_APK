@@ -67,6 +67,15 @@ class ReferenceScreensTest {
         screen("09-профиль") { compose.onNodeWithText("Профиль").performClick() }
         screen("10-выбор-полок") { compose.onNodeWithText("Мои игры").performClick() }
         screen("11-инструментарий") { compose.onNodeWithContentDescription("Инструментарий").performClick() }
+        listOf("20-кто-первый" to "Кто первый", "21-счёт" to "Счёт", "22-журнал" to "Журнал",
+            "23-кубики" to "Кубики", "24-часы" to "Часы").forEach { (name, tool) ->
+            screen(name) {
+                compose.onNodeWithContentDescription("Инструментарий").performClick()
+                compose.mainClock.advanceTimeBy(6_000)
+                compose.waitForIdle()
+                compose.onNodeWithContentDescription(tool).performClick()
+            }
+        }
         flight(app)
     }
 
