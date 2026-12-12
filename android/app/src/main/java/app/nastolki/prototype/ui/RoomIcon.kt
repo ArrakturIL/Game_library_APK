@@ -34,10 +34,12 @@ internal enum class RoomIcon(
     PROFILE(listOf("M8 8a4 4 0 1 0 8 0a4 4 0 1 0 -8 0", "M4.5 20c1.5-4 4.5-5 7.5-5s6 1 7.5 5"), 2.2f, round = false),
     /** GameOnTable.tsx, pencil. */
     EDIT(listOf("M4 20h4L19 9l-4-4L4 16z", "M13.5 6.5l4 4"), 2.2f),
+    // Arc flags are spelled out ("0 0 1 12", not "0 0112"): Compose's PathParser reads the short form as one
+    // number and draws a scribble (owner, 12.12: the heart was broken).
     /** GameOnTable.tsx, heart (filled red when the game is a favourite). */
-    HEART(listOf("M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0112 7.6 4.3 4.3 0 0119.5 10c0 5.4-7.5 10-7.5 10z"), 2f),
+    HEART(listOf("M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.6 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"), 2f),
     /** GameOnTable.tsx, "На полку". */
-    RETURN(listOf("M9 14L4 9l5-5", "M4 9h10a6 6 0 010 12h-3"), 2.4f),
+    RETURN(listOf("M9 14L4 9l5-5", "M4 9h10a6 6 0 0 1 0 12h-3"), 2.4f),
     /** PlayRoom.tsx, "К полкам". */
     LEFT(listOf("M15 5l-7 7 7 7"), 2.6f),
     /** ProfileSheet.tsx, page arrows. */
