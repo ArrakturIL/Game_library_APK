@@ -1,5 +1,13 @@
 package app.nastolki.prototype.feature.room
 
+import androidx.compose.ui.platform.LocalView
+
+import app.nastolki.prototype.ui.feel
+
+import app.nastolki.prototype.ui.Feel
+
+import app.nastolki.prototype.ui.rememberRoomSfx
+
 import app.nastolki.prototype.ui.roomTap
 
 import app.nastolki.prototype.ui.Sfx
@@ -76,8 +84,14 @@ internal fun FlyingBox(game: GameDocument, source: RoomRect, target: RoomRect, p
     val painter = remember { BoxPainter() }
     val land = remember { Animatable(1f) }
     val landed = progress >= .97f
+    val sounds = rememberRoomSfx()
+    val view = LocalView.current
     LaunchedEffect(landed) {
-        if (landed) { land.snapTo(0f); land.animateTo(1f, tween(650, easing = LinearEasing)) }
+        if (landed) {
+            // Cardboard meets felt at the touchdown itself, not when the spring finally rests.
+            sounds.play(Sfx.SET_DOWN, .34f); view.feel(Feel.CONFIRM)
+            land.snapTo(0f); land.animateTo(1f, tween(650, easing = LinearEasing))
+        }
     }
     val density = LocalDensity.current.density
     Canvas(Modifier.fillMaxSize().clearAndSetSemantics { }) {

@@ -213,8 +213,6 @@ internal fun LivingRoom(
                 }
             }
             flightProgress.animateTo(1f, spring(.91f, 163f))
-            if (playEffects) sound.open()
-            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         }
 
         LaunchedEffect(rollId) {
@@ -423,9 +421,7 @@ private class RoomEffects(context: Context) {
     private val pool = SoundPool.Builder().setMaxStreams(1)
         .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
-    private val setDown = pool.load(context, R.raw.case_close, 1)
     private val slide = pool.load(context, R.raw.case_slide, 1)
-    fun open() { pool.play(setDown, .34f, .34f, 1, 0, 1f) }
     fun close() { pool.play(slide, .27f, .27f, 1, 0, 1f) }
     fun release() = pool.release()
 }

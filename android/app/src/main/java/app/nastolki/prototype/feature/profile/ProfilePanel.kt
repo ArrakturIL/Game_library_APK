@@ -1,5 +1,17 @@
 package app.nastolki.prototype.feature.profile
 
+import kotlinx.coroutines.flow.drop
+
+import androidx.compose.ui.platform.LocalView
+
+import app.nastolki.prototype.ui.feel
+
+import app.nastolki.prototype.ui.Feel
+
+import app.nastolki.prototype.ui.Sfx
+
+import app.nastolki.prototype.ui.rememberRoomSfx
+
 import app.nastolki.prototype.ui.ArtChoice
 import app.nastolki.prototype.data.catalog.CatalogCircleState
 import app.nastolki.prototype.data.catalog.CatalogProfileState
@@ -66,6 +78,12 @@ internal fun ProfilePanel(
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val pager = rememberPagerState(pageCount = { 2 })
+    // A page of the folder turns: paper sound and a light tick, whether swiped or tapped.
+    val sounds = rememberRoomSfx()
+    val view = LocalView.current
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.settledPage }.drop(1).collect { sounds.play(Sfx.PAGE, .3f); view.feel(Feel.TICK) }
+    }
     var authForm by rememberSaveable { mutableStateOf<String?>(null) }
     val doRegister = authForm == "register"
     var login by rememberSaveable { mutableStateOf(profile.login.orEmpty()) }
