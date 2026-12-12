@@ -5,6 +5,8 @@
  * Модуль не зависит от Cloudflare: тесты гоняют его на node:sqlite.
  */
 
+import { journalBudget, parseJournal, pullJournal, writeJournal } from './journal'
+
 export interface Stmt {
   bind(...values: unknown[]): Stmt
   first<T = Record<string, unknown>>(): Promise<T | null>
@@ -355,6 +357,11 @@ export async function handle(req: Request, db: Db, ip: string, now = Date.now())
     if (typeof changes === 'string') return fail(400, changes)
     const asked = Array.isArray(body.circles) ? body.circles : []
     if (asked.length > SYNC_CIRCLES) return fail(400, `Не больше ${SYNC_CIRCLES} общих библиотек за раз`)
+    const journal = body.journal === undefined ? undefined : parseJournal(body.journal)
+    if (typeof journal === 'string') return fail(400, journal)
+    const partyBudget = journalBudget()
+    if (journal) await writeJournal(db, acc.id, journal)
+    const ownJournal = journal ? await pullJournal(db, acc.id, journal.cursors, partyBudget) : undefined
     await upsertProfileGames(db, acc.id, changes)
     const budget = newBudget()
     const profile = await pullProfile(db, acc.id, cursorOf(body.since), budget)
@@ -366,9 +373,19 @@ export async function handle(req: Request, db: Db, ip: string, now = Date.now())
         const { error } = (await res.json()) as { error: string }
         circles.push({ code, status: res.status, error })
         if (res.status === 429) break
-      } else circles.push({ code, ...res })
+      } else {
+        const shared: Record<string, Awaited<ReturnType<typeof pullJournal>>> = Object.create(null)
+        if (journal) {
+          const raw = (c as { journalCursors?: unknown })?.journalCursors
+          const cursors = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {}
+          for (const m of res.members) {
+            if (m.id !== acc.id) shared[m.id] = await pullJournal(db, m.id, cursors[m.id], partyBudget)
+          }
+        }
+        circles.push({ code, ...res, ...(journal ? { journal: shared } : {}) })
+      }
     }
-    return json({ name: acc.name, ...profile, circles })
+    return json({ name: acc.name, ...profile, circles, ...(ownJournal ? { journal: ownJournal } : {}) })
   }
 
   if (path === '/api/libraries') {
