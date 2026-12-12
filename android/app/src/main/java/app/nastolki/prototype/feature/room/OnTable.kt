@@ -33,6 +33,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.core.FastOutSlowInEasing
+import kotlin.math.PI
+import kotlin.math.sin
 import androidx.compose.ui.unit.sp
 import app.nastolki.prototype.R
 import app.nastolki.prototype.data.catalog.GameDocument
@@ -41,22 +44,55 @@ import app.nastolki.prototype.feature.card.LocalCover
 import app.nastolki.prototype.feature.shelves.Spine
 import app.nastolki.prototype.feature.shelves.boxInk
 
+/**
+ * The box leaving the shelf (the approved film, game-box-v3): first the spine is pulled out and tips toward
+ * the viewer, keeping its own proportions; then, mid-flight, the lying box takes over and drops onto the felt
+ * from a turned, smaller pose (PWA @keyframes drop). Neither picture is ever stretched into the other's frame.
+ */
 @Composable
-internal fun FlyingBox(game: GameDocument, position: RoomRect, progress: Float) {
+internal fun FlyingBox(game: GameDocument, source: RoomRect, target: RoomRect, progress: Float) {
     val p = progress.coerceIn(0f, 1f)
-    val lid = ((p - .12f) / .40f).coerceIn(0f, 1f)
+    val pull = (p / .30f).coerceIn(0f, 1f)
+    val swap = ((p - .26f) / .22f).coerceIn(0f, 1f)
+    val fly = ((p - .22f) / .78f).coerceIn(0f, 1f)
+    val blank = game.fields().coverUrl.isBlank()
+    val arc = sin(PI * fly).toFloat()
+    // Where the box is along its path: from just in front of the shelf to the felt, rising over the arc.
+    val sx = source.centerX
+    val sy = source.centerY - pull * source.height * .18f
+    val cx = sx + (target.centerX - sx) * fly
+    val cy = sy + (target.centerY - sy) * fly - arc * target.height * .55f
+    if (swap < 1f) {
+        val grow = 1f + pull * .14f + fly * .5f
+        Box(Modifier.roomPlace(source.copy(left = cx - source.width / 2, top = cy - source.height / 2)).graphicsLayer {
+            alpha = 1f - swap
+            scaleX = grow; scaleY = grow
+            rotationX = -22f * pull
+            rotationZ = -10f * fly
+            cameraDistance = 18 * density
+        }) { Spine(game, Modifier.matchParentSize()) }
+    }
+    if (swap > 0f) {
+        val settle = FastOutSlowInEasing.transform(fly)
+        val size = .55f + .45f * settle
+        Box(Modifier.roomPlace(target.copy(left = cx - target.width / 2, top = cy - target.height / 2)).graphicsLayer {
+            alpha = swap
+            scaleX = size; scaleY = size
+            rotationZ = if (blank) -9f * (1f - settle) else -30f + 22f * settle
+            rotationX = if (blank) 0f else 43f * settle
+            cameraDistance = 24 * density
+        }) { LyingBox(game, blank) }
+    }
+}
+
+@Composable
+private fun LyingBox(game: GameDocument, blank: Boolean) {
     val (face, ink) = boxInk(game.id)
     val frame = RoundedCornerShape(3.dp)
     val cover = game.fields().coverUrl
-    val blank = cover.isBlank()
-    Box(Modifier.roomPlace(position).graphicsLayer {
-        rotationZ = if (blank) -9f * p * (1f - p) else -8f * p
-        rotationX = if (blank) 0f else 43f * p
-        cameraDistance = 24 * density
-    }) {
-        if (lid < 1f) Spine(game, Modifier.matchParentSize().alpha(1f - lid))
-        if (lid > 0f && blank) {
-            BoxWithConstraints(Modifier.matchParentSize().alpha(lid)) {
+    Box(Modifier.fillMaxSize()) {
+        if (blank) {
+            BoxWithConstraints(Modifier.matchParentSize()) {
                 RoomArt(R.drawable.room_box_blank, Modifier.matchParentSize(), ContentScale.FillBounds)
                 Box(Modifier.offset(maxWidth * .25f, maxHeight * (55f/186f))
                     .size(maxWidth * .55f, maxHeight * (36f/186f)).graphicsLayer { rotationZ = -5f },
@@ -66,9 +102,9 @@ internal fun FlyingBox(game: GameDocument, position: RoomRect, progress: Float) 
                         maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
             }
-        } else if (lid > 0f) {
+        } else {
             Box(
-                Modifier.matchParentSize().alpha(lid).shadow((10f * p).dp, frame)
+                Modifier.matchParentSize().shadow(10.dp, frame)
                     .clip(frame)
                     .background(Brush.verticalGradient(listOf(face, androidx.compose.ui.graphics.lerp(face, Color.Black, .47f)))),
             ) {

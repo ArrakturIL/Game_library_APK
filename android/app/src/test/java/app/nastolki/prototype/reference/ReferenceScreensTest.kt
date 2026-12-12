@@ -67,6 +67,23 @@ class ReferenceScreensTest {
         screen("09-профиль") { compose.onNodeWithText("Профиль").performClick() }
         screen("10-выбор-полок") { compose.onNodeWithText("Мои игры").performClick() }
         screen("11-инструментарий") { compose.onNodeWithContentDescription("Инструментарий").performClick() }
+        flight(app)
+    }
+
+    /** Frames of the box leaving the shelf for the table, every 50 ms, with animations at normal speed. */
+    private fun flight(app: android.app.Application) {
+        Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitForIdle()
+            compose.mainClock.autoAdvance = false
+            runCatching { compose.onNodeWithContentDescription("Брюгге").performClick() }
+                .onFailure { File(dir, "12-полёт.error.txt").writeText(it.stackTraceToString()) }
+            for (i in 0..11) {
+                compose.mainClock.advanceTimeBy(50)
+                captureScreenRoboImage("$dir/12-полёт-%02d.png".format(i))
+            }
+            compose.mainClock.autoAdvance = true
+        }
     }
 
     private fun screen(name: String, steps: () -> Unit) {
