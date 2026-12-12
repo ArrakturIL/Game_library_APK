@@ -1,5 +1,6 @@
 package app.nastolki.prototype
 
+import app.nastolki.prototype.ui.PaperToast
 import app.nastolki.prototype.feature.room.gameWord
 import app.nastolki.prototype.ui.ArtChoice
 import app.nastolki.prototype.ui.ArtChoices
@@ -248,7 +249,7 @@ internal fun LocalCatalog(store: CatalogStore) {
         showTools = panel == "tools",
         sound = sound,
         library = {
-            Scaffold(snackbarHost = { SnackbarHost(toast) }, contentWindowInsets = WindowInsets.safeDrawing) { padding ->
+            Scaffold(snackbarHost = { SnackbarHost(toast) { PaperToast(it.visuals.message) } }, contentWindowInsets = WindowInsets.safeDrawing) { padding ->
                 Box(Modifier.fillMaxSize()) {
                     LivingRoom(
                         pool, matching, filters, local == null && !readError, readError, false,
@@ -381,7 +382,7 @@ internal fun LocalCatalog(store: CatalogStore) {
                         library.members.joinToString(", ") { it.name }.ifBlank { "общая библиотека" },
                         selected = viewId == library.id) { if (!library.gone) { viewId = library.id; panel = null } }
                 }
-                Text("Общие библиотеки", style = paperInk)
+                PaperGroup("Общие библиотеки")
                 ArtChoice(if (circles.isEmpty()) "Семья, друзья, клуб" else "Создать или войти по коду",
                     if (profile.signedIn) "В профиле: новая общая библиотека или вход по коду"
                     else "Сначала войди в профиль — потом общая библиотека по коду") { panel = "profile" }

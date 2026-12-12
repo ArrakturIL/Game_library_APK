@@ -1,5 +1,6 @@
 package app.nastolki.prototype.feature.shelves
 
+import app.nastolki.prototype.ui.paperPress
 import app.nastolki.prototype.ui.liftOnPress
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -101,7 +102,7 @@ internal fun CatalogIndex(
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 sections.forEachIndexed { index, (letter, _) ->
                     val latin = letter == LATIN_SECTION
-                    Text(letter, Modifier.clickable(role = Role.Button, onClickLabel = "К букве $letter") {
+                    Text(letter, Modifier.paperPress(label = "К букве $letter") {
                         scope.launch { state.animateScrollToItem(index) }
                     }.padding(top = if (latin) 5.dp else 0.dp),
                         style = paperInk.copy(fontFamily = roomKurale, color = Color(0xFF8A3416),
@@ -118,7 +119,7 @@ private fun Subtitle(shown: Int, total: Int, filtered: Boolean, onReset: () -> U
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.Center) {
         if (filtered) {
             Text("Подходит $shown из $total · ", style = style)
-            Text("показать все", Modifier.clickable(role = Role.Button, onClick = onReset),
+            Text("показать все", Modifier.paperPress(onClick = onReset),
                 style = style.copy(color = Color(0xFF8A3416)))
         } else Text("$total ${plural(total, "игра", "игры", "игр")} по алфавиту", style = style)
     }

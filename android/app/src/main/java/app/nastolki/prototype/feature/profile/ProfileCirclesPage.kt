@@ -1,5 +1,6 @@
 package app.nastolki.prototype.feature.profile
 
+import app.nastolki.prototype.ui.paperPress
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -66,7 +67,7 @@ internal fun ProfileCirclesPage(acts: ProfileActs, cloud: CloudSyncEngine, circl
 private fun CircleCard(acts: ProfileActs, cloud: CloudSyncEngine, c: CatalogCircleState, onView: (String) -> Unit) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f).clickable(role = Role.Button) { onView(c.id) }) {
+            Column(Modifier.weight(1f).paperPress { onView(c.id) }) {
                 CardTitle(c.name)
                 CardSub(c.members.joinToString(", ") { it.name }.ifEmpty { "участники появятся после обмена" })
             }
@@ -144,7 +145,7 @@ private fun CardSub(text: String) = Text(text, maxLines = 1, overflow = TextOver
 private fun CodePlate(text: String, onClick: () -> Unit) {
     val shape = RoundedCornerShape(5.dp)
     Box(Modifier.background(Brush.verticalGradient(listOf(Color(0xFF5A2C10), Color(0xFF3A1A08))), shape)
-        .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 10.dp, vertical = 2.dp)) {
+        .paperPress(onClick = onClick).padding(horizontal = 10.dp, vertical = 2.dp)) {
         Text(text, style = paperInk.copy(fontFamily = roomKurale, fontSize = 16.sp, letterSpacing = 1.3.sp, color = Color(0xFFFFE3A3)))
     }
 }

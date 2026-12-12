@@ -1,5 +1,6 @@
 package app.nastolki.prototype.feature.room
 
+import app.nastolki.prototype.ui.paperPress
 import app.nastolki.prototype.ui.PaperButton
 
 import app.nastolki.prototype.ui.Sfx
@@ -374,7 +375,7 @@ internal fun LivingRoom(
                 }
                 TableStats(selected, layout)
                 if (fields.note.isNotBlank()) Box(
-                    Modifier.roomPlace(layout.rect(30f, 84f + mid, 262f, 128f)).clickable(role = Role.Button, onClickLabel = "Открыть заметку") { onInfo(selected) },
+                    Modifier.roomPlace(layout.rect(30f, 84f + mid, 262f, 128f)).paperPress(label = "Открыть заметку") { onInfo(selected) },
                 ) {
                     RoomArt(R.drawable.room_note, Modifier.matchParentSize(), ContentScale.FillBounds)
                     RoomArt(R.drawable.room_pin, Modifier.align(Alignment.TopCenter).size((22 * u).dp, (25 * u).dp))
@@ -390,7 +391,7 @@ internal fun LivingRoom(
                 if (selected.id in ownIds) TableAction("Править игру", "edit", Modifier.roomPlace(layout.rect(330f, 150f + mid, 46f, 46f)),
                     { onEdit(selected) })
                 if (fields.note.isBlank()) Column(Modifier.roomPlace(layout.rect(12f, 146f + mid, 62f, 72f))
-                    .clickable(role = Role.Button, onClickLabel = "Играем: блокнот счёта") { onPlay(selected) },
+                    .paperPress(label = "Играем: блокнот счёта") { onPlay(selected) },
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     RoomArt(R.drawable.room_quill, Modifier.size((50 * u).dp))
                     Text("играем", style = roomCaption.copy(fontSize = (13 * u).sp, fontFamily = roomHand))

@@ -1,5 +1,6 @@
 package app.nastolki.prototype.feature.shelves
 
+import app.nastolki.prototype.ui.paperPress
 import app.nastolki.prototype.data.catalog.GameDocument
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -83,7 +84,7 @@ internal fun CatalogShelves(games: List<GameDocument>, state: LazyListState, onO
                                             Spine(
                                                 game, Modifier.width(unit * spineWidth(id)).height(boxHeight)
                                                     .semantics { contentDescription = game.title }
-                                                    .clickable(role = Role.Button, onClickLabel = "Открыть игру") { onOpen(game) },
+                                                    .paperPress(label = "Открыть игру") { onOpen(game) },
                                             )
                                         }
                                     }

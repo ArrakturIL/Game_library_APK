@@ -1,5 +1,6 @@
 package app.nastolki.prototype.feature.room
 
+import app.nastolki.prototype.ui.paperPress
 import app.nastolki.prototype.ui.roomTap
 
 import app.nastolki.prototype.ui.Sfx
@@ -68,7 +69,7 @@ internal fun RoomHeader(layout: RoomLayout, count: Int, shelfName: String, enabl
         drawLine(Color(0xFFE4B96A), Offset(size.width * .51f, 0f), Offset(size.width * .51f, size.height * .38f), pen, StrokeCap.Round)
     }
     Box(Modifier.roomPlace(layout.plaque).chrome().semantics { contentDescription = "Полки: $shelfName" }
-        .clickable(role = Role.Button, enabled = enabled) { plaqueTap(); views() }, contentAlignment = Alignment.Center) {
+        .paperPress(enabled) { plaqueTap(); views() }, contentAlignment = Alignment.Center) {
         RoomArt(R.drawable.room_plaque, Modifier.matchParentSize(), ContentScale.Fit)
         Text(shelfName, Modifier.padding(start = (30 * u).dp, end = (40 * u).dp),
             style = roomTitle.copy(fontSize = (28 * u).sp), maxLines = 2)
@@ -78,7 +79,7 @@ internal fun RoomHeader(layout: RoomLayout, count: Int, shelfName: String, enabl
         }
     }
     Box(Modifier.roomPlace(layout.medal).chrome().semantics { contentDescription = "Игр в библиотеке: $count. Нажми, чтобы обновить" }
-        .clickable(role = Role.Button, enabled = enabled) { medalTap(); refresh() }, contentAlignment = Alignment.Center) {
+        .paperPress(enabled) { medalTap(); refresh() }, contentAlignment = Alignment.Center) {
         RoomArt(R.drawable.room_medal, Modifier.matchParentSize())
         Text(count.toString(), style = roomCaption.copy(fontSize = (15 * u).sp, color = medalInk, shadow = null))
     }
@@ -96,7 +97,7 @@ internal fun RoomBottom(layout: RoomLayout, enabled: Boolean, index: () -> Unit,
         RoomNavControl("Картотека", "drawer", u, enabled, index, Sfx.SLIDE)
         RoomNavControl("Добавить", "add", u, enabled, add)
         Box(Modifier.padding(bottom = (14 * u).dp).width((176 * u).dp).height((59 * u).dp)
-            .clickable(role = Role.Button, enabled = enabled) { searchTap(); search() }, contentAlignment = Alignment.Center) {
+            .paperPress(enabled) { searchTap(); search() }, contentAlignment = Alignment.Center) {
             RoomArt(R.drawable.room_redbtn, Modifier.matchParentSize(), ContentScale.FillBounds)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy((8 * u).dp)) {
                 RoomGlyph("search", Modifier.size((20 * u).dp), calmIvory)
@@ -110,7 +111,7 @@ internal fun RoomBottom(layout: RoomLayout, enabled: Boolean, index: () -> Unit,
 @Composable
 internal fun RoomNavControl(label: String, glyph: String, unit: Float, enabled: Boolean = true, action: () -> Unit, sound: Sfx = Sfx.CLICK) {
     val tap = roomTap(sound, if (sound == Sfx.CLICK) .22f else .32f)
-    Column(Modifier.width((62 * unit).dp).clickable(role = Role.Button, enabled = enabled) { tap(); action() },
+    Column(Modifier.width((62 * unit).dp).paperPress(enabled) { tap(); action() },
         horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size((if (glyph == "drawer") 62 * unit else 54 * unit).dp, (if (glyph == "drawer") 49 * unit else 54 * unit).dp),
             contentAlignment = Alignment.Center) {
@@ -144,7 +145,7 @@ internal fun RoomCaseEdge(layout: RoomLayout, enabled: Boolean, open: () -> Unit
     Box(Modifier.roomPlace(layout.caseEdge).chrome().clip(shape).background(Brush.horizontalGradient(
         .0f to Color(0xFF6E4414), .18f to Color(0xFFB9852F), .42f to Color(0xFFF3D58A),
         .62f to Color(0xFFD7A646), 1f to Color(0xFF8E5E1C)))
-        .semantics { contentDescription = "Инструментарий" }.clickable(role = Role.Button, enabled = enabled, onClick = open),
+        .semantics { contentDescription = "Инструментарий" }.paperPress(enabled, onClick = open),
         contentAlignment = Alignment.Center) {
         for (edge in listOf(Alignment.TopCenter, Alignment.BottomCenter)) Canvas(Modifier.align(edge).padding(6.dp).size(5.dp)) {
             drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF1C4), Color(0xFFB8863A), Color(0xFF5C3A10))))

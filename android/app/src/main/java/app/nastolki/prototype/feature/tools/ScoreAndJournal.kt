@@ -1,8 +1,12 @@
 package app.nastolki.prototype.feature.tools
 
+import app.nastolki.prototype.ui.paperPress
 import app.nastolki.prototype.ui.PaperBrownButton
 import app.nastolki.prototype.ui.PaperChip
 import app.nastolki.prototype.ui.PaperField
+import app.nastolki.prototype.ui.PaperListRow
+import app.nastolki.prototype.ui.PaperPickField
+import app.nastolki.prototype.ui.PaperButton
 import app.nastolki.prototype.ui.Sfx
 import app.nastolki.prototype.ui.Feel
 import app.nastolki.prototype.ui.feel
@@ -15,7 +19,6 @@ import app.nastolki.prototype.data.party.PartySeat
 import app.nastolki.prototype.data.party.dustyGameIds
 import app.nastolki.prototype.data.party.partyColors
 import app.nastolki.prototype.data.party.winningSeats
-import android.app.DatePickerDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -93,7 +96,7 @@ internal fun ScoreTool(games: List<GameDocument>, startGame: GameDocument?, play
                 Column(Modifier.offset(w * .095f, h * .215f).size(w * .815f, h * .695f)
                     .verticalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    PartyText(title.ifBlank { "Во что играем?" }, 24, Modifier.clickable(role = Role.Button) { open = Editor.GAME },
+                    PartyText(title.ifBlank { "Во что играем?" }, 24, Modifier.paperPress { open = Editor.GAME },
                         partyInk, "marck_script", 2)
                     if (seats.isEmpty()) WhoPlays { open = Editor.PLAYERS }
                     else Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
@@ -105,7 +108,7 @@ internal fun ScoreTool(games: List<GameDocument>, startGame: GameDocument?, play
                                     PartyText(seat.name, 13, color = partyInk, lines = 1)
                                 }
                             }
-                            PartyText("+", 25, Modifier.width(32.dp).clickable(role = Role.Button) { open = Editor.PLAYERS }, partyInk)
+                            PartyText("+", 25, Modifier.width(32.dp).paperPress { open = Editor.PLAYERS }, partyInk)
                         }
                         for (r in 0 until rounds) Row(verticalAlignment = Alignment.CenterVertically) {
                             PartyText((r + 1).toString(), 14, Modifier.width(29.dp).heightIn(min = 33.dp), partyInk)
@@ -118,7 +121,7 @@ internal fun ScoreTool(games: List<GameDocument>, startGame: GameDocument?, play
                                 }
                             }
                         }
-                        PartyText("+", 21, Modifier.width(29.dp).clickable(role = Role.Button, onClickLabel = "Добавить раунд") {
+                        PartyText("+", 21, Modifier.width(29.dp).paperPress(label = "Добавить раунд") {
                             if (rounds < 100) rounds++
                         }, partyInk)
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -132,7 +135,7 @@ internal fun ScoreTool(games: List<GameDocument>, startGame: GameDocument?, play
                         }
                     }
                     PartyText(if (low) "побеждает меньший счёт" else "побеждает больший счёт", 13,
-                        Modifier.clickable(role = Role.Button) { low = !low }.padding(6.dp), Color(0xFF6B4520))
+                        Modifier.paperPress { low = !low }.padding(6.dp), Color(0xFF6B4520))
                 }
             }
         }
@@ -204,7 +207,7 @@ internal fun JournalTool(games: List<GameDocument>, plays: List<PartyPlay>, play
                 PartyText(label, 16, Modifier.alpha(if (selected) 1f else .75f).clip(ribbon)
                     .background(Brush.verticalGradient(if (selected) listOf(Color(0xFFC33322), Color(0xFF8A1B10))
                         else listOf(Color(0xFF9A2418), Color(0xFF6E140C))))
-                    .clickable(role = Role.Tab) { if (tab != i) { sfx.play(Sfx.PAGE, .32f, .95f + i * .05f); view.feel(Feel.TICK) }; tab = i }.padding(start = 14.dp, end = 14.dp, top = 6.dp,
+                    .paperPress(role = Role.Tab) { if (tab != i) { sfx.play(Sfx.PAGE, .32f, .95f + i * .05f); view.feel(Feel.TICK) }; tab = i }.padding(start = 14.dp, end = 14.dp, top = 6.dp,
                         bottom = if (selected) 14.dp else 10.dp), Color(0xFFF6D9A8))
             }
         }
@@ -227,11 +230,7 @@ internal fun JournalTool(games: List<GameDocument>, plays: List<PartyPlay>, play
                 }
             }
         }
-        Row(Modifier.clickable(role = Role.Button) { add = true }, verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PartyArt(R.drawable.room_quill, Modifier.size(46.dp))
-            PartyText("Записать партию", 19)
-        }
+        PartyPlaque("Записать партию", R.drawable.room_quill, Modifier.padding(top = 6.dp)) { add = true }
     }
     if (add) WriteParty(games, players, store, refresh, null, emptyList(), close = { add = false },
         onSaved = { add = false; tab = 0; expanded = it; refresh() })
@@ -244,7 +243,6 @@ internal fun JournalTool(games: List<GameDocument>, plays: List<PartyPlay>, play
 private fun WriteParty(games: List<GameDocument>, players: List<PartyPlayer>, store: PartyJournal, refresh: () -> Unit,
                        start: ChosenGame?, people: List<PartyPlayer>, scores: List<Double?> = emptyList(),
                        winIndices: Set<Int> = emptySet(), frozenScore: Boolean = false, close: () -> Unit, onSaved: (String) -> Unit) {
-    val context = LocalContext.current
     var pick by remember { mutableStateOf<Editor?>(null) }
     var game by remember { mutableStateOf(start) }
     val seats = remember { mutableStateListOf<PartyPlayer>().also { it.addAll(people) } }
@@ -253,19 +251,17 @@ private fun WriteParty(games: List<GameDocument>, players: List<PartyPlayer>, st
     var mins by rememberSaveable { mutableStateOf("") }
     var whenAt by rememberSaveable { mutableLongStateOf(System.currentTimeMillis()) }
     PartyPaper(if (frozenScore) "Конец партии" else "Новая партия", close) {
-        PartyText(game?.title ?: "Во что играли?", 20, Modifier.clickable(role = Role.Button) { pick = Editor.GAME }.padding(5.dp), partyInk)
-        PartyText("Когда: ${dayLabel(whenAt)}", 16, Modifier.clickable(role = Role.Button) {
-            val d = Calendar.getInstance().apply { timeInMillis = whenAt }
-            DatePickerDialog(context, { _, y, m, date ->
-                whenAt = Calendar.getInstance().apply { clear(); set(y,m,date,12,0) }.timeInMillis
-            }, d.get(Calendar.YEAR), d.get(Calendar.MONTH), d.get(Calendar.DAY_OF_MONTH)).show()
-        }.padding(5.dp), partyInk)
-        if (!frozenScore) PartyText(if (seats.isEmpty()) "Кто играл?" else "Кто играл — изменить", 16,
-            Modifier.clickable(role = Role.Button) { pick = Editor.PLAYERS }.padding(5.dp), partyInk)
-        seats.forEach { p ->
-            PartyText((if (p.id in wins) "♛ " else "") + p.name, 17, Modifier.clickable(role = Role.Button) {
-                if (!wins.remove(p.id)) wins.add(p.id)
-            }.padding(4.dp), partyInk)
+        PaperPickField(game?.title, "Во что играли?") { pick = Editor.GAME }
+        // «Когда» without the system date dialog: a day back or forward with brass arrows, as on a desk calendar.
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PartyText("Когда", 16, color = partyInk)
+            PaperButton("‹", { whenAt -= DAY_MS }, link = true, small = true)
+            PaperPickField(dayLabel(whenAt), "Когда", Modifier.weight(1f)) { whenAt = System.currentTimeMillis() }
+            PaperButton("›", { whenAt = minOf(System.currentTimeMillis(), whenAt + DAY_MS) }, link = true, small = true)
+        }
+        if (!frozenScore) PaperPickField(seats.takeIf { it.isNotEmpty() }?.let { "Кто играл — изменить" }, "Кто играл?") { pick = Editor.PLAYERS }
+        if (seats.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            seats.forEach { p -> PaperChip((if (p.id in wins) "♛ " else "") + p.name, p.id in wins) { if (!wins.remove(p.id)) wins.add(p.id) } }
         }
         if (seats.isNotEmpty()) PartyText("Тап по игроку — отметить победителя", 13, color = partyInk)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -296,9 +292,9 @@ private fun PartyGamePicker(games: List<GameDocument>, close: () -> Unit, chosen
     val match = remember(q, games) { games.filter { it.title.contains(q.trim(), true) }.take(200) }
     PartyPaper("Во что играем", close) {
         PaperField("", q, { q = it.take(240) }, placeholder = "Название игры…")
-        match.forEach { g -> PartyText(g.title, 16, Modifier.fillMaxWidth().clickable(role = Role.Button) { chosen(ChosenGame(g.id,g.title)) }.padding(6.dp), partyInk, "pt_serif") }
+        match.forEach { g -> PaperListRow(g.title) { chosen(ChosenGame(g.id, g.title)) } }
         if (q.isNotBlank() && match.none { it.title.equals(q.trim(), true) })
-            PartyText("«${q.trim()}» — нет на полке, записать так", 16, Modifier.clickable(role = Role.Button) { chosen(ChosenGame(null,q.trim())) }.padding(6.dp), partyInk)
+            PaperListRow("«${q.trim()}» — нет на полке, записать так") { chosen(ChosenGame(null, q.trim())) }
         if (match.isEmpty() && q.isBlank()) PartyText("На полках пока пусто — впиши название.", 16, color = partyInk)
         PaperBrownButton("Отмена", close, Modifier.fillMaxWidth(), ghost = true)
     }
@@ -336,3 +332,5 @@ private fun PartyPaper(title: String, close: () -> Unit, content: @Composable Co
     }
 }
 
+
+private const val DAY_MS = 86_400_000L

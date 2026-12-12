@@ -1,5 +1,6 @@
 package app.nastolki.prototype.feature.tools
 
+import app.nastolki.prototype.ui.paperPress
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,7 +40,7 @@ private val winInk = Color(0xFF8C2A10)
 /** One ruled line of the journal (PWA .jlist li). */
 @Composable
 private fun JournalLine(click: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().then(if (click != null) Modifier.clickable(role = Role.Button, onClick = click) else Modifier)
+    Column(Modifier.fillMaxWidth().then(if (click != null) Modifier.paperPress(onClick = click) else Modifier)
         .drawBehind { drawLine(Color(0x40465A8C), Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
         .padding(horizontal = 2.dp, vertical = 8.dp), content = content)
 }
@@ -73,7 +74,7 @@ private fun Seats(seats: List<PartySeat>) {
 
 @Composable
 internal fun PlaysPage(plays: List<PartyPlay>, open: String?, setOpen: (String?) -> Unit, remove: (String) -> Unit) {
-    if (plays.isEmpty()) PartyText("Журнал пуст. Сыграйте партию с блокнотом счёта или запиши её пером внизу.", 17,
+    if (plays.isEmpty()) PartyText("Журнал пуст. Сыграй партию с блокнотом счёта или запиши её пером внизу.", 17,
         Modifier.fillMaxWidth().padding(vertical = 20.dp).alpha(.75f), partyInk)
     plays.forEach { p ->
         JournalLine({ setOpen(if (open == p.id) null else p.id) }) {
@@ -124,7 +125,7 @@ private fun PlayerEdit(p: PartyPlayer, store: PartyJournal, refresh: () -> Unit,
                 Box(Modifier.size(30.dp).then(if (on) Modifier.border(2.dp, Color(0xFFE9BD62), CircleShape).padding(2.dp) else Modifier)
                     .border(2.dp, if (on) Color(0xFF3B2410) else Color(0x593C1E0A), CircleShape).padding(2.dp)
                     .background(journalColor(hex), CircleShape)
-                    .clickable(role = Role.Button, onClickLabel = "Цвет") { store.updatePlayer(p.id, color = hex); refresh() })
+                    .paperPress(label = "Цвет") { store.updatePlayer(p.id, color = hex); refresh() })
             }
         }
         PaperBrownButton("Убрать из списка", { store.updatePlayer(p.id, remove = true); close(); refresh() }, Modifier.fillMaxWidth(), ghost = true)

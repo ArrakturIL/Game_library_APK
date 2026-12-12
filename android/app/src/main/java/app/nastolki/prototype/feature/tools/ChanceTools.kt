@@ -1,5 +1,6 @@
 package app.nastolki.prototype.feature.tools
 
+import app.nastolki.prototype.ui.paperPress
 import app.nastolki.prototype.ui.Sfx
 import app.nastolki.prototype.ui.Feel
 import app.nastolki.prototype.ui.feel
@@ -115,7 +116,7 @@ internal fun GlassPartyTool(back: () -> Unit) {
             val h = (maxHeight - 8.dp).coerceAtMost(440.dp)
             Box(Modifier.size(h * (246f / 500f), h)
                 .graphicsLayer { rotationZ = angle.value }
-                .semantics { contentDescription = "Перевернуть часы" }.clickable(role = Role.Button, onClick = turn)) {
+                .semantics { contentDescription = "Перевернуть часы" }.paperPress(onClick = turn)) {
                 PartyArt(R.drawable.play_hourglass_empty, Modifier.matchParentSize(), androidx.compose.ui.layout.ContentScale.FillBounds)
                 val level = left.toFloat() / total.coerceAtLeast(1L)
                 val frame = SandFrame(level, reversed, end != 0L, angle.value, settle.value)
@@ -193,7 +194,7 @@ internal fun DicePartyTool(back: () -> Unit) {
     }
     PartyShell("Кубики", back) {
         Box(Modifier.fillMaxWidth().weight(1f).semantics { contentDescription = "Бросить" }
-            .clickable(role = Role.Button) { roll() }) {
+            .paperPress { roll() }) {
             Canvas(Modifier.matchParentSize()) {
                 tick
                 dice.resize(world, size.width, size.height)

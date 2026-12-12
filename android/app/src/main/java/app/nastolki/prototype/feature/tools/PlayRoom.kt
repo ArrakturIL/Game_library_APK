@@ -1,5 +1,12 @@
 package app.nastolki.prototype.feature.tools
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import app.nastolki.prototype.ui.paperPress
 import app.nastolki.prototype.ui.roomTap
 
 import app.nastolki.prototype.ui.Feel
@@ -147,7 +154,7 @@ private fun PartyCase(plays: List<PartyPlay>, players: List<PartyPlayer>, onOpen
                     Tool.entries.forEach { t ->
                         Box(Modifier.offset(w * t.x, h * t.y).size(w * t.w, h * t.h)
                             .semantics { contentDescription = t.label }
-                            .clickable(role = Role.Button) { pick(); onOpen(t) }, contentAlignment = Alignment.BottomCenter) {
+                            .paperPress { pick(); onOpen(t) }, contentAlignment = Alignment.BottomCenter) {
                             Box(Modifier.offset(y = 8.dp).background(Color(0xD1121E14), RoundedCornerShape(10.dp))
                                 .border(1.dp, partyGold.copy(alpha = .55f), RoundedCornerShape(10.dp))
                                 .padding(horizontal = 10.dp, vertical = 1.dp)) { PartyText(t.label, 14) }
@@ -156,7 +163,7 @@ private fun PartyCase(plays: List<PartyPlay>, players: List<PartyPlayer>, onOpen
                 }
             }
             val backTap = roomTap(Sfx.CLICK, .22f, .9f)
-            Column(Modifier.align(Alignment.Start).clickable(role = Role.Button) { backTap(); back() },
+            Column(Modifier.align(Alignment.Start).paperPress { backTap(); back() },
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(54.dp), contentAlignment = Alignment.Center) {
                     PartyArt(R.drawable.room_roundbtn, Modifier.matchParentSize())
@@ -230,7 +237,7 @@ internal fun PartyButton(label: String, modifier: Modifier = Modifier, selected:
         else listOf(Color(0xFF6A3A18), Color(0xFF3A1C08))
     Box(modifier.heightIn(min = 44.dp).then(if (red) Modifier else Modifier
         .background(Brush.verticalGradient(fill), shape).border(1.dp, Color(0xFFC9963F), shape))
-        .clickable(enabled = enabled, role = Role.Button) { tap(); click() }, contentAlignment = Alignment.Center) {
+        .paperPress(enabled) { tap(); click() }, contentAlignment = Alignment.Center) {
         if (red) PartyArt(R.drawable.room_redbtn, Modifier.matchParentSize(), ContentScale.FillBounds)
         PartyText(label, if (red) 20 else 16, Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
             if (selected) partyInk else partyGold.copy(alpha = if (enabled) 1f else .45f),
@@ -238,3 +245,25 @@ internal fun PartyButton(label: String, modifier: Modifier = Modifier, selected:
     }
 }
 
+
+/**
+ * A walnut plate in a gold rim with a picture on its left (the quill of «Записать партию»): an action on the felt
+ * that reads as a game button, not a caption.
+ */
+@Composable
+internal fun PartyPlaque(label: String, art: Int, modifier: Modifier = Modifier, click: () -> Unit) {
+    val tap = roomTap(Sfx.CLICK, .2f, kind = Feel.TICK)
+    val shape = RoundedCornerShape(14.dp)
+    Row(modifier.drawBehind { drawRoundRect(Color(0x99000000), androidx.compose.ui.geometry.Offset(0f, 3.dp.toPx()), size,
+            androidx.compose.ui.geometry.CornerRadius(14.dp.toPx())) }
+        .paperPress { tap(); click() }
+        .background(Brush.verticalGradient(listOf(Color(0xFF6E3F1C), Color(0xFF3E1F0A))), shape)
+        .border(1.5.dp, Brush.verticalGradient(listOf(Color(0xFFF4D38A), Color(0xFF9C6A23))), shape)
+        .drawBehind { drawLine(Color(0x55FFE3A3), androidx.compose.ui.geometry.Offset(14.dp.toPx(), 2.5f.dp.toPx()),
+            androidx.compose.ui.geometry.Offset(size.width - 14.dp.toPx(), 2.5f.dp.toPx()), 1.dp.toPx()) }
+        .heightIn(min = 54.dp).padding(start = 10.dp, end = 20.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PartyArt(art, Modifier.size(42.dp))
+        PartyText(label, 19)
+    }
+}

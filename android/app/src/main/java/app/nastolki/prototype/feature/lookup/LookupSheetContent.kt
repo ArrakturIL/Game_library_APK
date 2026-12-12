@@ -1,5 +1,6 @@
 package app.nastolki.prototype.feature.lookup
 
+import app.nastolki.prototype.ui.paperPress
 import app.nastolki.prototype.data.lookup.BarcodeResolution
 import app.nastolki.prototype.data.lookup.DeferredBarcodeStore
 import app.nastolki.prototype.data.lookup.LookupClient
@@ -43,6 +44,8 @@ import app.nastolki.prototype.ui.PaperBrownButton
 import app.nastolki.prototype.ui.PaperButton
 import app.nastolki.prototype.ui.PaperChip
 import app.nastolki.prototype.ui.PaperField
+import app.nastolki.prototype.ui.ArtChoice
+import app.nastolki.prototype.ui.PaperListRow
 import app.nastolki.prototype.ui.paperInk
 import app.nastolki.prototype.ui.paperError
 import app.nastolki.prototype.R
@@ -245,7 +248,9 @@ internal fun LookupSheetContent(
                     PaperChip("Подряд", batchMode, enabled = working == null) { batchMode = true; resolution = null; carryCode = null }
                 }
                 if (camera != null && (batchMode || resolution == null && working == null)) camera { submitBarcode(it, fromCamera = true) }
-                else if (camera == null) Text("Можно ввести цифры с коробки.")
+                Text(if (!batchMode) "Наведи на штрихкод на дне или боку коробки."
+                    else "Води камерой по коробкам одну за другой. Найденные встанут на полки сами, остальные отложатся.",
+                    style = paperInk.copy(fontSize = 13.sp, color = Color(0xFF6A4020)))
                 if (camera != null && resolution != null && !batchMode) {
                     PaperButton("Сканировать ещё", { resolution = null; typedCode = ""; carryCode = null }, link = true)
                 }
@@ -265,9 +270,11 @@ internal fun LookupSheetContent(
                         PaperButton("Искать по названию", { openSearch(found.draft.fields.title) }, link = true)
                     }
                     is BarcodeResolution.Similar -> {
-                        Text("На полке есть похожая «${found.game.title}». Это она?")
-                        PaperBrownButton("Да, привязать код", { onExisting(found.game, found.barcode, found.draft.fields.coverUrl.ifBlank { null }) })
-                        PaperBrownButton("Нет, открыть новую форму", { onDraft(found.draft) }, ghost = true)
+                        Text("По коду это «${found.draft.fields.title}». На полке уже стоит «${found.game.title}».")
+                        ArtChoice("Да, это она", "Запомню код и добавлю то, чего не хватало") {
+                            onExisting(found.game, found.barcode, found.draft.fields.coverUrl.ifBlank { null })
+                        }
+                        ArtChoice("Нет, другая игра", "Поставлю на полку новую") { onDraft(found.draft) }
                     }
                     is BarcodeResolution.Name -> {
                         Text("По коду нашлось только название: «${found.title}».")
@@ -276,7 +283,7 @@ internal fun LookupSheetContent(
                     is BarcodeResolution.Missing -> Text("По этому штрихкоду игра не нашлась.")
                     null -> Unit
                 }
-                PaperButton("Ввести вручную", ::manual, enabled = working == null && outstanding == 0, link = true)
+                PaperBrownButton("Ввести вручную", ::manual, Modifier.fillMaxWidth(), enabled = working == null && outstanding == 0, ghost = true)
                 if (batchLog.isNotEmpty()) {
                     Text("За этот заход: $scanned. На полки встало: $placed.")
                     LazyColumn(Modifier.fillMaxWidth().heightIn(max = 110.dp)) {
@@ -333,7 +340,7 @@ internal fun LookupSheetContent(
                         }
                     }
                 }
-                PaperButton("Нет в списке: ввести вручную", ::manual, enabled = working == null, link = true)
+                PaperBrownButton("Нет в списке — ввести вручную", ::manual, Modifier.fillMaxWidth(), enabled = working == null, ghost = true)
             }
 
             LookupView.COLLECTION -> {
@@ -373,10 +380,5 @@ internal fun LookupSheetContent(
 }
 
 @Composable
-private fun LookupRow(title: String, description: String, enabled: Boolean = true, onClick: (() -> Unit)? = null) {
-    val action = if (onClick == null) Modifier else Modifier.clickable(enabled = enabled, onClick = onClick)
-    Column(Modifier.fillMaxWidth().then(action).padding(vertical = 9.dp, horizontal = 6.dp)) {
-        Text(title, style = paperInk.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold))
-        if (description.isNotBlank()) Text(description, style = paperInk.copy(fontSize = 12.sp, color = Color(0xFF6A4020)))
-    }
-}
+private fun LookupRow(title: String, description: String, enabled: Boolean = true, onClick: (() -> Unit)? = null) =
+    PaperListRow(title, description, enabled, onClick)

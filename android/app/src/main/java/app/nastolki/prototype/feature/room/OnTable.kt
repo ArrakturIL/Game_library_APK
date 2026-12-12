@@ -1,5 +1,6 @@
 package app.nastolki.prototype.feature.room
 
+import app.nastolki.prototype.ui.paperPress
 import androidx.compose.ui.platform.LocalView
 
 import app.nastolki.prototype.ui.feel
@@ -167,7 +168,7 @@ internal fun TableStats(game: GameDocument, layout: RoomLayout) {
 @Composable
 internal fun TableAction(label: String, icon: String, modifier: Modifier, onClick: () -> Unit, active: Boolean = false) {
     val tap = roomTap(Sfx.TOKEN, .26f, if (active) .9f else 1.1f)
-    Box(modifier.semantics { contentDescription = label }.clickable(role = Role.Button) { tap(); onClick() },
+    Box(modifier.semantics { contentDescription = label }.paperPress { tap(); onClick() },
         contentAlignment = Alignment.Center) {
         RoomArt(R.drawable.room_roundbtn, Modifier.matchParentSize())
         // GameOnTable.tsx: pencil 20, heart 22; a favourite heart is filled red with a light rim.

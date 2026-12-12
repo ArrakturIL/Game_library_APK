@@ -1,5 +1,6 @@
 package app.nastolki.prototype.feature.filters
 
+import app.nastolki.prototype.ui.paperPress
 import androidx.compose.runtime.LaunchedEffect
 
 import androidx.compose.runtime.remember
@@ -163,7 +164,7 @@ internal fun TableObjects(
         }
         Column(Modifier.width((itemWidth * unit).dp).height((56 * unit).dp)
             .semantics { contentDescription = "случайно" }
-            .clickable(role = Role.Button, enabled = enabled, onClickLabel = "Случайная игра") { dieTap(); onRoll() },
+            .paperPress(enabled, label = "Случайная игра") { dieTap(); onRoll() },
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
             RoomArt(R.drawable.room_die, Modifier.size((34 * unit).dp).graphicsLayer {
                 val t = diceProgress.value

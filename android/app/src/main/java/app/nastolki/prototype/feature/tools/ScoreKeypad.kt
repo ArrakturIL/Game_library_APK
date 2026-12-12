@@ -1,5 +1,6 @@
 package app.nastolki.prototype.feature.tools
 
+import app.nastolki.prototype.ui.paperPress
 import app.nastolki.prototype.ui.Feel
 import app.nastolki.prototype.ui.feel
 import androidx.compose.foundation.Canvas
@@ -48,7 +49,7 @@ internal fun ScoreKeypad(label: String, initial: String, close: (String) -> Unit
                             Box(Modifier.weight(1f).height(52.dp).shadow(4.dp, CircleShape)
                                 .background(Brush.radialGradient(listOf(Color(0xFF6A3A18), Color(0xFF3A1C08))), CircleShape)
                                 .border(2.dp, Color(0xFFC9963F), CircleShape)
-                                .clickable(role = Role.Button) {
+                                .paperPress {
                                     view.feel(Feel.KEY)
                                     value = when (key) {
                                         "⌫" -> value.dropLast(1)
@@ -61,11 +62,11 @@ internal fun ScoreKeypad(label: String, initial: String, close: (String) -> Unit
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.weight(1f).heightIn(min = 44.dp).border(1.dp, Color(0xB3E8BE6E), RoundedCornerShape(8.dp))
-                        .clickable(role = Role.Button) { close(value) }, contentAlignment = Alignment.Center) {
+                        .paperPress { close(value) }, contentAlignment = Alignment.Center) {
                         PartyText("Готово", 15, color = Color(0xFFF6D58E), face = "pt_serif_bold")
                     }
                     Box(Modifier.weight(1f).heightIn(min = 44.dp).background(Color(0xFF7A4A22), RoundedCornerShape(8.dp))
-                        .clickable(role = Role.Button) { view.feel(Feel.TICK); next(value) }, contentAlignment = Alignment.Center) {
+                        .paperPress { view.feel(Feel.TICK); next(value) }, contentAlignment = Alignment.Center) {
                         PartyText("Дальше →", 15, color = Color(0xFFFFE9BC), face = "pt_serif_bold")
                     }
                 }
@@ -77,7 +78,7 @@ internal fun ScoreKeypad(label: String, initial: String, close: (String) -> Unit
 /** PWA .pad .who: a dashed circle with «+» over «Кто играет?». */
 @Composable
 internal fun WhoPlays(open: () -> Unit) {
-    Column(Modifier.padding(top = 18.dp).clickable(role = Role.Button, onClick = open),
+    Column(Modifier.padding(top = 18.dp).paperPress(onClick = open),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.matchParentSize()) {
@@ -92,7 +93,7 @@ internal fun WhoPlays(open: () -> Unit) {
 /** PWA .tbar .rb: round brass button with a sign and a hand-written caption under it. */
 @Composable
 internal fun PartyRoundButton(sign: String, caption: String, click: () -> Unit) {
-    Column(Modifier.clickable(role = Role.Button, onClick = click), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.paperPress(onClick = click), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
             PartyArt(R.drawable.room_roundbtn, Modifier.matchParentSize())
             PartyText(sign, 24, color = Color(0xFFF6D58E))

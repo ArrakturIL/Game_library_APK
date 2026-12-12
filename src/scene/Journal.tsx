@@ -80,7 +80,7 @@ function Seats({ seats }: { seats: PlaySeat[] }) {
 }
 
 function PlaysPage({ plays, open, setOpen }: { plays: Play[]; open?: string; setOpen: (id?: string) => void }) {
-  if (!plays.length) return <p className="empty">Журнал пуст. Сыграйте партию с блокнотом счёта или запиши её пером внизу.</p>
+  if (!plays.length) return <p className="empty">Журнал пуст. Сыграй партию с блокнотом счёта или запиши её пером внизу.</p>
   return (
     <ul className="jlist">
       {plays.map((p) => (
