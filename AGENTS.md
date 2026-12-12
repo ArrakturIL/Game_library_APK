@@ -305,8 +305,7 @@ empty smooth center area for text. No text. Transparent background, PNG, aspect 
 - Выпуск с телефона: Actions → «Android release» → Run workflow, версия и галочка «Опубликовать» (тег ставит сам).
   Без галочки — только проверка, APK в артефактах.
 - Черновик с рабочей ветки (владелец, 12.12): тот же запуск с ветки, галочки «Опубликовать» и «Черновик» — prerelease
-  в Obtainium до вливания в `main`. **Сейчас `android-release.yml` пускает черновики только с `claude/*`:** первым маленьким
-  PR добавь туда `gpt/*` (подробно — `docs/gpt/5-ДОДЕЛАТЬ.md`, §9).
+  в Obtainium до вливания в `main`. `android-release.yml` допускает черновики с `claude/*` и `gpt/*` (ручной запуск с `draft=true`).
 - Ключ (с 11.12, новый): `android/signing/preview.p12` — PKCS#12, alias `nastolki-preview`, зашифрован AES-256
   паролем. Пароль — единственный секрет `ANDROID_KEYSTORE_PASSWORD` (Settings → Secrets and variables → Actions),
   он же у владельца. Сертификат закреплён в `android/signing/preview-cert.sha256`; workflow сверяет его перед сборкой
