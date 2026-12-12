@@ -1,5 +1,17 @@
 package app.nastolki.prototype.feature.room
 
+import kotlinx.coroutines.flow.drop
+
+import androidx.compose.runtime.snapshotFlow
+
+import androidx.compose.ui.platform.LocalView
+
+import app.nastolki.prototype.ui.feel
+
+import app.nastolki.prototype.ui.Feel
+
+import app.nastolki.prototype.ui.rememberRoomSfx
+
 import androidx.compose.ui.draw.drawBehind
 
 import androidx.compose.runtime.LaunchedEffect
@@ -63,6 +75,14 @@ internal fun BookcaseWindow(
     modifier: Modifier = Modifier,
 ) {
     val spineTap = roomTap(Sfx.SPINE, .36f)
+    // Each shelf that passes the frame gives a small wooden click under the finger.
+    val shelfSounds = rememberRoomSfx()
+    val shelfView = LocalView.current
+    LaunchedEffect(state) {
+        snapshotFlow { state.firstVisibleItemIndex }.drop(1).collect {
+            shelfSounds.play(Sfx.KNOCK, .14f, 1.35f); shelfView.feel(Feel.TICK)
+        }
+    }
     // The die's pick glows: three warm pulses, then a steady gold edge (finite, so tests can go idle).
     val glow = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(highlightedId) {

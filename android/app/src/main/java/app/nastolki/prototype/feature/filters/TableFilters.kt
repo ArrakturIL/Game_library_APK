@@ -1,5 +1,7 @@
 package app.nastolki.prototype.feature.filters
 
+import androidx.compose.runtime.LaunchedEffect
+
 import androidx.compose.runtime.remember
 import app.nastolki.prototype.ui.liftOnPress
 
@@ -202,9 +204,20 @@ internal fun TableFilterTray(
         val anchor = l.felt.top - 10f * u
         val margin = ((maxWidth.value - 390f * u) / 2f + 14f * u).dp
         val pointer = (kind.ordinal + .5f) / if (owners.size > 1) 8f else 7f
+        // The tray rises off the felt on a spring, growing from its pointer.
+        val rise = remember { androidx.compose.animation.core.Animatable(0f) }
+        LaunchedEffect(Unit) { rise.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .62f, stiffness = 420f)) }
         Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(anchor.dp)
             .padding(horizontal = margin), verticalArrangement = Arrangement.Bottom) {
-            Column(Modifier.fillMaxWidth().border(1.dp, gold, tray)
+            Column(Modifier.fillMaxWidth()
+                .graphicsLayer {
+                    val k = rise.value
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(pointer, 1f)
+                    scaleX = .9f + .1f * k; scaleY = .82f + .18f * k
+                    translationY = (1f - k) * 18.dp.toPx()
+                    alpha = k.coerceIn(0f, 1f)
+                }
+                .border(1.dp, gold, tray)
                 .background(Brush.verticalGradient(listOf(Color(0xFF3B1D0B), Color(0xFF24110A))), tray)
                 .clickable(indication = null, interactionSource = null) {}
                 .padding(horizontal = (14 * u).dp, vertical = (12 * u).dp),

@@ -254,7 +254,7 @@ internal fun LivingRoom(
 
         Box(Modifier.fillMaxSize().graphicsLayer {
             translationY = p * layout.selectionShift.dp.toPx() + tilt.value.y * 1.5.dp.toPx()
-            translationX = tilt.value.x * 2.dp.toPx()
+            translationX = tilt.value.x * 4.dp.toPx()
             scaleX = 1f + p; scaleY = scaleX; transformOrigin = TransformOrigin(.5f, layout.worldOriginY / height)
         }) {
             RoomArt(R.drawable.room_cab_frame, Modifier.roomPlace(layout.cabinet), ContentScale.FillBounds)
@@ -272,7 +272,8 @@ internal fun LivingRoom(
             }
             if (p > 0f) Box(Modifier.roomPlace(layout.cabinet).background(Color(0xFF0A0502).copy(alpha = p * .62f)))
         }
-        RoomArt(R.drawable.catalog_table, Modifier.roomPlace(layout.table.to(layout.focusedTable, p)), ContentScale.FillBounds)
+        RoomArt(R.drawable.catalog_table, Modifier.roomPlace(layout.table.to(layout.focusedTable, p))
+            .graphicsLayer { translationX = -tilt.value.x * 2.dp.toPx(); translationY = -tilt.value.y * 1.dp.toPx() }, ContentScale.FillBounds)
         RoomLight(tilt, focusProgress, Modifier.fillMaxSize())
 
         if (interactive) {
@@ -415,7 +416,8 @@ private fun RoomBackdrop(
             R.drawable.room_room,
             Modifier.matchParentSize().graphicsLayer {
                 scaleX = 1f + flight.value.coerceIn(0f, 1f) * .08f; scaleY = scaleX
-                translationX = tilt.value.x * 6.dp.toPx(); translationY = tilt.value.y * 3.dp.toPx()
+                // Depth by layers: the far wall drifts most, the cabinet less, the table toward you the other way.
+                translationX = tilt.value.x * 11.dp.toPx(); translationY = tilt.value.y * 6.dp.toPx()
             },
             ContentScale.FillHeight,
         )
