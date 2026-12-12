@@ -1,5 +1,11 @@
 package app.nastolki.prototype.ui
 
+import androidx.compose.ui.graphics.graphicsLayer
+
+import androidx.compose.runtime.LaunchedEffect
+
+import androidx.compose.runtime.remember
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,7 +17,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -32,9 +46,18 @@ internal fun RoomPaper(
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), contentAlignment = Alignment.Center) {
             val u = maxWidth.value / 390f
             val paddingY = minOf(54 * u, maxHeight.value * .075f).dp
+            // The sheet is laid on the table: it slides up from the edge and settles from a slight turn.
+            val laid = remember { androidx.compose.animation.core.Animatable(0f) }
+            LaunchedEffect(Unit) { laid.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .78f, stiffness = 260f)) }
             Box(
                 Modifier.padding(horizontal = (16 * u).dp, vertical = if (compact) 16.dp else (27 * u).dp)
-                    .fillMaxWidth().fillMaxHeight(if (compact) .70f else 1f),
+                    .fillMaxWidth().fillMaxHeight(if (compact) .70f else 1f)
+                    .graphicsLayer {
+                        val k = laid.value
+                        translationY = (1f - k) * size.height * .35f
+                        rotationZ = (1f - k) * -3.5f
+                        alpha = k.coerceIn(0f, 1f)
+                    },
             ) {
                 RoomArt(R.drawable.room_panel, Modifier.matchParentSize(), ContentScale.FillBounds)
                 RoomCloseButton(close, Modifier.align(Alignment.TopEnd)
@@ -42,7 +65,7 @@ internal fun RoomPaper(
                 Column(Modifier.fillMaxSize().padding(horizontal = (38 * u).dp, vertical = paddingY),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(title, Modifier.padding(bottom = (10 * u).dp), style = roomTitle.copy(
-                        color = Color(0xFF4A1E08), fontSize = (29 * u).sp, shadow = null), maxLines = 2)
+                        color = Color(0xFF26140A), fontSize = (30 * u).sp, shadow = Shadow(Color(0xCC26140A), Offset.Zero, 1f)), maxLines = 2)
                     Box(Modifier.fillMaxSize(), content = content)
                 }
             }
@@ -51,19 +74,60 @@ internal fun RoomPaper(
 }
 
 @Composable
-internal fun ArtChoice(title: String, hint: String, selected: Boolean = false, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(10.dp)
-    Column(
-        Modifier.fillMaxWidth().background(Color(0xA0FFFAEC), shape)
-            .border(1.dp, if (selected) Color(0xFF9E661E) else Color(0x887A4A22), shape)
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 11.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text(title, style = paperInk.copy(fontFamily = roomHand, fontSize = 16.sp, lineHeight = 20.sp, color = Color(0xFF4A1E08)))
-        if (hint.isNotEmpty()) Text(hint, style = paperInk.copy(fontSize = 12.sp, lineHeight = 15.sp, color = Color(0xFF6A4020)))
+internal fun ArtChoices(content: @Composable ColumnScope.() -> Unit) =
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+
+/** PWA .group: small caps heading above a group of choices. */
+@Composable
+internal fun PaperGroup(label: String, modifier: Modifier = Modifier) {
+    Text(label.uppercase(), modifier.padding(top = 6.dp, bottom = 0.dp), style = paperInk.copy(
+        fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = .72.sp, color = Color(0xFF7A4A22)))
+}
+
+/**
+ * Button on paper, in leather (owner chose variant В, 12.12): the main action is dark leather with gold letters,
+ * [link] is the light leather secondary button, [red] the dangerous one, [sure] the red one waiting for the second
+ * tap; [ghost] a quieter light pad. [small] and [compact] only change the size.
+ */
+@Composable
+internal fun PaperButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+    link: Boolean = false, red: Boolean = false, ghost: Boolean = false, sure: Boolean = false, small: Boolean = false, compact: Boolean = false) {
+    val tap = roomTap(Sfx.CLICK, .16f, 1.05f)
+    val kind = when { sure -> Leather.ARMED; red -> Leather.RED; link || ghost -> Leather.LIGHT; else -> Leather.DARK }
+    LeatherBox(kind, { tap(); onClick() }, modifier, enabled, radius = if (small) 9.dp else 12.dp,
+        minHeight = if (small) 34.dp else if (link || compact) 44.dp else 52.dp, glow = sure) {
+        LeatherLabel(label, kind, if (small) 16f else if (compact) 18f else if (link) 20f else 22f)
     }
 }
 
 @Composable
-internal fun ArtChoices(content: @Composable ColumnScope.() -> Unit) =
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
+internal fun LeatherLabel(label: String, kind: Leather, size: Float) {
+    val light = kind == Leather.LIGHT
+    Text(label, textAlign = TextAlign.Center, style = paperInk.copy(fontFamily = roomHandTitle, fontSize = size.sp, lineHeight = (size * 1.2f).sp,
+        color = leatherInk(kind), textAlign = TextAlign.Center,
+        shadow = if (light) Shadow(Color(0x99FFF0C8), Offset(0f, 1.2f), 0f) else Shadow(Color(0xFF1D0A02), Offset(0f, -1.2f), 0f)))
+}
+
+/** PWA .btn on sheets, now dark leather like every main button; [ghost] (.btn.ghost) is the light leather one. */
+@Composable
+internal fun PaperBrownButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+    ghost: Boolean = false) {
+    val tap = roomTap(Sfx.CLICK, .16f, .95f)
+    val kind = if (ghost) Leather.LIGHT else Leather.DARK
+    LeatherBox(kind, { tap(); onClick() }, modifier.padding(top = 2.dp), enabled, minHeight = 48.dp) { LeatherLabel(label, kind, 19f) }
+}
+
+/** PWA .save: the red lacquered plate, 230×52, Kurale 18 with a dark drop under the letters. */
+@Composable
+internal fun PaperSave(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val tap = roomTap(Sfx.TOKEN, .3f, kind = Feel.CONFIRM)
+    Box(
+        modifier.padding(top = 10.dp).size(230.dp, 52.dp).alpha(if (enabled) 1f else .7f)
+            .paperPress(enabled) { tap(); onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        RoomArt(R.drawable.room_redbtn, Modifier.matchParentSize(), ContentScale.FillBounds)
+        Text(label, style = TextStyle(fontFamily = roomKurale, fontSize = 18.sp, color = Color(0xFFFFF1CF),
+            shadow = Shadow(Color(0xFF4A0E04), Offset(0f, 4f), 0f)))
+    }
+}

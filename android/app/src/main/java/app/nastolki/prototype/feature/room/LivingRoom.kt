@@ -1,5 +1,12 @@
 package app.nastolki.prototype.feature.room
 
+import app.nastolki.prototype.ui.paperPress
+import app.nastolki.prototype.ui.PaperButton
+
+import app.nastolki.prototype.ui.Sfx
+
+import app.nastolki.prototype.ui.rememberRoomSfx
+
 import app.nastolki.prototype.ui.roomPlace
 import app.nastolki.prototype.feature.filters.FilterKind
 import app.nastolki.prototype.ui.PlayedPill
@@ -38,7 +45,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -135,6 +141,7 @@ internal fun LivingRoom(
     val focusProgress = remember { derivedStateOf { flightProgress.value } }
     val density = LocalDensity.current
     val sound = remember(context) { RoomEffects(context) }
+    val roomSounds = rememberRoomSfx()
     val playEffects by rememberUpdatedState(soundEnabled)
     DisposableEffect(sound) { onDispose { sound.release() } }
     val prefs = remember(context) { RoomSideShelves(context) }
@@ -161,7 +168,11 @@ internal fun LivingRoom(
         val width = maxWidth.value
         val height = maxHeight.value
         val layout = remember(width, height) { RoomLayout(width, height) }
-        val p = flightProgress.value.coerceIn(0f, 1f)
+        // The flight is read only inside layers and drawing: reading it here recomposed the whole room every frame
+        // and moved the table in whole pixels, which is what made the box flight stutter (owner, 12.12).
+        val progress = { flightProgress.value.coerceIn(0f, 1f) }
+        val lifted by remember { derivedStateOf { flightProgress.value > 0f } }
+        val arrived by remember { derivedStateOf { flightProgress.value >= .93f } }
         val interactive = flight == null && selectedId == null
         val inputReady = interactive && rollId == null
         val activeGame = flight?.let { byId[it.id] ?: it.game }
@@ -182,7 +193,7 @@ internal fun LivingRoom(
             val target = selectedId?.let(byId::get)
             if (target == null) {
                 if (flight != null) {
-                    flightProgress.animateTo(0f, spring(.90f, 205f))
+                    flightProgress.animateTo(0f, tween(900, easing = boxEase))
                     if (playEffects) sound.close()
                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     flight = null
@@ -192,7 +203,7 @@ internal fun LivingRoom(
             focus.clearFocus()
             if (flight?.id != target.id) {
                 if (flight != null) {
-                    flightProgress.animateTo(0f, spring(.96f, 280f))
+                    flightProgress.animateTo(0f, tween(520, easing = boxEase))
                     flight = null
                     withFrameMillis { }
                 }
@@ -212,9 +223,8 @@ internal fun LivingRoom(
                     shelfChanges++
                 }
             }
-            flightProgress.animateTo(1f, spring(.91f, 163f))
-            if (playEffects) sound.open()
-            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            // Slow and soft (owner, 12.12: the box still flew off the shelf too fast): one second, eased both ends.
+            flightProgress.animateTo(1f, tween(1050, easing = boxEase))
         }
 
         LaunchedEffect(rollId) {
@@ -230,6 +240,7 @@ internal fun LivingRoom(
                         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     }
                     highlightedId = rollId
+                    roomSounds.play(Sfx.COINS, .3f)
                     val row = rows.indexOfFirst { it.any { cell -> rollId in cell } }
                     val visible = shelf.layoutInfo.visibleItemsInfo.any {
                         it.index == row && it.offset >= shelf.layoutInfo.viewportStartOffset &&
@@ -249,8 +260,9 @@ internal fun LivingRoom(
         LaunchedEffect(searchOpen) { if (searchOpen) focusRequester.requestFocus() }
 
         Box(Modifier.fillMaxSize().graphicsLayer {
+            val p = progress()
             translationY = p * layout.selectionShift.dp.toPx() + tilt.value.y * 1.5.dp.toPx()
-            translationX = tilt.value.x * 2.dp.toPx()
+            translationX = tilt.value.x * 4.dp.toPx()
             scaleX = 1f + p; scaleY = scaleX; transformOrigin = TransformOrigin(.5f, layout.worldOriginY / height)
         }) {
             RoomArt(R.drawable.room_cab_frame, Modifier.roomPlace(layout.cabinet), ContentScale.FillBounds)
@@ -266,9 +278,16 @@ internal fun LivingRoom(
                 SideShelf(left, false, layout.cabinet, flight?.id, inputReady, openSide)
                 SideShelf(frequent, true, layout.cabinet, flight?.id, inputReady, openSide)
             }
-            if (p > 0f) Box(Modifier.roomPlace(layout.cabinet).background(Color(0xFF0A0502).copy(alpha = p * .62f)))
+            if (lifted) Box(Modifier.roomPlace(layout.cabinet).graphicsLayer { alpha = progress() }.background(Color(0xFF0A0502).copy(alpha = .62f)))
         }
-        RoomArt(R.drawable.catalog_table, Modifier.roomPlace(layout.table.to(layout.focusedTable, p)), ContentScale.FillBounds)
+        RoomArt(R.drawable.catalog_table, Modifier.roomPlace(layout.table).graphicsLayer {
+            // Sub-pixel move from the resting table to the focused one.
+            val at = layout.table.to(layout.focusedTable, progress())
+            transformOrigin = TransformOrigin(0f, 0f)
+            scaleX = at.width / layout.table.width; scaleY = at.height / layout.table.height
+            translationX = (at.left - layout.table.left).dp.toPx() - tilt.value.x * 2.dp.toPx()
+            translationY = (at.top - layout.table.top).dp.toPx() - tilt.value.y * 1.dp.toPx()
+        }, ContentScale.FillBounds)
         RoomLight(tilt, focusProgress, Modifier.fillMaxSize())
 
         if (interactive) {
@@ -303,7 +322,7 @@ internal fun LivingRoom(
             ) {
                 if (loading || loadError) {
                     Text(if (loading) "Открываю библиотеку…" else "Не удалось открыть каталог", style = roomCaption)
-                    if (loadError) TextButton(onClick = onRetry) { Text("Повторить", color = goldText) }
+                    if (loadError) PaperButton("Повторить", onRetry, Modifier.padding(top = 8.dp), link = true)
                 } else {
                     val radius = RoundedCornerShape((10 * layout.unit).dp)
                     val emptyText = roomCaption.copy(
@@ -330,7 +349,7 @@ internal fun LivingRoom(
                 Modifier.roomPlace(layout.hits), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Подходит ${matching.size} ${gameWord(matching.size)}", style = roomCaption.copy(fontSize = (13.5f * layout.unit).sp))
-                if (!filters.isEmpty) TextButton(onClick = onReset, enabled = inputReady) { Text("сбросить", color = goldText) }
+                if (!filters.isEmpty) PaperButton("сбросить", onReset, Modifier.padding(start = 8.dp), enabled = inputReady, link = true, small = true)
             }
             RoomBottom(layout, inputReady, onIndex, onAdd, onSearch, onProfile)
             RoomCaseEdge(layout, inputReady, onTools)
@@ -339,12 +358,12 @@ internal fun LivingRoom(
 
         if (flight != null && activeGame != null) {
             val selected = activeGame
-            if (p >= .93f) {
+            if (arrived) {
                 Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = "Вернуть коробку на полку") { onClose() })
             }
-            val boxTarget = if (selected.fields().coverUrl.isBlank()) layout.blankBox else layout.openBox
-            FlyingBox(selected, layout.boxAt(flight!!.source, p, boxTarget), p)
-            if (p >= .93f) {
+            val boxTarget = layout.openBox
+            FlyingBox(selected, flight!!.source, boxTarget, progress)
+            if (arrived) FadeIn {
                 val fields = selected.fields()
                 val mid = layout.selectedMid
                 val u = layout.unit
@@ -357,7 +376,7 @@ internal fun LivingRoom(
                 }
                 TableStats(selected, layout)
                 if (fields.note.isNotBlank()) Box(
-                    Modifier.roomPlace(layout.rect(30f, 84f + mid, 262f, 128f)).clickable(role = Role.Button, onClickLabel = "Открыть заметку") { onInfo(selected) },
+                    Modifier.roomPlace(layout.rect(30f, 84f + mid, 262f, 128f)).paperPress(label = "Открыть заметку") { onInfo(selected) },
                 ) {
                     RoomArt(R.drawable.room_note, Modifier.matchParentSize(), ContentScale.FillBounds)
                     RoomArt(R.drawable.room_pin, Modifier.align(Alignment.TopCenter).size((22 * u).dp, (25 * u).dp))
@@ -373,7 +392,7 @@ internal fun LivingRoom(
                 if (selected.id in ownIds) TableAction("Править игру", "edit", Modifier.roomPlace(layout.rect(330f, 150f + mid, 46f, 46f)),
                     { onEdit(selected) })
                 if (fields.note.isBlank()) Column(Modifier.roomPlace(layout.rect(12f, 146f + mid, 62f, 72f))
-                    .clickable(role = Role.Button, onClickLabel = "Играем: блокнот счёта") { onPlay(selected) },
+                    .paperPress(label = "Играем: блокнот счёта") { onPlay(selected) },
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     RoomArt(R.drawable.room_quill, Modifier.size((50 * u).dp))
                     Text("играем", style = roomCaption.copy(fontSize = (13 * u).sp, fontFamily = roomHand))
@@ -411,7 +430,8 @@ private fun RoomBackdrop(
             R.drawable.room_room,
             Modifier.matchParentSize().graphicsLayer {
                 scaleX = 1f + flight.value.coerceIn(0f, 1f) * .08f; scaleY = scaleX
-                translationX = tilt.value.x * 6.dp.toPx(); translationY = tilt.value.y * 3.dp.toPx()
+                // Depth by layers: the far wall drifts most, the cabinet less, the table toward you the other way.
+                translationX = tilt.value.x * 11.dp.toPx(); translationY = tilt.value.y * 6.dp.toPx()
             },
             ContentScale.FillHeight,
         )
@@ -419,47 +439,11 @@ private fun RoomBackdrop(
     }
 }
 
-@Composable
-private fun SideShelf(
-    items: List<GameDocument>, right: Boolean, cabinet: RoomRect, hidden: String?,
-    interactive: Boolean, choose: (GameDocument, Rect?) -> Unit,
-) {
-    val sideX = cabinet.left + cabinet.width * (if (right) 318.5f / 390f else 17.5f / 390f)
-    val u = cabinet.width / 390f
-    Box(Modifier.roomPlace(RoomRect(sideX - 6*u, cabinet.top + 17*u, 66*u, 20*u)), contentAlignment = Alignment.Center) {
-        Text(if (right) "Частые" else "Любимые", style = roomCaption.copy(fontFamily = roomHand, color = goldText, fontSize = (11*u).sp))
-    }
-    if (items.isEmpty()) Box(Modifier.roomPlace(RoomRect(sideX, cabinet.top + 57*u, 54*u, 43*u)), contentAlignment = Alignment.BottomCenter) {
-        Text(if (right) "встанут сами" else "отметь ♥ на столе",
-            style = roomCaption.copy(fontFamily = roomHand, color = goldText.copy(alpha = .7f), fontSize = (9.5f*u).sp))
-    }
-    items.take(4).forEachIndexed { i, game ->
-        if (game.id == hidden) return@forEachIndexed
-        var origin by remember(game.id) { mutableStateOf<Rect?>(null) }
-        val box = minOf(35f, cabinet.width * .107f)
-        val x = cabinet.left + cabinet.width * (if (right) .866f else .061f)
-        val y = cabinet.top + cabinet.height * (.17f + i * .218f)
-        val (face, ink) = boxInk(game.id)
-        Box(
-            Modifier.roomPlace(RoomRect(x,y,box,box * 1.19f)).background(face)
-                .onGloballyPositioned { origin = it.boundsInRoot() }
-                .then(if (interactive) Modifier.semantics { contentDescription = game.title }
-                    .clickable(role = Role.Button, onClickLabel = if (right) "Открыть часто играемую" else "Открыть любимую") { choose(game, origin) }
-                    else Modifier),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(game.title.take(1), color = ink, style = roomTitle.copy(fontSize = 14.sp))
-        }
-    }
-}
-
 private class RoomEffects(context: Context) {
     private val pool = SoundPool.Builder().setMaxStreams(1)
         .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
-    private val setDown = pool.load(context, R.raw.case_close, 1)
     private val slide = pool.load(context, R.raw.case_slide, 1)
-    fun open() { pool.play(setDown, .34f, .34f, 1, 0, 1f) }
     fun close() { pool.play(slide, .27f, .27f, 1, 0, 1f) }
     fun release() = pool.release()
 }
@@ -479,3 +463,6 @@ private class RoomSideShelves(context: Context) {
     fun frequentIds(ids: Set<String>) = ids.map { it to data.getInt("seen:$it", 0) }.filter { it.second > 0 }
         .sortedWith(compareByDescending<Pair<String,Int>> { it.second }.thenBy { it.first }).take(4).map { it.first }
 }
+
+/** The box is lifted gently, travels, and settles: slow start, long soft finish. */
+private val boxEase = androidx.compose.animation.core.CubicBezierEasing(.42f, 0f, .2f, 1f)

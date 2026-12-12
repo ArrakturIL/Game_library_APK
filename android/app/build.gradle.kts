@@ -26,6 +26,8 @@ android {
             ?: System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionName = providers.gradleProperty("previewVersionName").getOrElse("0.1-prototype")
         manifestPlaceholders["appName"] = "Настолки · Preview"
+        // Phones are arm64; x86_64 only for the CI emulator. Keeps Filament's native code out of 32-bit builds.
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     signingConfigs {
         if (previewSigningReady) create("preview") {
@@ -77,6 +79,9 @@ dependencies {
     // Bundled model: barcode reading works on the first launch without downloading a Play Services model.
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
     implementation("androidx.work:work-runtime:2.10.0")
+    // 3D scenes (camera move to the toolbox, box from the shelf): Filament + glTF loader, Apache-2.0.
+    implementation("com.google.android.filament:filament-android:1.75.1")
+    implementation("com.google.android.filament:gltfio-android:1.75.1")
     ksp("androidx.room:room-compiler:2.7.2")
     implementation(platform("androidx.compose:compose-bom:2025.05.01"))
     implementation("androidx.activity:activity-compose:1.10.1")

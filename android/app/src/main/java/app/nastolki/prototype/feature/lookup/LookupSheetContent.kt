@@ -1,5 +1,6 @@
 package app.nastolki.prototype.feature.lookup
 
+import app.nastolki.prototype.ui.paperPress
 import app.nastolki.prototype.data.lookup.BarcodeResolution
 import app.nastolki.prototype.data.lookup.DeferredBarcodeStore
 import app.nastolki.prototype.data.lookup.LookupClient
@@ -22,7 +23,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.*
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -35,6 +37,17 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import app.nastolki.prototype.ui.PaperBrownButton
+import app.nastolki.prototype.ui.PaperButton
+import app.nastolki.prototype.ui.PaperChip
+import app.nastolki.prototype.ui.PaperField
+import app.nastolki.prototype.ui.ArtChoice
+import app.nastolki.prototype.ui.PaperListRow
+import app.nastolki.prototype.ui.paperInk
+import app.nastolki.prototype.ui.paperError
 import app.nastolki.prototype.R
 import app.nastolki.prototype.data.catalog.GameDocument
 import app.nastolki.prototype.data.catalog.GameFields
@@ -227,50 +240,50 @@ internal fun LookupSheetContent(
         catch (e: LookupFailure) { searchFailure = e }
     }
 
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+    ProvideTextStyle(paperInk) { Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         when (view) {
             LookupView.BARCODE -> {
                 if (batchAvailable) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(!batchMode, { batchMode = false }, label = { Text("Одна игра") }, enabled = outstanding == 0)
-                    FilterChip(batchMode, { batchMode = true; resolution = null; carryCode = null }, label = { Text("Подряд") }, enabled = working == null)
+                    PaperChip("Одна игра", !batchMode, enabled = outstanding == 0) { batchMode = false }
+                    PaperChip("Подряд", batchMode, enabled = working == null) { batchMode = true; resolution = null; carryCode = null }
                 }
                 if (camera != null && (batchMode || resolution == null && working == null)) camera { submitBarcode(it, fromCamera = true) }
-                else if (camera == null) Text("Можно ввести цифры с коробки.")
+                Text(if (!batchMode) "Наведи на штрихкод на дне или боку коробки."
+                    else "Води камерой по коробкам одну за другой. Найденные встанут на полки сами, остальные отложатся.",
+                    style = paperInk.copy(fontSize = 13.sp, color = Color(0xFF6A4020)))
                 if (camera != null && resolution != null && !batchMode) {
-                    TextButton({ resolution = null; typedCode = ""; carryCode = null }) { Text("Сканировать ещё") }
+                    PaperButton("Сканировать ещё", { resolution = null; typedCode = ""; carryCode = null }, link = true)
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        typedCode, { if (it.length <= 23 && it.all { c -> c.isWhitespace() || c in '0'..'9' }) typedCode = it },
-                        Modifier.weight(1f), label = { Text("Цифры штрихкода") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { submitBarcode(typedCode) }),
-                    )
-                    Button({ submitBarcode(typedCode) }, enabled = working == null && canonicalLookupBarcode(typedCode) != null) { Text("Найти") }
+                    PaperField("", typedCode, { if (it.length <= 23 && it.all { c -> c.isWhitespace() || c in '0'..'9' }) typedCode = it },
+                        Modifier.weight(1f), number = true, placeholder = "или введи цифры кода", onSubmit = { submitBarcode(typedCode) })
+                    PaperBrownButton("Найти", { submitBarcode(typedCode) }, enabled = working == null && canonicalLookupBarcode(typedCode) != null)
                 }
                 when (val found = resolution) {
                     is BarcodeResolution.Existing -> {
                         Text("Уже на полке: «${found.game.title}».")
-                        Button({ onExisting(found.game, found.barcode, found.cover) }) { Text("Открыть игру") }
+                        PaperBrownButton("Открыть игру", { onExisting(found.game, found.barcode, found.cover) })
                     }
                     is BarcodeResolution.Found -> {
                         Text(if (found.sure) "Нашёл: «${found.draft.fields.title}»." else "Возможно, это «${found.draft.fields.title}». Это она?")
-                        Button({ onDraft(found.draft) }) { Text("Открыть форму игры") }
-                        TextButton({ openSearch(found.draft.fields.title) }) { Text("Искать по названию") }
+                        PaperBrownButton("Открыть форму игры", { onDraft(found.draft) })
+                        PaperButton("Искать по названию", { openSearch(found.draft.fields.title) }, link = true)
                     }
                     is BarcodeResolution.Similar -> {
-                        Text("На полке есть похожая «${found.game.title}». Это она?")
-                        Button({ onExisting(found.game, found.barcode, found.draft.fields.coverUrl.ifBlank { null }) }) { Text("Да, привязать код") }
-                        TextButton({ onDraft(found.draft) }) { Text("Нет, открыть новую форму") }
+                        Text("По коду это «${found.draft.fields.title}». На полке уже стоит «${found.game.title}».")
+                        ArtChoice("Да, это она", "Запомню код и добавлю то, чего не хватало", icon = "yes") {
+                            onExisting(found.game, found.barcode, found.draft.fields.coverUrl.ifBlank { null })
+                        }
+                        ArtChoice("Нет, другая игра", "Поставлю на полку новую", icon = "no") { onDraft(found.draft) }
                     }
                     is BarcodeResolution.Name -> {
                         Text("По коду нашлось только название: «${found.title}».")
-                        Button({ openSearch(found.title) }) { Text("Искать по названию") }
+                        PaperBrownButton("Искать по названию", { openSearch(found.title) })
                     }
                     is BarcodeResolution.Missing -> Text("По этому штрихкоду игра не нашлась.")
                     null -> Unit
                 }
-                TextButton(::manual, enabled = working == null && outstanding == 0) { Text("Ввести вручную") }
+                PaperBrownButton("Ввести вручную", ::manual, Modifier.fillMaxWidth(), enabled = working == null && outstanding == 0, ghost = true)
                 if (batchLog.isNotEmpty()) {
                     Text("За этот заход: $scanned. На полки встало: $placed.")
                     LazyColumn(Modifier.fillMaxWidth().heightIn(max = 110.dp)) {
@@ -294,25 +307,19 @@ internal fun LookupSheetContent(
             }
 
             LookupView.SEARCH -> {
-                OutlinedTextField(
-                    query, { query = it.take(240); notice = null }, Modifier.fillMaxWidth(), label = {
-                        Text(carryCode?.let { "Название · код $it" } ?: "Название")
-                    }, placeholder = { Text("Каркассон или Carcassonne") },
-                    singleLine = true, enabled = working == null,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-                )
+                PaperField(carryCode?.let { "Название · код $it" } ?: "Название", query, { query = it.take(240); notice = null },
+                    enabled = working == null, placeholder = "Каркассон или Carcassonne", onSubmit = { focus.clearFocus() })
                 val problem = searchFailure
                 val found = hits
                 when {
                     problem?.serviceOff == true -> {
                         Text("Поиск в BoardGameGeek пока не подключён.")
-                        Button({
+                        PaperBrownButton("Заполнить по названию", {
                             working = "Заполняю…"
                             scope.launch { request { client.fillByTitle(query, carryCode) }?.let(onDraft) }
-                        }, enabled = working == null && query.trim().length >= 2) { Text("Заполнить по названию") }
+                        }, enabled = working == null && query.trim().length >= 2)
                     }
-                    problem != null -> Text(problem.message ?: "Не получилось найти игру.", color = MaterialTheme.colorScheme.error)
+                    problem != null -> Text(problem.message ?: "Не получилось найти игру.", color = paperError)
                     query.trim().length < 2 -> Text("Русские издания часто проще найти по английскому названию.")
                     found == null -> Text("Ищу…")
                     found.isEmpty() -> Text("Ничего не нашлось. Попробуй по-английски или введи вручную.")
@@ -333,7 +340,7 @@ internal fun LookupSheetContent(
                         }
                     }
                 }
-                TextButton(::manual, enabled = working == null) { Text("Нет в списке: ввести вручную") }
+                PaperBrownButton("Нет в списке — ввести вручную", ::manual, Modifier.fillMaxWidth(), enabled = working == null, ghost = true)
             }
 
             LookupView.COLLECTION -> {
@@ -341,13 +348,9 @@ internal fun LookupSheetContent(
                 if (found == null) {
                     Text("Заберу игры, отмеченные «есть у меня» на BoardGameGeek. Дополнения не беру.")
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            nick, { nick = it.take(120); notice = null }, Modifier.weight(1f), label = { Text("Ник на BGG") },
-                            singleLine = true, enabled = working == null,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = { loadCollection() }),
-                        )
-                        Button(::loadCollection, enabled = nick.isNotBlank() && working == null) { Text("Забрать") }
+                        PaperField("Ник на BGG", nick, { nick = it.take(120); notice = null }, Modifier.weight(1f),
+                            enabled = working == null, onSubmit = { loadCollection() })
+                        PaperBrownButton("Забрать", ::loadCollection, enabled = nick.isNotBlank() && working == null)
                     }
                 } else {
                     val duplicates = remember(found, shelf) { found.filter { shelf.find(it.fields.title, it.bggId, it.alternateTitles) != null }.toSet() }
@@ -359,28 +362,23 @@ internal fun LookupSheetContent(
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton({ loadedCollection = null }) { Text("Другой ник") }
-                        Button({ onCollection(fresh) }, enabled = fresh.isNotEmpty()) { Text("На полки (${fresh.size})") }
+                        PaperBrownButton("Другой ник", { loadedCollection = null }, ghost = true)
+                        PaperBrownButton("На полки (${fresh.size})", { onCollection(fresh) }, enabled = fresh.isNotEmpty())
                     }
                 }
             }
         }
         working?.let { Text(it) }
-        notice?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        notice?.let { Text(it, color = paperError) }
         Image(
             painterResource(R.drawable.bgg_lookup_credit), contentDescription = "Powered by BGG",
             modifier = Modifier.size(width = 152.dp, height = 48.dp).align(Alignment.CenterHorizontally).clickable {
                 runCatching { uri.openUri("https://boardgamegeek.com") }
             },
         )
-    }
+    } }
 }
 
 @Composable
-private fun LookupRow(title: String, description: String, enabled: Boolean = true, onClick: (() -> Unit)? = null) {
-    val action = if (onClick == null) Modifier else Modifier.clickable(enabled = enabled, onClick = onClick)
-    Column(Modifier.fillMaxWidth().then(action).padding(vertical = 9.dp, horizontal = 6.dp)) {
-        Text(title, style = MaterialTheme.typography.titleSmall)
-        if (description.isNotBlank()) Text(description, style = MaterialTheme.typography.bodySmall)
-    }
-}
+private fun LookupRow(title: String, description: String, enabled: Boolean = true, onClick: (() -> Unit)? = null) =
+    PaperListRow(title, description, enabled, onClick)

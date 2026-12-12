@@ -27,15 +27,25 @@ def bounds(xml, desc):
     return (x1 + x2) // 2, y1 + (y2 - y1) * 2 // 5
 
 
+def wait_for_case_scene(limit=90):
+    """The 3D room warms up hidden after start; on the software GPU that hogs the app for a while."""
+    start = time.time()
+    while time.time() - start < limit:
+        if b"CaseScene" in adb("logcat", "-d", "-s", "CaseScene:I"):
+            return f"case scene warm after {time.time() - start:.0f} s"
+        time.sleep(2)
+    return "case scene: not ready in time"
+
+
 # The owner's phone runs with animations on; the emulator job turns them off.
 for key in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
     adb("shell", "settings", "put", "global", key, "1")
 package = "app.nastolki.prototype.compose"
 adb("shell", "am", "force-stop", package)
-adb("shell", "am", "start", "-W", "-n", package + "/app.nastolki.prototype.MainActivity")
-time.sleep(3)
 adb("logcat", "-c")
-report = []
+adb("shell", "am", "start", "-W", "-n", package + "/app.nastolki.prototype.MainActivity")
+report = [wait_for_case_scene()]
+adb("logcat", "-c")
 for label, title in [("игроки", "Сколько игроков"), ("время", "Сколько есть времени"), ("сложность", "Сложность"),
                      ("возраст", "Младшему игроку"), ("категории", "Категории"), ("играли", "Играли?")]:
     xml = dump()
@@ -55,6 +65,24 @@ for label, title in [("игроки", "Сколько игроков"), ("вре
     if states[-1] == "open":
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
         time.sleep(0.8)
+# Owner (12.12): several filters in a row. With a tray open, a tap on another object switches the tray, a tap on
+# the same object keeps it open (AgeFilterUiTest), a tap above the table closes it.
+def tray(title):
+    return f'text="{title}"' in dump()
+
+
+xml = dump()
+p, m = bounds(xml, "игроки"), bounds(xml, "время")
+if p and m:
+    adb("shell", "input", "tap", str(p[0]), str(p[1])); time.sleep(1)
+    adb("shell", "input", "tap", str(m[0]), str(m[1])); time.sleep(1)
+    switched = tray("Сколько есть времени") and not tray("Сколько игроков")
+    adb("shell", "input", "tap", str(m[0]), str(m[1])); time.sleep(1)
+    same_stays = tray("Сколько есть времени")
+    adb("shell", "input", "tap", str(p[0]), "60"); time.sleep(1)
+    outside_closes = not tray("Сколько есть времени")
+    report.append(f"switch: {'yes' if switched else 'NO'} / same stays: {'yes' if same_stays else 'NO'}"
+                  f" / outside closes: {'yes' if outside_closes else 'NO'}")
 (out / "logcat-filter.txt").write_bytes(adb("logcat", "-d", "-v", "time", "-s", "NastolkiFilter:D", "AndroidRuntime:E"))
 (out / "logcat-all.txt").write_bytes(adb("logcat", "-d", "-v", "time", timeout=60))
 text = "\n".join(report)

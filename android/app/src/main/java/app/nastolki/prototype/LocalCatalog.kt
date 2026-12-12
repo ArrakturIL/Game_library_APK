@@ -1,5 +1,6 @@
 package app.nastolki.prototype
 
+import app.nastolki.prototype.ui.PaperToast
 import app.nastolki.prototype.feature.room.gameWord
 import app.nastolki.prototype.ui.ArtChoice
 import app.nastolki.prototype.ui.ArtChoices
@@ -26,6 +27,8 @@ import app.nastolki.prototype.feature.card.gameFieldsSaver
 import app.nastolki.prototype.data.catalog.normalizeTitle
 import app.nastolki.prototype.ui.paperBrown
 import app.nastolki.prototype.ui.paperInk
+import app.nastolki.prototype.ui.PaperBrownButton
+import app.nastolki.prototype.ui.PaperGroup
 import app.nastolki.prototype.feature.shelves.shelfRows
 import android.content.Context
 import androidx.activity.compose.BackHandler
@@ -244,8 +247,9 @@ internal fun LocalCatalog(store: CatalogStore) {
 
     RoomCamera(
         showTools = panel == "tools",
+        sound = sound,
         library = {
-            Scaffold(snackbarHost = { SnackbarHost(toast) }, contentWindowInsets = WindowInsets.safeDrawing) { padding ->
+            Scaffold(snackbarHost = { SnackbarHost(toast) { PaperToast(it.visuals.message) } }, contentWindowInsets = WindowInsets.safeDrawing) { padding ->
                 Box(Modifier.fillMaxSize()) {
                     LivingRoom(
                         pool, matching, filters, local == null && !readError, readError, false,
@@ -277,17 +281,15 @@ internal fun LocalCatalog(store: CatalogStore) {
                 }
             }
         },
-        tools = {
+        tools = { onCaseBounds ->
             PlayRoom(games = pool, startGame = pool.firstOrNull { it.id == playId },
-                active = panel == "tools", onReturn = { panel = null })
+                active = panel == "tools", onCaseBounds = onCaseBounds, onReturn = { panel = null })
         },
     )
 
     if (showIndex) RoomPaper("Картотека", { showIndex = false }) {
-        if (matching.isEmpty()) Text(
-            if (pool.isEmpty()) "Полки пока пусты." else "По этим условиям игр нет.", style = paperInk,
-        )
-        else CatalogIndex(matching, index, ::open, Modifier.fillMaxSize())
+        CatalogIndex(matching, pool.size, matching.size != pool.size, index, ::open,
+            { filters = TableFilters(); query = "" }, Modifier.fillMaxSize())
     }
 
     when (panel) {
@@ -302,8 +304,8 @@ internal fun LocalCatalog(store: CatalogStore) {
                     Triple("Вручную", "Название и параметры, всё остальное по желанию", "manual"),
                 )
                 choices.forEachIndexed { i, (title, hint, target) ->
-                    if (i == 0 || i == 3) Text(if (i == 0) "Много сразу" else "По одной", style = paperInk)
-                    ArtChoice(title, hint) { if (target == "manual") { panel = null; edit(null) } else panel = target }
+                    if (i == 0 || i == 3) PaperGroup(if (i == 0) "Много сразу" else "По одной")
+                    ArtChoice(title, hint, icon = target) { if (target == "manual") { panel = null; edit(null) } else panel = target }
                 }
             }
         }
@@ -372,21 +374,21 @@ internal fun LocalCatalog(store: CatalogStore) {
         }
         "shelves" -> RoomPaper("Полки", { panel = null }) {
             ArtChoices {
-                ArtChoice("Мои игры", "${ownGames.size} ${gameWord(ownGames.size)}, только твои", selected = viewId == PERSONAL_LIBRARY) {
+                ArtChoice("Мои игры", "${ownGames.size} ${gameWord(ownGames.size)}, только твои", selected = viewId == PERSONAL_LIBRARY, icon = "library") {
                     viewId = PERSONAL_LIBRARY; panel = null
                 }
                 circles.filter { it.joined || it.gone }.forEach { library ->
                     ArtChoice(library.name, if (library.gone) "код больше не действует" else
                         library.members.joinToString(", ") { it.name }.ifBlank { "общая библиотека" },
-                        selected = viewId == library.id) { if (!library.gone) { viewId = library.id; panel = null } }
+                        selected = viewId == library.id, icon = "circle") { if (!library.gone) { viewId = library.id; panel = null } }
                 }
-                Text("Общие библиотеки", style = paperInk)
+                PaperGroup("Общие библиотеки")
                 ArtChoice(if (circles.isEmpty()) "Семья, друзья, клуб" else "Создать или войти по коду",
                     if (profile.signedIn) "В профиле: новая общая библиотека или вход по коду"
-                    else "Сначала войди в профиль — потом общая библиотека по коду") { panel = "profile" }
+                    else "Сначала войди в профиль — потом общая библиотека по коду", icon = "circle") { panel = "profile" }
             }
         }
-        "profile" -> ProfilePanel(store.cloud, profile, circles, sound, onSound = {
+        "profile" -> ProfilePanel(store.cloud, profile, circles, ownGames.size, sound, onSound = {
             sound = !sound
             roomPrefs.edit().putBoolean("sound", sound).apply()
         }, onExport = { export.launch("nastolki.json") }, close = { panel = null },
@@ -398,6 +400,7 @@ internal fun LocalCatalog(store: CatalogStore) {
     if (editorOpen) MaterialTheme(colorScheme = vellum) {
         CatalogForm(draft, { draft = it; message = null }, editorId != null, writeBusy, message,
             onCancel = { editorOpen = false }, onSave = ::save, onDelete = if (editorId != null) ({
+                // The form's own two-tap «Убрать из библиотеки» already asked (PWA .del); no system dialog.
                 pendingDeleteId = editorId
                 editorOpen = false
             }) else null)
@@ -406,36 +409,21 @@ internal fun LocalCatalog(store: CatalogStore) {
     if (infoOpen && selected != null) RoomPaper("Заметка", { infoOpen = false }, compact = true) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
             Text(selected.fields().note, style = paperInk)
-            TextButton(onClick = { infoOpen = false }) { Text("Закрыть", color = paperBrown) }
+            PaperBrownButton("Закрыть", { infoOpen = false }, Modifier.fillMaxWidth().padding(top = 12.dp), ghost = true)
         }
     }
 
-    if (pendingDelete != null) MaterialTheme(colorScheme = vellum) {
-        AlertDialog(
-            onDismissRequest = { if (!writeBusy) pendingDeleteId = null },
-            title = { Text("Удалить игру?") },
-            text = { Text("«${pendingDelete.title}» исчезнет из этой коллекции.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    if (!writeBusy) {
-                        writeBusy = true
-                        scope.launch {
-                            try {
-                                store.delete(pendingDelete.id)
-                                writeSequence++
-                                if (selectedId == pendingDelete.id) selectedId = null
-                                pendingDeleteId = null
-                            } catch (cancelled: CancellationException) { throw cancelled }
-                            catch (_: Exception) {
-                                pendingDeleteId = null
-                                toast.showSnackbar("Не удалось удалить игру.")
-                            } finally { writeBusy = false }
-                        }
-                    }
-                }, enabled = !writeBusy) { Text("Удалить") }
-            },
-            dismissButton = { TextButton(onClick = { pendingDeleteId = null }, enabled = !writeBusy) { Text("Отмена") } },
-        )
+    LaunchedEffect(pendingDelete) {
+        val gone = pendingDelete ?: return@LaunchedEffect
+        if (writeBusy) return@LaunchedEffect
+        writeBusy = true
+        try {
+            store.delete(gone.id)
+            writeSequence++
+            if (selectedId == gone.id) selectedId = null
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { toast.showSnackbar("Не удалось удалить игру.") }
+        finally { pendingDeleteId = null; writeBusy = false }
     }
 }
 

@@ -18,6 +18,10 @@ on:
         description: 'Опубликовать prerelease для Obtainium'
         type: boolean
         default: false
+      draft:
+        description: 'Черновик с ветки claude/*: тестовая сборка в Obtainium до вливания в main (владелец, 12.12)'
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -39,8 +43,12 @@ jobs:
       - name: Version and source check
         run: |
           set -euo pipefail
-          git merge-base --is-ancestor "${GITHUB_SHA}" origin/main || {
-            echo "::error::Коммит ${GITHUB_SHA} не в main. Релиз — только из main."; exit 1; }
+          if [ "${GITHUB_EVENT_NAME}" = workflow_dispatch ] && [ "${{ inputs.draft }}" = true ] && [[ "${GITHUB_REF}" == refs/heads/claude/* ]]; then
+            echo "DRAFT=true" >> "$GITHUB_ENV"; echo "Черновая сборка с ${GITHUB_REF_NAME}"
+          else
+            git merge-base --is-ancestor "${GITHUB_SHA}" origin/main || {
+              echo "::error::Коммит ${GITHUB_SHA} не в main. Релиз — только из main."; exit 1; }
+          fi
           if [ "${GITHUB_EVENT_NAME}" = push ]; then
             version="${GITHUB_REF_NAME#v}"; version="${version%-preview}"; publish=true
           else
@@ -133,6 +141,7 @@ jobs:
           set -euo pipefail
           cat > notes.md <<EOF
           Тестовая сборка для канала Obtainium (Compose), versionCode ${VERSION_CODE}.
+          ${DRAFT:+Черновик с ветки ${GITHUB_REF_NAME}: ещё не в main, ждёт оценки владельца.}
 
           Собрана и подписана в CI из коммита [${BUILD_SHA:0:7}](https://github.com/${GITHUB_REPOSITORY}/tree/${BUILD_SHA}).
           Тесты, lint, миграции Room и сертификат подписи (${EXPECTED_CERT:0:16}…) проверены в [прогоне](https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}).

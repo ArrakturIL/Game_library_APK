@@ -1,0 +1,115 @@
+package app.nastolki.prototype.feature.room
+
+import app.nastolki.prototype.ui.roomTap
+
+import app.nastolki.prototype.ui.Sfx
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.nastolki.prototype.data.catalog.GameDocument
+import app.nastolki.prototype.feature.card.LocalCover
+import app.nastolki.prototype.feature.shelves.boxInk
+import app.nastolki.prototype.ui.RoomRect
+import app.nastolki.prototype.ui.goldText
+import app.nastolki.prototype.ui.roomCaption
+import app.nastolki.prototype.ui.roomHand
+import app.nastolki.prototype.ui.roomPlace
+import app.nastolki.prototype.ui.roomTitle
+
+/** Floors of the side cubbies, from the cabinet top, in 390-wide scene units (PWA SIDE_FLOORS). */
+private val sideFloors = floatArrayOf(121f, 213f, 304f, 395f)
+
+/**
+ * "Любимые" / "Частые": up to four boxes standing face out on the floors of the side cubbies, like the PWA's
+ * FaceBox: a square box with its lid edge on top and its thickness on the right, cover or title on the face.
+ */
+@Composable
+internal fun SideShelf(
+    items: List<GameDocument>, right: Boolean, cabinet: RoomRect, hidden: String?,
+    interactive: Boolean, choose: (GameDocument, Rect?) -> Unit,
+) {
+    val u = cabinet.width / 390f
+    val column = cabinet.left + (if (right) 318.5f else 17.5f) * u
+    Box(Modifier.roomPlace(RoomRect(column - 6 * u, cabinet.top + 17 * u, 66 * u, 20 * u)), contentAlignment = Alignment.Center) {
+        Text(if (right) "Частые" else "Любимые", style = roomCaption.copy(fontFamily = roomHand, color = goldText, fontSize = (11 * u).sp))
+    }
+    val floors = sideFloors.filter { it * u <= cabinet.height }
+    if (items.isEmpty()) Box(Modifier.roomPlace(RoomRect(column, cabinet.top + (floors[0] - 52) * u, 54 * u, 52 * u)),
+        contentAlignment = Alignment.BottomCenter) {
+        Text(if (right) "встанут сами" else "отметь ♥ на столе", Modifier.padding(bottom = (10 * u).dp),
+            textAlign = TextAlign.Center,
+            style = roomCaption.copy(fontFamily = roomHand, color = goldText.copy(alpha = .7f), fontSize = (9.5f * u).sp))
+    }
+    items.take(floors.size).forEachIndexed { i, game ->
+        if (game.id == hidden) return@forEachIndexed
+        val size = 42f * u
+        FaceBox(game, RoomRect(column + 6 * u, cabinet.top + (floors[i] - 1) * u - size, size, size), u, interactive, right, choose)
+    }
+}
+
+@Composable
+private fun FaceBox(game: GameDocument, at: RoomRect, u: Float, interactive: Boolean, right: Boolean, choose: (GameDocument, Rect?) -> Unit) {
+    val tap = roomTap(Sfx.SPINE, .36f, .9f)
+    var origin by remember(game.id) { mutableStateOf<Rect?>(null) }
+    val (face, ink) = boxInk(game.id)
+    val cover = game.fields().coverUrl
+    val depth = 3f * u
+    // Lid edge above and the side to the right, drawn around the face.
+    Canvas(Modifier.roomPlace(RoomRect(at.left, at.top - depth, at.width + depth, at.height + depth))) {
+        val d = depth.dp.toPx()
+        val top = if (cover.isBlank()) lerp(face, Color.White, .2f) else Color(0xFF2A1A0E)
+        drawPath(Path().apply {
+            moveTo(0f, d); lineTo(d, 0f); lineTo(size.width, 0f); lineTo(size.width - d, d)
+        }.also { it.close() }, top)
+        drawPath(Path().apply {
+            moveTo(size.width - d, d); lineTo(size.width, 0f); lineTo(size.width, size.height - d); lineTo(size.width - d, size.height)
+        }.also { it.close() }, lerp(face, Color.Black, .4f))
+    }
+    val shape = RoundedCornerShape(1.5.dp)
+    Box(
+        Modifier.roomPlace(at).shadow(3.dp, shape).clip(shape).background(face)
+            .onGloballyPositioned { origin = it.boundsInRoot() }
+            .then(if (interactive) Modifier.semantics { contentDescription = game.title }
+                .clickable(role = Role.Button, onClickLabel = if (right) "Открыть часто играемую" else "Открыть любимую") { tap(); choose(game, origin) }
+                else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (cover.isNotBlank()) LocalCover(cover, Modifier.matchParentSize())
+        else Text(game.title, Modifier.padding((3 * u).dp), color = ink, textAlign = TextAlign.Center, maxLines = 4,
+            overflow = TextOverflow.Clip,
+            style = roomTitle.copy(fontSize = (7.5f * u).sp, lineHeight = (8f * u).sp, fontWeight = FontWeight.Bold, shadow = null))
+        Box(Modifier.fillMaxSize().background(Brush.linearGradient(
+            listOf(Color(0x2EFFF0D2), Color.Transparent, Color(0x40000000)), Offset.Zero, Offset.Infinite)))
+    }
+}

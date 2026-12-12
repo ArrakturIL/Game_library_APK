@@ -1,5 +1,6 @@
 package app.nastolki.prototype.feature.card
 
+import app.nastolki.prototype.ui.paperError
 import app.nastolki.prototype.data.catalog.GameFields
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -35,8 +36,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.nastolki.prototype.ui.RoomPaper
-import app.nastolki.prototype.ui.RoomTool
+import app.nastolki.prototype.ui.PaperBrownButton
+import app.nastolki.prototype.ui.PaperSave
 import app.nastolki.prototype.ui.paperInk
+import app.nastolki.prototype.ui.PaperDelete
+import app.nastolki.prototype.ui.PaperChip
 import app.nastolki.prototype.ui.roomHand
 import app.nastolki.prototype.ui.roomSerif
 import kotlinx.coroutines.CancellationException
@@ -130,7 +134,7 @@ internal fun CatalogForm(
                     FormLabel("Сложность")
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         for ((value, label) in listOf("1.5" to "Лёгкая", "2.8" to "Средняя", "4" to "Сложная")) {
-                            FormChip(label, complexity == value, !busy) {
+                            PaperChip(label, complexity == value, !busy) {
                                 onChange(fields.copy(complexity = if (complexity == value) "" else value))
                             }
                         }
@@ -140,7 +144,7 @@ internal fun CatalogForm(
                     FormLabel("Категории")
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (category in (standardFormCategories + categories).distinct()) {
-                            FormChip(category, category in categories, !busy) {
+                            PaperChip(category, category in categories, !busy) {
                                 val next = if (category in categories) categories - category else categories + category
                                 onChange(fields.copy(categories = next.joinToString(", ")))
                             }
@@ -149,7 +153,7 @@ internal fun CatalogForm(
                 }
                 FormLabel("Обложка")
                 LocalCover(fields.coverUrl, Modifier.size(128.dp))
-                TextButton(enabled = !blocked, onClick = {
+                PaperBrownButton("Сфотографировать", enabled = !blocked, onClick = {
                     try {
                         val (path, uri) = cameraCoverTarget(context)
                         pendingCamera = path
@@ -159,26 +163,28 @@ internal fun CatalogForm(
                         pendingCamera = ""
                         photoError = "Камера недоступна. Можно выбрать готовое фото."
                     }
-                }) { Text("Сфотографировать") }
-                TextButton(enabled = !blocked, onClick = { choosePhoto.launch("image/*") }) { Text("Выбрать фото") }
+                }, modifier = Modifier.fillMaxWidth())
+                PaperBrownButton("Выбрать фото", { choosePhoto.launch("image/*") }, Modifier.fillMaxWidth(), enabled = !blocked)
                 if (fields.coverUrl.isNotEmpty()) {
-                    TextButton(enabled = !blocked, onClick = { onChange(fields.copy(coverUrl = "")) }) { Text("Убрать обложку") }
+                    PaperBrownButton("Убрать", { onChange(fields.copy(coverUrl = "")) }, Modifier.fillMaxWidth(), enabled = !blocked, ghost = true)
                 }
                 Input("Заметка", fields.note, { if (it.length <= 4000) onChange(fields.copy(note = it)) }, !busy, multiline = true)
-                Selection(
-                    "Играли",
-                    listOf("unset" to "Не отмечено", "yes" to "Да", "no" to "Нет"),
-                    fields.played, !busy, { onChange(fields.copy(played = it)) },
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    FormLabel("Играли")
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for ((value, label) in listOf("unset" to "Не отмечено", "yes" to "Да", "no" to "Нет")) {
+                            PaperChip(label, fields.played == value, !busy) { onChange(fields.copy(played = value)) }
+                        }
+                    }
+                }
                 Input("Штрихкоды через запятую", fields.barcodes, { onChange(fields.copy(barcodes = it)) }, !busy)
-                if (onDelete != null) TextButton(onClick = onDelete, enabled = !blocked) { Text("Удалить игру", color = Color(0xFF8A281D)) }
+                if (onDelete != null) PaperDelete("Убрать из библиотеки", "Точно убрать? Нажми ещё раз", onDelete, enabled = !blocked)
                 if (photoBusy) Text("Обрабатываю фото…")
-                photoError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                photoError?.let { Text(it, color = paperError) }
+                message?.let { Text(it, color = paperError) }
             }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center) {
-                RoomTool(if (busy) "Сохраняю…" else if (isEdit) "Сохранить" else "Поставить на полку",
-                    onSave, Modifier.fillMaxWidth().height(52.dp), red = true, enabled = !blocked)
+                PaperSave(if (busy) "Сохраняю…" else if (isEdit) "Сохранить" else "Поставить на полку", onSave, enabled = !blocked)
             }
         }
     }
@@ -192,17 +198,6 @@ private val standardFormCategories = listOf(
 @Composable
 private fun FormLabel(label: String) {
     Text(label, style = paperInk.copy(color = Color(0xFF7A4A22), fontSize = 12.sp, fontWeight = FontWeight.Bold))
-}
-
-@Composable
-private fun FormChip(label: String, selected: Boolean, enabled: Boolean, change: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
-    Box(Modifier.background(if (selected) Color(0xFFF4D38A) else Color(0x80FFFAEB), shape)
-        .border(1.dp, if (selected) Color(0xFF8C5A1E) else Color(0x805A3714), shape)
-        .toggleable(value = selected, enabled = enabled, role = Role.Checkbox) { change() }
-        .padding(horizontal = 10.dp, vertical = 5.dp)) {
-        Text(label, style = paperInk.copy(fontFamily = roomHand, fontSize = 16.sp, fontWeight = FontWeight.Bold))
-    }
 }
 
 @Composable
@@ -232,17 +227,3 @@ private fun Input(
     }
 }
 
-@Composable
-private fun Selection(label: String, choices: List<Pair<String, String>>, current: String, enabled: Boolean, change: (String) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        TextButton(enabled = enabled, onClick = { open = true }) {
-            Text("$label: ${choices.firstOrNull { it.first == current }?.second ?: current}")
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            choices.forEach { (value, name) ->
-                DropdownMenuItem(text = { Text(name) }, onClick = { change(value); open = false })
-            }
-        }
-    }
-}
