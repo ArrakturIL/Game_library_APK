@@ -34,6 +34,8 @@ def center(desc):
 
 
 report = []
+apk = Path("android/app/build/outputs/apk/debug/app-debug.apk")
+adb("install", "-r", str(apk), timeout=120)
 adb("shell", "wm", "size", "720x1560")
 adb("shell", "wm", "density", "320")
 time.sleep(2)
