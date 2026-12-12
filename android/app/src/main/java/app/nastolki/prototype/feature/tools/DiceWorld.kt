@@ -98,7 +98,7 @@ internal class DiceWorld(private val random: SecureRandom = SecureRandom()) {
         val aim = rnd(-.35f, .35f)
         val speed = rnd(4.2f, 6.2f)
         dice.forEachIndexed { i, d ->
-            d.pos.set(((i % 3) - 1) * .75f + rnd(-.2f, .2f) + aim * 1.5f, 2.2f + (i / 3) * .9f + rnd(0f, .3f), zMax - .7f - (i / 3) * .8f)
+            d.pos.set(((i % 3) - 1) * 1.25f + rnd(-.1f, .1f) + aim * 1.5f, 2.2f + (i / 3) * 1.3f + rnd(0f, .2f), zMax - .7f - (i / 3) * 1.3f)
             val g = FloatArray(4) { random.nextGaussian().toFloat() }
             val gn = sqrt(g.sumOf { (it * it).toDouble() }).toFloat().coerceAtLeast(1e-3f)
             d.q.w = g[0] / gn; d.q.x = g[1] / gn; d.q.y = g[2] / gn; d.q.z = g[3] / gn
@@ -175,11 +175,29 @@ internal class DiceWorld(private val random: SecureRandom = SecureRandom()) {
         }
     }
 
-    /** Corners of [a] inside box [b]: push apart along b's nearest face. */
+    /**
+     * Corners and edge midpoints of [a] inside box [b]: push apart along b's nearest face. Two cubes can never be
+     * closer than one edge between centres, so anything closer is pushed straight apart too (owner, 12.12: dice
+     * melted into each other).
+     */
     private fun boxes(a: Die, b: Die) {
         val dx = a.pos.x - b.pos.x; val dy = a.pos.y - b.pos.y; val dz = a.pos.z - b.pos.z
-        if (dx * dx + dy * dy + dz * dz > 2.8f) return
-        for (c in CORNERS) {
+        val d2 = dx * dx + dy * dy + dz * dz
+        if (d2 > 2.8f) return
+        if (d2 < SIZE * SIZE) {
+            val d = sqrt(d2).coerceAtLeast(1e-4f)
+            val n = if (d2 < 1e-8f) V3(1f, 0f, 0f) else V3(dx / d, dy / d, dz / d)
+            val k = (SIZE - d) * .5f
+            a.pos.set(a.pos.x + n.x * k, a.pos.y + n.y * k, a.pos.z + n.z * k)
+            b.pos.set(b.pos.x - n.x * k, b.pos.y - n.y * k, b.pos.z - n.z * k)
+            val vn = (a.vel.x - b.vel.x) * n.x + (a.vel.y - b.vel.y) * n.y + (a.vel.z - b.vel.z) * n.z
+            if (vn < 0f) {
+                val j = -vn * .75f
+                a.vel.set(a.vel.x + n.x * j, a.vel.y + n.y * j, a.vel.z + n.z * j)
+                b.vel.set(b.vel.x - n.x * j, b.vel.y - n.y * j, b.vel.z - n.z * j)
+            }
+        }
+        for (c in PROBES) {
             val ra = a.q.rotate(c)
             val local = b.q.unrotate(V3(a.pos.x + ra.x - b.pos.x, a.pos.y + ra.y - b.pos.y, a.pos.z + ra.z - b.pos.z))
             val px = HALF - abs(local.x); val py = HALF - abs(local.y); val pz = HALF - abs(local.z)
@@ -239,6 +257,12 @@ internal class DiceWorld(private val random: SecureRandom = SecureRandom()) {
         /** Faces +x, −x, +y, −y, +z, −z, as in the PWA (opposite faces add up to 7). */
         val FACE_VALUES = intArrayOf(3, 4, 2, 5, 1, 6)
         val AXES = listOf(V3(1f, 0f, 0f), V3(-1f, 0f, 0f), V3(0f, 1f, 0f), V3(0f, -1f, 0f), V3(0f, 0f, 1f), V3(0f, 0f, -1f))
+        /** Corners and the middles of the twelve edges: catches edge-on-edge hits that corners alone miss. */
+        val PROBES by lazy { CORNERS + buildList {
+            for (a in -1..1 step 2) for (b in -1..1 step 2) {
+                add(V3(0f, a * HALF, b * HALF)); add(V3(a * HALF, 0f, b * HALF)); add(V3(a * HALF, b * HALF, 0f))
+            }
+        } }
         val CORNERS = buildList { for (x in -1..1 step 2) for (y in -1..1 step 2) for (z in -1..1 step 2) add(V3(x * HALF, y * HALF, z * HALF)) }
         fun mul(a: Quat, b: Quat) = Quat(
             a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z, a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
