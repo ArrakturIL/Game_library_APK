@@ -1,5 +1,10 @@
 package app.nastolki.prototype.feature.filters
 
+import androidx.compose.runtime.remember
+import app.nastolki.prototype.ui.liftOnPress
+
+import androidx.compose.foundation.interaction.MutableInteractionSource
+
 import app.nastolki.prototype.ui.roomTap
 
 import app.nastolki.prototype.ui.Sfx
@@ -129,10 +134,12 @@ internal fun TableObjects(
         kinds.forEachIndexed { index, kind ->
             val value = values[index]
             val label = listOf("игроки", "время", "сложность", "возраст", "категории", "играли", "чьи")[index]
+            val press = remember(kind) { MutableInteractionSource() }
             Column(Modifier.width((itemWidth * unit).dp).height((58 * unit).dp)
                 .alpha(if (value == null && !filters.isEmpty) .55f else 1f)
+                .liftOnPress(press, 4.dp, .06f)
                 .semantics { contentDescription = label }
-                .clickable(role = Role.Button, enabled = enabled) { itemTap(); onFilter(kind) },
+                .clickable(press, null, role = Role.Button, enabled = enabled) { itemTap(); onFilter(kind) },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
                 Box(Modifier.height((artHeight * unit).dp).width(((itemWidth - 3) * unit).dp), contentAlignment = Alignment.Center) {
                     RoomArt(kind.art, Modifier.matchParentSize())

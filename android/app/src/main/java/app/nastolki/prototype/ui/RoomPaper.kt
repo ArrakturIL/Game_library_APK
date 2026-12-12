@@ -1,5 +1,11 @@
 package app.nastolki.prototype.ui
 
+import androidx.compose.ui.graphics.graphicsLayer
+
+import androidx.compose.runtime.LaunchedEffect
+
+import androidx.compose.runtime.remember
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,9 +46,18 @@ internal fun RoomPaper(
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), contentAlignment = Alignment.Center) {
             val u = maxWidth.value / 390f
             val paddingY = minOf(54 * u, maxHeight.value * .075f).dp
+            // The sheet is laid on the table: it slides up from the edge and settles from a slight turn.
+            val laid = remember { androidx.compose.animation.core.Animatable(0f) }
+            LaunchedEffect(Unit) { laid.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .78f, stiffness = 260f)) }
             Box(
                 Modifier.padding(horizontal = (16 * u).dp, vertical = if (compact) 16.dp else (27 * u).dp)
-                    .fillMaxWidth().fillMaxHeight(if (compact) .70f else 1f),
+                    .fillMaxWidth().fillMaxHeight(if (compact) .70f else 1f)
+                    .graphicsLayer {
+                        val k = laid.value
+                        translationY = (1f - k) * size.height * .35f
+                        rotationZ = (1f - k) * -3.5f
+                        alpha = k.coerceIn(0f, 1f)
+                    },
             ) {
                 RoomArt(R.drawable.room_panel, Modifier.matchParentSize(), ContentScale.FillBounds)
                 RoomCloseButton(close, Modifier.align(Alignment.TopEnd)

@@ -1,5 +1,9 @@
 package app.nastolki.prototype.feature.shelves
 
+import app.nastolki.prototype.ui.liftOnPress
+
+import androidx.compose.foundation.interaction.MutableInteractionSource
+
 import app.nastolki.prototype.ui.roomTap
 
 import app.nastolki.prototype.ui.Sfx
@@ -128,11 +132,12 @@ private fun CardStack(letter: String, group: List<GameDocument>, last: Boolean, 
 @Composable
 private fun IndexCard(game: GameDocument, tab: String?, w: Dp, top: Dp, onOpen: (GameDocument) -> Unit) {
     val tap = roomTap(Sfx.CARD, .34f)
+    val press = remember(game.id) { MutableInteractionSource() }
     val h = if (tab != null) w * .6f else w * .525f
     // Soft shadow of this card on the one above it (PWA drop-shadow 0 -2px 3px).
     if (top > 0.dp) Box(Modifier.offset(y = top - 4.dp).fillMaxWidth().padding(horizontal = w * .035f).height(4.dp)
         .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x4D281405)))))
-    Box(Modifier.offset(y = top).fillMaxWidth().height(h).clickable(role = Role.Button, onClickLabel = "Открыть игру") { tap(); onOpen(game) }) {
+    Box(Modifier.offset(y = top).fillMaxWidth().height(h).liftOnPress(press, 3.dp, .015f).clickable(press, null, role = Role.Button, onClickLabel = "Открыть игру") { tap(); onOpen(game) }) {
         RoomArt(if (tab != null) R.drawable.room_kc_div else R.drawable.room_kc_card, Modifier.fillMaxSize(), ContentScale.FillBounds)
         // PWA positions the tab in % of the card box (600:315), not of the taller divider picture.
         if (tab != null) Box(Modifier.offset(x = w * .216f, y = w * .525f * .054f).size(w * .162f, w * .525f * .096f), contentAlignment = Alignment.Center) {

@@ -1,5 +1,13 @@
 package app.nastolki.prototype.feature.room
 
+import androidx.compose.foundation.LocalIndication
+
+import androidx.compose.runtime.remember
+
+import app.nastolki.prototype.ui.liftOnPress
+
+import androidx.compose.foundation.interaction.MutableInteractionSource
+
 import app.nastolki.prototype.ui.roomTap
 
 import app.nastolki.prototype.ui.Sfx
@@ -85,6 +93,7 @@ internal fun BookcaseWindow(
                                 games[id]?.let { game ->
                                     val isVisible = hiddenId != id
                                     val isHit = hits == null || id in hits
+                                    val press = remember(id) { MutableInteractionSource() }
                                     Spine(game,
                                         Modifier.width(unity * spineWidth(id)).height(unity * 64f)
                                             .onGloballyPositioned { bounds[id] = it.boundsInRoot() }
@@ -92,8 +101,8 @@ internal fun BookcaseWindow(
                                             .then(if (highlightedId == id) Modifier.border(2.dp, Color(0xFFFFD47A)) else Modifier)
                                             .then(
                                                 if (interactive && isVisible)
-                                                    Modifier.semantics { contentDescription = game.title }
-                                                        .clickable(role = Role.Button, onClickLabel = "Взять коробку") { spineTap(); onGame(game) }
+                                                    Modifier.liftOnPress(press, 2.dp, .05f).semantics { contentDescription = game.title }
+                                                        .clickable(press, LocalIndication.current, role = Role.Button, onClickLabel = "Взять коробку") { spineTap(); onGame(game) }
                                                 else Modifier,
                                             ),
                                     )
