@@ -419,40 +419,6 @@ private fun RoomBackdrop(
     }
 }
 
-@Composable
-private fun SideShelf(
-    items: List<GameDocument>, right: Boolean, cabinet: RoomRect, hidden: String?,
-    interactive: Boolean, choose: (GameDocument, Rect?) -> Unit,
-) {
-    val sideX = cabinet.left + cabinet.width * (if (right) 318.5f / 390f else 17.5f / 390f)
-    val u = cabinet.width / 390f
-    Box(Modifier.roomPlace(RoomRect(sideX - 6*u, cabinet.top + 17*u, 66*u, 20*u)), contentAlignment = Alignment.Center) {
-        Text(if (right) "Частые" else "Любимые", style = roomCaption.copy(fontFamily = roomHand, color = goldText, fontSize = (11*u).sp))
-    }
-    if (items.isEmpty()) Box(Modifier.roomPlace(RoomRect(sideX, cabinet.top + 57*u, 54*u, 43*u)), contentAlignment = Alignment.BottomCenter) {
-        Text(if (right) "встанут сами" else "отметь ♥ на столе",
-            style = roomCaption.copy(fontFamily = roomHand, color = goldText.copy(alpha = .7f), fontSize = (9.5f*u).sp))
-    }
-    items.take(4).forEachIndexed { i, game ->
-        if (game.id == hidden) return@forEachIndexed
-        var origin by remember(game.id) { mutableStateOf<Rect?>(null) }
-        val box = minOf(35f, cabinet.width * .107f)
-        val x = cabinet.left + cabinet.width * (if (right) .866f else .061f)
-        val y = cabinet.top + cabinet.height * (.17f + i * .218f)
-        val (face, ink) = boxInk(game.id)
-        Box(
-            Modifier.roomPlace(RoomRect(x,y,box,box * 1.19f)).background(face)
-                .onGloballyPositioned { origin = it.boundsInRoot() }
-                .then(if (interactive) Modifier.semantics { contentDescription = game.title }
-                    .clickable(role = Role.Button, onClickLabel = if (right) "Открыть часто играемую" else "Открыть любимую") { choose(game, origin) }
-                    else Modifier),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(game.title.take(1), color = ink, style = roomTitle.copy(fontSize = 14.sp))
-        }
-    }
-}
-
 private class RoomEffects(context: Context) {
     private val pool = SoundPool.Builder().setMaxStreams(1)
         .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)

@@ -64,8 +64,9 @@ internal fun BookcaseWindow(
                         drawRect(Brush.radialGradient(
                             listOf(Color(0x36FFD796), Color.Transparent),
                             center = Offset(size.width * (.50f + ambient.x * .25f), y + ambient.y * size.height * .07f),
-                            radius = size.width * .55f,
-                        ), size = size.copy(height = size.height * .72f))
+                            // Fades out inside the cell: a cut-off rect left a hard edge that read as glass (owner, 12.12).
+                            radius = size.height * .66f,
+                        ))
                     }
                     repeat(2) { n ->
                         Row(

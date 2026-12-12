@@ -5,11 +5,12 @@ import app.nastolki.prototype.data.catalog.CatalogCircleState
 import app.nastolki.prototype.data.catalog.CatalogProfileState
 import app.nastolki.prototype.data.catalog.NASTOLKI_CLOUD_ORIGIN
 import app.nastolki.prototype.ui.RoomCloseButton
-import app.nastolki.prototype.ui.RoomTool
+import app.nastolki.prototype.ui.PaperButton
 import app.nastolki.prototype.ui.goldText
 import app.nastolki.prototype.ui.paperBrown
 import app.nastolki.prototype.ui.paperInk
 import app.nastolki.prototype.ui.roomKurale
+import app.nastolki.prototype.ui.roomHand
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -121,8 +122,8 @@ internal fun ProfilePanel(
                                         Text("Профиль хранит твои игры в облаке: войдёшь с любого телефона — они на месте.", style = paperInk)
                                         Text("Общая библиотека открывается отдельно, по коду. Твои игры остаются твоими.", style = paperInk)
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            RoomTool("Войти", { authForm = "login" }, Modifier.weight(1f))
-                                            RoomTool("Создать профиль", { authForm = "register" }, Modifier.weight(1f))
+                                            PaperButton("Войти", { authForm = "login" }, Modifier.weight(1f))
+                                            PaperButton("Создать профиль", { authForm = "register" }, Modifier.weight(1f))
                                         }
                                     } else if (!profile.signedIn) {
                                         if (doRegister) ProfileField("Имя", name, { name = it }, busy)
@@ -130,7 +131,7 @@ internal fun ProfilePanel(
                                         OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), enabled = !busy,
                                             visualTransformation = PasswordVisualTransformation(), singleLine = true,
                                             label = { Text("Пароль", style = paperInk) }, textStyle = paperInk)
-                                        RoomTool(if (doRegister) "Создать профиль" else "Войти", {
+                                        PaperButton(if (doRegister) "Создать профиль" else "Войти", {
                                             val secret = password
                                             password = ""
                                             run {
@@ -138,22 +139,16 @@ internal fun ProfilePanel(
                                                 authForm = null
                                                 message = "Профиль подключён"
                                             }
-                                        }, Modifier.fillMaxWidth(), red = true, enabled = !busy && login.isNotBlank() && password.isNotBlank())
-                                        TextButton(onClick = { password = ""; authForm = null }, enabled = !busy) {
-                                            Text("Назад", style = paperInk)
-                                        }
+                                        }, Modifier.fillMaxWidth(), enabled = !busy && login.isNotBlank() && password.isNotBlank())
+                                        PaperButton("Назад", { password = ""; authForm = null }, enabled = !busy, ghost = true)
                                     } else {
                                         Text("Вошёл как ${profile.login.orEmpty()}", style = paperInk)
                                         ProfileField("Имя", name, { name = it }, busy)
-                                        TextButton(onClick = { run { cloud.rename(name); message = "Имя сохранено" } }, enabled = !busy && name.isNotBlank()) {
-                                            Text("Сохранить имя", style = paperInk)
-                                        }
-                                        TextButton(enabled = !busy, onClick = { run { cloud.syncAll(); message = "Полки обновлены" } }) { Text("Обновить полки", style = paperInk) }
-                                        TextButton(enabled = !busy, onClick = { confirmation = "Выйти из профиля?" to { cloud.logout(); message = "Ты вышел из профиля" } }) {
-                                            Text("Выйти", style = paperInk)
-                                        }
+                                        PaperButton("Сохранить имя", { run { cloud.rename(name); message = "Имя сохранено" } }, enabled = !busy && name.isNotBlank())
+                                        PaperButton("Обновить полки", { run { cloud.syncAll(); message = "Полки обновлены" } }, enabled = !busy, link = true)
+                                        PaperButton("Выйти", { confirmation = "Выйти из профиля?" to { cloud.logout(); message = "Ты вышел из профиля" } }, enabled = !busy, link = true)
                                     }
-                                    ArtChoice("Сохранить копию библиотеки", "JSON со своими играми", onClick = onExport)
+                                    PaperButton("Сохранить копию в файл", onExport, Modifier.fillMaxWidth(), link = true)
                                     ArtChoice("Звук", if (sound) "Включён" else "Выключен", onClick = onSound)
                                 } else if (!profile.signedIn) {
                                     Text("Сначала войди в профиль, чтобы открывать общие библиотеки.", style = paperInk)
@@ -161,29 +156,23 @@ internal fun ProfilePanel(
                                     circles.filterNot { it.gone }.forEach { circle ->
                                         ArtChoice(circle.name, circle.members.joinToString(", ") { it.name }, onClick = { onView(circle.id) })
                                         Row {
-                                            TextButton(onClick = { copyCode(circle.code) }) { Text("Скопировать код", style = paperInk) }
-                                            TextButton(enabled = !busy, onClick = { confirmation = "Выйти из общей библиотеки?" to { cloud.leaveCircle(circle.id) } }) {
-                                                Text("Выйти", style = paperInk)
-                                            }
+                                            PaperButton("Скопировать код", { copyCode(circle.code) }, link = true)
+                                            PaperButton("Выйти", { confirmation = "Выйти из общей библиотеки?" to { cloud.leaveCircle(circle.id) } }, enabled = !busy, link = true)
                                         }
-                                        TextButton(onClick = { copyCode(circle.code, asLink = true) }) { Text("Скопировать ссылку", style = paperInk) }
+                                        PaperButton("Скопировать ссылку", { copyCode(circle.code, asLink = true) }, link = true)
                                         if (circle.canAdminister) {
-                                            TextButton(enabled = !busy, onClick = {
+                                            PaperButton("Сменить код", {
                                                 confirmation = "Сменить код? Старая ссылка перестанет работать." to { copyCode(cloud.rekeyCircle(circle.id)) }
-                                            }) { Text("Сменить код", style = paperInk) }
-                                            TextButton(enabled = !busy, onClick = {
+                                            }, enabled = !busy, link = true)
+                                            PaperButton("Удалить общую библиотеку", {
                                                 confirmation = "Удалить общую библиотеку для всех?" to { cloud.deleteCircle(circle.id, confirmed = true) }
-                                            }) { Text("Удалить общую библиотеку", style = paperInk) }
+                                            }, enabled = !busy, link = true, red = true)
                                         }
                                     }
                                     ProfileField("Название общей библиотеки", circleName, { circleName = it }, busy)
-                                    TextButton(onClick = { run { cloud.createCircle(circleName); circleName = ""; message = "Библиотека создана" } }, enabled = !busy) {
-                                        Text("Новая библиотека", style = paperInk)
-                                    }
+                                    PaperButton("Новая библиотека", { run { cloud.createCircle(circleName); circleName = ""; message = "Библиотека создана" } }, enabled = !busy && circleName.isNotBlank())
                                     ProfileField("Код библиотеки", code, { code = it }, busy)
-                                    TextButton(onClick = { run { cloud.joinCircle(code); code = ""; message = "Библиотека добавлена" } }, enabled = !busy && code.isNotBlank()) {
-                                        Text("Войти по коду", style = paperInk)
-                                    }
+                                    PaperButton("Войти по коду", { run { cloud.joinCircle(code); code = ""; message = "Библиотека добавлена" } }, enabled = !busy && code.isNotBlank())
                                 }
                                 if (busy) Text("Подожди…", style = paperInk)
                                 message?.let { Text(it, style = paperInk) }
@@ -203,7 +192,7 @@ internal fun ProfilePanel(
                             .border(1.dp, Color(0x889C6A23), shape)
                             .selectable(selected, role = Role.Tab) { scope.launch { pager.animateScrollToPage(index) } }
                             .heightIn(min = 44.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                            Text(label, color = if (selected) paperBrown else goldText, fontFamily = roomKurale, fontSize = 15.sp)
+                            Text(label, color = if (selected) paperBrown else goldText, fontFamily = roomHand, fontSize = 16.sp)
                         }
                     }
                 }
