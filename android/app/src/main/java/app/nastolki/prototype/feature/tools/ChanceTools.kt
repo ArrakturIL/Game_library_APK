@@ -253,49 +253,41 @@ internal fun DicePartyTool(back: () -> Unit) {
     val view = LocalView.current
     val pref = remember(local) { local.getSharedPreferences("nastolki-party-effects", 0) }
     var count by rememberSaveable { mutableIntStateOf(pref.getInt("diceCount", 2).coerceIn(1, 6)) }
-    var serial by remember { mutableIntStateOf(0) }
-    var settled by remember { mutableStateOf(false) }
-    val random = remember { SecureRandom() }
-    var values by remember { mutableStateOf(List(count) { 1 + (it * 3 + 1) % 6 }) }
-    val progress = remember { Animatable(1f) }
+    var settled by remember { mutableStateOf(true) }
+    val world = remember { DiceWorld().apply { setCount(count); layOut() } }
+    val dice = remember { DiceView() }
+    var values by remember { mutableStateOf(world.values()) }
+    var tick by remember { mutableLongStateOf(0L) }
+    var lastKnock by remember { mutableLongStateOf(0L) }
     val sound = remember(local) { PartySound(local, R.raw.party_dice_felt) }
     DisposableEffect(sound) { onDispose { sound.release() } }
-    LaunchedEffect(serial) {
-        if (serial == 0) return@LaunchedEffect
-        settled = false
-        values = List(count) { random.nextInt(6) + 1 }
-        progress.snapTo(0f)
-        var previousHit = 0
-        progress.animateTo(1f, tween(820, easing = LinearEasing)) {
-            val hit = (value * 3f + .001f).toInt().coerceIn(0, 3)
-            if (hit > previousHit) {
-                previousHit = hit
-                sound.play(.51f - hit * .09f, 1f + hit * .025f)
-                if (hit == 1 || hit == 3) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+    LaunchedEffect(world) {
+        var last = 0L
+        while (true) withFrameNanos { now ->
+            if (last != 0L) {
+                val result = world.step(((now - last) / 1e9f).coerceAtMost(.05f))
+                val knock = world.knock.also { world.knock = 0f }
+                if (knock > 2.5f && now - lastKnock > 60_000_000L) {
+                    lastKnock = now
+                    sound.play((knock / 14f).coerceIn(.12f, .6f), .95f + (knock % 1f) * .1f)
+                    if (knock > 6f) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                }
+                if (result != null) { values = result; settled = true }
             }
+            last = now; tick = now
         }
-        settled = true
     }
+    val roll = { settled = false; world.throwDice(count) }
     fun change(next: Int) {
-        count = next.coerceIn(1, 6); pref.edit().putInt("diceCount", count).apply(); serial++
+        count = next.coerceIn(1, 6); pref.edit().putInt("diceCount", count).apply(); roll()
     }
     PartyShell("Кубики", back) {
         Box(Modifier.fillMaxWidth().weight(1f).semantics { contentDescription = "Бросить" }
-            .clickable(role = Role.Button) { serial++ }) {
+            .clickable(role = Role.Button) { roll() }) {
             Canvas(Modifier.matchParentSize()) {
-                values.forEachIndexed { i, die ->
-                    val col = if (values.size == 1) .5f else if (values.size == 2) .32f + i * .36f else .18f + (i % 3) * .32f
-                    val row = if (values.size > 3) .34f + (i / 3) * .23f else .46f
-                    val edge = (size.width * if (values.size < 3) .13f else .088f).coerceAtMost(68.dp.toPx())
-                    val t = progress.value
-                    val bounce = abs(sin(t * PI.toFloat() * 3f)) * (1f - t) * size.height * .14f
-                    val x = size.width * col + (1f - t) * size.width * (.10f - i * .03f)
-                    val y = size.height * row - bounce
-                    val scale = 1f - .20f * (1f - t)
-                    drawOval(Color(0x44000000), Offset(x - edge, size.height * row + edge * .50f),
-                        androidx.compose.ui.geometry.Size(edge * 2, edge * .55f))
-                    drawDie(die, Offset(x, y), edge * scale, t, i)
-                }
+                tick
+                dice.resize(world, size.width, size.height)
+                dice.draw(this, world)
             }
             Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (settled) Box(Modifier.size(62.dp), contentAlignment = Alignment.Center) {
@@ -310,74 +302,6 @@ internal fun DicePartyTool(back: () -> Unit) {
             PartyText("$count ${if (count == 1) "кубик" else if (count < 5) "кубика" else "кубиков"}", 19, Modifier.width(110.dp))
             PartyButton("+", Modifier.semantics { contentDescription = "Больше кубиков" }, enabled = count < 6) { change(count + 1) }
         }
-    }
-}
-
-private data class Vertex(val x: Float, val y: Float, val z: Float)
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDie(value: Int, center: Offset, edge: Float, t: Float, ordinal: Int) {
-    val a = (1 - t) * (6.283f * (1 + ordinal % 2)) + .36f
-    val b = (1 - t) * 6.283f + .33f
-    fun turned(x: Float, y: Float, z: Float): Vertex {
-        val xx = x * cos(a) + z * sin(a)
-        val zz = -x * sin(a) + z * cos(a)
-        return Vertex(xx, y * cos(b) - zz * sin(b), y * sin(b) + zz * cos(b))
-    }
-    fun projected(p: Vertex): Offset {
-        val scale = 5f / (5f - p.z)
-        return center + Offset(p.x * edge * scale, p.y * edge * scale)
-    }
-    val corner = listOf(-1f to -1f, 1f to -1f, 1f to 1f, -1f to 1f)
-    fun face(n: Int, x: Float, y: Float) = when(n) {
-        0 -> turned(x,y,1f); 1 -> turned(-x,y,-1f); 2 -> turned(1f,y,-x)
-        3 -> turned(-1f,y,x); 4 -> turned(x,-1f,y); else -> turned(x,1f,-y)
-    }
-    val opposite = 7 - value
-    val aux = (1..6).filter { it != value && it != opposite }
-    val numbers = listOf(value, opposite, aux[0], 7 - aux[0], aux.first { it != aux[0] && it != 7 - aux[0] }, aux.last { it != aux[0] && it != 7 - aux[0] })
-    fun polygon(points: List<Offset>) = Path().apply {
-        moveTo(points.first().x, points.first().y)
-        points.drop(1).forEach { lineTo(it.x, it.y) }
-        close()
-    }
-    // Perspective eye at z=5. Each unit face's plane is one unit from the centre.
-    (0..5).filter { n -> face(n, 0f, 0f).z * 5f > 1f }
-        .sortedBy { n -> face(n, 0f, 0f).z }
-        .forEach { n ->
-            val normal = face(n, 0f, 0f)
-            val xy = corner.map { (x, y) -> projected(face(n, x, y)) }
-            val facePath = polygon(xy)
-            val light = (.56f + (-normal.x * .24f - normal.y * .34f + normal.z * .32f)).coerceIn(.25f, 1f)
-            val ivory = androidx.compose.ui.graphics.lerp(Color(0xFFAD895D), Color(0xFFFFF4D8), light)
-            val shade = androidx.compose.ui.graphics.lerp(ivory, Color(0xFF80613C), .23f)
-            drawPath(facePath, Brush.linearGradient(listOf(ivory, shade),
-                Offset(center.x - edge, center.y - edge), Offset(center.x + edge, center.y + edge)))
-            drawPath(facePath, Color(0x4D55391E), style = Stroke(edge * .023f))
-            clipPath(facePath) {
-                pips(numbers[n]).forEach { (x, y) ->
-                    val r = if (numbers[n] == 1) .22f else .135f
-                    val outline = List(14) { i ->
-                        val phase = i * (2 * PI.toFloat()) / 14
-                        projected(face(n, x + r * cos(phase), y + r * sin(phase)))
-                    }
-                    val c = projected(face(n, x, y))
-                    val radius = (outline.maxOf { (it - c).getDistance() }).coerceAtLeast(1f)
-                    val colors = if (numbers[n] == 1) listOf(Color(0xFF5A180F), Color(0xFFC25545))
-                        else listOf(Color(0xFF190F09), Color(0xFF64432E))
-                    drawPath(polygon(outline), Brush.radialGradient(colors, c - Offset(radius * .20f, radius * .24f), radius))
-                }
-            }
-        }
-
-}
-private fun pips(n: Int): List<Pair<Float, Float>> {
-    val d = .48f
-    return when(n) {
-        1 -> listOf(0f to 0f)
-        2 -> listOf(-d to -d, d to d)
-        3 -> listOf(-d to -d, 0f to 0f, d to d)
-        4 -> listOf(-d to -d, d to -d, -d to d, d to d)
-        5 -> listOf(-d to -d, d to -d, 0f to 0f, -d to d, d to d)
-        else -> listOf(-d to -d, d to -d, -d to 0f, d to 0f, -d to d, d to d)
     }
 }
 

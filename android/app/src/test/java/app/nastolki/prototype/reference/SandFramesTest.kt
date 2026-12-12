@@ -14,6 +14,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.nastolki.prototype.R
+import app.nastolki.prototype.feature.tools.DiceView
+import app.nastolki.prototype.feature.tools.DiceWorld
 import app.nastolki.prototype.feature.tools.PartyArt
 import app.nastolki.prototype.feature.tools.SandFrame
 import app.nastolki.prototype.feature.tools.SandRenderer
@@ -49,6 +51,25 @@ class SandFramesTest {
                         PartyArt(R.drawable.play_hourglass_empty, Modifier.size(110.dp, 224.dp), ContentScale.FillBounds)
                         Canvas(Modifier.size(110.dp, 224.dp)) { sand.draw(this, frame) }
                     }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun captureDice() {
+        assumeTrue(dir.isNotBlank())
+        val world = DiceWorld().apply { setCount(5); layOut() }
+        val view = DiceView()
+        var done = 0
+        listOf(0, 18, 40, 400).forEachIndexed { i, steps ->
+            if (i == 1) world.throwDice(5)
+            repeat(steps - done) { world.step(1f / 60) }
+            done = steps
+            captureRoboImage("$dir/26-кубики-$i.png") {
+                Canvas(Modifier.size(412.dp, 400.dp).background(Color(0xFF1F5A40))) {
+                    view.resize(world, size.width, size.height)
+                    view.draw(this, world)
                 }
             }
         }
