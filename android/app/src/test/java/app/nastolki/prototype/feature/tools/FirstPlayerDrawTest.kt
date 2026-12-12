@@ -1,0 +1,42 @@
+package app.nastolki.prototype.feature.tools
+
+import androidx.activity.compose.setContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.nastolki.prototype.MainActivity
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Owner on S24 (12.12): «Кто первый не работает». Players lift their fingers as soon as the lamp starts; that
+ * used to cancel the draw half-way. The lamp must finish and name the first player anyway.
+ */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi")
+class FirstPlayerDrawTest {
+    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun drawFinishesWhenFingersLiftDuringTheSpin() {
+        compose.runOnUiThread { compose.activity.setContent { FirstPlayerTool {} } }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        compose.onRoot().performTouchInput {
+            down(0, Offset(width * .3f, height * .5f))
+            down(1, Offset(width * .7f, height * .5f))
+        }
+        compose.mainClock.advanceTimeBy(1700)
+        compose.onNodeWithText("Лампа выбирает…").assertExists()
+        compose.onRoot().performTouchInput { up(0); up(1) }
+        compose.mainClock.advanceTimeBy(8000)
+        compose.onNodeWithText("Коснись сукна — разыграть заново").assertExists()
+    }
+}
