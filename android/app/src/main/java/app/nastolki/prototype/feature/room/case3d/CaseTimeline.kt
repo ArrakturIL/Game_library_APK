@@ -37,7 +37,7 @@ internal object CaseTimeline {
     const val LID_FALL = .28f
     val LID_UPRIGHT = (PI / 2).toFloat()
     val LID_OPEN = Math.toRadians(176.0).toFloat()
-    val LID_BOUNCE = Math.toRadians(7.0).toFloat()
+    val LID_BOUNCE = Math.toRadians(5.0).toFloat()
 
     /** Where the case should sit on screen when the camera stops: its height and centre, as fractions of the view. */
     data class Frame(val caseHeight: Float = 449f / 844f, val centerX: Float = .5f, val centerY: Float = 428f / 844f)
@@ -98,20 +98,47 @@ internal object CaseTimeline {
     private fun dot(a: Vec3, b: Vec3) = a.x * b.x + a.y * b.y + a.z * b.z
 
     /**
-     * Lid opening angle in radians. Unlatched, it lifts, passes upright, falls back under its own weight and lies
-     * open on the table behind the case with a small bounce (owner, 12.12: the upright lid looked flat and off).
-     * The way back ([closing]) has no bounce: the lid lifts and falls shut.
+     * Lid opening angle in radians. Unlatched, it springs up, slows while passing upright (never stops), falls back
+     * under its own weight and lands on the table behind the case with one small hop (owner, 12.12: the old lid
+     * stopped dead at upright and then dropped, which looked torn). One continuous speed curve, see [lidCurve].
+     * The way back ([closing]) has no hop: the lid lifts and falls shut.
      */
     fun lid(t: Float, closing: Boolean = false): Float {
         val x = t - LID
         if (x <= 0f) return 0f
-        val up = LID_LIFT; val fall = LID_FALL
-        return when {
-            x < up -> LID_UPRIGHT * easeOut(x / up)
-            x < up + fall -> { val s = (x - up) / fall; LID_UPRIGHT + (LID_OPEN - LID_UPRIGHT) * s * s }
-            closing -> LID_OPEN
-            else -> { val y = x - up - fall; LID_OPEN - LID_BOUNCE * exp(-6f * y) * abs(sin(PI.toFloat() * y / .16f)) }
+        val span = LID_LIFT + LID_FALL
+        if (x < span) return LID_OPEN * sample(x / span)
+        if (closing) return LID_OPEN
+        val y = x - span
+        return LID_OPEN - when {
+            y < HOP -> LID_BOUNCE * sin(PI.toFloat() * y / HOP)
+            y < HOP + HOP2 -> LID_BOUNCE * .3f * sin(PI.toFloat() * (y - HOP) / HOP2)
+            else -> 0f
         }
+    }
+
+    private const val HOP = .15f
+    private const val HOP2 = .08f
+
+    /**
+     * Share of the opening done at s in 0..1: the integral of a speed that eases in over the first tenth (the
+     * spring lets go), is quick at both ends and slowest at the top, (1 + .65 cos 2πs).
+     */
+    private val lidCurve: FloatArray by lazy {
+        val n = 256; val out = FloatArray(n + 1); var sum = 0f
+        for (i in 1..n) {
+            val s = (i - .5f) / n
+            val ramp = clamp(s / .1f).let { it * it * (3 - 2 * it) }
+            sum += ramp * (1f + .65f * cos(2 * PI.toFloat() * s)) / n
+            out[i] = sum
+        }
+        for (i in out.indices) out[i] /= sum
+        out
+    }
+
+    private fun sample(s: Float): Float {
+        val f = clamp(s) * (lidCurve.size - 1); val i = f.toInt().coerceAtMost(lidCurve.size - 2)
+        return lidCurve[i] + (lidCurve[i + 1] - lidCurve[i]) * (f - i)
     }
 
     /** When the falling lid touches the table (the knock). */

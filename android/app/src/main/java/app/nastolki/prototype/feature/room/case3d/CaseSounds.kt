@@ -15,16 +15,16 @@ internal class CaseSounds(private val context: Context) {
     private fun load(id: Int) = pool.load(context, id, 1)
     private val cloth = load(R.raw.case3d_cloth); private val clothSoft = load(R.raw.case3d_cloth_soft)
     private val steps = listOf(load(R.raw.case3d_step_a), load(R.raw.case3d_step_b), load(R.raw.case3d_step_c))
-    private val latch = load(R.raw.case3d_latch); private val creak = load(R.raw.case3d_creak)
+    private val latch = load(R.raw.case3d_latch)
     private val knock = load(R.raw.case3d_knock); private val shut = load(R.raw.case_close)
     private val cues = listOf(
         Cue(.55f, cloth, .7f), Cue(1.05f, clothSoft, .4f),
         Cue(1.6f, steps[0], .55f), Cue(1.98f, steps[1], .5f), Cue(2.34f, steps[2], .45f),
-        Cue(2.73f, latch, .9f), Cue(2.93f, creak, .8f), Cue(CaseTimeline.LID_LANDS, knock, .75f),
+        Cue(2.73f, latch, .9f), Cue(2.97f, clothSoft, .3f), Cue(CaseTimeline.LID_LANDS, knock, .75f),
     )
-    // The way back mirrors the way there: the lid lifts with a creak, falls shut, the latch snaps, steps, turn.
+    // Oiled hinges (owner, 12.12: «смажь петли»): only a soft rustle as the lid swings. The way back mirrors the way there: the lid lifts, falls shut, the latch snaps, steps, turn.
     private val back = listOf(
-        Cue(CaseTimeline.LID_LANDS - .05f, creak, .6f), Cue(CaseTimeline.LID + .02f, shut, .85f),
+        Cue(CaseTimeline.LID_LANDS - .05f, clothSoft, .25f), Cue(CaseTimeline.LID + .02f, shut, .85f),
         Cue(2.78f, latch, .8f), Cue(2.36f, steps[2], .5f), Cue(1.98f, steps[1], .5f), Cue(1.6f, steps[0], .5f),
         Cue(1.1f, clothSoft, .45f), Cue(.6f, cloth, .55f),
     )
