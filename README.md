@@ -1,7 +1,8 @@
 # Настолки
 
 Библиотека настольных игр: каталог своей коллекции, поиск, фильтры и случайный выбор игры.
-PWA: ставится на экран «Домой» на iPhone и Android. APK отложен.
+PWA: ставится на экран «Домой» на iPhone и Android. Нативное Android-приложение (Kotlin + Compose) — в папке `android/`,
+сборка и выпуск — `android/README.md`, правила для агентов — `AGENTS.md`.
 
 Статус и планы: [docs/STATUS.md](docs/STATUS.md). Решения: [docs/DECISIONS.md](docs/DECISIONS.md). Дизайн: [docs/DESIGN.md](docs/DESIGN.md).
 
@@ -48,4 +49,5 @@ API живёт рядом с сайтом: Cloudflare Pages Functions (`function
 Открыть https://nastolki-6kv.pages.dev в Safari → «Поделиться» → «На экран „Домой“».
 
 ## Android
-Открыть https://nastolki-6kv.pages.dev в Chrome → меню → «Установить приложение».
+Нативное приложение: Obtainium → источник https://github.com/ArrakturIL/Game_library_APK, с пре-релизами
+(релизы собирает CI, `.github/workflows/android-release.yml`). Или PWA: открыть https://nastolki-6kv.pages.dev в Chrome → меню → «Установить приложение».
