@@ -26,6 +26,7 @@ import app.nastolki.prototype.feature.card.gameFieldsSaver
 import app.nastolki.prototype.data.catalog.normalizeTitle
 import app.nastolki.prototype.ui.paperBrown
 import app.nastolki.prototype.ui.paperInk
+import app.nastolki.prototype.ui.PaperBrownButton
 import app.nastolki.prototype.ui.PaperGroup
 import app.nastolki.prototype.feature.shelves.shelfRows
 import android.content.Context
@@ -386,7 +387,7 @@ internal fun LocalCatalog(store: CatalogStore) {
                     else "Сначала войди в профиль — потом общая библиотека по коду") { panel = "profile" }
             }
         }
-        "profile" -> ProfilePanel(store.cloud, profile, circles, sound, onSound = {
+        "profile" -> ProfilePanel(store.cloud, profile, circles, ownGames.size, sound, onSound = {
             sound = !sound
             roomPrefs.edit().putBoolean("sound", sound).apply()
         }, onExport = { export.launch("nastolki.json") }, close = { panel = null },
@@ -398,6 +399,7 @@ internal fun LocalCatalog(store: CatalogStore) {
     if (editorOpen) MaterialTheme(colorScheme = vellum) {
         CatalogForm(draft, { draft = it; message = null }, editorId != null, writeBusy, message,
             onCancel = { editorOpen = false }, onSave = ::save, onDelete = if (editorId != null) ({
+                // The form's own two-tap «Убрать из библиотеки» already asked (PWA .del); no system dialog.
                 pendingDeleteId = editorId
                 editorOpen = false
             }) else null)
@@ -406,36 +408,21 @@ internal fun LocalCatalog(store: CatalogStore) {
     if (infoOpen && selected != null) RoomPaper("Заметка", { infoOpen = false }, compact = true) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
             Text(selected.fields().note, style = paperInk)
-            TextButton(onClick = { infoOpen = false }) { Text("Закрыть", color = paperBrown) }
+            PaperBrownButton("Закрыть", { infoOpen = false }, Modifier.fillMaxWidth().padding(top = 12.dp), ghost = true)
         }
     }
 
-    if (pendingDelete != null) MaterialTheme(colorScheme = vellum) {
-        AlertDialog(
-            onDismissRequest = { if (!writeBusy) pendingDeleteId = null },
-            title = { Text("Удалить игру?") },
-            text = { Text("«${pendingDelete.title}» исчезнет из этой коллекции.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    if (!writeBusy) {
-                        writeBusy = true
-                        scope.launch {
-                            try {
-                                store.delete(pendingDelete.id)
-                                writeSequence++
-                                if (selectedId == pendingDelete.id) selectedId = null
-                                pendingDeleteId = null
-                            } catch (cancelled: CancellationException) { throw cancelled }
-                            catch (_: Exception) {
-                                pendingDeleteId = null
-                                toast.showSnackbar("Не удалось удалить игру.")
-                            } finally { writeBusy = false }
-                        }
-                    }
-                }, enabled = !writeBusy) { Text("Удалить") }
-            },
-            dismissButton = { TextButton(onClick = { pendingDeleteId = null }, enabled = !writeBusy) { Text("Отмена") } },
-        )
+    LaunchedEffect(pendingDelete) {
+        val gone = pendingDelete ?: return@LaunchedEffect
+        if (writeBusy) return@LaunchedEffect
+        writeBusy = true
+        try {
+            store.delete(gone.id)
+            writeSequence++
+            if (selectedId == gone.id) selectedId = null
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { toast.showSnackbar("Не удалось удалить игру.") }
+        finally { pendingDeleteId = null; writeBusy = false }
     }
 }
 
