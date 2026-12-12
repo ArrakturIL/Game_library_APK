@@ -56,7 +56,7 @@ internal fun ScoreTool(games: List<GameDocument>, startGame: GameDocument?, play
     val seats = remember { mutableStateListOf<PartyPlayer>().also { it.addAll(saved?.players.orEmpty()) } }
     val scores = remember { mutableStateMapOf<Pair<Int, String>, Double>().also { it.putAll(saved?.scores.orEmpty()) } }
     var rounds by rememberSaveable { mutableIntStateOf(saved?.rounds ?: 1) }
-    val startedAt = rememberSaveable { saved?.startedAt ?: System.currentTimeMillis() }
+    var startedAt by rememberSaveable { mutableLongStateOf(saved?.startedAt ?: System.currentTimeMillis()) }
     var complete by remember { mutableStateOf(false) }
     var warning by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(store) {
@@ -86,8 +86,7 @@ internal fun ScoreTool(games: List<GameDocument>, startGame: GameDocument?, play
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     PartyText(title.ifBlank { "Во что играем?" }, 24, Modifier.clickable(role = Role.Button) { open = Editor.GAME },
                         partyInk, "marck_script", 2)
-                    if (seats.isEmpty()) PartyText("+  Кто играет?", 21,
-                        Modifier.fillMaxWidth().clickable(role = Role.Button) { open = Editor.PLAYERS }.padding(9.dp), partyInk)
+                    if (seats.isEmpty()) WhoPlays { open = Editor.PLAYERS }
                     else Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Spacer(Modifier.width(29.dp))
@@ -123,12 +122,17 @@ internal fun ScoreTool(games: List<GameDocument>, startGame: GameDocument?, play
                             }
                         }
                     }
-                    PartyText(if (low) "Меньше — лучше" else "Больше — лучше", 13,
-                        Modifier.clickable(role = Role.Button) { low = !low }.padding(6.dp), partyInk)
+                    PartyText(if (low) "побеждает меньший счёт" else "побеждает больший счёт", 13,
+                        Modifier.clickable(role = Role.Button) { low = !low }.padding(6.dp), Color(0xFF6B4520))
                 }
             }
         }
         if (warning && seats.isEmpty()) PartyText("Добавь игроков", 14)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom) {
+        PartyRoundButton("↺", "Новый лист") {
+            seats.clear(); scores.clear(); rounds = 1; low = false; startedAt = System.currentTimeMillis()
+        }
         PartyButton("Конец партии", Modifier.width(210.dp).height(62.dp), red = true) {
             if (title.isBlank()) open = Editor.GAME
             else if (seats.isEmpty()) { warning = true; open = Editor.PLAYERS }
@@ -142,14 +146,24 @@ internal fun ScoreTool(games: List<GameDocument>, startGame: GameDocument?, play
                 onSaved(id)
             }
         }
+        Spacer(Modifier.width(48.dp))
+        }
     }
     when(open) {
         Editor.GAME -> PartyGamePicker(games, { open = null }) { g -> gameId = g.id; title = g.title; open = null }
         Editor.PLAYERS -> PartyPlayerPicker(players, seats.map(PartyPlayer::id), store, refresh, ::toggle) { open = null }
-        Editor.SCORE -> NumericEntry(seats.find { it.id == focusSeat }?.name.orEmpty(), scores[focusRow to focusSeat],
-            { open = null }) { value ->
-            if(value == null) scores.remove(focusRow to focusSeat) else scores[focusRow to focusSeat] = value
-            open = null
+        Editor.SCORE -> {
+            fun commit(text: String) {
+                val v = text.toDoubleOrNull()
+                if (v == null) scores.remove(focusRow to focusSeat) else scores[focusRow to focusSeat] = v
+            }
+            ScoreKeypad("${seats.find { it.id == focusSeat }?.name.orEmpty()} · раунд ${focusRow + 1}",
+                scores[focusRow to focusSeat]?.let(::formatScore).orEmpty(), { commit(it); open = null }) {
+                commit(it)
+                val i = seats.indexOfFirst { s -> s.id == focusSeat }
+                if (i + 1 < seats.size) focusSeat = seats[i + 1].id
+                else { focusRow++; if (focusRow >= rounds && rounds < 100) rounds = focusRow + 1; focusSeat = seats.first().id }
+            }
         }
         else -> Unit
     }
@@ -342,29 +356,6 @@ private fun PartyPlayerPicker(players: List<PartyPlayer>, chosen: List<String>, 
                 store.addPlayer(name)?.also { p -> if (p.id !in chosen) toggle(p); refresh(); name = "" }
             }
             PartyButton("Готово", Modifier.weight(1f), red = true, click = close)
-        }
-    }
-}
-
-@Composable
-private fun NumericEntry(label: String, initial: Double?, close: () -> Unit, done: (Double?) -> Unit) {
-    var value by rememberSaveable { mutableStateOf(initial?.let(::formatScore).orEmpty()) }
-    PartyPaper(label, close) {
-        PartyText(value.ifBlank { "—" }, 30, color = partyInk, face = "kurale_regular")
-        listOf(listOf("1","2","3"),listOf("4","5","6"),listOf("7","8","9"),listOf("−","0","⌫")).forEach { keys ->
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                keys.forEach { key -> PartyButton(key, Modifier.weight(1f)) {
-                    when(key) {
-                        "⌫" -> value = value.dropLast(1)
-                        "−" -> value = if (value.startsWith("-")) value.drop(1) else "-$value"
-                        else -> if (value.length < 10) value += key
-                    }
-                } }
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            PartyButton("Отмена", Modifier.weight(1f), click = close)
-            PartyButton("Готово", Modifier.weight(1f), red = true) { done(value.toDoubleOrNull()) }
         }
     }
 }
