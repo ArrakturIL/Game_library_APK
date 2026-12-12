@@ -19,7 +19,7 @@ on:
         type: boolean
         default: false
       draft:
-        description: 'Черновик с ветки claude/*: тестовая сборка в Obtainium до вливания в main (владелец, 12.12)'
+        description: 'Черновик с ветки claude/* или gpt/*: тестовая сборка в Obtainium до вливания в main (владелец, 12.12)'
         type: boolean
         default: false
 permissions:
@@ -43,7 +43,7 @@ jobs:
       - name: Version and source check
         run: |
           set -euo pipefail
-          if [ "${GITHUB_EVENT_NAME}" = workflow_dispatch ] && [ "${{ inputs.draft }}" = true ] && [[ "${GITHUB_REF}" == refs/heads/claude/* ]]; then
+          if [ "${GITHUB_EVENT_NAME}" = workflow_dispatch ] && [ "${{ inputs.draft }}" = true ] && [[ "${GITHUB_REF}" == refs/heads/claude/* || "${GITHUB_REF}" == refs/heads/gpt/* ]]; then
             echo "DRAFT=true" >> "$GITHUB_ENV"; echo "Черновая сборка с ${GITHUB_REF_NAME}"
           else
             git merge-base --is-ancestor "${GITHUB_SHA}" origin/main || {
