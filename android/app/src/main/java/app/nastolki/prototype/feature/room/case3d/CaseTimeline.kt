@@ -33,6 +33,11 @@ internal object CaseTimeline {
     const val LID = 2.95f
     const val END = 4.1f
     const val WALL_DISTANCE = 3f
+    const val LID_LIFT = .3f
+    const val LID_FALL = .28f
+    val LID_UPRIGHT = (PI / 2).toFloat()
+    val LID_OPEN = Math.toRadians(176.0).toFloat()
+    val LID_BOUNCE = Math.toRadians(7.0).toFloat()
 
     /** Where the case should sit on screen when the camera stops: its height and centre, as fractions of the view. */
     data class Frame(val caseHeight: Float = 449f / 844f, val centerX: Float = .5f, val centerY: Float = 428f / 844f)
@@ -92,13 +97,25 @@ internal object CaseTimeline {
     private fun cross(a: Vec3, b: Vec3) = Vec3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x)
     private fun dot(a: Vec3, b: Vec3) = a.x * b.x + a.y * b.y + a.z * b.z
 
-    /** Lid opening angle in radians: unlatched, lifts on a spring with a little overshoot, settles at 105°. */
-    fun lid(t: Float): Float {
+    /**
+     * Lid opening angle in radians. Unlatched, it lifts, passes upright, falls back under its own weight and lies
+     * open on the table behind the case with a small bounce (owner, 12.12: the upright lid looked flat and off).
+     * The way back ([closing]) has no bounce: the lid lifts and falls shut.
+     */
+    fun lid(t: Float, closing: Boolean = false): Float {
         val x = t - LID
         if (x <= 0f) return 0f
-        val target = Math.toRadians(105.0).toFloat(); val w = 9f; val z = .45f; val d = sqrt(1 - z * z)
-        return target * (1 - exp(-z * w * x) * (cos(w * d * x) + z / d * sin(w * d * x)))
+        val up = LID_LIFT; val fall = LID_FALL
+        return when {
+            x < up -> LID_UPRIGHT * easeOut(x / up)
+            x < up + fall -> { val s = (x - up) / fall; LID_UPRIGHT + (LID_OPEN - LID_UPRIGHT) * s * s }
+            closing -> LID_OPEN
+            else -> { val y = x - up - fall; LID_OPEN - LID_BOUNCE * exp(-6f * y) * abs(sin(PI.toFloat() * y / .16f)) }
+        }
     }
+
+    /** When the falling lid touches the table (the knock). */
+    val LID_LANDS = LID + LID_LIFT + LID_FALL
 
     fun latch(t: Float): Float {
         val x = t - LATCH

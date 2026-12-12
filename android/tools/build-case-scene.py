@@ -75,6 +75,41 @@ def lid_texture():
     return c
 
 
+def hinge(d, cx, y, w=96, h=34):
+    """A small brass hinge leaf with two screws, its knuckle on the edge at [y]."""
+    for i in range(h):
+        k = i / (h - 1); c = (int(150 + 90 * (1 - k)), int(108 + 70 * (1 - k)), int(44 + 40 * (1 - k)), 255)
+        d.line((cx - w // 2, y + i, cx + w // 2, y + i), fill=c)
+    d.rectangle((cx - w // 2, y, cx + w // 2, y + h), outline=(70, 42, 12, 255), width=2)
+    d.rectangle((cx - w // 2 - 4, y - 8, cx + w // 2 + 4, y + 6), fill=(196, 150, 70, 255), outline=(80, 50, 14, 255), width=2)
+    d.line((cx - w // 2, y - 3, cx + w // 2, y - 3), fill=(250, 220, 150, 255), width=2)
+    for sx in (cx - w // 3, cx + w // 3):
+        d.ellipse((sx - 6, y + h // 2 - 4, sx + 6, y + h // 2 + 8), fill=(120, 82, 26, 255), outline=(60, 36, 8, 255))
+        d.line((sx - 4, y + h // 2 + 2, sx + 4, y + h // 2 + 2), fill=(60, 36, 8, 255), width=2)
+
+
+def lining_texture():
+    """Inside of the lid: the same wooden frame and brass corners as the case, an empty felt lining and the hinges."""
+    case = img('case.webp'); c = case.copy()
+    x0, y0, x1, y1 = 44, 44, 856, 1006
+    felt = img('felt.webp').convert('RGB').resize((x1 - x0, y1 - y0))
+    felt = Image.blend(felt, Image.new('RGB', felt.size, (6, 20, 9)), .62)
+    sh = Image.new('L', felt.size, 0); ImageDraw.Draw(sh).rounded_rectangle((0, 0, felt.width - 1, felt.height - 1), 34, outline=255, width=40)
+    sh = sh.filter(ImageFilter.GaussianBlur(22))
+    felt = Image.composite(Image.new('RGB', felt.size, (4, 12, 6)), felt, sh.point(lambda v: int(v * .75)))
+    mask = Image.new('L', felt.size, 0); ImageDraw.Draw(mask).rounded_rectangle((0, 0, felt.width - 1, felt.height - 1), 34, fill=255)
+    c.paste(felt, (x0, y0), mask)
+    # Brass corners come back on top, only their own (non-felt) pixels.
+    a = np.asarray(case).astype(int)
+    keep = (a[..., 0] > a[..., 1] + 12) & (a[..., 0] + a[..., 1] > 150)
+    zone = np.zeros(keep.shape, bool); zone[:100, :100] = zone[:100, -100:] = zone[-160:, :100] = zone[-160:, -100:] = True
+    over = Image.fromarray(((keep & zone) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(.8))
+    c.paste(case, (0, 0), over)
+    d = ImageDraw.Draw(c)
+    for cx in (250, 650): hinge(d, cx, 12)
+    return c
+
+
 def floor_texture():
     r = img('room.webp'); return r.crop((0, 1672 - 260, 941, 1672)).convert('RGB')
 
@@ -112,7 +147,7 @@ class B:
         self.g.textures.append(G.Texture(source=len(self.g.images) - 1, sampler=0))
         return len(self.g.textures) - 1
 
-    def material(self, color=(1, 1, 1, 1), tex=None, rough=.7, metal=0., unlit=False, emissive=None, mask=None, double=False, name=None):
+    def material(self, color=(1, 1, 1, 1), tex=None, rough=.7, metal=0., unlit=False, emissive=None, mask=None, double=False, name=None, blend=False):
         pbr = G.PbrMetallicRoughness(baseColorFactor=list(color), metallicFactor=metal, roughnessFactor=rough)
         if tex is not None: pbr.baseColorTexture = G.TextureInfo(index=tex)
         m = G.Material(name=name, pbrMetallicRoughness=pbr, doubleSided=double)
@@ -121,6 +156,7 @@ class B:
             m.emissiveFactor = list(emissive)
             if tex is not None: m.emissiveTexture = G.TextureInfo(index=tex)
         if mask is not None: m.alphaMode = 'MASK'; m.alphaCutoff = mask
+        if blend: m.alphaMode = 'BLEND'
         self.g.materials.append(m); return len(self.g.materials) - 1
 
     def mesh(self, pos, nrm, uv, idx, mat):
@@ -189,9 +225,11 @@ def main():
     m_dark = b.material(color=lin(110, 70, 48), tex=t_floor, rough=.5)
     # The painted case already carries its own light and shadow: unlit keeps the picture's exact colours and contrast
     # (owner, 12.12: the lit version looked washed out next to case.webp).
-    m_inside = b.material(tex=t_case, unlit=True, mask=.4)
-    m_lid = b.material(tex=t_lid, unlit=True, mask=.4)
-    m_lid_in = b.material(color=lin(46, 70, 54), tex=t_felt, rough=1)
+    # BLEND, not MASK: the picture's soft painted edge stays soft (owner, 12.12: MASK left a ragged black outline).
+    m_inside = b.material(tex=t_case, unlit=True, blend=True)
+    m_lid = b.material(tex=t_lid, unlit=True, blend=True)
+    t_lining = b.texture(lining_texture().transpose(Image.FLIP_TOP_BOTTOM).resize((720, 894), Image.LANCZOS))
+    m_lid_in = b.material(tex=t_lining, unlit=True, blend=True)
     m_body = b.material(color=lin(92, 46, 22), rough=.5, metal=.05)
     m_brass = b.material(color=lin(215, 170, 90), rough=.4, metal=.7)
     m_shade = b.material(color=lin(40, 85, 60), rough=.6, metal=.2, double=True)
@@ -205,12 +243,14 @@ def main():
 
     table = b.node('Table', t=(TX, 0, 0))
     def part(w, h, d, m, x, y, z): b.node(None, b.mesh(*box(w, h, d), m), t=(x, y, z), parent=table)
-    fp, fn, fu, fi = box(1.0, .02, 1.3); fu = fu * np.array([3, 2.2])
-    b.node('Felt', b.mesh(fp, fn, fu, fi, m_felt), t=(0, TOP - .01, 0), parent=table)
-    part(1.12, .05, .06, m_wood, 0, TOP + .005, .68); part(1.12, .05, .06, m_wood, 0, TOP + .005, -.68)
-    part(.06, .05, 1.42, m_wood, .56, TOP + .005, 0); part(.06, .05, 1.42, m_wood, -.56, TOP + .005, 0)
-    part(1.12, .1, 1.42, m_dark, 0, TOP - .07, 0)
-    for x, z in ((.5, .62), (-.5, .62), (.5, -.62), (-.5, -.62)):
+    # The table reaches far towards wall B: from above the open case its far rim stays out of sight (owner, 12.12).
+    FX = .2
+    fp, fn, fu, fi = box(1.0 + 2 * FX, .02, 1.3); fu = fu * np.array([3.6, 2.2])
+    b.node('Felt', b.mesh(fp, fn, fu, fi, m_felt), t=(FX, TOP - .01, 0), parent=table)
+    part(1.12 + 2 * FX, .05, .06, m_wood, FX, TOP + .005, .68); part(1.12 + 2 * FX, .05, .06, m_wood, FX, TOP + .005, -.68)
+    part(.06, .05, 1.42, m_wood, .56 + 2 * FX, TOP + .005, 0); part(.06, .05, 1.42, m_wood, -.56, TOP + .005, 0)
+    part(1.12 + 2 * FX, .1, 1.42, m_dark, FX, TOP - .07, 0)
+    for x, z in ((.5 + 2 * FX, .62), (-.5, .62), (.5 + 2 * FX, -.62), (-.5, -.62)):
         part(.07, TOP - .1 + .26, .07, m_dark, x, (TOP - .12 - .26) / 2, z)
 
     # The case: local -Z = top of the case picture (hinge), +X = its right side; turned so its top faces wall B.
@@ -222,7 +262,8 @@ def main():
     hinge = b.node('LidHinge', t=(0, CT, -CL / 2), parent=case)
     b.node(None, b.mesh(*box(CW * .88, LT, CL * .88), m_body), t=(0, LT / 2, CL / 2), parent=hinge)
     b.node('LidTop', b.mesh(*plane(CW, CL), m_lid), t=(0, LT + .0005, CL / 2), r=quat_x(-math.pi / 2), parent=hinge)
-    b.node(None, b.mesh(*plane(CW * .9, CL * .9), m_lid_in), t=(0, -.0005, CL / 2), r=quat_x(math.pi / 2), parent=hinge)
+    # The lining is the full size of the lid, its hinge edge on the hinge: no gap when the lid lies open.
+    b.node('LidLining', b.mesh(*plane(CW, CL), m_lid_in), t=(0, -.0005, CL / 2), r=quat_x(math.pi / 2), parent=hinge)
     b.node('LatchPivot', t=(0, CT + LT * .5, CL / 2 + .006), parent=case)
     # The painted case has its own latch; the pivot stays as an empty node for the timeline.
 

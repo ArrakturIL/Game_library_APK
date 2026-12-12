@@ -50,10 +50,13 @@ class CaseTimelineTest {
     }
 
     @Test
-    fun lidStaysShutUntilUnlatchedThenSettlesOpen() {
+    fun lidStaysShutUntilUnlatchedThenLiesOpenOnTheTable() {
         assertEquals(0f, CaseTimeline.lid(CaseTimeline.LID - .01f), 0f)
-        assertEquals(Math.toRadians(105.0).toFloat(), CaseTimeline.lid(CaseTimeline.LID + 3f), .01f)
-        val peak = (1..80).maxOf { CaseTimeline.lid(CaseTimeline.LID + it / 100f) }
-        assertTrue("a small overshoot, like a real lid on a spring", peak > Math.toRadians(105.0) && peak < Math.toRadians(130.0))
+        assertEquals(CaseTimeline.LID_OPEN, CaseTimeline.lid(CaseTimeline.LID + 3f), .01f)
+        val samples = (1..150).map { CaseTimeline.lid(CaseTimeline.LID + it / 100f) }
+        assertTrue("never swings through the table", samples.all { it <= CaseTimeline.LID_OPEN + 1e-4f })
+        assertTrue("bounces a little after landing", samples.any { it < CaseTimeline.LID_OPEN - .02f && it > CaseTimeline.LID_UPRIGHT + .5f })
+        assertEquals("settled before the toolbox appears", CaseTimeline.LID_OPEN, CaseTimeline.lid(3.75f + .3f), .02f)
+        assertEquals("no bounce on the way back", CaseTimeline.LID_OPEN, CaseTimeline.lid(CaseTimeline.LID_LANDS + .08f, closing = true), 0f)
     }
 }

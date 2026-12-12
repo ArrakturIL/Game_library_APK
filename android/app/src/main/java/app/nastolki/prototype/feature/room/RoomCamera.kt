@@ -75,6 +75,7 @@ internal fun RoomCamera(
     var ready by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf(false) }
     var backdrop by remember { mutableStateOf<ImageBitmap?>(null) }
+    var closing by remember { mutableStateOf(false) }
     fun prepare() {
         if (scene != null || broken) return
         runCatching { CaseScene(context).also { it.onReady = { ready = true }; it.onShown = { shown = true }; it.start() } }
@@ -121,8 +122,14 @@ internal fun RoomCamera(
             shown = false
             station = Station.MOVING
             if (!broken) withTimeoutOrNull(1500) { snapshotFlow { shown }.first { it } }
-            // Back is quicker than the way there, and quiet.
-            clock.animateTo(start, tween(((clock.value - start) * 1000 / 1.7f).toInt(), easing = LinearEasing))
+            // The way back mirrors the way there (owner, 12.12): same path played backwards, a touch quicker, with sound.
+            closing = true
+            if (playSound) sounds.tap()
+            sounds.reset(clock.value)
+            clock.animateTo(start, tween(((clock.value - start) * 1000 / 1.15f).toInt(), easing = LinearEasing)) {
+                if (playSound) sounds.advance(value)
+            }
+            closing = false
             station = Station.SHELVES
             animate(0f, 1f, animationSpec = tween(220)) { v, _ -> chrome = v }
         }
@@ -141,7 +148,7 @@ internal fun RoomCamera(
                 content = library)
         }
         val room = scene
-        if (station == Station.MOVING && room != null && !broken) CaseTransition(room, t, frame)
+        if (station == Station.MOVING && room != null && !broken) CaseTransition(room, t, frame, closing)
         if (showTools || station != Station.SHELVES) Box(
             Modifier.matchParentSize()
                 .then(if (station != Station.TOOLS) Modifier.clearAndSetSemantics {} else Modifier)

@@ -67,6 +67,8 @@ internal class CaseScene(context: Context) : Choreographer.FrameCallback {
 
     /** Seconds on the [CaseTimeline]; set by Compose every frame. */
     @Volatile var time = 0f
+    /** True on the way back to the shelves: the lid closes without its landing bounce. */
+    @Volatile var closing = false
     @Volatile var frame = CaseTimeline.Frame()
 
     /**
@@ -182,7 +184,7 @@ internal class CaseScene(context: Context) : Choreographer.FrameCallback {
         val c = pose.eye + pose.forward
         camera.lookAt(pose.eye.x.toDouble(), pose.eye.y.toDouble(), pose.eye.z.toDouble(),
             c.x.toDouble(), c.y.toDouble(), c.z.toDouble(), pose.up.x.toDouble(), pose.up.y.toDouble(), pose.up.z.toDouble())
-        lid.rotateX(-CaseTimeline.lid(t))
+        lid.rotateX(-CaseTimeline.lid(t, closing))
         latch.rotateX(CaseTimeline.latch(t))
         val chain = if (ready) swapChain?.takeIf { ui?.isReadyToRender == true } ?: return else warmChain
         if (!renderer.beginFrame(chain, frameTimeNanos)) return

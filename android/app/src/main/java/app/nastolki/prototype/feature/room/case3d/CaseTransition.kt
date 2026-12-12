@@ -14,7 +14,7 @@ import androidx.compose.ui.viewinterop.AndroidView
  * Composed only during the move: an interop view in the tree hides the rest of the screen from accessibility.
  */
 @Composable
-internal fun CaseTransition(scene: CaseScene, time: Float, frame: CaseTimeline.Frame, modifier: Modifier = Modifier) {
+internal fun CaseTransition(scene: CaseScene, time: Float, frame: CaseTimeline.Frame, closing: Boolean, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize()) {
         AndroidView(
             factory = { context -> TextureView(context).also(scene::attach) },
@@ -22,5 +22,5 @@ internal fun CaseTransition(scene: CaseScene, time: Float, frame: CaseTimeline.F
             modifier = Modifier.fillMaxSize(),
         )
     }
-    SideEffect { scene.time = time; scene.frame = frame; scene.active = true }
+    SideEffect { scene.closing = closing; scene.time = time; scene.frame = frame; scene.active = true }
 }
