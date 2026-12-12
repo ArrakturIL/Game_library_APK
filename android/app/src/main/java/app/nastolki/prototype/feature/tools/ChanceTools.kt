@@ -124,9 +124,9 @@ internal fun GlassPartyTool(back: () -> Unit) {
                 val frame = SandFrame(level, reversed, end != 0L, angle.value, settle.value)
                 val current by rememberUpdatedState(frame)
                 // Frames only while sand runs or grains are still in the air.
-                LaunchedEffect(end != 0L) {
+                LaunchedEffect(end != 0L, flipping) {
                     var last = 0L
-                    while (current.running || sand.busy) withFrameNanos { now ->
+                    while (current.running || flipping || sand.busy) withFrameNanos { now ->
                         if (last != 0L) sand.step(((now - last) / 1e9f).coerceAtMost(.05f), current)
                         last = now; tick = now
                     }
