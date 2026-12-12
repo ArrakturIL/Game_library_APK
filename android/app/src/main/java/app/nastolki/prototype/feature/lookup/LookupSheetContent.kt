@@ -271,10 +271,10 @@ internal fun LookupSheetContent(
                     }
                     is BarcodeResolution.Similar -> {
                         Text("По коду это «${found.draft.fields.title}». На полке уже стоит «${found.game.title}».")
-                        ArtChoice("Да, это она", "Запомню код и добавлю то, чего не хватало") {
+                        ArtChoice("Да, это она", "Запомню код и добавлю то, чего не хватало", icon = "yes") {
                             onExisting(found.game, found.barcode, found.draft.fields.coverUrl.ifBlank { null })
                         }
-                        ArtChoice("Нет, другая игра", "Поставлю на полку новую") { onDraft(found.draft) }
+                        ArtChoice("Нет, другая игра", "Поставлю на полку новую", icon = "no") { onDraft(found.draft) }
                     }
                     is BarcodeResolution.Name -> {
                         Text("По коду нашлось только название: «${found.title}».")

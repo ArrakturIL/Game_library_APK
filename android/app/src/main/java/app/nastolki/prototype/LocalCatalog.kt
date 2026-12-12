@@ -305,7 +305,7 @@ internal fun LocalCatalog(store: CatalogStore) {
                 )
                 choices.forEachIndexed { i, (title, hint, target) ->
                     if (i == 0 || i == 3) PaperGroup(if (i == 0) "Много сразу" else "По одной")
-                    ArtChoice(title, hint) { if (target == "manual") { panel = null; edit(null) } else panel = target }
+                    ArtChoice(title, hint, icon = target) { if (target == "manual") { panel = null; edit(null) } else panel = target }
                 }
             }
         }
@@ -374,18 +374,18 @@ internal fun LocalCatalog(store: CatalogStore) {
         }
         "shelves" -> RoomPaper("Полки", { panel = null }) {
             ArtChoices {
-                ArtChoice("Мои игры", "${ownGames.size} ${gameWord(ownGames.size)}, только твои", selected = viewId == PERSONAL_LIBRARY) {
+                ArtChoice("Мои игры", "${ownGames.size} ${gameWord(ownGames.size)}, только твои", selected = viewId == PERSONAL_LIBRARY, icon = "library") {
                     viewId = PERSONAL_LIBRARY; panel = null
                 }
                 circles.filter { it.joined || it.gone }.forEach { library ->
                     ArtChoice(library.name, if (library.gone) "код больше не действует" else
                         library.members.joinToString(", ") { it.name }.ifBlank { "общая библиотека" },
-                        selected = viewId == library.id) { if (!library.gone) { viewId = library.id; panel = null } }
+                        selected = viewId == library.id, icon = "circle") { if (!library.gone) { viewId = library.id; panel = null } }
                 }
                 PaperGroup("Общие библиотеки")
                 ArtChoice(if (circles.isEmpty()) "Семья, друзья, клуб" else "Создать или войти по коду",
                     if (profile.signedIn) "В профиле: новая общая библиотека или вход по коду"
-                    else "Сначала войди в профиль — потом общая библиотека по коду") { panel = "profile" }
+                    else "Сначала войди в профиль — потом общая библиотека по коду", icon = "circle") { panel = "profile" }
             }
         }
         "profile" -> ProfilePanel(store.cloud, profile, circles, ownGames.size, sound, onSound = {

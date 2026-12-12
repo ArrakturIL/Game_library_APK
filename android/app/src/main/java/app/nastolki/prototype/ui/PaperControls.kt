@@ -1,6 +1,11 @@
 package app.nastolki.prototype.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -192,5 +197,42 @@ internal fun PaperListRow(title: String, sub: String = "", enabled: Boolean = tr
             if (sub.isNotBlank()) Text(sub, style = paperInk.copy(fontSize = 12.sp, color = Color(0xFF6A4020)))
         }
         if (onClick != null) Text("›", style = paperInk.copy(fontFamily = roomKurale, fontSize = 22.sp, color = Color(0xFF9C6A1C)))
+    }
+}
+
+/**
+ * A check box drawn by hand on the paper (owner, 12.12: «галочка в стиле пометки ручкой»): an ink square a bit
+ * uneven, and a quick pen tick that is written stroke by stroke when checked and fades when cleared.
+ */
+@Composable
+internal fun PaperCheck(label: String, checked: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+    val tap = roomTap(Sfx.PAGE, .22f, 1.2f)
+    val ink by androidx.compose.animation.core.animateFloatAsState(if (checked) 1f else 0f,
+        androidx.compose.animation.core.tween(if (checked) 260 else 160), label = "tick")
+    Row(modifier.paperPress(role = androidx.compose.ui.semantics.Role.Checkbox) { tap(); onToggle() }
+        .semantics { stateDescription = if (checked) "включён" else "выключен" }
+        .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.Canvas(Modifier.size(30.dp)) {
+            val w = size.width; val pen = Color(0xFF2A1A3E)
+            val box = androidx.compose.ui.graphics.Path().apply {
+                moveTo(w * .14f, w * .22f); cubicTo(w * .4f, w * .18f, w * .62f, w * .2f, w * .84f, w * .19f)
+                cubicTo(w * .85f, w * .42f, w * .83f, w * .64f, w * .85f, w * .86f)
+                cubicTo(w * .6f, w * .87f, w * .38f, w * .85f, w * .15f, w * .87f)
+                cubicTo(w * .13f, w * .64f, w * .16f, w * .42f, w * .13f, w * .2f)
+            }
+            drawPath(box, pen.copy(alpha = .75f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.6f.dp.toPx(),
+                cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            if (ink > 0f) {
+                val tick = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(w * .22f, w * .5f); quadraticTo(w * .34f, w * .6f, w * .44f, w * .78f)
+                    quadraticTo(w * .62f, w * .38f, w * 1.02f, w * .02f)
+                }
+                val m = android.graphics.PathMeasure(tick.asAndroidPath(), false)
+                val part = android.graphics.Path(); m.getSegment(0f, m.length * ink, part, true)
+                drawPath(part.asComposePath(), pen, style = androidx.compose.ui.graphics.drawscope.Stroke(2.6f.dp.toPx(),
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            }
+        }
+        Text(label, Modifier.padding(start = 8.dp), style = paperInk.copy(fontFamily = roomHand, fontSize = 19.sp, color = Color(0xFF3B2410)))
     }
 }

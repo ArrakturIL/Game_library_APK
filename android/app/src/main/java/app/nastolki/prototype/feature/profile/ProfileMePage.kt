@@ -21,6 +21,7 @@ import app.nastolki.prototype.data.catalog.CatalogProfileState
 import app.nastolki.prototype.data.cloud.CloudSyncEngine
 import app.nastolki.prototype.feature.room.gameWord
 import app.nastolki.prototype.ui.PaperButton
+import app.nastolki.prototype.ui.PaperCheck
 import app.nastolki.prototype.ui.PaperField
 import app.nastolki.prototype.ui.paperInk
 import java.text.SimpleDateFormat
@@ -74,8 +75,7 @@ internal fun ProfileMePage(
             }
         }
         // «Звук» lives at the bottom of my page (owner, 12.12): the APK has sound, the PWA does not.
-        PaperButton(if (sound) "Звук: включён" else "Звук: выключен", onSound, Modifier.fillMaxWidth().padding(top = 8.dp),
-            link = true, ghost = !sound)
+        PaperCheck("Звук", sound, onSound, Modifier.padding(top = 6.dp))
     }
 }
 

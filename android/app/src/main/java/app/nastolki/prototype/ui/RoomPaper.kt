@@ -73,58 +73,6 @@ internal fun RoomPaper(
     }
 }
 
-/**
- * A choice in a sheet (PWA .choice) dressed as a game plate: parchment card in a thin brass rim with a lip
- * under it, a brass knob «›» on the right, and it sinks when pressed. The chosen one glows gold.
- */
-@Composable
-internal fun ArtChoice(title: String, hint: String, selected: Boolean = false, onClick: () -> Unit) {
-    val tap = roomTap(Sfx.CARD, .3f)
-    val shape = RoundedCornerShape(10.dp)
-    val rim = if (selected) listOf(Color(0xFFFFE19A), Color(0xFFB07A2A)) else listOf(Color(0xFFE8C27A), Color(0xFF8A5A1E))
-    Row(
-        Modifier.fillMaxWidth().padding(bottom = 3.dp)
-            .drawBehind {
-                val r = CornerRadius(10.dp.toPx())
-                if (selected) drawRoundRect(Color(0x66FFC864), Offset(-3.dp.toPx(), -3.dp.toPx()),
-                    androidx.compose.ui.geometry.Size(size.width + 6.dp.toPx(), size.height + 6.dp.toPx()), CornerRadius(13.dp.toPx()))
-                drawRoundRect(Color(0x8C3A1C08), Offset(0f, 3.dp.toPx()), size, r)
-            }
-            .paperPress { tap(); onClick() }
-            .background(Brush.verticalGradient(if (selected) listOf(Color(0xFFFFF1CC), Color(0xFFF1D79C))
-                else listOf(Color(0xFFFFF6E0), Color(0xFFEFD9A8))), shape)
-            .border(1.5.dp, Brush.verticalGradient(rim), shape)
-            .drawBehind {
-                // light catching the top inner edge, a thin dark line along the bottom: the plate has thickness
-                drawLine(Color(0xCCFFFFFF), Offset(10.dp.toPx(), 2.5f.dp.toPx()), Offset(size.width - 10.dp.toPx(), 2.5f.dp.toPx()), 1.dp.toPx())
-                drawLine(Color(0x337A4A22), Offset(10.dp.toPx(), size.height - 2.5f.dp.toPx()), Offset(size.width - 10.dp.toPx(), size.height - 2.5f.dp.toPx()), 1.dp.toPx())
-            }
-            .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(title, style = paperInk.copy(fontFamily = roomHandTitle, fontSize = 21.sp, lineHeight = 25.sp, color = Color(0xFF26140A),
-                shadow = Shadow(Color(0x9926140A), blurRadius = .5f)))
-            if (hint.isNotEmpty()) Text(hint, style = paperInk.copy(fontSize = 12.5.sp, lineHeight = 16.sp, color = Color(0xFF6A4020)))
-        }
-        BrassKnob(Modifier.padding(start = 8.dp))
-    }
-}
-
-/** Small round brass knob with an engraved chevron: the «open» mark on choice plates. */
-@Composable
-private fun BrassKnob(modifier: Modifier) {
-    Box(modifier.size(28.dp).drawBehind {
-        drawCircle(Color(0x664A2A10), radius = size.minDimension / 2, center = center.copy(y = center.y + 1.5f.dp.toPx()))
-        drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE6A8), Color(0xFFD9A54E), Color(0xFF8A5A1E)),
-            center = Offset(size.width * .38f, size.height * .32f), radius = size.minDimension * .75f), radius = size.minDimension / 2)
-        drawCircle(Color(0xFF6E4414), radius = size.minDimension / 2, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
-    }, contentAlignment = Alignment.Center) {
-        Text("›", style = paperInk.copy(fontFamily = roomKurale, fontSize = 20.sp, lineHeight = 20.sp, color = Color(0xFF3B1E06),
-            textAlign = TextAlign.Center, shadow = Shadow(Color(0xE6FFF3CD), Offset(0f, 1.2f), 0f)), modifier = Modifier.offset(x = 1.dp, y = (-1).dp))
-    }
-}
-
 @Composable
 internal fun ArtChoices(content: @Composable ColumnScope.() -> Unit) =
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
@@ -137,67 +85,36 @@ internal fun PaperGroup(label: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * Brass button on paper (PWA .pf-btn, .pf-link): gold gradient, engraved hand-written label (dark letter with a
- * light edge below), a 2 px lip under it. [link] is the rounder, smaller .pf-link; [red] its red lacquer variant.
+ * Button on paper, in leather (owner chose variant В, 12.12): the main action is dark leather with gold letters,
+ * [link] is the light leather secondary button, [red] the dangerous one, [sure] the red one waiting for the second
+ * tap; [ghost] a quieter light pad. [small] and [compact] only change the size.
  */
 @Composable
 internal fun PaperButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
     link: Boolean = false, red: Boolean = false, ghost: Boolean = false, sure: Boolean = false, small: Boolean = false, compact: Boolean = false) {
-    val tap = roomTap(Sfx.CLICK, .16f, 1.15f)
-    val radius = if (link) 14.dp else 8.dp
-    val shape = RoundedCornerShape(radius)
-    val fill = when {
-        sure -> listOf(Color(0xFFD0502F), Color(0xFF8A2412))
-        red -> listOf(Color(0xFFB0412A), Color(0xFF7A1E10))
-        ghost -> listOf(Color(0x99FFF8E6), Color(0x99FFF8E6))
-        link -> listOf(Color(0xFFF2D08A), Color(0xFFC9973F))
-        else -> listOf(Color(0xFFE8C27A), Color(0xFFB98A3E))
-    }
-    val ink = when { sure -> Color(0xFFFFF1CF); red -> Color(0xFFFFE3A3); ghost -> Color(0xFF6A4020); else -> Color(0xFF3B1E06) }
-    val dark = red || sure
-    Box(
-        modifier.alpha(if (enabled) 1f else .45f).padding(bottom = 2.dp)
-            .drawBehind {
-                // .pf-link.sure: a soft warm ring around the armed (second-tap) button.
-                if (sure) drawRoundRect(Color(0x80FFAA78), Offset(-2.dp.toPx(), -2.dp.toPx()),
-                    androidx.compose.ui.geometry.Size(size.width + 4.dp.toPx(), size.height + 4.dp.toPx()), CornerRadius(radius.toPx() + 2.dp.toPx()))
-                drawRoundRect(if (dark) Color(0x80280A05) else Color(0x80462310), Offset(0f, 2.dp.toPx()), size, CornerRadius(radius.toPx()))
-            }
-            .paperPress(enabled) { tap(); onClick() }
-            .background(Brush.verticalGradient(fill), shape)
-            .border(1.dp, if (dark) Color(0xFF4A0E06) else if (link) Color(0xFF8A5A1E) else Color(0xFF7A4A22), shape)
-            .drawBehind { if (!ghost && !sure) drawLine(Color(if (red) 0x80FFBE96 else 0xB3FFF5D2), Offset(radius.toPx() * .6f, 1.5f), Offset(size.width - radius.toPx() * .6f, 1.5f), 1.2f) }
-            .heightIn(min = if (small) 28.dp else if (link || compact) 36.dp else 44.dp)
-            .padding(horizontal = if (small) 10.dp else if (link) 12.dp else 8.dp, vertical = if (small) 2.dp else if (link) 5.dp else 7.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, textAlign = TextAlign.Center, style = paperInk.copy(fontFamily = roomHand, fontSize = if (small) 13.sp else if (link) 14.5.sp else 15.5.sp,
-            fontWeight = FontWeight.Bold,
-            color = ink, textAlign = TextAlign.Center,
-            shadow = if (dark || ghost) null else Shadow(Color(0xE6FFF3CD), Offset(0f, 1.5f), 0f)))
+    val tap = roomTap(Sfx.CLICK, .16f, 1.05f)
+    val kind = when { sure -> Leather.ARMED; red -> Leather.RED; link || ghost -> Leather.LIGHT; else -> Leather.DARK }
+    LeatherBox(kind, { tap(); onClick() }, modifier, enabled, radius = if (small) 9.dp else 12.dp,
+        minHeight = if (small) 34.dp else if (link || compact) 44.dp else 52.dp, glow = sure) {
+        LeatherLabel(label, kind, if (small) 15f else if (compact) 17f else if (link) 18f else 21f)
     }
 }
 
-/** PWA .btn on sheets: brown leather button with ivory bold label; [ghost] = outlined (.btn.ghost). */
+@Composable
+internal fun LeatherLabel(label: String, kind: Leather, size: Float) {
+    val light = kind == Leather.LIGHT
+    Text(label, textAlign = TextAlign.Center, style = paperInk.copy(fontFamily = roomHandTitle, fontSize = size.sp, lineHeight = (size * 1.2f).sp,
+        color = leatherInk(kind), textAlign = TextAlign.Center,
+        shadow = if (light) Shadow(Color(0x99FFF0C8), Offset(0f, 1.2f), 0f) else Shadow(Color(0xFF1D0A02), Offset(0f, -1.2f), 0f)))
+}
+
+/** PWA .btn on sheets, now dark leather like every main button; [ghost] (.btn.ghost) is the light leather one. */
 @Composable
 internal fun PaperBrownButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
     ghost: Boolean = false) {
     val tap = roomTap(Sfx.CLICK, .16f, .95f)
-    val shape = RoundedCornerShape(8.dp)
-    Box(
-        modifier.alpha(if (enabled) 1f else .5f).padding(vertical = 4.dp)
-            .drawBehind { if (!ghost) drawRoundRect(Color(0xFF3E220C), Offset(0f, 2.5f.dp.toPx()), size, CornerRadius(8.dp.toPx())) }
-            .paperPress(enabled) { tap(); onClick() }
-            .then(if (ghost) Modifier.background(Color(0x66FFF8E6), shape).border(1.dp, Color(0x997A4A22), shape)
-                else Modifier.background(Brush.verticalGradient(listOf(Color(0xFF8E5A2A), Color(0xFF6E401A))), shape)
-                    .border(1.dp, Color(0xFF4A2A10), shape)
-                    .drawBehind { drawLine(Color(0x66FFD9A0), Offset(8.dp.toPx(), 1.5f), Offset(size.width - 8.dp.toPx(), 1.5f), 1.2f) })
-            .heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 9.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, style = paperInk.copy(fontFamily = roomHand, fontSize = 16.sp, fontWeight = FontWeight.Bold,
-            color = if (ghost) Color(0xFF7A4A22) else Color(0xFFFFE9BC), textAlign = TextAlign.Center))
-    }
+    val kind = if (ghost) Leather.LIGHT else Leather.DARK
+    LeatherBox(kind, { tap(); onClick() }, modifier.padding(top = 2.dp), enabled, minHeight = 48.dp) { LeatherLabel(label, kind, 19f) }
 }
 
 /** PWA .save: the red lacquered plate, 230×52, Kurale 18 with a dark drop under the letters. */
