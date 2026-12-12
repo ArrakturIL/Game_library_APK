@@ -69,7 +69,7 @@ import app.nastolki.prototype.feature.shelves.boxInk
  * Cover in its own proportions, spine and sides drawn by code, a shadow that gathers as it comes down.
  */
 @Composable
-internal fun FlyingBox(game: GameDocument, source: RoomRect, target: RoomRect, progress: Float) {
+internal fun FlyingBox(game: GameDocument, source: RoomRect, target: RoomRect, progress: () -> Float) {
     val context = LocalContext.current
     val cover = game.fields().coverUrl
     val picture by produceState<Bitmap?>(null, cover) {
@@ -78,12 +78,20 @@ internal fun FlyingBox(game: GameDocument, source: RoomRect, target: RoomRect, p
     }
     val (face, ink) = boxInk(game.id)
     val thick = (source.width / source.height).coerceIn(.22f, .5f)
-    val skin = remember(game.id, game.title, picture, thick) {
-        BoxSkin.build(context, game.title, face.toArgb(), ink.toArgb(), picture, cover.isBlank(), thick)
+    // The plain skin is ready on the first frame; the one with the cover is built off the main thread, so the
+    // flight never stalls when the picture arrives.
+    val plain = remember(game.id, game.title, thick) {
+        BoxSkin.build(context, game.title, face.toArgb(), ink.toArgb(), null, cover.isBlank(), thick)
     }
+    val covered by produceState<BoxSkin?>(null, game.id, picture, thick) {
+        value = picture?.let { pic -> withContext(Dispatchers.Default) {
+            BoxSkin.build(context, game.title, face.toArgb(), ink.toArgb(), pic, cover.isBlank(), thick)
+        } }
+    }
+    val skin = covered ?: plain
     val painter = remember { BoxPainter() }
     val land = remember { Animatable(1f) }
-    val landed = progress >= .97f
+    val landed by remember { derivedStateOf { progress() >= .97f } }
     val sounds = rememberRoomSfx()
     val view = LocalView.current
     LaunchedEffect(landed) {
@@ -96,8 +104,16 @@ internal fun FlyingBox(game: GameDocument, source: RoomRect, target: RoomRect, p
     val density = LocalDensity.current.density
     Canvas(Modifier.fillMaxSize().clearAndSetSemantics { }) {
         fun px(r: RoomRect) = RoomRect(r.left * density, r.top * density, r.width * density, r.height * density)
-        painter.draw(this, BoxFlight(skin.aspect, thick, px(source), px(target)), skin, progress, land.value)
+        painter.draw(this, BoxFlight(skin.aspect, thick, px(source), px(target)), skin, progress(), land.value)
     }
+}
+
+/** The table details appear with a short fade instead of popping in when the box lands. */
+@Composable
+internal fun FadeIn(content: @Composable () -> Unit) {
+    val k = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { k.animateTo(1f, tween(320)) }
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = k.value; translationY = (1f - k.value) * 6f * density }) { content() }
 }
 
 private fun rangeValue(a: String, b: String): String? = when {

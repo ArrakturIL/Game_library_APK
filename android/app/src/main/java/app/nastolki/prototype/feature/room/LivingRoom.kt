@@ -166,7 +166,11 @@ internal fun LivingRoom(
         val width = maxWidth.value
         val height = maxHeight.value
         val layout = remember(width, height) { RoomLayout(width, height) }
-        val p = flightProgress.value.coerceIn(0f, 1f)
+        // The flight is read only inside layers and drawing: reading it here recomposed the whole room every frame
+        // and moved the table in whole pixels, which is what made the box flight stutter (owner, 12.12).
+        val progress = { flightProgress.value.coerceIn(0f, 1f) }
+        val lifted by remember { derivedStateOf { flightProgress.value > 0f } }
+        val arrived by remember { derivedStateOf { flightProgress.value >= .93f } }
         val interactive = flight == null && selectedId == null
         val inputReady = interactive && rollId == null
         val activeGame = flight?.let { byId[it.id] ?: it.game }
@@ -187,7 +191,7 @@ internal fun LivingRoom(
             val target = selectedId?.let(byId::get)
             if (target == null) {
                 if (flight != null) {
-                    flightProgress.animateTo(0f, spring(.90f, 205f))
+                    flightProgress.animateTo(0f, spring(.95f, 150f))
                     if (playEffects) sound.close()
                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     flight = null
@@ -217,7 +221,7 @@ internal fun LivingRoom(
                     shelfChanges++
                 }
             }
-            flightProgress.animateTo(1f, spring(.91f, 163f))
+            flightProgress.animateTo(1f, spring(.95f, 120f))
         }
 
         LaunchedEffect(rollId) {
@@ -253,6 +257,7 @@ internal fun LivingRoom(
         LaunchedEffect(searchOpen) { if (searchOpen) focusRequester.requestFocus() }
 
         Box(Modifier.fillMaxSize().graphicsLayer {
+            val p = progress()
             translationY = p * layout.selectionShift.dp.toPx() + tilt.value.y * 1.5.dp.toPx()
             translationX = tilt.value.x * 4.dp.toPx()
             scaleX = 1f + p; scaleY = scaleX; transformOrigin = TransformOrigin(.5f, layout.worldOriginY / height)
@@ -270,10 +275,16 @@ internal fun LivingRoom(
                 SideShelf(left, false, layout.cabinet, flight?.id, inputReady, openSide)
                 SideShelf(frequent, true, layout.cabinet, flight?.id, inputReady, openSide)
             }
-            if (p > 0f) Box(Modifier.roomPlace(layout.cabinet).background(Color(0xFF0A0502).copy(alpha = p * .62f)))
+            if (lifted) Box(Modifier.roomPlace(layout.cabinet).graphicsLayer { alpha = progress() }.background(Color(0xFF0A0502).copy(alpha = .62f)))
         }
-        RoomArt(R.drawable.catalog_table, Modifier.roomPlace(layout.table.to(layout.focusedTable, p))
-            .graphicsLayer { translationX = -tilt.value.x * 2.dp.toPx(); translationY = -tilt.value.y * 1.dp.toPx() }, ContentScale.FillBounds)
+        RoomArt(R.drawable.catalog_table, Modifier.roomPlace(layout.table).graphicsLayer {
+            // Sub-pixel move from the resting table to the focused one.
+            val at = layout.table.to(layout.focusedTable, progress())
+            transformOrigin = TransformOrigin(0f, 0f)
+            scaleX = at.width / layout.table.width; scaleY = at.height / layout.table.height
+            translationX = (at.left - layout.table.left).dp.toPx() - tilt.value.x * 2.dp.toPx()
+            translationY = (at.top - layout.table.top).dp.toPx() - tilt.value.y * 1.dp.toPx()
+        }, ContentScale.FillBounds)
         RoomLight(tilt, focusProgress, Modifier.fillMaxSize())
 
         if (interactive) {
@@ -344,12 +355,12 @@ internal fun LivingRoom(
 
         if (flight != null && activeGame != null) {
             val selected = activeGame
-            if (p >= .93f) {
+            if (arrived) {
                 Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = "Вернуть коробку на полку") { onClose() })
             }
             val boxTarget = layout.openBox
-            FlyingBox(selected, flight!!.source, boxTarget, p)
-            if (p >= .93f) {
+            FlyingBox(selected, flight!!.source, boxTarget, progress)
+            if (arrived) FadeIn {
                 val fields = selected.fields()
                 val mid = layout.selectedMid
                 val u = layout.unit
