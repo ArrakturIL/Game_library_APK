@@ -124,9 +124,10 @@ internal fun GlassPartyTool(back: () -> Unit) {
                 val level = left.toFloat() / total.coerceAtLeast(1L)
                 val frame = SandFrame(level, reversed, end != 0L, angle.value, settle.value)
                 val current by rememberUpdatedState(frame)
-                LaunchedEffect(Unit) {
+                // Frames only while sand runs or grains are still in the air.
+                LaunchedEffect(end != 0L) {
                     var last = 0L
-                    while (true) withFrameNanos { now ->
+                    while (current.running || sand.busy) withFrameNanos { now ->
                         if (last != 0L) sand.step(((now - last) / 1e9f).coerceAtMost(.05f), current)
                         last = now; tick = now
                     }
@@ -170,9 +171,12 @@ internal fun DicePartyTool(back: () -> Unit) {
     var lastKnock by remember { mutableLongStateOf(0L) }
     val sound = remember(local) { PartySound(local, R.raw.party_dice_felt) }
     DisposableEffect(sound) { onDispose { sound.release() } }
-    LaunchedEffect(world) {
+    var serial by remember { mutableIntStateOf(0) }
+    // Frames only while the dice move: an endless frame loop would also keep tests from ever going idle.
+    LaunchedEffect(serial) {
+        if (serial == 0) return@LaunchedEffect
         var last = 0L
-        while (true) withFrameNanos { now ->
+        while (world.rolling) withFrameNanos { now ->
             if (last != 0L) {
                 val result = world.step(((now - last) / 1e9f).coerceAtMost(.05f))
                 val knock = world.knock.also { world.knock = 0f }
@@ -186,7 +190,7 @@ internal fun DicePartyTool(back: () -> Unit) {
             last = now; tick = now
         }
     }
-    val roll = { settled = false; world.throwDice(count) }
+    val roll = { settled = false; world.throwDice(count); serial++ }
     fun change(next: Int) {
         count = next.coerceIn(1, 6); pref.edit().putInt("diceCount", count).apply(); roll()
     }

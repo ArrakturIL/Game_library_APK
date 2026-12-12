@@ -44,6 +44,7 @@ internal class SandRenderer(resources: Resources) {
     private val gc = IntArray(MAX)
     private var count = 0
     private var clock = 0f
+    val busy get() = count > 0
 
     fun step(dt: Float, frame: SandFrame) {
         clock += dt
