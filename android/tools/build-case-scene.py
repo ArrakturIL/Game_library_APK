@@ -170,10 +170,12 @@ def main():
     m_felt = b.material(color=(.29, .66, .47, 1), tex=t_felt, rough=.95)
     m_wood = b.material(color=lin(150, 92, 60), tex=t_floor, rough=.45, metal=.05)
     m_dark = b.material(color=lin(110, 70, 48), tex=t_floor, rough=.5)
-    m_side = b.material(color=lin(150, 72, 34), rough=.38, metal=.08)
-    m_inside = b.material(tex=t_case, rough=.7, mask=.4)
-    m_lid = b.material(tex=t_lid, rough=.62, mask=.4)
-    m_lid_in = b.material(color=lin(120, 160, 135), tex=t_felt, rough=1)
+    # The painted case already carries its own light and shadow: unlit keeps the picture's exact colours and contrast
+    # (owner, 12.12: the lit version looked washed out next to case.webp).
+    m_inside = b.material(tex=t_case, unlit=True, mask=.4)
+    m_lid = b.material(tex=t_lid, unlit=True, mask=.4)
+    m_lid_in = b.material(color=lin(46, 70, 54), tex=t_felt, rough=1)
+    m_body = b.material(color=lin(92, 46, 22), rough=.5, metal=.05)
     m_brass = b.material(color=lin(215, 170, 90), rough=.4, metal=.7)
     m_shade = b.material(color=lin(40, 85, 60), rough=.6, metal=.2, double=True)
     m_bulb = b.material(color=lin(255, 240, 200), unlit=True)
@@ -196,15 +198,16 @@ def main():
 
     # The case: local -Z = top of the case picture (hinge), +X = its right side; turned so its top faces wall B.
     case = b.node('Case', t=(TX, TOP + .001, 0), r=quat_y(-math.pi / 2))
-    b.node(None, b.mesh(*box(CW * .985, CT, CL * .985), m_side), t=(0, CT / 2, 0), parent=case)
+    # Bodies sit inside the picture's rounded corners, so no square corner shows behind them.
+    b.node(None, b.mesh(*box(CW * .955, CT, CL * .955), m_body), t=(0, CT / 2, 0), parent=case)
     ip, inn, iu, ii = plane(CW, CL)
     b.node('Inside', b.mesh(ip, inn, iu, ii, m_inside), t=(0, CT + .0005, 0), r=quat_x(-math.pi / 2), parent=case)
     hinge = b.node('LidHinge', t=(0, CT, -CL / 2), parent=case)
-    b.node(None, b.mesh(*box(CW * .985, LT, CL * .985), m_side), t=(0, LT / 2, CL / 2), parent=hinge)
+    b.node(None, b.mesh(*box(CW * .955, LT, CL * .955), m_body), t=(0, LT / 2, CL / 2), parent=hinge)
     b.node('LidTop', b.mesh(*plane(CW, CL), m_lid), t=(0, LT + .0005, CL / 2), r=quat_x(-math.pi / 2), parent=hinge)
     b.node(None, b.mesh(*plane(CW * .9, CL * .9), m_lid_in), t=(0, -.0005, CL / 2), r=quat_x(math.pi / 2), parent=hinge)
-    latch = b.node('LatchPivot', t=(0, CT + LT * .5, CL / 2 + .006), parent=case)
-    b.node(None, b.mesh(*box(.07, .05, .008), m_brass), t=(0, -.012, 0), parent=latch)
+    b.node('LatchPivot', t=(0, CT + LT * .5, CL / 2 + .006), parent=case)
+    # The painted case has its own latch; the pivot stays as an empty node for the timeline.
 
     b.node('Shade', b.mesh(*cylinder(.09, .26, .2), m_shade), t=(TX - .05, 2.65, .08))
     sp, sn, su, si = box(.08, .08, .08)
