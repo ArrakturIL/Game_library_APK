@@ -1,34 +1,39 @@
 package app.nastolki.prototype.feature.tools
 
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.BlurMaskFilter
-import android.graphics.CornerPathEffect
-import android.graphics.LightingColorFilter
-import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.RadialGradient
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.Shader
+import android.os.Build
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.sqrt
 import kotlin.math.tan
 
 /**
  * Draws [DiceWorld] seen from above at a slant (camera of src/scene/dice3d.ts: fov 32°, at (0, 0.94d, 0.34d)):
- * ivory faces in true perspective with pressed-in pips, a rounded bevel, lamp light from the upper left and
- * soft shadows on the felt. Also sets the table edges from what the screen shows.
+ * rounded ivory dice ([DiceMesh]) lit per vertex with a gloss, pressed-in pips, lamp light from the upper left, a
+ * long soft shadow and a tight contact shadow on the felt. Also sets the table edges from what the screen shows.
  */
 internal class DiceView {
-    private val faces = DiceWorld.FACE_VALUES.map(::faceBitmap)
-    private val matrix = Matrix()
-    private val src = floatArrayOf(0f, 0f, S, 0f, S, S, 0f, S)
-    private val dst = FloatArray(8)
-    private val facePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val bevel = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD9C9A2.toInt(); pathEffect = CornerPathEffect(6f) }
+    private val atlas = DiceMesh.atlas()
+    private val facePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        shader = BitmapShader(atlas, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+    }
+    private val glossPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.ADD) }
     private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x8C000000.toInt() }
+    private val contact = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF000000.toInt() }
+    private val world = FloatArray(VERTS * 3); private val normals = FloatArray(VERTS * 3)
+    private val screen = FloatArray(VERTS * 2); private val colors = IntArray(VERTS); private val gloss = IntArray(VERTS)
+    private val index = ShortArray(6 * DiceMesh.quads.size)
+    private var soft: Bitmap? = null
     private var w = 0f; private var h = 0f
     private val cam = V3(); private val f = V3(); private val r = V3(); private val u = V3()
     private val tanHalf = tan(Math.toRadians(16.0)).toFloat()
@@ -67,85 +72,95 @@ internal class DiceView {
     }
 
     fun draw(scope: DrawScope, world: DiceWorld) = scope.drawIntoCanvas { c ->
-        val canvas = c.nativeCanvas
+        val target = c.nativeCanvas
+        // Hardware canvases draw vertex meshes from Android 10; older phones paint the dice in software.
+        if (Build.VERSION.SDK_INT >= 29) paint(target, world)
+        else {
+            val bmp = soft?.takeIf { it.width == w.toInt() && it.height == h.toInt() }
+                ?: Bitmap.createBitmap(w.toInt().coerceAtLeast(1), h.toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888).also { soft = it }
+            bmp.eraseColor(0)
+            paint(android.graphics.Canvas(bmp), world)
+            target.drawBitmap(bmp, 0f, 0f, null)
+        }
+    }
+
+    private fun paint(canvas: android.graphics.Canvas, world: DiceWorld) {
         val pts = FloatArray(16)
         val blur = (h * .012f).coerceAtLeast(2f)
         if (shadow.maskFilter == null) shadow.maskFilter = BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL)
-        // Shadows first: the corners dropped onto the felt along the light.
+        if (contact.maskFilter == null) contact.maskFilter = BlurMaskFilter(blur * .35f, BlurMaskFilter.Blur.NORMAL)
         for (d in world.dice) {
+            // The long soft shadow along the lamp light, and a tight dark one right under the die on the felt.
             DiceWorld.CORNERS.forEachIndexed { i, corner ->
                 val p = d.q.rotate(corner).let { V3(d.pos.x + it.x, d.pos.y + it.y, d.pos.z + it.z) }
                 val k = p.y / light.y
-                project(V3(p.x - light.x * k + .06f, 0f, p.z - light.z * k + .06f), pts, i * 2)
+                project(V3(p.x - light.x * k + .07f, 0f, p.z - light.z * k + .07f), pts, i * 2)
             }
-            canvas.drawPath(hull(pts), shadow.apply { alpha = (140 * (1f - min(1f, d.pos.y / 6f))).toInt().coerceAtLeast(40) })
-        }
-        // Far dice first, then each die's silhouette (the rounded bevel) and its visible faces.
-        for (d in world.dice.sortedByDescending { dist(it.pos) }) {
-            DiceWorld.CORNERS.forEachIndexed { i, corner ->
-                project(d.q.rotate(corner).let { V3(d.pos.x + it.x, d.pos.y + it.y, d.pos.z + it.z) }, pts, i * 2)
-            }
-            bevel.pathEffect = CornerPathEffect(h * .012f)
-            canvas.drawPath(hull(pts), bevel)
-            DiceWorld.AXES.forEachIndexed { i, axis ->
-                val n = d.q.rotate(axis)
-                val center = V3(d.pos.x + n.x * DiceWorld.HALF, d.pos.y + n.y * DiceWorld.HALF, d.pos.z + n.z * DiceWorld.HALF)
-                if (n.x * (cam.x - center.x) + n.y * (cam.y - center.y) + n.z * (cam.z - center.z) <= 0f) return@forEachIndexed
-                face(d, axis).forEachIndexed { k, p -> project(p, dst, k * 2) }
-                matrix.setPolyToPoly(src, 0, dst, 0, 4)
-                val lit = (.62f + .5f * max(0f, n.dot(light))).coerceAtMost(1.12f)
-                val m = (255 * min(1f, lit)).toInt()
-                val add = (255 * max(0f, lit - 1f)).toInt()
-                facePaint.colorFilter = LightingColorFilter(0xFF000000.toInt() or (m shl 16) or (m shl 8) or m, (add shl 16) or (add shl 8) or add)
-                canvas.save(); canvas.concat(matrix); canvas.drawBitmap(faces[i], 0f, 0f, facePaint); canvas.restore()
+            canvas.drawPath(hull(pts), shadow.apply { alpha = (110 * (1f - min(1f, d.pos.y / 6f))).toInt().coerceAtLeast(35) })
+            val near = (1f - d.pos.y / 1.2f).coerceIn(0f, 1f)
+            if (near > 0f) {
+                DiceWorld.CORNERS.forEachIndexed { i, corner ->
+                    val p = d.q.rotate(V3(corner.x * .92f, corner.y * .92f, corner.z * .92f))
+                    project(V3(d.pos.x + p.x, 0f, d.pos.z + p.z), pts, i * 2)
+                }
+                canvas.drawPath(hull(pts), contact.apply { alpha = (150 * near).toInt() })
             }
         }
+        for (d in world.dice.sortedByDescending { dist(it.pos) }) mesh(canvas, d)
+    }
+
+    /** One die: lit vertex by vertex (ivory, lamp from the upper left), faces from the atlas, then the gloss. */
+    private fun mesh(canvas: android.graphics.Canvas, d: Die) {
+        val q = d.q
+        var n = 0
+        for (v in 0 until VERTS) {
+            val lx = DiceMesh.pos[v * 3]; val ly = DiceMesh.pos[v * 3 + 1]; val lz = DiceMesh.pos[v * 3 + 2]
+            rot(q, lx, ly, lz); val wx = d.pos.x + rx; val wy = d.pos.y + ry; val wz = d.pos.z + rz
+            world[v * 3] = wx; world[v * 3 + 1] = wy; world[v * 3 + 2] = wz
+            rot(q, DiceMesh.normal[v * 3], DiceMesh.normal[v * 3 + 1], DiceMesh.normal[v * 3 + 2])
+            normals[v * 3] = rx; normals[v * 3 + 1] = ry; normals[v * 3 + 2] = rz
+            project(V3(wx, wy, wz), screen, v * 2)
+            val diffuse = max(0f, rx * light.x + ry * light.y + rz * light.z)
+            val k = min(1f, .46f + .62f * diffuse)
+            colors[v] = (255 shl 24) or ((255 * k).toInt() shl 16) or ((251 * k).toInt() shl 8) or (245 * k).toInt()
+            // Gloss: Blinn highlight toward the camera.
+            var vx = cam.x - wx; var vy = cam.y - wy; var vz = cam.z - wz
+            val vl = sqrt(vx * vx + vy * vy + vz * vz); vx /= vl; vy /= vl; vz /= vl
+            var hx = light.x + vx; var hy = light.y + vy; var hz = light.z + vz
+            val hl = sqrt(hx * hx + hy * hy + hz * hz); hx /= hl; hy /= hl; hz /= hl
+            val nh = max(0f, rx * hx + ry * hy + rz * hz)
+            val s = (255 * min(1f, .55f * nh.pow(60) + .08f * nh.pow(8))).toInt()
+            gloss[v] = (255 shl 24) or (s shl 16) or (s shl 8) or s
+        }
+        // Only triangles that face the camera (a die is convex, so that is the whole depth sort).
+        for (f in 0 until 6) {
+            val base = f * DiceMesh.PER_FACE
+            var t = 0
+            while (t < DiceMesh.quads.size) {
+                val a = base + DiceMesh.quads[t]; val b = base + DiceMesh.quads[t + 1]; val c = base + DiceMesh.quads[t + 2]
+                t += 3
+                val nx = normals[a * 3] + normals[b * 3] + normals[c * 3]
+                val ny = normals[a * 3 + 1] + normals[b * 3 + 1] + normals[c * 3 + 1]
+                val nz = normals[a * 3 + 2] + normals[b * 3 + 2] + normals[c * 3 + 2]
+                if (nx * (cam.x - world[a * 3]) + ny * (cam.y - world[a * 3 + 1]) + nz * (cam.z - world[a * 3 + 2]) <= 0f) continue
+                index[n++] = a.toShort(); index[n++] = b.toShort(); index[n++] = c.toShort()
+            }
+        }
+        if (n == 0) return
+        canvas.drawVertices(android.graphics.Canvas.VertexMode.TRIANGLES, VERTS * 2, screen, 0, DiceMesh.uv, 0, colors, 0, index, 0, n, facePaint)
+        canvas.drawVertices(android.graphics.Canvas.VertexMode.TRIANGLES, VERTS * 2, screen, 0, null, 0, gloss, 0, index, 0, n, glossPaint)
+    }
+
+    private var rx = 0f; private var ry = 0f; private var rz = 0f
+    private fun rot(q: Quat, x: Float, y: Float, z: Float) {
+        val tx = 2 * (q.y * z - q.z * y); val ty = 2 * (q.z * x - q.x * z); val tz = 2 * (q.x * y - q.y * x)
+        rx = x + q.w * tx + (q.y * tz - q.z * ty); ry = y + q.w * ty + (q.z * tx - q.x * tz); rz = z + q.w * tz + (q.x * ty - q.y * tx)
     }
 
     private fun dist(p: V3) = (p.x - cam.x).let { it * it } + (p.y - cam.y).let { it * it } + (p.z - cam.z).let { it * it }
 
-    /** Corners of the face on [axis], in the order of the face picture's corners, slightly inset for the bevel. */
-    private fun face(d: Die, axis: V3): List<V3> {
-        val a = if (axis.x != 0f) V3(0f, 0f, -axis.x) else if (axis.y != 0f) V3(1f, 0f, 0f) else V3(axis.z, 0f, 0f)
-        val b = V3(axis.y * a.z - axis.z * a.y, axis.z * a.x - axis.x * a.z, axis.x * a.y - axis.y * a.x)
-        val e = DiceWorld.HALF * .93f
-        return listOf(-1f to 1f, 1f to 1f, 1f to -1f, -1f to -1f).map { (s, t) ->
-            val local = V3(axis.x * DiceWorld.HALF + (a.x * s + b.x * t) * e, axis.y * DiceWorld.HALF + (a.y * s + b.y * t) * e,
-                axis.z * DiceWorld.HALF + (a.z * s + b.z * t) * e)
-            d.q.rotate(local).let { V3(d.pos.x + it.x, d.pos.y + it.y, d.pos.z + it.z) }
-        }
-    }
-
     private companion object {
-        const val S = 128f
-        val PIPS = mapOf(
-            1 to listOf(.5f to .5f), 2 to listOf(.27f to .27f, .73f to .73f), 3 to listOf(.27f to .27f, .5f to .5f, .73f to .73f),
-            4 to listOf(.27f to .27f, .73f to .27f, .27f to .73f, .73f to .73f),
-            5 to listOf(.27f to .27f, .73f to .27f, .5f to .5f, .27f to .73f, .73f to .73f),
-            6 to listOf(.27f to .25f, .73f to .25f, .27f to .5f, .73f to .5f, .27f to .75f, .73f to .75f),
-        )
-
-        /** Face picture as in dice3d.ts faceTextures: warm ivory, pits with a light lip at the bottom; 1 is red. */
-        fun faceBitmap(value: Int): Bitmap {
-            val s = S.toInt()
-            val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
-            val c = android.graphics.Canvas(bmp)
-            val p = Paint(Paint.ANTI_ALIAS_FLAG)
-            p.shader = RadialGradient(S * .35f, S * .3f, S * .75f, 0xFFFFFCF2.toInt(), 0xFFEADBB8.toInt(), Shader.TileMode.CLAMP)
-            c.drawRoundRect(0f, 0f, S, S, S * .16f, S * .16f, p)
-            val red = value == 1
-            val rad = (if (red) .15f else .085f) * S
-            PIPS.getValue(value).forEach { (x, y) ->
-                val px = x * S; val py = y * S
-                p.shader = RadialGradient(px, py + rad * .25f, rad * 1.1f, 0x99FFFFFF.toInt(), 0x00FFFFFF, Shader.TileMode.CLAMP)
-                c.drawCircle(px, py + rad * .18f, rad * 1.08f, p)
-                p.shader = RadialGradient(px - rad * .25f, py - rad * .3f, rad,
-                    intArrayOf(if (red) 0xFF7E140A.toInt() else 0xFF050505.toInt(), if (red) 0xFFB7271A.toInt() else 0xFF1E1E1E.toInt(),
-                        if (red) 0xFFD9584A.toInt() else 0xFF4A4640.toInt()), floatArrayOf(0f, .75f, 1f), Shader.TileMode.CLAMP)
-                c.drawCircle(px, py, rad, p)
-            }
-            return bmp
-        }
+        val VERTS = 6 * DiceMesh.PER_FACE
 
         /** Convex hull of the 8 projected points, as a path. */
         fun hull(pts: FloatArray): android.graphics.Path {
