@@ -28,7 +28,7 @@ class ProfilePanelUiTest {
         compose.onNodeWithText("Войти").performTouchInput { click() }
         compose.onNodeWithText("Логин").assertIsDisplayed()
         compose.onNodeWithText("Общие библиотеки").performTouchInput { click() }
-        compose.onNodeWithText("Сначала войди в профиль, чтобы открывать общие библиотеки.").assertIsDisplayed()
+        compose.onNodeWithText("Сначала войди в профиль").assertIsDisplayed()
 
         compose.onNodeWithContentDescription("Закрыть профиль").performTouchInput { click() }
         compose.onNodeWithText("Общие библиотеки").assertDoesNotExist()

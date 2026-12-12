@@ -78,9 +78,9 @@ class AgeFilterUiTest {
         touchDescription(draft)
         awaitText("На полку")
         touchDescription("Править игру")
-        compose.onNodeWithText("Удалить игру").performScrollTo().performTouchInput { click() }
-        awaitText("Удалить игру?")
-        touchText("Удалить")
+        compose.onNodeWithText("Убрать из библиотеки").performScrollTo().performTouchInput { click() }
+        awaitText("Точно убрать? Нажми ещё раз")
+        touchText("Точно убрать? Нажми ещё раз")
         awaitText("Полки пока пусты.")
 
         // Seed the catalog without any network calls, as in the old device run.
