@@ -41,10 +41,11 @@ internal class SandRenderer(resources: Resources) {
     private val pixels = IntArray(COLS * ROWS)
     private val bitmap = Bitmap.createBitmap(COLS, ROWS, Bitmap.Config.ARGB_8888)
     private val image = bitmap.asImageBitmap()
-    private val orders = arrayOfNulls<IntArray>(8)
+    private val orders = arrayOfNulls<IntArray>(16)
     private val total: Int
     private var inTop = 0
     private var ready = false
+    private var sweep = false
     private var dirty = true
     var busy = false
         private set
@@ -73,10 +74,13 @@ internal class SandRenderer(resources: Resources) {
         }
         val (gx, gy) = gravity(frame.angle)
         val k = ((atan2(gy, gx) / (PI / 4)).roundToInt() + 8) % 8
-        val order = orders[k] ?: buildOrder(k).also { orders[k] = it }
         val (px, py) = DIRS[k]; val (ax, ay) = DIRS[(k + 1) % 8]; val (bx, by) = DIRS[(k + 7) % 8]
         var moved = 0
         repeat((dt * 240f).roundToInt().coerceIn(1, 6)) {
+            // Sweep across each layer alternately one way and the other, or the sand drifts to one side.
+            sweep = !sweep
+            val o = k * 2 + if (sweep) 1 else 0
+            val order = orders[o] ?: buildOrder(k, sweep).also { orders[o] = it }
             for (i in order) {
                 if (grid[i].toInt() == 0) continue
                 val c = i % COLS; val r = i / COLS
@@ -132,17 +136,35 @@ internal class SandRenderer(resources: Resources) {
         val (gx, gy) = gravity(frame.angle)
         val cells = inside.indices.filter { inside[it] }
         val (top, bottom) = cells.partition { Y0 + it / COLS + .5f < GLASS_NECK }
-        fun floorFirst(list: List<Int>) = list.sortedByDescending { (it % COLS) * gx + (it / COLS) * gy + random.nextFloat() * .8f }
+        // Keys drawn once per cell: a comparator that rolls dice on every call breaks the sort.
+        val key = FloatArray(grid.size) { (it % COLS) * gx + (it / COLS) * gy + random.nextFloat() * .8f }
+        fun floorFirst(list: List<Int>) = list.sortedByDescending { key[it] }
         floorFirst(top).take(target).forEach { grid[it] = (1 + random.nextInt(TONES.size)).toByte() }
         floorFirst(bottom).take(total - target).forEach { grid[it] = (1 + random.nextInt(TONES.size)).toByte() }
         inTop = target.coerceAtMost(top.size)
         ready = true; dirty = true; busy = false
     }
 
-    /** Cells nearest the floor first, so a grain never moves twice in one pass. */
-    private fun buildOrder(k: Int): IntArray {
+    /**
+     * Cells nearest the floor first, so a grain never moves twice in one pass; across a layer one way or back.
+     * Two stable bucket passes (keys are small whole numbers), cheap enough to build mid-flip without a stutter.
+     */
+    private fun buildOrder(k: Int, back: Boolean): IntArray {
         val (dx, dy) = DIRS[k]
-        return inside.indices.filter { inside[it] }.sortedByDescending { (it % COLS) * dx + (it / COLS) * dy }.toIntArray()
+        val side = if (back) -1 else 1
+        val cells = inside.indices.filter { inside[it] }.toIntArray()
+        val across = buckets(cells) { side * ((it % COLS) * -dy + (it / COLS) * dx) }
+        return buckets(across) { -((it % COLS) * dx + (it / COLS) * dy) }
+    }
+
+    private inline fun buckets(cells: IntArray, key: (Int) -> Int): IntArray {
+        val span = COLS + ROWS
+        val count = IntArray(2 * span + 2)
+        for (c in cells) count[key(c) + span + 1]++
+        for (i in 1 until count.size) count[i] += count[i - 1]
+        val out = IntArray(cells.size)
+        for (c in cells) out[count[key(c) + span]++] = c
+        return out
     }
 
     private fun paintGrains(frame: SandFrame) {
