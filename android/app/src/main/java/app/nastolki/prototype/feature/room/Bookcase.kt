@@ -1,5 +1,9 @@
 package app.nastolki.prototype.feature.room
 
+import androidx.compose.ui.draw.drawBehind
+
+import androidx.compose.runtime.LaunchedEffect
+
 import androidx.compose.foundation.LocalIndication
 
 import androidx.compose.runtime.remember
@@ -59,6 +63,15 @@ internal fun BookcaseWindow(
     modifier: Modifier = Modifier,
 ) {
     val spineTap = roomTap(Sfx.SPINE, .36f)
+    // The die's pick glows: three warm pulses, then a steady gold edge (finite, so tests can go idle).
+    val glow = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(highlightedId) {
+        glow.snapTo(0f)
+        if (highlightedId != null) repeat(3) {
+            glow.animateTo(1f, androidx.compose.animation.core.tween(260))
+            glow.animateTo(.35f, androidx.compose.animation.core.tween(380))
+        }
+    }
     BoxWithConstraints(modifier.clipToBounds()) {
         val rowHeight = (91.93f * sceneUnit).dp
         val unity = sceneUnit.dp
@@ -98,7 +111,12 @@ internal fun BookcaseWindow(
                                         Modifier.width(unity * spineWidth(id)).height(unity * 64f)
                                             .onGloballyPositioned { bounds[id] = it.boundsInRoot() }
                                             .alpha(if (!isVisible) 0f else if (isHit) 1f else .28f)
-                                            .then(if (highlightedId == id) Modifier.border(2.dp, Color(0xFFFFD47A)) else Modifier)
+                                            .then(if (highlightedId == id) Modifier.drawBehind {
+                                                val g = glow.value
+                                                drawRect(Brush.radialGradient(listOf(Color(0xFFFFD47A).copy(alpha = .55f * g), Color.Transparent),
+                                                    center, size.maxDimension * .9f), Offset(-size.width, -size.height * .3f),
+                                                    androidx.compose.ui.geometry.Size(size.width * 3f, size.height * 1.6f))
+                                            }.border(2.dp, Color(0xFFFFD47A)) else Modifier)
                                             .then(
                                                 if (interactive && isVisible)
                                                     Modifier.liftOnPress(press, 2.dp, .05f).semantics { contentDescription = game.title }

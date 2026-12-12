@@ -1,5 +1,9 @@
 package app.nastolki.prototype.feature.room
 
+import app.nastolki.prototype.ui.Sfx
+
+import app.nastolki.prototype.ui.rememberRoomSfx
+
 import app.nastolki.prototype.ui.roomPlace
 import app.nastolki.prototype.feature.filters.FilterKind
 import app.nastolki.prototype.ui.PlayedPill
@@ -135,6 +139,7 @@ internal fun LivingRoom(
     val focusProgress = remember { derivedStateOf { flightProgress.value } }
     val density = LocalDensity.current
     val sound = remember(context) { RoomEffects(context) }
+    val roomSounds = rememberRoomSfx()
     val playEffects by rememberUpdatedState(soundEnabled)
     DisposableEffect(sound) { onDispose { sound.release() } }
     val prefs = remember(context) { RoomSideShelves(context) }
@@ -228,6 +233,7 @@ internal fun LivingRoom(
                         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     }
                     highlightedId = rollId
+                    roomSounds.play(Sfx.COINS, .3f)
                     val row = rows.indexOfFirst { it.any { cell -> rollId in cell } }
                     val visible = shelf.layoutInfo.visibleItemsInfo.any {
                         it.index == row && it.offset >= shelf.layoutInfo.viewportStartOffset &&
