@@ -1,5 +1,7 @@
 package app.nastolki.prototype.feature.tools
 
+import app.nastolki.prototype.ui.Feel
+import app.nastolki.prototype.ui.feel
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border

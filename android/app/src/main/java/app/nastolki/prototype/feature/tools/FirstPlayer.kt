@@ -1,5 +1,9 @@
 package app.nastolki.prototype.feature.tools
 
+import app.nastolki.prototype.ui.Sfx
+import app.nastolki.prototype.ui.Feel
+import app.nastolki.prototype.ui.feel
+import app.nastolki.prototype.ui.rememberRoomSfx
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -72,7 +76,7 @@ internal fun FirstPlayerTool(back: () -> Unit) {
     var team by remember { mutableStateOf(emptyList<Int>()) }
     val random = remember { SecureRandom() }
     val view = LocalView.current
-    val sfx = rememberPartySfx()
+    val sfx = rememberRoomSfx()
     fun buzz(strong: Boolean = false) = view.feel(if (strong) Feel.CONFIRM else Feel.TICK)
     // The lamp clicks from meeple to meeple; the clicks rise in pitch as it slows down, coins ring on the choice.
     fun step(i: Int, of: Int) { sfx.play(Sfx.CLICK, .2f, .85f + .45f * i / of.coerceAtLeast(1)); buzz() }

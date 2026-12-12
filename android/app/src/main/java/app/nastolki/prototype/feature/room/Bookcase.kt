@@ -1,5 +1,9 @@
 package app.nastolki.prototype.feature.room
 
+import app.nastolki.prototype.ui.roomTap
+
+import app.nastolki.prototype.ui.Sfx
+
 import app.nastolki.prototype.ui.RoomArt
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -46,6 +50,7 @@ internal fun BookcaseWindow(
     onGame: (GameDocument) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val spineTap = roomTap(Sfx.SPINE, .36f)
     BoxWithConstraints(modifier.clipToBounds()) {
         val rowHeight = (91.93f * sceneUnit).dp
         val unity = sceneUnit.dp
@@ -88,7 +93,7 @@ internal fun BookcaseWindow(
                                             .then(
                                                 if (interactive && isVisible)
                                                     Modifier.semantics { contentDescription = game.title }
-                                                        .clickable(role = Role.Button, onClickLabel = "Взять коробку") { onGame(game) }
+                                                        .clickable(role = Role.Button, onClickLabel = "Взять коробку") { spineTap(); onGame(game) }
                                                 else Modifier,
                                             ),
                                     )

@@ -1,5 +1,9 @@
 package app.nastolki.prototype.feature.tools
 
+import app.nastolki.prototype.ui.Sfx
+import app.nastolki.prototype.ui.Feel
+import app.nastolki.prototype.ui.feel
+import app.nastolki.prototype.ui.rememberRoomSfx
 import app.nastolki.prototype.data.party.PartyDraft
 import app.nastolki.prototype.data.party.PartyJournal
 import app.nastolki.prototype.data.party.PartyPlay
@@ -50,7 +54,7 @@ private enum class Editor { GAME, PLAYERS, SCORE }
 @Composable
 internal fun ScoreTool(games: List<GameDocument>, startGame: GameDocument?, players: List<PartyPlayer>, store: PartyJournal,
                        refresh: () -> Unit, back: () -> Unit, onSaved: (String) -> Unit) {
-    val sfx = rememberPartySfx()
+    val sfx = rememberRoomSfx()
     val view = androidx.compose.ui.platform.LocalView.current
     val saved = remember(store, startGame?.id) {
         store.draft()?.takeUnless { startGame != null && it.title != startGame.title && it.players.isEmpty() }
@@ -181,7 +185,7 @@ internal fun JournalTool(games: List<GameDocument>, plays: List<PartyPlay>, play
                          focus: String?, refresh: () -> Unit, back: () -> Unit) {
     val tabs = listOf("Партии", "Игроки", "Игры")
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    val sfx = rememberPartySfx()
+    val sfx = rememberRoomSfx()
     val view = androidx.compose.ui.platform.LocalView.current
     var expanded by rememberSaveable(focus) { mutableStateOf(focus) }
     var add by rememberSaveable { mutableStateOf(false) }

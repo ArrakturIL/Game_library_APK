@@ -1,5 +1,9 @@
 package app.nastolki.prototype
 
+import androidx.compose.runtime.CompositionLocalProvider
+import app.nastolki.prototype.ui.LocalRoomSfx
+import app.nastolki.prototype.ui.rememberRoomSfx
+
 import android.content.pm.ApplicationInfo
 import android.os.Build
 import android.os.Bundle
@@ -37,7 +41,9 @@ class MainActivity : ComponentActivity() {
                     onSurface = Color(0xFFF1E8D8),
                 ),
             ) {
-                LocalCatalog(catalog)
+                // One sound pool for the whole room instead of one per screen.
+                val sounds = rememberRoomSfx()
+                CompositionLocalProvider(LocalRoomSfx provides sounds) { LocalCatalog(catalog) }
             }
         }
     }

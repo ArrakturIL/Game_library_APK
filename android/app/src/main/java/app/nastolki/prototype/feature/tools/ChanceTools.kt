@@ -1,5 +1,9 @@
 package app.nastolki.prototype.feature.tools
 
+import app.nastolki.prototype.ui.Sfx
+import app.nastolki.prototype.ui.Feel
+import app.nastolki.prototype.ui.feel
+import app.nastolki.prototype.ui.rememberRoomSfx
 import app.nastolki.prototype.data.party.assignTeams
 import app.nastolki.prototype.data.party.flipSand
 import app.nastolki.prototype.data.party.partyColors
@@ -68,7 +72,7 @@ internal fun GlassPartyTool(back: () -> Unit) {
     var flipping by remember { mutableStateOf(false) }
     var reversed by rememberSaveable { mutableStateOf(false) }
     val angle = remember { Animatable(if (reversed) 180f else 0f) }
-    val sfx = rememberPartySfx()
+    val sfx = rememberRoomSfx()
     val sand = remember(local) { SandRenderer(local.resources) }
     val settle = remember { Animatable(1f) }
     var tick by remember { mutableLongStateOf(0L) }
@@ -162,7 +166,7 @@ internal fun DicePartyTool(back: () -> Unit) {
     var values by remember { mutableStateOf(world.values()) }
     var tick by remember { mutableLongStateOf(0L) }
     var lastKnock by remember { mutableLongStateOf(0L) }
-    val sfx = rememberPartySfx()
+    val sfx = rememberRoomSfx()
     var serial by remember { mutableIntStateOf(0) }
     // Frames only while the dice move: an endless frame loop would also keep tests from ever going idle.
     LaunchedEffect(serial) {

@@ -1,5 +1,9 @@
 package app.nastolki.prototype.feature.room
 
+import app.nastolki.prototype.ui.roomTap
+
+import app.nastolki.prototype.ui.Sfx
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -76,6 +80,7 @@ internal fun SideShelf(
 
 @Composable
 private fun FaceBox(game: GameDocument, at: RoomRect, u: Float, interactive: Boolean, right: Boolean, choose: (GameDocument, Rect?) -> Unit) {
+    val tap = roomTap(Sfx.SPINE, .36f, .9f)
     var origin by remember(game.id) { mutableStateOf<Rect?>(null) }
     val (face, ink) = boxInk(game.id)
     val cover = game.fields().coverUrl
@@ -96,7 +101,7 @@ private fun FaceBox(game: GameDocument, at: RoomRect, u: Float, interactive: Boo
         Modifier.roomPlace(at).shadow(3.dp, shape).clip(shape).background(face)
             .onGloballyPositioned { origin = it.boundsInRoot() }
             .then(if (interactive) Modifier.semantics { contentDescription = game.title }
-                .clickable(role = Role.Button, onClickLabel = if (right) "Открыть часто играемую" else "Открыть любимую") { choose(game, origin) }
+                .clickable(role = Role.Button, onClickLabel = if (right) "Открыть часто играемую" else "Открыть любимую") { tap(); choose(game, origin) }
                 else Modifier),
         contentAlignment = Alignment.Center,
     ) {

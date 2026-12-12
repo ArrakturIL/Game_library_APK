@@ -1,5 +1,11 @@
 package app.nastolki.prototype.feature.tools
 
+import app.nastolki.prototype.ui.roomTap
+
+import app.nastolki.prototype.ui.Feel
+
+import app.nastolki.prototype.ui.Sfx
+
 import app.nastolki.prototype.feature.room.case3d.LocalCaseBackdrop
 
 import app.nastolki.prototype.ui.RoomIcon
@@ -136,11 +142,12 @@ private fun PartyCase(plays: List<PartyPlay>, players: List<PartyPlayer>, onOpen
                         cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
                 }
                 Box(Modifier.size(w, h).onGloballyPositioned { onCaseBounds(it.boundsInRoot()) }) {
+                    val pick = roomTap(Sfx.SPINE, .34f, .9f)
                     if (backdrop == null) PartyArt(R.drawable.room_case, Modifier.matchParentSize(), ContentScale.FillBounds)
                     Tool.entries.forEach { t ->
                         Box(Modifier.offset(w * t.x, h * t.y).size(w * t.w, h * t.h)
                             .semantics { contentDescription = t.label }
-                            .clickable(role = Role.Button) { onOpen(t) }, contentAlignment = Alignment.BottomCenter) {
+                            .clickable(role = Role.Button) { pick(); onOpen(t) }, contentAlignment = Alignment.BottomCenter) {
                             Box(Modifier.offset(y = 8.dp).background(Color(0xD1121E14), RoundedCornerShape(10.dp))
                                 .border(1.dp, partyGold.copy(alpha = .55f), RoundedCornerShape(10.dp))
                                 .padding(horizontal = 10.dp, vertical = 1.dp)) { PartyText(t.label, 14) }
@@ -148,7 +155,8 @@ private fun PartyCase(plays: List<PartyPlay>, players: List<PartyPlayer>, onOpen
                     }
                 }
             }
-            Column(Modifier.align(Alignment.Start).clickable(role = Role.Button, onClick = back),
+            val backTap = roomTap(Sfx.CLICK, .22f, .9f)
+            Column(Modifier.align(Alignment.Start).clickable(role = Role.Button) { backTap(); back() },
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(54.dp), contentAlignment = Alignment.Center) {
                     PartyArt(R.drawable.room_roundbtn, Modifier.matchParentSize())
@@ -216,12 +224,13 @@ private fun partyFont(context: Context, name: String): FontFamily {
 @Composable
 internal fun PartyButton(label: String, modifier: Modifier = Modifier, selected: Boolean = false, red: Boolean = false,
                          enabled: Boolean = true, click: () -> Unit) {
+    val tap = roomTap(if (red) Sfx.TOKEN else Sfx.CLICK, .2f, kind = if (red) Feel.CONFIRM else Feel.TICK)
     val shape = RoundedCornerShape(22.dp)
     val fill = if (selected) listOf(Color(0xFFF4D38A), Color(0xFFC9963F))
         else listOf(Color(0xFF6A3A18), Color(0xFF3A1C08))
     Box(modifier.heightIn(min = 44.dp).then(if (red) Modifier else Modifier
         .background(Brush.verticalGradient(fill), shape).border(1.dp, Color(0xFFC9963F), shape))
-        .clickable(enabled = enabled, role = Role.Button, onClick = click), contentAlignment = Alignment.Center) {
+        .clickable(enabled = enabled, role = Role.Button) { tap(); click() }, contentAlignment = Alignment.Center) {
         if (red) PartyArt(R.drawable.room_redbtn, Modifier.matchParentSize(), ContentScale.FillBounds)
         PartyText(label, if (red) 20 else 16, Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
             if (selected) partyInk else partyGold.copy(alpha = if (enabled) 1f else .45f),

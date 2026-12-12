@@ -60,6 +60,7 @@ internal fun RoomPaper(
 
 @Composable
 internal fun ArtChoice(title: String, hint: String, selected: Boolean = false, onClick: () -> Unit) {
+    val tap = roomTap(Sfx.CARD, .3f)
     val shape = RoundedCornerShape(10.dp)
     // PWA .choice: translucent cream card, thin brown edge, a 2 px darker lip under it.
     Column(
@@ -67,7 +68,7 @@ internal fun ArtChoice(title: String, hint: String, selected: Boolean = false, o
             .drawBehind { drawRoundRect(Color(0x405A3214), Offset(0f, 2.dp.toPx()), size, CornerRadius(10.dp.toPx())) }
             .background(if (selected) Color(0xBFFFECBE) else Color(0x99FFFAEC), shape)
             .border(1.dp, if (selected) Color(0xFF8A3416) else Color(0x807A4A22), shape)
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 13.dp, vertical = 11.dp),
+            .clickable(role = Role.Button) { tap(); onClick() }.padding(horizontal = 13.dp, vertical = 11.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(title, style = paperInk.copy(fontFamily = roomHand, fontSize = 16.sp, lineHeight = 21.sp, color = Color(0xFF4A1E08)))
@@ -93,6 +94,7 @@ internal fun PaperGroup(label: String, modifier: Modifier = Modifier) {
 @Composable
 internal fun PaperButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
     link: Boolean = false, red: Boolean = false, ghost: Boolean = false) {
+    val tap = roomTap(Sfx.CLICK, .16f, 1.15f)
     val radius = if (link) 14.dp else 8.dp
     val shape = RoundedCornerShape(radius)
     val fill = when {
@@ -108,7 +110,7 @@ internal fun PaperButton(label: String, onClick: () -> Unit, modifier: Modifier 
             .background(Brush.verticalGradient(fill), shape)
             .border(1.dp, if (red) Color(0xFF4A0E06) else if (link) Color(0xFF8A5A1E) else Color(0xFF7A4A22), shape)
             .drawBehind { if (!ghost) drawLine(Color(if (red) 0x80FFBE96 else 0xB3FFF5D2), Offset(radius.toPx() * .6f, 1.5f), Offset(size.width - radius.toPx() * .6f, 1.5f), 1.2f) }
-            .clickable(role = Role.Button, enabled = enabled, onClick = onClick)
+            .clickable(role = Role.Button, enabled = enabled) { tap(); onClick() }
             .heightIn(min = if (link) 36.dp else 44.dp).padding(horizontal = if (link) 12.dp else 8.dp, vertical = if (link) 5.dp else 7.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -123,12 +125,13 @@ internal fun PaperButton(label: String, onClick: () -> Unit, modifier: Modifier 
 @Composable
 internal fun PaperBrownButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
     ghost: Boolean = false) {
+    val tap = roomTap(Sfx.CLICK, .16f, .95f)
     val shape = RoundedCornerShape(8.dp)
     Box(
         modifier.alpha(if (enabled) 1f else .5f).padding(vertical = 4.dp)
             .drawBehind { if (!ghost) drawRoundRect(Color(0xFF4A2A10), Offset(0f, 2.dp.toPx()), size, CornerRadius(8.dp.toPx())) }
             .then(if (ghost) Modifier.border(1.dp, Color(0x807A4A22), shape) else Modifier.background(Color(0xFF7A4A22), shape))
-            .clickable(role = Role.Button, enabled = enabled, onClick = onClick)
+            .clickable(role = Role.Button, enabled = enabled) { tap(); onClick() }
             .heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -140,9 +143,10 @@ internal fun PaperBrownButton(label: String, onClick: () -> Unit, modifier: Modi
 /** PWA .save: the red lacquered plate, 230×52, Kurale 18 with a dark drop under the letters. */
 @Composable
 internal fun PaperSave(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val tap = roomTap(Sfx.TOKEN, .3f, kind = Feel.CONFIRM)
     Box(
         modifier.padding(top = 10.dp).size(230.dp, 52.dp).alpha(if (enabled) 1f else .7f)
-            .clickable(role = Role.Button, enabled = enabled, onClick = onClick),
+            .clickable(role = Role.Button, enabled = enabled) { tap(); onClick() },
         contentAlignment = Alignment.Center,
     ) {
         RoomArt(R.drawable.room_redbtn, Modifier.matchParentSize(), ContentScale.FillBounds)

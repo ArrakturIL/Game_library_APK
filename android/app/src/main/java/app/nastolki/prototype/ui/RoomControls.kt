@@ -33,8 +33,9 @@ internal fun RoomCloseButton(
     label: String = "Закрыть",
     brass: Boolean = true,
 ) {
+    val tap = roomTap(Sfx.CLICK, .2f, .9f)
     Box(
-        modifier.semantics { contentDescription = label }.clickable(role = Role.Button, onClick = close),
+        modifier.semantics { contentDescription = label }.clickable(role = Role.Button) { tap(); close() },
         contentAlignment = Alignment.Center,
     ) {
         if (brass) RoomArt(R.drawable.room_roundbtn, Modifier.matchParentSize(), ContentScale.FillBounds)
@@ -45,8 +46,9 @@ internal fun RoomCloseButton(
 
 @Composable
 internal fun PlayedPill(played: Boolean, unit: Float, change: () -> Unit, modifier: Modifier = Modifier) {
+    val tap = roomTap(Sfx.TOKEN, .32f, kind = Feel.CONFIRM)
     Box(
-        modifier.toggleable(played, role = Role.Checkbox, onValueChange = { change() }),
+        modifier.toggleable(played, role = Role.Checkbox, onValueChange = { tap(); change() }),
         contentAlignment = Alignment.Center,
     ) {
         RoomArt(R.drawable.room_redbtn, Modifier.matchParentSize(), ContentScale.FillBounds)

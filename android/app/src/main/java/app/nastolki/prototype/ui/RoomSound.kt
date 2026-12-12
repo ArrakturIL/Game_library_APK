@@ -1,4 +1,4 @@
-package app.nastolki.prototype.feature.tools
+package app.nastolki.prototype.ui
 
 import android.content.Context
 import android.media.AudioAttributes
@@ -9,12 +9,21 @@ import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import app.nastolki.prototype.R
 import java.util.concurrent.ConcurrentHashMap
 
-/** Kenney "RPG Audio" (CC0) and our own felt/sand recordings for the party tools. */
+/** Kenney "RPG Audio" (CC0) and our own felt/sand recordings: one small set for the whole room. */
 internal enum class Sfx(val raw: Int) {
+    SPINE(R.raw.ui_spine),       // a fingertip on a cardboard spine
+    CARD(R.raw.ui_card),         // a catalogue card flicks over
+    FOLDER(R.raw.ui_folder),     // the leather folder opens
+    TOKEN(R.raw.ui_token),       // a brass token on the felt
+    SLIDE(R.raw.case_slide),     // a drawer or a box slides
+    SET_DOWN(R.raw.case_close),  // a box set down on the felt
+    CLOTH(R.raw.case3d_cloth_soft), // a tray over the felt
     CLICK(R.raw.case3d_click),   // brass lamp step, keypad
     KNOCK(R.raw.case3d_knock),   // wood on wood: the hourglass lands
     FELT(R.raw.party_dice_felt), // a die hits the felt
@@ -25,9 +34,9 @@ internal enum class Sfx(val raw: Int) {
     SAND_END(R.raw.party_sand_end),
 }
 
-/** One small pool for a tool screen. Honors the «Звук» switch in the profile. */
-internal class PartySfx(private val context: Context) {
-    private val pool = SoundPool.Builder().setMaxStreams(5)
+/** One small pool. Honors the «Звук» switch in the profile. */
+internal class RoomSfx(private val context: Context) {
+    private val pool = SoundPool.Builder().setMaxStreams(6)
         .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
     private val ready = ConcurrentHashMap.newKeySet<Int>()
@@ -48,12 +57,24 @@ internal class PartySfx(private val context: Context) {
     fun release() = pool.release()
 }
 
+/** The room's shared pool, provided once at the top of the app. */
+internal val LocalRoomSfx = staticCompositionLocalOf<RoomSfx?> { null }
+
 @Composable
-internal fun rememberPartySfx(): PartySfx {
+internal fun rememberRoomSfx(): RoomSfx {
+    LocalRoomSfx.current?.let { return it }
     val context = LocalContext.current
-    val sfx = remember(context) { PartySfx(context) }
+    val sfx = remember(context) { RoomSfx(context) }
     DisposableEffect(sfx) { onDispose { sfx.release() } }
     return sfx
+}
+
+/** A tap that sounds and buzzes like the thing touched; use before the action in a click handler. */
+@Composable
+internal fun roomTap(sfx: Sfx = Sfx.CLICK, volume: Float = .2f, rate: Float = 1f, kind: Feel = Feel.TICK): () -> Unit {
+    val sounds = rememberRoomSfx()
+    val view = LocalView.current
+    return remember(sounds, view, sfx, volume, rate, kind) { { sounds.play(sfx, volume, rate); view.feel(kind) } }
 }
 
 /** Haptics by meaning; the richer constants appear on Android 11+ (the S24 has them). */
