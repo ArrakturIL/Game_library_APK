@@ -199,10 +199,10 @@ internal fun PartyPlate(label: String, modifier: Modifier) {
 
 @Composable
 internal fun PartyText(value: String, size: Int, modifier: Modifier = Modifier, color: Color = partyGold,
-                       face: String = "bad_script", lines: Int = Int.MAX_VALUE) {
+                       face: String = "bad_script", lines: Int = Int.MAX_VALUE, start: Boolean = false) {
     val context = LocalContext.current
     val font = remember(context, face) { partyFont(context, face) }
-    Text(value, modifier, style = TextStyle(color = color, fontSize = size.sp, fontFamily = font, textAlign = TextAlign.Center),
+    Text(value, modifier, style = TextStyle(color = color, fontSize = size.sp, fontFamily = font, textAlign = if (start) TextAlign.Start else TextAlign.Center),
         maxLines = lines)
 }
 
@@ -229,5 +229,3 @@ internal fun PartyButton(label: String, modifier: Modifier = Modifier, selected:
     }
 }
 
-internal fun dayLabel(timestamp: Long): String =
-    SimpleDateFormat("d MMMM yyyy", Locale.forLanguageTag("ru")).format(Date(timestamp))

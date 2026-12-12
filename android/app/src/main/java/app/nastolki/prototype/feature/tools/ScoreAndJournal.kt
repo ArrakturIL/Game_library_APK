@@ -27,6 +27,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -92,7 +95,7 @@ internal fun ScoreTool(games: List<GameDocument>, startGame: GameDocument?, play
                             Spacer(Modifier.width(29.dp))
                             seats.forEach { seat ->
                                 Column(Modifier.width(55.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    ImageMeeple(partyColor(seat.color), Modifier.size(22.dp))
+                                    ImageMeeple(journalColor(seat.color), Modifier.size(22.dp))
                                     PartyText(seat.name, 13, color = partyInk, lines = 1)
                                 }
                             }
@@ -105,7 +108,7 @@ internal fun ScoreTool(games: List<GameDocument>, startGame: GameDocument?, play
                                     .clickable(role = Role.Button, onClickLabel = "Раунд ${r + 1}, ${seat.name}") {
                                         focusRow = r; focusSeat = seat.id; open = Editor.SCORE
                                     }, contentAlignment = Alignment.Center) {
-                                    PartyText(scores[r to seat.id]?.let(::formatScore) ?: "·", 19, color = partyInk)
+                                    PartyText(scores[r to seat.id]?.let(::journalScore) ?: "·", 19, color = partyInk)
                                 }
                             }
                         }
@@ -117,7 +120,7 @@ internal fun ScoreTool(games: List<GameDocument>, startGame: GameDocument?, play
                             totals.forEachIndexed { i, n ->
                                 Box(Modifier.size(55.dp, 34.dp), contentAlignment = Alignment.Center) {
                                     if (i in winners) PartyArt(R.drawable.play_laurel, Modifier.matchParentSize())
-                                    PartyText(n?.let(::formatScore) ?: "—", 21, color = partyInk, face = "marck_script")
+                                    PartyText(n?.let(::journalScore) ?: "—", 21, color = partyInk, face = "marck_script")
                                 }
                             }
                         }
@@ -158,7 +161,7 @@ internal fun ScoreTool(games: List<GameDocument>, startGame: GameDocument?, play
                 if (v == null) scores.remove(focusRow to focusSeat) else scores[focusRow to focusSeat] = v
             }
             ScoreKeypad("${seats.find { it.id == focusSeat }?.name.orEmpty()} · раунд ${focusRow + 1}",
-                scores[focusRow to focusSeat]?.let(::formatScore).orEmpty(), { commit(it); open = null }) {
+                scores[focusRow to focusSeat]?.let(::journalScore).orEmpty(), { commit(it); open = null }) {
                 commit(it)
                 val i = seats.indexOfFirst { s -> s.id == focusSeat }
                 if (i + 1 < seats.size) focusSeat = seats[i + 1].id
@@ -178,7 +181,6 @@ internal fun JournalTool(games: List<GameDocument>, plays: List<PartyPlay>, play
     var add by rememberSaveable { mutableStateOf(false) }
     var addPlayer by rememberSaveable { mutableStateOf(false) }
     var removePlay by rememberSaveable { mutableStateOf<String?>(null) }
-    val scoreStats = remember(plays) { plays.flatMap(PartyPlay::seats).groupBy { it.pid.ifBlank { "n:${it.name.lowercase()}" } } }
     PartyShell("Журнал партий", back) {
         val ribbon = remember {
             GenericShape { size, _ ->
@@ -189,7 +191,7 @@ internal fun JournalTool(games: List<GameDocument>, plays: List<PartyPlay>, play
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             tabs.forEachIndexed { i, label ->
                 val selected = i == tab
-                PartyText(label, 16, Modifier.clip(ribbon)
+                PartyText(label, 16, Modifier.alpha(if (selected) 1f else .75f).clip(ribbon)
                     .background(Brush.verticalGradient(if (selected) listOf(Color(0xFFC33322), Color(0xFF8A1B10))
                         else listOf(Color(0xFF9A2418), Color(0xFF6E140C))))
                     .clickable(role = Role.Tab) { tab = i }.padding(start = 14.dp, end = 14.dp, top = 6.dp,
@@ -201,64 +203,14 @@ internal fun JournalTool(games: List<GameDocument>, plays: List<PartyPlay>, play
             Column(Modifier.fillMaxSize().padding(start = 33.dp, end = 33.dp, top = 49.dp, bottom = 36.dp)) {
                 Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    when (tab) {
-                        0 -> {
-                            if (plays.isEmpty()) PartyText("Журнал пуст. Сыграйте партию с блокнотом счёта или запиши её пером внизу.", 17, color = partyInk)
-                            plays.forEach { record ->
-                                Box(Modifier.fillMaxWidth().border(1.dp, partyInk.copy(alpha = .23f), RoundedCornerShape(8.dp))
-                                    .clickable(role = Role.Button) { expanded = if (expanded == record.id) null else record.id }) {
-                                    Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        PartyText(record.gameTitle, 19, color = partyInk, face = "marck_script")
-                                        PartyText(dayLabel(record.at) + (record.minutes?.let { " · $it мин" } ?: ""), 12, color = partyInk, face = "pt_serif")
-                                        if (record.seats.isNotEmpty()) PartyText(record.seats.joinToString(" · ") { s ->
-                                            (if (s.win) "♛ " else "") + s.name + (s.score?.let { " ${formatScore(it)}" } ?: "")
-                                        }, 13, color = partyInk, face = "pt_serif")
-                                        if (expanded == record.id) {
-                                            record.note?.let { PartyText(it, 14, color = partyInk, face = "pt_serif") }
-                                            PartyText("Вычеркнуть партию", 15, Modifier.clickable(role = Role.Button) { removePlay = record.id }, partyInk)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        1 -> {
-                            if (players.isEmpty() && scoreStats.isEmpty()) PartyText("Игроки появятся, когда добавишь их в блокнот счёта или в запись партии.", 15, color = partyInk)
-                            players.forEach { p ->
-                                Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { expanded = if (expanded == p.id) null else p.id },
-                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    ImageMeeple(partyColor(p.color), Modifier.size(23.dp))
-                                    PartyText(p.name, 18, Modifier.weight(1f), partyInk, "marck_script")
-                                    val results = scoreStats[p.id]
-                                    PartyText(results?.let { "${it.count(PartySeat::win)} побед из ${it.size}" } ?: "ещё не играл", 12, color = partyInk, face = "pt_serif")
-                                }
-                                if (expanded == p.id) {
-                                    var name by remember(p.id, p.name) { mutableStateOf(p.name) }
-                                    OutlinedTextField(name, { name = it.take(40) }, singleLine = true, label = { Text("Имя") })
-                                    TextButton(onClick = { store.updatePlayer(p.id, name); refresh() }) { Text("Сохранить") }
-                                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        partyColors.forEach { hex ->
-                                            Box(Modifier.size(32.dp).background(partyColor(hex), RoundedCornerShape(14.dp))
-                                                .clickable(role = Role.Button, onClickLabel = "Цвет") { store.updatePlayer(p.id, color = hex); refresh() })
-                                        }
-                                    }
-                                    TextButton(onClick = { store.updatePlayer(p.id, remove = true); expanded = null; refresh() }) { Text("Убрать из списка") }
-                                }
-                            }
-                            scoreStats.filterKeys { id -> players.none { it.id == id } }.values.forEach { group ->
-                                PartyText("${group.first().name} · гость · ${group.count(PartySeat::win)} из ${group.size}", 15, color = partyInk)
-                            }
-                            PartyButton("Добавить игрока") { addPlayer = true }
-                        }
-                        2 -> {
-                            val grouped = plays.groupBy { it.gameId ?: it.gameTitle.lowercase() }.values
-                                .sortedWith(compareByDescending<List<PartyPlay>> { it.size }.thenByDescending { it.first().at })
-                            if (grouped.isEmpty()) PartyText("Здесь будет, во что играете чаще всего.", 15, color = partyInk)
-                            grouped.forEach { group -> PartyText("${group.first().gameTitle} · ${group.size} × · ${dayLabel(group.first().at)}", 16, color = partyInk) }
-                            val dusty = remember(games, plays) { dustyGameIds(games, plays) }
-                            val old = games.filter { it.id in dusty }
-                            if (old.isNotEmpty()) {
-                                PartyText("Давно не доставали", 21, color = partyInk, face = "marck_script")
-                                PartyText(old.take(40).joinToString(" · ") { it.title }, 15, color = partyInk)
+                    AnimatedContent(tab, transitionSpec = {
+                        (fadeIn(tween(260)) + scaleIn(tween(260), .96f)) togetherWith (fadeOut(tween(160)) + scaleOut(tween(160), .96f))
+                    }, label = "journal page") { page ->
+                        Column {
+                            when (page) {
+                                0 -> PlaysPage(plays, expanded, { expanded = it }) { removePlay = it }
+                                1 -> PeoplePage(plays, players, store, refresh) { addPlayer = true }
+                                else -> GamesPage(plays, games)
                             }
                         }
                     }
@@ -374,5 +326,3 @@ private fun PartyPaper(title: String, close: () -> Unit, content: @Composable Co
     }
 }
 
-private fun partyColor(hex: String) = runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(Color(0xFFD23A2A))
-private fun formatScore(value: Double): String = if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
