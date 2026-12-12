@@ -132,7 +132,7 @@ internal fun PaperBrownButton(label: String, onClick: () -> Unit, modifier: Modi
             .heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = paperInk.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold,
+        Text(label, style = paperInk.copy(fontFamily = roomHand, fontSize = 16.sp, fontWeight = FontWeight.Bold,
             color = if (ghost) Color(0xFF7A4A22) else Color(0xFFFFE9BC), textAlign = TextAlign.Center))
     }
 }
