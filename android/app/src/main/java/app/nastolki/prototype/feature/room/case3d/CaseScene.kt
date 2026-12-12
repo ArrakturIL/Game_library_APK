@@ -95,7 +95,10 @@ internal class CaseScene(context: Context) : Choreographer.FrameCallback {
     init {
         view.scene = scene
         view.camera = camera
-        view.setShadowType(View.ShadowType.DPCF)
+        // Soft, even shadows (owner, 12.12: the DPCF map drew a saw-toothed dark rim round the case). VSM with a wide
+        // blur and MSAA filters the shadow edge instead of stepping it.
+        view.setShadowType(View.ShadowType.VSM)
+        view.vsmShadowOptions = View.VsmShadowOptions().apply { msaaSamples = 4; lightBleedReduction = .25f }
         view.antiAliasing = View.AntiAliasing.FXAA
         // Linear: the shelves picture on wall A (unlit) comes out with exactly the colours of the screen it replaces.
         colorGrading = ColorGrading.Builder().toneMapper(ToneMapper.Linear()).build(engine)
@@ -112,7 +115,7 @@ internal class CaseScene(context: Context) : Choreographer.FrameCallback {
             .color(1f, .79f, .54f).intensityCandela(11f)
             .position(CaseTimeline.TABLE_X - .05f, 2.55f, .08f).direction(.05f, -1.77f, -.08f)
             .spotLightCone(.25f, .95f).falloff(6f).castShadows(true)
-            .shadowOptions(LightManager.ShadowOptions().apply { mapSize = 1024 })
+            .shadowOptions(LightManager.ShadowOptions().apply { mapSize = 2048; blurWidth = 24f })
             .build(engine, lights[0])
         LightManager.Builder(LightManager.Type.POINT)
             .color(1f, .6f, .31f).intensityCandela(.8f).position(.6f, 2.2f, -1.2f).falloff(5f)
