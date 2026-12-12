@@ -34,12 +34,21 @@ import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.sin
 
-/** A dust mote: where it drifts from, how deep it hangs (0 near the wall, 1 near the glass), how it sways. */
-private class Mote(val x: Float, val y: Float, val depth: Float, val sway: Float, val speed: Float, val phase: Float)
+/**
+ * A dust mote: where it hangs, how deep (0 near the wall, 1 near the glass), how bright, and its own slow wander
+ * (three sines with unrelated frequencies per axis, so no two motes move alike and none moves in a line).
+ */
+private class Mote(val x: Float, val y: Float, val depth: Float, val bright: Float, val f: FloatArray, val ph: FloatArray, val fall: Float)
 
-private val motes = List(30) { i ->
-    fun r(k: Int) = ((i * 7919 + k * 104729) % 1000) / 1000f
-    Mote(r(1), r(2), r(3), .015f + r(4) * .03f, .004f + r(5) * .009f, r(6) * 6.28f)
+// Seeded so the dust is the same on every start; a real generator (the owner saw motes lined up on a diagonal
+// when the "random" numbers were a linear formula of the index).
+private val motes = java.util.Random(20261212L).let { rnd ->
+    List(140) {
+        val depth = rnd.nextFloat().let { it * it * it }    // most motes are far and tiny, a few near and soft
+        Mote(rnd.nextFloat(), rnd.nextFloat(), depth, .25f + .75f * rnd.nextFloat() * rnd.nextFloat(),
+            FloatArray(6) { .05f + rnd.nextFloat() * .22f }, FloatArray(6) { rnd.nextFloat() * 6.283f },
+            (rnd.nextFloat() - .35f) * .006f)
+    }
 }
 
 /**
@@ -96,19 +105,27 @@ internal fun RoomLight(tilt: State<Offset>, focus: State<Float>, modifier: Modif
             val roomHeight = size.height / .62f
             val lampX = size.width * (.46f + tilt.value.x * .045f)
             for (m in motes) {
-                // Slow fall with a sway; wraps back to the top of the beam.
-                val y = ((m.y + t * m.speed) % 1f) * size.height
-                val spread = .08f + .34f * (y / size.height)
-                val x = lampX + (m.x - .5f) * 2f * spread * size.width + sin(t * .4f + m.phase) * m.sway * size.width +
-                    tilt.value.x * (2f + m.depth * 9f) * density
-                // Bright in the middle of the cone, fading out at its edges; a short glint when it crosses the axis.
-                val inBeam = (1f - abs(x - lampX) / (spread * size.width)).coerceIn(0f, 1f)
-                val glint = ((sin(t * .9f + m.phase * 3f) - .93f) / .07f).coerceIn(0f, 1f) * inBeam
-                val alpha = ((.06f + .26f * inBeam * inBeam) * (1f - p * .7f) + glint * .5f).coerceAtMost(.85f)
-                val radius = (.55f + m.depth * 1.3f + glint * .8f) * density
+                // Hanging in the air: a slow wander in every direction, a very slight settle, wrapping top to bottom.
+                val wx = (sin(t * m.f[0] + m.ph[0]) + .6f * sin(t * m.f[1] * 1.7f + m.ph[1]) + .3f * sin(t * m.f[2] * 3.1f + m.ph[2])) * .025f
+                val wy = (sin(t * m.f[3] + m.ph[3]) + .6f * sin(t * m.f[4] * 1.9f + m.ph[4]) + .3f * sin(t * m.f[5] * 2.9f + m.ph[5])) * .02f
+                val v = (((m.y + wy + t * m.fall) % 1f) + 1f) % 1f
+                val y = v * size.height
                 if (y > roomHeight * .9f) continue
-                drawCircle(Color(0xFFFAD08E).copy(alpha = alpha * .35f), radius * 2.4f, Offset(x, y))
-                drawCircle(Color(0xFFFFE2B0).copy(alpha = alpha), radius, Offset(x, y))
+                val spread = .1f + .36f * v
+                val x = lampX + ((m.x - .5f) * 2f * spread + wx) * size.width + tilt.value.x * (2f + m.depth * 10f) * density
+                // Visible only inside the beam, brightest on its axis; a mote crossing the light twinkles briefly.
+                val inBeam = (1f - abs(x - lampX) / (spread * size.width)).coerceIn(0f, 1f)
+                if (inBeam <= 0f) continue
+                val glint = ((sin(t * (.5f + m.f[2]) + m.ph[5] * 3f) - .96f) / .04f).coerceIn(0f, 1f) * inBeam
+                val alpha = ((.07f + .4f * inBeam * inBeam) * m.bright * (1f - p * .7f) + glint * .45f).coerceAtMost(.8f)
+                if (m.depth > .55f) {
+                    // Near the glass: out of focus, a soft blur rather than a dot.
+                    val r = (2.2f + m.depth * 3.5f) * density
+                    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE2B0).copy(alpha = alpha * .28f), Color.Transparent), Offset(x, y), r), r, Offset(x, y))
+                } else {
+                    val r = (.35f + m.depth * 1.1f + glint * .5f) * density
+                    drawCircle(Color(0xFFFFE6BC).copy(alpha = alpha), r, Offset(x, y))
+                }
             }
         }
     }
