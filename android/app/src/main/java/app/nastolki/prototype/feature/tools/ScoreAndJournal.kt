@@ -1,5 +1,8 @@
 package app.nastolki.prototype.feature.tools
 
+import app.nastolki.prototype.ui.PaperBrownButton
+import app.nastolki.prototype.ui.PaperChip
+import app.nastolki.prototype.ui.PaperField
 import app.nastolki.prototype.ui.Sfx
 import app.nastolki.prototype.ui.Feel
 import app.nastolki.prototype.ui.feel
@@ -23,10 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -236,11 +236,8 @@ internal fun JournalTool(games: List<GameDocument>, plays: List<PartyPlay>, play
     if (add) WriteParty(games, players, store, refresh, null, emptyList(), close = { add = false },
         onSaved = { add = false; tab = 0; expanded = it; refresh() })
     if (addPlayer) PartyPlayerPicker(players, emptyList(), store, refresh, {}) { addPlayer = false }
-    removePlay?.let { id ->
-        AlertDialog(onDismissRequest = { removePlay = null }, title = { Text("Вычеркнуть партию?") },
-            confirmButton = { TextButton(onClick = { store.erase(id); removePlay = null; refresh() }) { Text("Вычеркнуть партию") } },
-            dismissButton = { TextButton(onClick = { removePlay = null }) { Text("Отмена") } })
-    }
+    // As in the PWA journal: «Вычеркнуть партию» strikes it at once, no system dialog.
+    LaunchedEffect(removePlay) { removePlay?.let { id -> store.erase(id); removePlay = null; refresh() } }
 }
 
 @Composable
@@ -271,17 +268,19 @@ private fun WriteParty(games: List<GameDocument>, players: List<PartyPlayer>, st
             }.padding(4.dp), partyInk)
         }
         if (seats.isNotEmpty()) PartyText("Тап по игроку — отметить победителя", 13, color = partyInk)
-        OutlinedTextField(mins, { mins = it.filter(Char::isDigit).take(3) }, label = { Text("Минут") },
-            singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-        OutlinedTextField(note, { note = it.take(4000) }, label = { Text("Заметка") }, modifier = Modifier.fillMaxWidth())
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PartyText("Минут", 16, color = partyInk)
+            PaperField("", mins, { mins = it.filter(Char::isDigit).take(3) }, Modifier.weight(1f), number = true, placeholder = "—")
+        }
+        PaperField("", note, { note = it.take(500) }, multiline = true, placeholder = "Заметка (необязательно)")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PartyButton("Отмена", Modifier.weight(1f), click = close)
-            PartyButton("Записать", Modifier.weight(1f), enabled = game != null, red = true) {
+            PaperBrownButton("Отмена", close, Modifier.weight(1f), ghost = true)
+            PaperBrownButton("Записать", {
                 game?.let { g ->
                     val ps = seats.map { p -> PartySeat(p.id,p.name,p.color,scores.getOrNull(people.indexOfFirst { it.id == p.id }),p.id in wins) }
                     onSaved(store.record(g.id, g.title, whenAt, mins.toIntOrNull(), ps, note))
                 }
-            }
+            }, Modifier.weight(1f), enabled = game != null)
         }
     }
     if (pick == Editor.GAME) PartyGamePicker(games, { pick = null }) { game = it; pick = null }
@@ -296,12 +295,12 @@ private fun PartyGamePicker(games: List<GameDocument>, close: () -> Unit, chosen
     var q by rememberSaveable { mutableStateOf("") }
     val match = remember(q, games) { games.filter { it.title.contains(q.trim(), true) }.take(200) }
     PartyPaper("Во что играем", close) {
-        OutlinedTextField(q, { q = it.take(240) }, label = { Text("Название игры…") }, singleLine = true)
+        PaperField("", q, { q = it.take(240) }, placeholder = "Название игры…")
         match.forEach { g -> PartyText(g.title, 16, Modifier.fillMaxWidth().clickable(role = Role.Button) { chosen(ChosenGame(g.id,g.title)) }.padding(6.dp), partyInk, "pt_serif") }
         if (q.isNotBlank() && match.none { it.title.equals(q.trim(), true) })
             PartyText("«${q.trim()}» — нет на полке, записать так", 16, Modifier.clickable(role = Role.Button) { chosen(ChosenGame(null,q.trim())) }.padding(6.dp), partyInk)
         if (match.isEmpty() && q.isBlank()) PartyText("На полках пока пусто — впиши название.", 16, color = partyInk)
-        PartyButton("Отмена", click = close)
+        PaperBrownButton("Отмена", close, Modifier.fillMaxWidth(), ghost = true)
     }
 }
 
@@ -311,14 +310,15 @@ private fun PartyPlayerPicker(players: List<PartyPlayer>, chosen: List<String>, 
     var name by rememberSaveable { mutableStateOf("") }
     PartyPaper("Кто играет", close) {
         if (players.isEmpty()) PartyText("Пока никого. Впиши имя — игрок запомнится со своим цветом.", 15, color = partyInk)
-        players.forEach { p -> PartyButton(p.name, Modifier.fillMaxWidth(), selected = p.id in chosen) { toggle(p) } }
-        OutlinedTextField(name, { name = it.take(40) }, label = { Text("Новый игрок") }, singleLine = true)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            PartyButton("Добавить", Modifier.weight(1f), enabled = name.isNotBlank()) {
-                store.addPlayer(name)?.also { p -> if (p.id !in chosen) toggle(p); refresh(); name = "" }
-            }
-            PartyButton("Готово", Modifier.weight(1f), red = true, click = close)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            players.forEach { p -> PaperChip(p.name, p.id in chosen) { toggle(p) } }
         }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val add = { store.addPlayer(name)?.also { p -> if (p.id !in chosen) toggle(p); refresh(); name = "" }; Unit }
+            PaperField("", name, { name = it.take(40) }, Modifier.weight(1f), placeholder = "Новый игрок", onSubmit = add)
+            PaperBrownButton("Добавить", add, enabled = name.isNotBlank())
+        }
+        PaperBrownButton("Готово", close, Modifier.fillMaxWidth(), ghost = true)
     }
 }
 

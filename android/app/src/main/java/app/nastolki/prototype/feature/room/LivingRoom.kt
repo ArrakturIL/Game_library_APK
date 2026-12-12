@@ -1,5 +1,7 @@
 package app.nastolki.prototype.feature.room
 
+import app.nastolki.prototype.ui.PaperButton
+
 import app.nastolki.prototype.ui.Sfx
 
 import app.nastolki.prototype.ui.rememberRoomSfx
@@ -42,7 +44,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -319,7 +320,7 @@ internal fun LivingRoom(
             ) {
                 if (loading || loadError) {
                     Text(if (loading) "Открываю библиотеку…" else "Не удалось открыть каталог", style = roomCaption)
-                    if (loadError) TextButton(onClick = onRetry) { Text("Повторить", color = goldText) }
+                    if (loadError) PaperButton("Повторить", onRetry, Modifier.padding(top = 8.dp), link = true)
                 } else {
                     val radius = RoundedCornerShape((10 * layout.unit).dp)
                     val emptyText = roomCaption.copy(
@@ -346,7 +347,7 @@ internal fun LivingRoom(
                 Modifier.roomPlace(layout.hits), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Подходит ${matching.size} ${gameWord(matching.size)}", style = roomCaption.copy(fontSize = (13.5f * layout.unit).sp))
-                if (!filters.isEmpty) TextButton(onClick = onReset, enabled = inputReady) { Text("сбросить", color = goldText) }
+                if (!filters.isEmpty) PaperButton("сбросить", onReset, Modifier.padding(start = 8.dp), enabled = inputReady, link = true, small = true)
             }
             RoomBottom(layout, inputReady, onIndex, onAdd, onSearch, onProfile)
             RoomCaseEdge(layout, inputReady, onTools)

@@ -1,5 +1,6 @@
 package app.nastolki.prototype.feature.importing
 
+import app.nastolki.prototype.ui.PaperField
 import app.nastolki.prototype.ui.ArtChoices
 import app.nastolki.prototype.data.catalog.GameDocument
 import app.nastolki.prototype.data.catalog.LibraryImportError
@@ -16,7 +17,6 @@ import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -107,8 +107,7 @@ internal fun ImportPanel(
                     PaperBrownButton("Вставить текст", { editing = true }, Modifier.weight(1f))
                 }
                 if (editing) {
-                    OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth(), enabled = !busy,
-                        textStyle = paperInk, placeholder = { Text("Вставь сюда ответ ИИ целиком", style = paperInk) }, minLines = 2, maxLines = 6)
+                    PaperField("", input, { input = it }, enabled = !busy, multiline = true, placeholder = "Вставь сюда ответ ИИ целиком")
                     PaperBrownButton("Разобрать", { run { prepare(input) } }, enabled = !busy && input.isNotBlank())
                 }
             } else {

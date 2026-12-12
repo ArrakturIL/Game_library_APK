@@ -1,5 +1,6 @@
 package app.nastolki.prototype.feature.lookup
 
+import app.nastolki.prototype.ui.PaperBrownButton
 import app.nastolki.prototype.data.lookup.CameraLaunchGuard
 import app.nastolki.prototype.data.lookup.RetailCodeFormat
 import app.nastolki.prototype.data.lookup.cameraLookupBarcode
@@ -20,7 +21,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -59,14 +59,11 @@ internal fun NativeLookupCamera(onCode: (String) -> Unit, modifier: Modifier = M
                 !available -> Text("Камера не найдена. Можно ввести цифры с коробки.")
                 guard.denied -> Text("Нет доступа к камере. Разреши его в настройках или введи код вручную.")
             }
-            if (available) Button(
-                onClick = {
-                    val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-                    guard = guard.request(available, granted)
-                    if (guard.awaitingPermission) launcher.launch(Manifest.permission.CAMERA)
-                },
-                enabled = !guard.awaitingPermission,
-            ) { Text("Включить камеру") }
+            if (available) PaperBrownButton("Включить камеру", {
+                val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                guard = guard.request(available, granted)
+                if (guard.awaitingPermission) launcher.launch(Manifest.permission.CAMERA)
+            }, enabled = !guard.awaitingPermission)
         }
     }
 }
