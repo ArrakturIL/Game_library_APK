@@ -29,10 +29,10 @@ class FirstPlayerDrawTest {
         compose.runOnUiThread { compose.activity.setContent { FirstPlayerTool {} } }
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
-        compose.onRoot().performTouchInput {
-            down(0, Offset(width * .3f, height * .5f))
-            down(1, Offset(width * .7f, height * .5f))
-        }
+        compose.onRoot().performTouchInput { down(0, Offset(width * .3f, height * .5f)) }
+        compose.mainClock.advanceTimeByFrame()
+        compose.onRoot().performTouchInput { down(1, Offset(width * .7f, height * .5f)) }
+        compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeBy(1700)
         compose.onNodeWithText("Лампа выбирает…").assertExists()
         compose.onRoot().performTouchInput { up(0); up(1) }

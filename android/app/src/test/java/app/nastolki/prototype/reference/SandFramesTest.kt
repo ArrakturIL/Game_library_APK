@@ -1,6 +1,12 @@
 package app.nastolki.prototype.reference
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -36,24 +42,31 @@ class SandFramesTest {
     @Test
     fun captureSand() {
         assumeTrue(dir.isNotBlank())
-        val frames = listOf(
-            SandFrame(0f, false, false, 0f, 1f), SandFrame(.7f, false, true, 0f, 1f), SandFrame(.3f, false, true, 0f, 1f),
-            SandFrame(.3f, false, false, 40f, 1f), SandFrame(.3f, false, false, 90f, 1f), SandFrame(.3f, false, false, 140f, 1f),
-            SandFrame(.7f, true, true, 180f, .3f), SandFrame(.7f, true, true, 180f, 1f),
+        // One glass, as on the phone: running at 70 %, turned over mid-run, sand pouring while it turns, then running on.
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val sand = SandRenderer(context.resources)
+        val glass = BitmapFactory.decodeResource(context.resources, R.drawable.play_hourglass_empty)
+        val w = 220; val h = 448
+        val strip = Bitmap.createBitmap(w * 8, h, Bitmap.Config.ARGB_8888)
+        val out = android.graphics.Canvas(strip).apply { drawColor(0xFF1F5A40.toInt()) }
+        val shots = listOf(
+            Triple(SandFrame(.7f, false, true, 0f, 1f), 1, 0), Triple(SandFrame(.55f, false, true, 0f, 1f), 400, 1),
+            Triple(SandFrame(.55f, false, false, 45f, 1f), 12, 2), Triple(SandFrame(.55f, false, false, 90f, 1f), 12, 3),
+            Triple(SandFrame(.55f, false, false, 135f, 1f), 12, 4), Triple(SandFrame(.45f, true, true, 180f, 1f), 10, 5),
+            Triple(SandFrame(.4f, true, true, 180f, 1f), 300, 6), Triple(SandFrame(.1f, true, true, 180f, 1f), 900, 7),
         )
-        captureRoboImage("$dir/25-песок.png") {
-            val context = LocalContext.current
-            val sand = remember { SandRenderer(context.resources) }
-            Row(Modifier.background(Color(0xFF1F5A40))) {
-                frames.forEach { frame ->
-                    repeat(40) { sand.step(1f / 60, frame) }
-                    Box(Modifier.size(110.dp, 224.dp).graphicsLayer { rotationZ = frame.angle }) {
-                        PartyArt(R.drawable.play_hourglass_empty, Modifier.size(110.dp, 224.dp), ContentScale.FillBounds)
-                        Canvas(Modifier.size(110.dp, 224.dp)) { sand.draw(this, frame) }
-                    }
-                }
+        for ((frame, steps, at) in shots) {
+            repeat(steps) { sand.step(1f / 60, frame) }
+            val one = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val c = android.graphics.Canvas(one)
+            c.drawBitmap(glass, null, android.graphics.Rect(0, 0, w, h), null)
+            CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(c), Size(w.toFloat(), h.toFloat())) {
+                sand.draw(this, frame)
             }
+            out.save(); out.rotate(frame.angle, at * w + w / 2f, h / 2f); out.drawBitmap(one, at * w.toFloat(), 0f, null); out.restore()
         }
+        java.io.File(dir).mkdirs()
+        java.io.File(dir, "25-песок.png").outputStream().use { strip.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test
