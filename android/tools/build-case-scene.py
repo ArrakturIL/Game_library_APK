@@ -33,6 +33,23 @@ def img(name):
     return Image.open(os.path.join(SCENE, name)).convert('RGBA')
 
 
+def bleed(im):
+    """Fill the colour under transparent texels with the nearest opaque colour, so filtering at a cut-out edge never
+    pulls in black (owner caught dark fringes along the case outline)."""
+    if im.mode != 'RGBA': return im
+    a = np.asarray(im).astype(np.float32); rgb = a[..., :3].copy(); alpha = a[..., 3:4] / 255.0
+    acc = rgb * alpha; w = alpha.copy(); done = alpha > .5
+    for r in (2, 4, 8, 16, 32, 64):
+        blur = lambda x: np.asarray(Image.fromarray(np.clip(x, 0, 255).astype(np.uint8) if x.shape[-1] == 3 else
+                                                    np.clip(x[..., 0] * 255, 0, 255).astype(np.uint8)).filter(ImageFilter.BoxBlur(r))).astype(np.float32)
+        ca = blur(acc); wa = blur(w)[..., None] / 255.0
+        fill = np.where(wa > 1e-3, ca / np.maximum(wa, 1e-3), rgb)
+        new = (~done) & (wa > 1e-3)
+        rgb = np.where(new, fill, rgb); done = done | new
+    out = np.concatenate([np.clip(rgb, 0, 255), a[..., 3:4]], -1).astype(np.uint8)
+    return Image.fromarray(out, 'RGBA')
+
+
 def font(size):
     woff = os.path.join(ROOT, 'node_modules/@fontsource/marck-script/files/marck-script-cyrillic-400-normal.woff2')
     f = TTFont(woff); f.flavor = None; buf = io.BytesIO(); f.save(buf); buf.seek(0)
@@ -89,7 +106,7 @@ class B:
     def texture(self, im, fmt='PNG'):
         buf = io.BytesIO()
         if fmt == 'JPEG': im.convert('RGB').save(buf, 'JPEG', quality=88); mime = 'image/jpeg'
-        else: im.save(buf, 'PNG', optimize=True); mime = 'image/png'
+        else: bleed(im).save(buf, 'PNG', optimize=True); mime = 'image/png'
         v = self.view(buf.getvalue())
         self.g.images.append(G.Image(bufferView=v, mimeType=mime))
         self.g.textures.append(G.Texture(source=len(self.g.images) - 1, sampler=0))
@@ -199,11 +216,11 @@ def main():
     # The case: local -Z = top of the case picture (hinge), +X = its right side; turned so its top faces wall B.
     case = b.node('Case', t=(TX, TOP + .001, 0), r=quat_y(-math.pi / 2))
     # Bodies sit inside the picture's rounded corners, so no square corner shows behind them.
-    b.node(None, b.mesh(*box(CW * .955, CT, CL * .955), m_body), t=(0, CT / 2, 0), parent=case)
+    b.node(None, b.mesh(*box(CW * .88, CT, CL * .88), m_body), t=(0, CT / 2, 0), parent=case)
     ip, inn, iu, ii = plane(CW, CL)
     b.node('Inside', b.mesh(ip, inn, iu, ii, m_inside), t=(0, CT + .0005, 0), r=quat_x(-math.pi / 2), parent=case)
     hinge = b.node('LidHinge', t=(0, CT, -CL / 2), parent=case)
-    b.node(None, b.mesh(*box(CW * .955, LT, CL * .955), m_body), t=(0, LT / 2, CL / 2), parent=hinge)
+    b.node(None, b.mesh(*box(CW * .88, LT, CL * .88), m_body), t=(0, LT / 2, CL / 2), parent=hinge)
     b.node('LidTop', b.mesh(*plane(CW, CL), m_lid), t=(0, LT + .0005, CL / 2), r=quat_x(-math.pi / 2), parent=hinge)
     b.node(None, b.mesh(*plane(CW * .9, CL * .9), m_lid_in), t=(0, -.0005, CL / 2), r=quat_x(math.pi / 2), parent=hinge)
     b.node('LatchPivot', t=(0, CT + LT * .5, CL / 2 + .006), parent=case)
