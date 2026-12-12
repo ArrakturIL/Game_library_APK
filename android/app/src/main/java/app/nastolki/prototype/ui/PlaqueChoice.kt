@@ -55,9 +55,12 @@ internal fun ArtChoice(title: String, hint: String, selected: Boolean = false, i
             .drawBehind {
                 if (selected) drawRoundRect(Color(0x80FFC864), Offset(-3.dp.toPx(), 0f), Size(size.width + 6.dp.toPx(), size.height),
                     CornerRadius(14.dp.toPx()))
-                drawRoundRect(Color(0x73301505), Offset(4.dp.toPx(), (5f - 3f * press).dp.toPx()),
-                    Size(size.width - 8.dp.toPx(), size.height - 4.dp.toPx()), CornerRadius(10.dp.toPx()))
+                drawRoundRect(Color(0x4D000000), Offset(5.dp.toPx(), (4f - 2.5f * press).dp.toPx()),
+                    Size(size.width - 10.dp.toPx(), size.height - 5.dp.toPx()), CornerRadius(10.dp.toPx()))
                 nineSlice(plaque, 120, 70, 30.dp.toPx(), 18.dp.toPx())
+                // Less honey, more walnut: a cool dark glaze over the wood keeps the brass as the only warm accent.
+                drawRoundRect(Color(0x4D0E1418), Offset(9.dp.toPx(), 9.dp.toPx()), Size(size.width - 18.dp.toPx(), size.height - 18.dp.toPx()),
+                    CornerRadius(6.dp.toPx()))
                 if (press > 0f) drawRoundRect(Color.Black.copy(alpha = .22f * press), Offset(6.dp.toPx(), 5.dp.toPx()),
                     Size(size.width - 12.dp.toPx(), size.height - 10.dp.toPx()), CornerRadius(8.dp.toPx()))
             }
@@ -72,12 +75,15 @@ internal fun ArtChoice(title: String, hint: String, selected: Boolean = false, i
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(title, style = paperInk.copy(fontFamily = roomHandTitle, fontSize = 21.sp, lineHeight = 23.sp, color = Color(0xFFF6DC95),
+            Text(title, style = paperInk.copy(fontFamily = roomHandTitle, fontSize = 21.sp, lineHeight = 23.sp, color = Color(0xFFF1E8D2),
                 shadow = Shadow(Color(0xFF1D0D03), Offset(0f, -1.5f), 0f)))
-            if (hint.isNotEmpty()) Text(hint, style = paperInk.copy(fontSize = 12.5.sp, lineHeight = 15.sp, color = Color(0xE6EAD6AE)))
+            if (hint.isNotEmpty()) Text(hint, style = paperInk.copy(fontSize = 12.5.sp, lineHeight = 15.sp, color = Color(0xFFBDB6A8)))
         }
     }
 }
+
+/** The painted plaque a little less saturated, so the sheet is not all honey (owner, 12.12). */
+private val calmer = androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(.72f) })
 
 /** Draws [img] over the whole area, keeping [sx]×[sy] source pixels of each corner at [dx]×[dy]. */
 private fun DrawScope.nineSlice(img: ImageBitmap, sx: Int, sy: Int, dx: Float, dy: Float) {
@@ -86,7 +92,8 @@ private fun DrawScope.nineSlice(img: ImageBitmap, sx: Int, sy: Int, dx: Float, d
     val tx = floatArrayOf(0f, dx, size.width - dx, size.width); val ty = floatArrayOf(0f, dy, size.height - dy, size.height)
     for (j in 0..2) for (i in 0..2) {
         drawImage(img, IntOffset(xs[i], ys[j]), IntSize(xs[i + 1] - xs[i], ys[j + 1] - ys[j]),
-            IntOffset(tx[i].toInt(), ty[j].toInt()), IntSize((tx[i + 1] - tx[i]).toInt().coerceAtLeast(1), (ty[j + 1] - ty[j]).toInt().coerceAtLeast(1)))
+            IntOffset(tx[i].toInt(), ty[j].toInt()), IntSize((tx[i + 1] - tx[i]).toInt().coerceAtLeast(1), (ty[j + 1] - ty[j]).toInt().coerceAtLeast(1)),
+            colorFilter = calmer)
     }
 }
 
@@ -94,12 +101,12 @@ private fun DrawScope.nineSlice(img: ImageBitmap, sx: Int, sy: Int, dx: Float, d
 private fun DrawScope.choiceIcon(key: String) {
     val d = ICONS[key] ?: return
     val path = PathParser().parsePathString(d).toPath()
-    val k = size.minDimension * .5f / 24f
-    val off = size.minDimension * .25f
+    val k = size.minDimension * .56f / 24f
+    val off = size.minDimension * .22f
     translate(off, off) {
         scale(k, k, Offset.Zero) {
-            drawPath(path, Color(0xFF2A1406), style = Stroke(2.4f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-            translate(0f, -.7f) { drawPath(path, Color(0xFFF3D48A), style = Stroke(1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
+            drawPath(path, Color(0xCC1A0C04), style = Stroke(1.5f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            translate(0f, -.5f) { drawPath(path, Color(0xFFEFE2C2), style = Stroke(1.05f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
         }
     }
 }
