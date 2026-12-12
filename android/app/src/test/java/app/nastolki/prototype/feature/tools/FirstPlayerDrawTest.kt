@@ -33,10 +33,21 @@ class FirstPlayerDrawTest {
         compose.mainClock.advanceTimeByFrame()
         compose.onRoot().performTouchInput { down(1, Offset(width * .7f, height * .5f)) }
         compose.mainClock.advanceTimeByFrame()
-        compose.mainClock.advanceTimeBy(1700)
+        compose.mainClock.advanceTimeBy(1150)
+        shot("20b-кто-первый-отсчёт")
+        compose.mainClock.advanceTimeBy(1450)
         compose.onNodeWithText("Лампа выбирает…").assertExists()
         compose.onRoot().performTouchInput { up(0); up(1) }
         compose.mainClock.advanceTimeBy(8000)
         compose.onNodeWithText("Коснись сукна — разыграть заново").assertExists()
+        shot("20c-кто-первый-выбор")
+    }
+
+    /** Frames for the PWA | APK check, only in the screens job. */
+    private fun shot(name: String) {
+        val dir = System.getProperty("nastolki.shots").orEmpty()
+        if (dir.isBlank()) return
+        java.io.File(dir).mkdirs()
+        com.github.takahirom.roborazzi.captureScreenRoboImage("$dir/$name.png")
     }
 }

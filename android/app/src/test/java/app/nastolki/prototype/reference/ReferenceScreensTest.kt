@@ -77,6 +77,26 @@ class ReferenceScreensTest {
                 compose.onNodeWithContentDescription(tool).performClick()
             }
         }
+        screen("21b-счёт-игра") {
+            compose.onNodeWithContentDescription("Инструментарий").performClick()
+            compose.mainClock.advanceTimeBy(6_000); compose.waitForIdle()
+            compose.onNodeWithContentDescription("Счёт").performClick()
+            compose.mainClock.advanceTimeBy(1_500); compose.waitForIdle()
+            compose.onNodeWithText("Во что играем?").performClick()
+        }
+        screen("22b-записать-партию") {
+            compose.onNodeWithContentDescription("Инструментарий").performClick()
+            compose.mainClock.advanceTimeBy(6_000); compose.waitForIdle()
+            compose.onNodeWithContentDescription("Журнал").performClick()
+            compose.mainClock.advanceTimeBy(1_500); compose.waitForIdle()
+            compose.onNodeWithText("Записать партию").performClick()
+        }
+        listOf("13-штрихкод" to "Штрихкод", "14-поиск-bgg" to "Найти по названию", "15-коллекция-bgg" to "Коллекция с BGG").forEach { (name, item) ->
+            screen(name) {
+                compose.onNodeWithText("Добавить").performClick()
+                compose.onNodeWithText(item).performClick()
+            }
+        }
         flight(app)
     }
 
