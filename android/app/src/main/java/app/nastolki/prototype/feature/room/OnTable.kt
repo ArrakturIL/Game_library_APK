@@ -33,98 +33,52 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.animation.core.FastOutSlowInEasing
-import kotlin.math.PI
-import kotlin.math.sin
+import android.graphics.Bitmap
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.unit.sp
 import app.nastolki.prototype.R
 import app.nastolki.prototype.data.catalog.GameDocument
 import app.nastolki.prototype.data.catalog.GameFields
-import app.nastolki.prototype.feature.card.LocalCover
-import app.nastolki.prototype.feature.shelves.Spine
+import app.nastolki.prototype.feature.card.catalogCover
 import app.nastolki.prototype.feature.shelves.boxInk
 
 /**
- * The box leaving the shelf (the approved film, game-box-v3): first the spine is pulled out and tips toward
- * the viewer, keeping its own proportions; then, mid-flight, the lying box takes over and drops onto the felt
- * from a turned, smaller pose (PWA @keyframes drop). Neither picture is ever stretched into the other's frame.
+ * The box leaving the shelf (approved film game-box-v3, now in real 3D): the spine slides out and tips, the box
+ * flies over on an arc while turning, and lands on the felt cover up, tilted back so its spine shows below.
+ * Cover in its own proportions, spine and sides drawn by code, a shadow that gathers as it comes down.
  */
 @Composable
 internal fun FlyingBox(game: GameDocument, source: RoomRect, target: RoomRect, progress: Float) {
-    val p = progress.coerceIn(0f, 1f)
-    val pull = (p / .30f).coerceIn(0f, 1f)
-    val swap = ((p - .26f) / .22f).coerceIn(0f, 1f)
-    val fly = ((p - .22f) / .78f).coerceIn(0f, 1f)
-    val blank = game.fields().coverUrl.isBlank()
-    val arc = sin(PI * fly).toFloat()
-    // Where the box is along its path: from just in front of the shelf to the felt, rising over the arc.
-    val sx = source.centerX
-    val sy = source.centerY - pull * source.height * .18f
-    val cx = sx + (target.centerX - sx) * fly
-    val cy = sy + (target.centerY - sy) * fly - arc * target.height * .55f
-    if (swap < 1f) {
-        val grow = 1f + pull * .14f + fly * .5f
-        Box(Modifier.roomPlace(source.copy(left = cx - source.width / 2, top = cy - source.height / 2)).graphicsLayer {
-            alpha = 1f - swap
-            scaleX = grow; scaleY = grow
-            rotationX = -22f * pull
-            rotationZ = -10f * fly
-            cameraDistance = 18 * density
-        }) { Spine(game, Modifier.matchParentSize()) }
-    }
-    if (swap > 0f) {
-        val settle = FastOutSlowInEasing.transform(fly)
-        val size = .55f + .45f * settle
-        Box(Modifier.roomPlace(target.copy(left = cx - target.width / 2, top = cy - target.height / 2)).graphicsLayer {
-            alpha = swap
-            scaleX = size; scaleY = size
-            rotationZ = if (blank) -9f * (1f - settle) else -30f + 22f * settle
-            rotationX = if (blank) 0f else 43f * settle
-            cameraDistance = 24 * density
-        }) { LyingBox(game, blank) }
-    }
-}
-
-@Composable
-private fun LyingBox(game: GameDocument, blank: Boolean) {
-    val (face, ink) = boxInk(game.id)
-    val frame = RoundedCornerShape(3.dp)
+    val context = LocalContext.current
     val cover = game.fields().coverUrl
-    Box(Modifier.fillMaxSize()) {
-        if (blank) {
-            BoxWithConstraints(Modifier.matchParentSize()) {
-                RoomArt(R.drawable.room_box_blank, Modifier.matchParentSize(), ContentScale.FillBounds)
-                Box(Modifier.offset(maxWidth * .25f, maxHeight * (55f/186f))
-                    .size(maxWidth * .55f, maxHeight * (36f/186f)).graphicsLayer { rotationZ = -5f },
-                    contentAlignment = Alignment.Center) {
-                    Text(game.title, Modifier.fillMaxWidth(.88f),
-                        style = roomCaption.copy(fontFamily = roomKurale, color = Color(0xFF5A2C0C), fontSize = 17.sp, shadow = null),
-                        maxLines = 3, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        } else {
-            Box(
-                Modifier.matchParentSize().shadow(10.dp, frame)
-                    .clip(frame)
-                    .background(Brush.verticalGradient(listOf(face, androidx.compose.ui.graphics.lerp(face, Color.Black, .47f)))),
-            ) {
-                Box(
-                    Modifier.fillMaxWidth().fillMaxHeight(.93f).clip(frame).background(face)
-                        .border(1.dp, Color(0xAA150D07), frame),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    when {
-                        cover.isNotBlank() -> LocalCover(cover, Modifier.matchParentSize())
-                        else -> Box(Modifier.fillMaxSize().padding(8.dp).border(1.dp, ink.copy(alpha = .7f), frame).padding(9.dp),
-                            contentAlignment = Alignment.Center) {
-                            Text(game.title, color = ink, style = roomTitle.copy(fontSize = 17.sp, shadow = null),
-                                maxLines = 3, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    Box(Modifier.matchParentSize().background(Brush.linearGradient(listOf(Color(0x20FFEAC2), Color.Transparent, Color(0x220B0604)))))
-                }
-            }
-        }
+    val picture by produceState<Bitmap?>(null, cover) {
+        value = if (cover.isBlank()) null
+        else withContext(Dispatchers.IO) { runCatching { catalogCover(context.applicationContext, cover) }.getOrNull() }
+    }
+    val (face, ink) = boxInk(game.id)
+    val thick = (source.width / source.height).coerceIn(.22f, .5f)
+    val skin = remember(game.id, game.title, picture, thick) {
+        BoxSkin.build(context, game.title, face.toArgb(), ink.toArgb(), picture, cover.isBlank(), thick)
+    }
+    val painter = remember { BoxPainter() }
+    val land = remember { Animatable(1f) }
+    val landed = progress >= .97f
+    LaunchedEffect(landed) {
+        if (landed) { land.snapTo(0f); land.animateTo(1f, tween(650, easing = LinearEasing)) }
+    }
+    val density = LocalDensity.current.density
+    Canvas(Modifier.fillMaxSize().clearAndSetSemantics { }) {
+        fun px(r: RoomRect) = RoomRect(r.left * density, r.top * density, r.width * density, r.height * density)
+        painter.draw(this, BoxFlight(skin.aspect, thick, px(source), px(target)), skin, progress, land.value)
     }
 }
 

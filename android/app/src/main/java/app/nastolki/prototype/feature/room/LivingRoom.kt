@@ -342,7 +342,7 @@ internal fun LivingRoom(
             if (p >= .93f) {
                 Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = "Вернуть коробку на полку") { onClose() })
             }
-            val boxTarget = if (selected.fields().coverUrl.isBlank()) layout.blankBox else layout.openBox
+            val boxTarget = layout.openBox
             FlyingBox(selected, flight!!.source, boxTarget, p)
             if (p >= .93f) {
                 val fields = selected.fields()
