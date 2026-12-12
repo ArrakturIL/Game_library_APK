@@ -73,8 +73,6 @@ internal fun GlassPartyTool(back: () -> Unit) {
     var flipping by remember { mutableStateOf(false) }
     var reversed by rememberSaveable { mutableStateOf(false) }
     val angle = remember { Animatable(if (reversed) 180f else 0f) }
-    var custom by rememberSaveable { mutableStateOf(false) }
-    var minutes by rememberSaveable { mutableStateOf("") }
     val sound = remember(local) { PartySound(local, R.raw.party_sand_end) }
     DisposableEffect(sound) { onDispose { sound.release() } }
     val sand = remember(local) { SandRenderer(local.resources) }
@@ -147,14 +145,12 @@ internal fun GlassPartyTool(back: () -> Unit) {
             listOf(30L, 60L, 120L, 180L).forEach { s ->
                 PartyButton(if (s < 60) "$s с" else "${s / 60} мин", selected = total == s * 1000) { choose(s * 1000) }
             }
-            PartyButton("Своё", selected = total !in listOf(30_000L, 60_000L, 120_000L, 180_000L)) { custom = true }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            PartyButton("−10", Modifier.semantics { contentDescription = "Меньше на 10 секунд" }) { choose(maxOf(10_000L, total - 10_000L)) }
+            PartyButton("+10", Modifier.semantics { contentDescription = "Больше на 10 секунд" }) { choose(minOf(3_600_000L, total + 10_000L)) }
         }
     }
-    if (custom) AlertDialog(onDismissRequest = { custom = false }, title = { Text("Минуты") },
-        text = { OutlinedTextField(minutes, { minutes = it.filter(Char::isDigit).take(2) }, label = { Text("Минуты") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true) },
-        confirmButton = { TextButton(onClick = { minutes.toLongOrNull()?.takeIf { it in 1..99 }?.let { choose(it * 60_000L); custom = false } }) { Text("Готово") } },
-        dismissButton = { TextButton(onClick = { custom = false }) { Text("Отмена") } })
 }
 
 @Composable

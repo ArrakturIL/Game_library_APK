@@ -3,6 +3,7 @@ package app.nastolki.prototype.reference
 import android.provider.Settings
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -85,7 +86,7 @@ class ReferenceScreensTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.waitForIdle()
             compose.mainClock.autoAdvance = false
-            runCatching { compose.onNodeWithContentDescription("Брюгге").performClick() }
+            runCatching { compose.onAllNodesWithContentDescription("Брюгге")[0].performClick() }
                 .onFailure { File(dir, "12-полёт.error.txt").writeText(it.stackTraceToString()) }
             for (i in 0..11) {
                 compose.mainClock.advanceTimeBy(50)

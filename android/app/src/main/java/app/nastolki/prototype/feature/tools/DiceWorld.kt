@@ -86,7 +86,7 @@ internal class DiceWorld(private val random: SecureRandom = SecureRandom()) {
             val g = FloatArray(4) { random.nextGaussian().toFloat() }
             val gn = sqrt(g.sumOf { (it * it).toDouble() }).toFloat().coerceAtLeast(1e-3f)
             d.q.w = g[0] / gn; d.q.x = g[1] / gn; d.q.y = g[2] / gn; d.q.z = g[3] / gn
-            d.vel.set(rnd(-2.5f, 2.5f), rnd(2f, 5f), -rnd(5f, 7.5f))
+            d.vel.set(rnd(-2.5f, 2.5f), rnd(2f, 5f), -rnd(3.5f, 5.5f))
             d.spin.set(rnd(-18f, 18f), rnd(-18f, 18f), rnd(-18f, 18f))
         }
         rolling = true; still = 0f; rollTime = 0f
