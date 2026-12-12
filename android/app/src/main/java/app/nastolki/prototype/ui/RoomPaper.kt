@@ -1,5 +1,11 @@
 package app.nastolki.prototype.ui
 
+import androidx.compose.ui.graphics.graphicsLayer
+
+import androidx.compose.runtime.LaunchedEffect
+
+import androidx.compose.runtime.remember
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,7 +17,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -32,9 +46,18 @@ internal fun RoomPaper(
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), contentAlignment = Alignment.Center) {
             val u = maxWidth.value / 390f
             val paddingY = minOf(54 * u, maxHeight.value * .075f).dp
+            // The sheet is laid on the table: it slides up from the edge and settles from a slight turn.
+            val laid = remember { androidx.compose.animation.core.Animatable(0f) }
+            LaunchedEffect(Unit) { laid.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .78f, stiffness = 260f)) }
             Box(
                 Modifier.padding(horizontal = (16 * u).dp, vertical = if (compact) 16.dp else (27 * u).dp)
-                    .fillMaxWidth().fillMaxHeight(if (compact) .70f else 1f),
+                    .fillMaxWidth().fillMaxHeight(if (compact) .70f else 1f)
+                    .graphicsLayer {
+                        val k = laid.value
+                        translationY = (1f - k) * size.height * .35f
+                        rotationZ = (1f - k) * -3.5f
+                        alpha = k.coerceIn(0f, 1f)
+                    },
             ) {
                 RoomArt(R.drawable.room_panel, Modifier.matchParentSize(), ContentScale.FillBounds)
                 RoomCloseButton(close, Modifier.align(Alignment.TopEnd)
@@ -52,18 +75,97 @@ internal fun RoomPaper(
 
 @Composable
 internal fun ArtChoice(title: String, hint: String, selected: Boolean = false, onClick: () -> Unit) {
+    val tap = roomTap(Sfx.CARD, .3f)
     val shape = RoundedCornerShape(10.dp)
+    // PWA .choice: translucent cream card, thin brown edge, a 2 px darker lip under it.
     Column(
-        Modifier.fillMaxWidth().background(Color(0xA0FFFAEC), shape)
-            .border(1.dp, if (selected) Color(0xFF9E661E) else Color(0x887A4A22), shape)
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 11.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().padding(bottom = 2.dp)
+            .drawBehind { drawRoundRect(Color(0x405A3214), Offset(0f, 2.dp.toPx()), size, CornerRadius(10.dp.toPx())) }
+            .background(if (selected) Color(0xBFFFECBE) else Color(0x99FFFAEC), shape)
+            .border(1.dp, if (selected) Color(0xFF8A3416) else Color(0x807A4A22), shape)
+            .clickable(role = Role.Button) { tap(); onClick() }.padding(horizontal = 13.dp, vertical = 11.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(title, style = paperInk.copy(fontFamily = roomHand, fontSize = 16.sp, lineHeight = 20.sp, color = Color(0xFF4A1E08)))
-        if (hint.isNotEmpty()) Text(hint, style = paperInk.copy(fontSize = 12.sp, lineHeight = 15.sp, color = Color(0xFF6A4020)))
+        Text(title, style = paperInk.copy(fontFamily = roomHand, fontSize = 16.sp, lineHeight = 21.sp, color = Color(0xFF4A1E08)))
+        if (hint.isNotEmpty()) Text(hint, style = paperInk.copy(fontSize = 12.5.sp, lineHeight = 15.5.sp, color = Color(0xFF6A4020)))
     }
 }
 
 @Composable
 internal fun ArtChoices(content: @Composable ColumnScope.() -> Unit) =
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+
+/** PWA .group: small caps heading above a group of choices. */
+@Composable
+internal fun PaperGroup(label: String, modifier: Modifier = Modifier) {
+    Text(label.uppercase(), modifier.padding(top = 6.dp, bottom = 0.dp), style = paperInk.copy(
+        fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = .72.sp, color = Color(0xFF7A4A22)))
+}
+
+/**
+ * Brass button on paper (PWA .pf-btn, .pf-link): gold gradient, engraved hand-written label (dark letter with a
+ * light edge below), a 2 px lip under it. [link] is the rounder, smaller .pf-link; [red] its red lacquer variant.
+ */
+@Composable
+internal fun PaperButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+    link: Boolean = false, red: Boolean = false, ghost: Boolean = false) {
+    val tap = roomTap(Sfx.CLICK, .16f, 1.15f)
+    val radius = if (link) 14.dp else 8.dp
+    val shape = RoundedCornerShape(radius)
+    val fill = when {
+        red -> listOf(Color(0xFFB0412A), Color(0xFF7A1E10))
+        ghost -> listOf(Color(0x99FFF8E6), Color(0x99FFF8E6))
+        link -> listOf(Color(0xFFF2D08A), Color(0xFFC9973F))
+        else -> listOf(Color(0xFFE8C27A), Color(0xFFB98A3E))
+    }
+    val ink = when { red -> Color(0xFFFFE3A3); ghost -> Color(0xFF6A4020); else -> Color(0xFF3B1E06) }
+    Box(
+        modifier.alpha(if (enabled) 1f else .45f).padding(bottom = 2.dp)
+            .drawBehind { drawRoundRect(if (red) Color(0x80280A05) else Color(0x80462310), Offset(0f, 2.dp.toPx()), size, CornerRadius(radius.toPx())) }
+            .background(Brush.verticalGradient(fill), shape)
+            .border(1.dp, if (red) Color(0xFF4A0E06) else if (link) Color(0xFF8A5A1E) else Color(0xFF7A4A22), shape)
+            .drawBehind { if (!ghost) drawLine(Color(if (red) 0x80FFBE96 else 0xB3FFF5D2), Offset(radius.toPx() * .6f, 1.5f), Offset(size.width - radius.toPx() * .6f, 1.5f), 1.2f) }
+            .clickable(role = Role.Button, enabled = enabled) { tap(); onClick() }
+            .heightIn(min = if (link) 36.dp else 44.dp).padding(horizontal = if (link) 12.dp else 8.dp, vertical = if (link) 5.dp else 7.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, textAlign = TextAlign.Center, style = paperInk.copy(fontFamily = roomHand, fontSize = if (link) 14.5.sp else 15.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = ink, textAlign = TextAlign.Center,
+            shadow = if (red || ghost) null else Shadow(Color(0xE6FFF3CD), Offset(0f, 1.5f), 0f)))
+    }
+}
+
+/** PWA .btn on sheets: brown leather button with ivory bold label; [ghost] = outlined (.btn.ghost). */
+@Composable
+internal fun PaperBrownButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+    ghost: Boolean = false) {
+    val tap = roomTap(Sfx.CLICK, .16f, .95f)
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        modifier.alpha(if (enabled) 1f else .5f).padding(vertical = 4.dp)
+            .drawBehind { if (!ghost) drawRoundRect(Color(0xFF4A2A10), Offset(0f, 2.dp.toPx()), size, CornerRadius(8.dp.toPx())) }
+            .then(if (ghost) Modifier.border(1.dp, Color(0x807A4A22), shape) else Modifier.background(Color(0xFF7A4A22), shape))
+            .clickable(role = Role.Button, enabled = enabled) { tap(); onClick() }
+            .heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 9.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, style = paperInk.copy(fontFamily = roomHand, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+            color = if (ghost) Color(0xFF7A4A22) else Color(0xFFFFE9BC), textAlign = TextAlign.Center))
+    }
+}
+
+/** PWA .save: the red lacquered plate, 230×52, Kurale 18 with a dark drop under the letters. */
+@Composable
+internal fun PaperSave(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val tap = roomTap(Sfx.TOKEN, .3f, kind = Feel.CONFIRM)
+    Box(
+        modifier.padding(top = 10.dp).size(230.dp, 52.dp).alpha(if (enabled) 1f else .7f)
+            .clickable(role = Role.Button, enabled = enabled) { tap(); onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        RoomArt(R.drawable.room_redbtn, Modifier.matchParentSize(), ContentScale.FillBounds)
+        Text(label, style = TextStyle(fontFamily = roomKurale, fontSize = 18.sp, color = Color(0xFFFFF1CF),
+            shadow = Shadow(Color(0xFF4A0E04), Offset(0f, 4f), 0f)))
+    }
+}

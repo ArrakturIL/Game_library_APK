@@ -1,5 +1,17 @@
 package app.nastolki.prototype.feature.room
 
+import androidx.compose.ui.platform.LocalView
+
+import app.nastolki.prototype.ui.feel
+
+import app.nastolki.prototype.ui.Feel
+
+import app.nastolki.prototype.ui.rememberRoomSfx
+
+import app.nastolki.prototype.ui.roomTap
+
+import app.nastolki.prototype.ui.Sfx
+
 import app.nastolki.prototype.ui.RoomIcon
 
 import app.nastolki.prototype.ui.roomPlace
@@ -33,62 +45,58 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import android.graphics.Bitmap
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.unit.sp
 import app.nastolki.prototype.R
 import app.nastolki.prototype.data.catalog.GameDocument
 import app.nastolki.prototype.data.catalog.GameFields
-import app.nastolki.prototype.feature.card.LocalCover
-import app.nastolki.prototype.feature.shelves.Spine
+import app.nastolki.prototype.feature.card.catalogCover
 import app.nastolki.prototype.feature.shelves.boxInk
 
+/**
+ * The box leaving the shelf (approved film game-box-v3, now in real 3D): the spine slides out and tips, the box
+ * flies over on an arc while turning, and lands on the felt cover up, tilted back so its spine shows below.
+ * Cover in its own proportions, spine and sides drawn by code, a shadow that gathers as it comes down.
+ */
 @Composable
-internal fun FlyingBox(game: GameDocument, position: RoomRect, progress: Float) {
-    val p = progress.coerceIn(0f, 1f)
-    val lid = ((p - .12f) / .40f).coerceIn(0f, 1f)
-    val (face, ink) = boxInk(game.id)
-    val frame = RoundedCornerShape(3.dp)
+internal fun FlyingBox(game: GameDocument, source: RoomRect, target: RoomRect, progress: Float) {
+    val context = LocalContext.current
     val cover = game.fields().coverUrl
-    val blank = cover.isBlank()
-    Box(Modifier.roomPlace(position).graphicsLayer {
-        rotationZ = if (blank) -9f * p * (1f - p) else -8f * p
-        rotationX = if (blank) 0f else 43f * p
-        cameraDistance = 24 * density
-    }) {
-        if (lid < 1f) Spine(game, Modifier.matchParentSize().alpha(1f - lid))
-        if (lid > 0f && blank) {
-            BoxWithConstraints(Modifier.matchParentSize().alpha(lid)) {
-                RoomArt(R.drawable.room_box_blank, Modifier.matchParentSize(), ContentScale.FillBounds)
-                Box(Modifier.offset(maxWidth * .25f, maxHeight * (55f/186f))
-                    .size(maxWidth * .55f, maxHeight * (36f/186f)).graphicsLayer { rotationZ = -5f },
-                    contentAlignment = Alignment.Center) {
-                    Text(game.title, Modifier.fillMaxWidth(.88f),
-                        style = roomCaption.copy(fontFamily = roomKurale, color = Color(0xFF5A2C0C), fontSize = 17.sp, shadow = null),
-                        maxLines = 3, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        } else if (lid > 0f) {
-            Box(
-                Modifier.matchParentSize().alpha(lid).shadow((10f * p).dp, frame)
-                    .clip(frame)
-                    .background(Brush.verticalGradient(listOf(face, androidx.compose.ui.graphics.lerp(face, Color.Black, .47f)))),
-            ) {
-                Box(
-                    Modifier.fillMaxWidth().fillMaxHeight(.93f).clip(frame).background(face)
-                        .border(1.dp, Color(0xAA150D07), frame),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    when {
-                        cover.isNotBlank() -> LocalCover(cover, Modifier.matchParentSize())
-                        else -> Box(Modifier.fillMaxSize().padding(8.dp).border(1.dp, ink.copy(alpha = .7f), frame).padding(9.dp),
-                            contentAlignment = Alignment.Center) {
-                            Text(game.title, color = ink, style = roomTitle.copy(fontSize = 17.sp, shadow = null),
-                                maxLines = 3, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    Box(Modifier.matchParentSize().background(Brush.linearGradient(listOf(Color(0x20FFEAC2), Color.Transparent, Color(0x220B0604)))))
-                }
-            }
+    val picture by produceState<Bitmap?>(null, cover) {
+        value = if (cover.isBlank()) null
+        else withContext(Dispatchers.IO) { runCatching { catalogCover(context.applicationContext, cover) }.getOrNull() }
+    }
+    val (face, ink) = boxInk(game.id)
+    val thick = (source.width / source.height).coerceIn(.22f, .5f)
+    val skin = remember(game.id, game.title, picture, thick) {
+        BoxSkin.build(context, game.title, face.toArgb(), ink.toArgb(), picture, cover.isBlank(), thick)
+    }
+    val painter = remember { BoxPainter() }
+    val land = remember { Animatable(1f) }
+    val landed = progress >= .97f
+    val sounds = rememberRoomSfx()
+    val view = LocalView.current
+    LaunchedEffect(landed) {
+        if (landed) {
+            // Cardboard meets felt at the touchdown itself, not when the spring finally rests.
+            sounds.play(Sfx.SET_DOWN, .34f); view.feel(Feel.CONFIRM)
+            land.snapTo(0f); land.animateTo(1f, tween(650, easing = LinearEasing))
         }
+    }
+    val density = LocalDensity.current.density
+    Canvas(Modifier.fillMaxSize().clearAndSetSemantics { }) {
+        fun px(r: RoomRect) = RoomRect(r.left * density, r.top * density, r.width * density, r.height * density)
+        painter.draw(this, BoxFlight(skin.aspect, thick, px(source), px(target)), skin, progress, land.value)
     }
 }
 
@@ -142,7 +150,8 @@ internal fun TableStats(game: GameDocument, layout: RoomLayout) {
 
 @Composable
 internal fun TableAction(label: String, icon: String, modifier: Modifier, onClick: () -> Unit, active: Boolean = false) {
-    Box(modifier.semantics { contentDescription = label }.clickable(role = Role.Button, onClick = onClick),
+    val tap = roomTap(Sfx.TOKEN, .26f, if (active) .9f else 1.1f)
+    Box(modifier.semantics { contentDescription = label }.clickable(role = Role.Button) { tap(); onClick() },
         contentAlignment = Alignment.Center) {
         RoomArt(R.drawable.room_roundbtn, Modifier.matchParentSize())
         // GameOnTable.tsx: pencil 20, heart 22; a favourite heart is filled red with a light rim.

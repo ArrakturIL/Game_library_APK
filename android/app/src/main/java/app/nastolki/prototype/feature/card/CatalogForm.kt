@@ -35,7 +35,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.nastolki.prototype.ui.RoomPaper
-import app.nastolki.prototype.ui.RoomTool
+import app.nastolki.prototype.ui.PaperBrownButton
+import app.nastolki.prototype.ui.PaperSave
 import app.nastolki.prototype.ui.paperInk
 import app.nastolki.prototype.ui.roomHand
 import app.nastolki.prototype.ui.roomSerif
@@ -149,7 +150,7 @@ internal fun CatalogForm(
                 }
                 FormLabel("Обложка")
                 LocalCover(fields.coverUrl, Modifier.size(128.dp))
-                TextButton(enabled = !blocked, onClick = {
+                PaperBrownButton("Сфотографировать", enabled = !blocked, onClick = {
                     try {
                         val (path, uri) = cameraCoverTarget(context)
                         pendingCamera = path
@@ -159,10 +160,10 @@ internal fun CatalogForm(
                         pendingCamera = ""
                         photoError = "Камера недоступна. Можно выбрать готовое фото."
                     }
-                }) { Text("Сфотографировать") }
-                TextButton(enabled = !blocked, onClick = { choosePhoto.launch("image/*") }) { Text("Выбрать фото") }
+                }, modifier = Modifier.fillMaxWidth())
+                PaperBrownButton("Выбрать фото", { choosePhoto.launch("image/*") }, Modifier.fillMaxWidth(), enabled = !blocked)
                 if (fields.coverUrl.isNotEmpty()) {
-                    TextButton(enabled = !blocked, onClick = { onChange(fields.copy(coverUrl = "")) }) { Text("Убрать обложку") }
+                    PaperBrownButton("Убрать", { onChange(fields.copy(coverUrl = "")) }, Modifier.fillMaxWidth(), enabled = !blocked, ghost = true)
                 }
                 Input("Заметка", fields.note, { if (it.length <= 4000) onChange(fields.copy(note = it)) }, !busy, multiline = true)
                 Selection(
@@ -177,8 +178,7 @@ internal fun CatalogForm(
                 message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center) {
-                RoomTool(if (busy) "Сохраняю…" else if (isEdit) "Сохранить" else "Поставить на полку",
-                    onSave, Modifier.fillMaxWidth().height(52.dp), red = true, enabled = !blocked)
+                PaperSave(if (busy) "Сохраняю…" else if (isEdit) "Сохранить" else "Поставить на полку", onSave, enabled = !blocked)
             }
         }
     }

@@ -1,12 +1,12 @@
 package app.nastolki.prototype.feature.importing
 
-import app.nastolki.prototype.ui.ArtChoice
 import app.nastolki.prototype.ui.ArtChoices
 import app.nastolki.prototype.data.catalog.GameDocument
 import app.nastolki.prototype.data.catalog.LibraryImportError
 import app.nastolki.prototype.data.catalog.LibraryImportPlan
 import app.nastolki.prototype.ui.RoomPaper
-import app.nastolki.prototype.ui.RoomTool
+import app.nastolki.prototype.ui.PaperBrownButton
+import app.nastolki.prototype.ui.PaperSave
 import app.nastolki.prototype.ui.paperInk
 import app.nastolki.prototype.data.catalog.parseLibraryImport
 import app.nastolki.prototype.data.catalog.readLibraryImport
@@ -19,6 +19,15 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -78,31 +87,38 @@ internal fun ImportPanel(
         ArtChoices {
             val pending = plan
             if (pending == null) {
+                val step = paperInk.copy(fontSize = 15.sp, lineHeight = 20.sp)
                 if (!fromFile) {
-                    Text("1. Скопируй промпт и отправь своему ИИ вместе с фото полок.", style = paperInk)
-                    RoomTool(if (copied) "Скопировано" else "Скопировать промпт", {
+                    Text("1. Скопируй промпт и вставь в чат своего ИИ-помощника: Claude, ChatGPT, Gemini или другого.", style = step)
+                    PaperBrownButton(if (copied) "Скопировано ✓" else "Скопировать промпт", {
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         clipboard.setPrimaryClip(ClipData.newPlainText("Настолки", AI_IMPORT_PROMPT))
                         copied = true
-                    }, Modifier.fillMaxWidth(), red = true, enabled = !busy)
-                    Text("2. Когда ИИ вернёт файл или текст со списком, загрузи его сюда.", style = paperInk)
+                    }, enabled = !busy)
+                    Text(AI_IMPORT_PROMPT, Modifier.fillMaxWidth().height(84.dp)
+                        .background(Color(0xF2FFFFFF), RoundedCornerShape(6.dp)).border(1.dp, Color(0x4D5A3714), RoundedCornerShape(6.dp))
+                        .verticalScroll(rememberScrollState()).padding(8.dp, 6.dp),
+                        style = paperInk.copy(fontSize = 12.sp, lineHeight = 15.sp))
+                    Text("2. Дальше он сам объяснит, что сфотографировать, и соберёт файл со всеми играми.", style = step)
+                    Text("3. Загрузи этот файл сюда или вставь ответ текстом.", style = step)
                 }
-                ArtChoice("Загрузить файл", "JSON или текстовый файл") { if (!busy) openFile() }
-                ArtChoice("Вставить текст", "Скопируй ответ ИИ целиком") { editing = true }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PaperBrownButton("Загрузить файл", { if (!busy) openFile() }, Modifier.weight(1f))
+                    PaperBrownButton("Вставить текст", { editing = true }, Modifier.weight(1f))
+                }
                 if (editing) {
                     OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth(), enabled = !busy,
-                        textStyle = paperInk, label = { Text("Ответ ИИ или JSON", style = paperInk) }, minLines = 2, maxLines = 6)
-                    RoomTool("Проверить список", { run { prepare(input) } }, Modifier.fillMaxWidth(), red = true, enabled = !busy && input.isNotBlank())
+                        textStyle = paperInk, placeholder = { Text("Вставь сюда ответ ИИ целиком", style = paperInk) }, minLines = 2, maxLines = 6)
+                    PaperBrownButton("Разобрать", { run { prepare(input) } }, enabled = !busy && input.isNotBlank())
                 }
-                if (!fromFile) Text("3. Проверь список и поставь игры на полку.", style = paperInk)
             } else {
                 Text("Новые: ${pending.added} · Дополнения: ${pending.supplemented} · Пропущено: ${pending.skipped}", style = paperInk)
                 pending.items.take(300).forEach { row ->
                     Text(row.title + when { row.fillsMissingFields -> " · дополним пустые поля"; row.duplicate -> " · уже есть"; else -> "" }, style = paperInk)
                 }
                 if (pending.items.size > 300) Text("И ещё ${pending.items.size - 300} записей", style = paperInk)
-                RoomTool("Поставить на полку", { run { completed(commit(prepared)) } },
-                    Modifier.fillMaxWidth(), red = true, enabled = !busy && pending.added + pending.supplemented > 0)
+                PaperSave("Поставить на полку", { run { completed(commit(prepared)) } },
+                    Modifier.align(Alignment.CenterHorizontally), enabled = !busy && pending.added + pending.supplemented > 0)
             }
             if (busy) Text("Подожди…", style = paperInk)
             error?.let { Text(it, style = paperInk.copy(color = androidx.compose.ui.graphics.Color(0xFF8A281D))) }

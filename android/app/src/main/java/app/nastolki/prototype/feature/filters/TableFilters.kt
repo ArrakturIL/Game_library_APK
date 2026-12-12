@@ -1,5 +1,14 @@
 package app.nastolki.prototype.feature.filters
 
+import androidx.compose.runtime.remember
+import app.nastolki.prototype.ui.liftOnPress
+
+import androidx.compose.foundation.interaction.MutableInteractionSource
+
+import app.nastolki.prototype.ui.roomTap
+
+import app.nastolki.prototype.ui.Sfx
+
 import app.nastolki.prototype.ui.RoomArt
 import app.nastolki.prototype.ui.RoomLayout
 import app.nastolki.prototype.ui.RoomTool
@@ -105,6 +114,8 @@ internal fun TableObjects(
     onRoll: () -> Unit, diceProgress: State<Float>, enabled: Boolean, unit: Float, modifier: Modifier,
     owners: List<RoomOwner> = emptyList(),
 ) {
+    val itemTap = roomTap(Sfx.CLOTH, .3f)
+    val dieTap = roomTap(Sfx.FELT, .4f, 1.1f)
     val hasOwners = owners.size > 1
     val itemWidth = if (hasOwners) 42f else 50f
     val artHeight = if (hasOwners) 34f else 40f
@@ -123,10 +134,12 @@ internal fun TableObjects(
         kinds.forEachIndexed { index, kind ->
             val value = values[index]
             val label = listOf("игроки", "время", "сложность", "возраст", "категории", "играли", "чьи")[index]
+            val press = remember(kind) { MutableInteractionSource() }
             Column(Modifier.width((itemWidth * unit).dp).height((58 * unit).dp)
                 .alpha(if (value == null && !filters.isEmpty) .55f else 1f)
+                .liftOnPress(press, 4.dp, .06f)
                 .semantics { contentDescription = label }
-                .clickable(role = Role.Button, enabled = enabled) { onFilter(kind) },
+                .clickable(press, null, role = Role.Button, enabled = enabled) { itemTap(); onFilter(kind) },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
                 Box(Modifier.height((artHeight * unit).dp).width(((itemWidth - 3) * unit).dp), contentAlignment = Alignment.Center) {
                     RoomArt(kind.art, Modifier.matchParentSize())
@@ -148,7 +161,7 @@ internal fun TableObjects(
         }
         Column(Modifier.width((itemWidth * unit).dp).height((56 * unit).dp)
             .semantics { contentDescription = "случайно" }
-            .clickable(role = Role.Button, enabled = enabled, onClickLabel = "Случайная игра", onClick = onRoll),
+            .clickable(role = Role.Button, enabled = enabled, onClickLabel = "Случайная игра") { dieTap(); onRoll() },
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
             RoomArt(R.drawable.room_die, Modifier.size((34 * unit).dp).graphicsLayer {
                 val t = diceProgress.value
@@ -181,15 +194,11 @@ internal fun TableFilterTray(
         val l = RoomLayout(maxWidth.value, maxHeight.value)
         val u = l.unit
         val closeTray by rememberUpdatedState(close)
-        // An extra touch on the opening strip must not reach the dismiss surface.
-        // Choices, the explicit close button, Back and taps outside the strip still work.
-        Box(Modifier.fillMaxSize().pointerInput(l.felt.top, l.felt.bottom) {
-            val filterTop = l.felt.top.dp.toPx()
-            val filterBottom = l.felt.bottom.dp.toPx()
-            detectTapGestures { tap ->
-                if (tap.y < filterTop || tap.y >= filterBottom) closeTray()
-            }
-        })
+        // Taps outside the tray close it (like the PWA veil), except on the strip of filter objects: the dismiss
+        // surface leaves that strip open, so a tap there reaches the objects and switches to another filter
+        // (the owner sets several in a row); the same one keeps it open.
+        Box(Modifier.fillMaxWidth().height(l.felt.top.dp).pointerInput(Unit) { detectTapGestures { closeTray() } })
+        Box(Modifier.fillMaxSize().padding(top = l.felt.bottom.dp).pointerInput(Unit) { detectTapGestures { closeTray() } })
         val anchor = l.felt.top - 10f * u
         val margin = ((maxWidth.value - 390f * u) / 2f + 14f * u).dp
         val pointer = (kind.ordinal + .5f) / if (owners.size > 1) 8f else 7f
@@ -268,13 +277,14 @@ internal fun TableFilterTray(
 
 @Composable
 private fun Choice(text: String, current: Boolean, count: Int? = null, click: () -> Unit) {
+    val tap = roomTap(Sfx.TOKEN, .2f, if (current) .9f else 1.12f)
     val shape = RoundedCornerShape(22.dp)
     val gold = Color(0xFFE8BE6E)
     val brush = if (current) Brush.verticalGradient(listOf(Color(0xFFF6D894), Color(0xFFC9973F)))
         else Brush.verticalGradient(listOf(Color(0xFF28140B), Color(0xFF231009)))
     Box(
         Modifier.heightIn(min = 39.dp).widthIn(min = 48.dp).border(1.dp, gold.copy(alpha = .65f), shape)
-            .background(brush, shape).toggleable(current, role = Role.RadioButton) { click() }
+            .background(brush, shape).toggleable(current, role = Role.RadioButton) { tap(); click() }
             .padding(horizontal = 10.dp, vertical = 3.dp),
         contentAlignment = Alignment.Center,
     ) {

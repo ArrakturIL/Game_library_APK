@@ -3,6 +3,7 @@ package app.nastolki.prototype.reference
 import android.provider.Settings
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -67,6 +68,32 @@ class ReferenceScreensTest {
         screen("09-профиль") { compose.onNodeWithText("Профиль").performClick() }
         screen("10-выбор-полок") { compose.onNodeWithText("Мои игры").performClick() }
         screen("11-инструментарий") { compose.onNodeWithContentDescription("Инструментарий").performClick() }
+        listOf("20-кто-первый" to "Кто первый", "21-счёт" to "Счёт", "22-журнал" to "Журнал",
+            "23-кубики" to "Кубики", "24-часы" to "Часы").forEach { (name, tool) ->
+            screen(name) {
+                compose.onNodeWithContentDescription("Инструментарий").performClick()
+                compose.mainClock.advanceTimeBy(6_000)
+                compose.waitForIdle()
+                compose.onNodeWithContentDescription(tool).performClick()
+            }
+        }
+        flight(app)
+    }
+
+    /** Frames of the box leaving the shelf for the table, every 50 ms, with animations at normal speed. */
+    private fun flight(app: android.app.Application) {
+        Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitForIdle()
+            compose.mainClock.autoAdvance = false
+            runCatching { compose.onAllNodesWithContentDescription("Брюгге")[0].performClick() }
+                .onFailure { File(dir, "12-полёт.error.txt").writeText(it.stackTraceToString()) }
+            for (i in 0..11) {
+                compose.mainClock.advanceTimeBy(50)
+                captureScreenRoboImage("$dir/12-полёт-%02d.png".format(i))
+            }
+            compose.mainClock.autoAdvance = true
+        }
     }
 
     private fun screen(name: String, steps: () -> Unit) {

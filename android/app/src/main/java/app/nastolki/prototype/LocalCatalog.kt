@@ -26,6 +26,7 @@ import app.nastolki.prototype.feature.card.gameFieldsSaver
 import app.nastolki.prototype.data.catalog.normalizeTitle
 import app.nastolki.prototype.ui.paperBrown
 import app.nastolki.prototype.ui.paperInk
+import app.nastolki.prototype.ui.PaperGroup
 import app.nastolki.prototype.feature.shelves.shelfRows
 import android.content.Context
 import androidx.activity.compose.BackHandler
@@ -244,6 +245,7 @@ internal fun LocalCatalog(store: CatalogStore) {
 
     RoomCamera(
         showTools = panel == "tools",
+        sound = sound,
         library = {
             Scaffold(snackbarHost = { SnackbarHost(toast) }, contentWindowInsets = WindowInsets.safeDrawing) { padding ->
                 Box(Modifier.fillMaxSize()) {
@@ -277,17 +279,15 @@ internal fun LocalCatalog(store: CatalogStore) {
                 }
             }
         },
-        tools = {
+        tools = { onCaseBounds ->
             PlayRoom(games = pool, startGame = pool.firstOrNull { it.id == playId },
-                active = panel == "tools", onReturn = { panel = null })
+                active = panel == "tools", onCaseBounds = onCaseBounds, onReturn = { panel = null })
         },
     )
 
     if (showIndex) RoomPaper("Картотека", { showIndex = false }) {
-        if (matching.isEmpty()) Text(
-            if (pool.isEmpty()) "Полки пока пусты." else "По этим условиям игр нет.", style = paperInk,
-        )
-        else CatalogIndex(matching, index, ::open, Modifier.fillMaxSize())
+        CatalogIndex(matching, pool.size, matching.size != pool.size, index, ::open,
+            { filters = TableFilters(); query = "" }, Modifier.fillMaxSize())
     }
 
     when (panel) {
@@ -302,7 +302,7 @@ internal fun LocalCatalog(store: CatalogStore) {
                     Triple("Вручную", "Название и параметры, всё остальное по желанию", "manual"),
                 )
                 choices.forEachIndexed { i, (title, hint, target) ->
-                    if (i == 0 || i == 3) Text(if (i == 0) "Много сразу" else "По одной", style = paperInk)
+                    if (i == 0 || i == 3) PaperGroup(if (i == 0) "Много сразу" else "По одной")
                     ArtChoice(title, hint) { if (target == "manual") { panel = null; edit(null) } else panel = target }
                 }
             }

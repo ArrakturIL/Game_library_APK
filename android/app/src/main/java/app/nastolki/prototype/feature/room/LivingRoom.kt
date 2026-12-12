@@ -1,5 +1,9 @@
 package app.nastolki.prototype.feature.room
 
+import app.nastolki.prototype.ui.Sfx
+
+import app.nastolki.prototype.ui.rememberRoomSfx
+
 import app.nastolki.prototype.ui.roomPlace
 import app.nastolki.prototype.feature.filters.FilterKind
 import app.nastolki.prototype.ui.PlayedPill
@@ -135,6 +139,7 @@ internal fun LivingRoom(
     val focusProgress = remember { derivedStateOf { flightProgress.value } }
     val density = LocalDensity.current
     val sound = remember(context) { RoomEffects(context) }
+    val roomSounds = rememberRoomSfx()
     val playEffects by rememberUpdatedState(soundEnabled)
     DisposableEffect(sound) { onDispose { sound.release() } }
     val prefs = remember(context) { RoomSideShelves(context) }
@@ -213,8 +218,6 @@ internal fun LivingRoom(
                 }
             }
             flightProgress.animateTo(1f, spring(.91f, 163f))
-            if (playEffects) sound.open()
-            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         }
 
         LaunchedEffect(rollId) {
@@ -230,6 +233,7 @@ internal fun LivingRoom(
                         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     }
                     highlightedId = rollId
+                    roomSounds.play(Sfx.COINS, .3f)
                     val row = rows.indexOfFirst { it.any { cell -> rollId in cell } }
                     val visible = shelf.layoutInfo.visibleItemsInfo.any {
                         it.index == row && it.offset >= shelf.layoutInfo.viewportStartOffset &&
@@ -342,8 +346,8 @@ internal fun LivingRoom(
             if (p >= .93f) {
                 Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = "Вернуть коробку на полку") { onClose() })
             }
-            val boxTarget = if (selected.fields().coverUrl.isBlank()) layout.blankBox else layout.openBox
-            FlyingBox(selected, layout.boxAt(flight!!.source, p, boxTarget), p)
+            val boxTarget = layout.openBox
+            FlyingBox(selected, flight!!.source, boxTarget, p)
             if (p >= .93f) {
                 val fields = selected.fields()
                 val mid = layout.selectedMid
@@ -419,47 +423,11 @@ private fun RoomBackdrop(
     }
 }
 
-@Composable
-private fun SideShelf(
-    items: List<GameDocument>, right: Boolean, cabinet: RoomRect, hidden: String?,
-    interactive: Boolean, choose: (GameDocument, Rect?) -> Unit,
-) {
-    val sideX = cabinet.left + cabinet.width * (if (right) 318.5f / 390f else 17.5f / 390f)
-    val u = cabinet.width / 390f
-    Box(Modifier.roomPlace(RoomRect(sideX - 6*u, cabinet.top + 17*u, 66*u, 20*u)), contentAlignment = Alignment.Center) {
-        Text(if (right) "Частые" else "Любимые", style = roomCaption.copy(fontFamily = roomHand, color = goldText, fontSize = (11*u).sp))
-    }
-    if (items.isEmpty()) Box(Modifier.roomPlace(RoomRect(sideX, cabinet.top + 57*u, 54*u, 43*u)), contentAlignment = Alignment.BottomCenter) {
-        Text(if (right) "встанут сами" else "отметь ♥ на столе",
-            style = roomCaption.copy(fontFamily = roomHand, color = goldText.copy(alpha = .7f), fontSize = (9.5f*u).sp))
-    }
-    items.take(4).forEachIndexed { i, game ->
-        if (game.id == hidden) return@forEachIndexed
-        var origin by remember(game.id) { mutableStateOf<Rect?>(null) }
-        val box = minOf(35f, cabinet.width * .107f)
-        val x = cabinet.left + cabinet.width * (if (right) .866f else .061f)
-        val y = cabinet.top + cabinet.height * (.17f + i * .218f)
-        val (face, ink) = boxInk(game.id)
-        Box(
-            Modifier.roomPlace(RoomRect(x,y,box,box * 1.19f)).background(face)
-                .onGloballyPositioned { origin = it.boundsInRoot() }
-                .then(if (interactive) Modifier.semantics { contentDescription = game.title }
-                    .clickable(role = Role.Button, onClickLabel = if (right) "Открыть часто играемую" else "Открыть любимую") { choose(game, origin) }
-                    else Modifier),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(game.title.take(1), color = ink, style = roomTitle.copy(fontSize = 14.sp))
-        }
-    }
-}
-
 private class RoomEffects(context: Context) {
     private val pool = SoundPool.Builder().setMaxStreams(1)
         .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
-    private val setDown = pool.load(context, R.raw.case_close, 1)
     private val slide = pool.load(context, R.raw.case_slide, 1)
-    fun open() { pool.play(setDown, .34f, .34f, 1, 0, 1f) }
     fun close() { pool.play(slide, .27f, .27f, 1, 0, 1f) }
     fun release() = pool.release()
 }
