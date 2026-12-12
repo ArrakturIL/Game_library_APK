@@ -49,6 +49,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 private enum class Station { SHELVES, MOVING, TOOLS }
 
+/** A transparent stand-in for the 3D still: the tools layer then draws only its labels. */
+private val clearStill by lazy { ImageBitmap(1, 1) }
+
 /**
  * Shelves ⇄ toolbox (owner, 11.12): the camera turns 90° to the second table, walks up, leans over the case and
  * the lid opens; the way back runs the same path in reverse. 3D through Filament; if it cannot start, a plain
@@ -161,7 +164,12 @@ internal fun RoomCamera(
                 }
                 // Gives the second room the whole plane for hit testing, including empty felt.
                 .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } },
-        ) { CompositionLocalProvider(LocalCaseBackdrop provides backdrop) { tools { caseBounds = it } } }
+        ) {
+            // On the very first trip there is no 3D still yet: while the live 3D room is on screen the tools layer
+            // must not paint its fallback picture of the case over it (owner, 12.12: a static picture flashed).
+            val still = backdrop ?: if (station == Station.MOVING && !broken) clearStill else null
+            CompositionLocalProvider(LocalCaseBackdrop provides still) { tools { caseBounds = it } }
+        }
         if (station == Station.MOVING) Box(Modifier.matchParentSize().pointerInput(Unit) {
             awaitPointerEventScope {
                 while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
