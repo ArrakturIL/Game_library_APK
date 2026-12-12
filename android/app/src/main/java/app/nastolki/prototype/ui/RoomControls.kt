@@ -35,7 +35,7 @@ internal fun RoomCloseButton(
 ) {
     val tap = roomTap(Sfx.CLICK, .2f, .9f)
     Box(
-        modifier.semantics { contentDescription = label }.clickable(role = Role.Button) { tap(); close() },
+        modifier.semantics { contentDescription = label }.paperPress { tap(); close() },
         contentAlignment = Alignment.Center,
     ) {
         if (brass) RoomArt(R.drawable.room_roundbtn, Modifier.matchParentSize(), ContentScale.FillBounds)

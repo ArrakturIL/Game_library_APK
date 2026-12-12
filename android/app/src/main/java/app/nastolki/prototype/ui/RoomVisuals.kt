@@ -112,7 +112,7 @@ internal fun RoomTool(
 ) {
     val tap = roomTap(if (red) Sfx.TOKEN else Sfx.CLICK, .2f)
     val touch = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 52.dp)
-        .clickable(role = Role.Button, enabled = enabled) { tap(); onClick() }
+        .paperPress(enabled) { tap(); onClick() }
     if (icon == null) Box(touch, contentAlignment = Alignment.Center) {
         RoomArt(if (red) R.drawable.room_redbtn else R.drawable.room_plaque, Modifier.matchParentSize(), ContentScale.FillBounds)
         Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,

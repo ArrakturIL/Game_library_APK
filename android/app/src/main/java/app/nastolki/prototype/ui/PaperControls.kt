@@ -6,8 +6,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -126,7 +128,7 @@ internal fun PaperDelete(label: String, ask: String, onDelete: () -> Unit, modif
             drawRoundRect(Color(0x998A1F10), cornerRadius = CornerRadius(8.dp.toPx()),
                 style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 3.dp.toPx()))))
         })
-        .clickable(role = Role.Button, enabled = enabled) { tap(); if (sure) onDelete() else sure = true }
+        .paperPress(enabled) { tap(); if (sure) onDelete() else sure = true }
         .heightIn(min = 40.dp).padding(8.dp), contentAlignment = Alignment.Center) {
         Text(if (sure) ask else label, style = paperInk.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold,
             color = if (sure) Color(0xFFFFF1CF) else Color(0xFF8A1F10), textAlign = TextAlign.Center))
@@ -143,5 +145,52 @@ internal fun PaperChip(label: String, selected: Boolean, enabled: Boolean = true
         .toggleable(value = selected, enabled = enabled, role = Role.Checkbox) { tap(); change() }
         .padding(horizontal = 10.dp, vertical = 5.dp)) {
         Text(label, style = paperInk.copy(fontFamily = roomHand, fontSize = 16.sp, fontWeight = FontWeight.Bold))
+    }
+}
+
+/** A field that opens a picker instead of a keyboard (PWA .pick in the journal): same cream box, dashed edge. */
+@Composable
+internal fun PaperPickField(value: String?, placeholder: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val tap = roomTap(Sfx.CLICK, .14f, 1.1f)
+    val shape = RoundedCornerShape(8.dp)
+    Box(modifier.fillMaxWidth().padding(bottom = 6.dp)
+        .paperPress(label = placeholder) { tap(); onClick() }
+        .background(Color(0xD9FFFAEC), shape)
+        .drawBehind {
+            drawRoundRect(Brush.verticalGradient(0f to Color(0x2E5A3214), .25f to Color.Transparent, endY = size.height),
+                cornerRadius = CornerRadius(8.dp.toPx()))
+            drawRoundRect(Color(0x997A4A22), cornerRadius = CornerRadius(8.dp.toPx()),
+                style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 3.dp.toPx()))))
+        }
+        .heightIn(min = 44.dp).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
+        Text(value ?: placeholder, style = paperInk.copy(fontFamily = roomHand, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+            color = if (value == null) Color(0x995A3416) else Color(0xFF3B2410)))
+    }
+}
+
+/** PWA #toast: a dark plate with a thin gold edge above the bottom bar, instead of the stock Snackbar. */
+@Composable
+internal fun PaperToast(message: String) {
+    Box(Modifier.fillMaxWidth().padding(bottom = 130.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.widthIn(max = 330.dp).background(Color(0xEB140A04), RoundedCornerShape(8.dp))
+            .border(1.dp, Color(0xFFD9A443), RoundedCornerShape(8.dp)).padding(horizontal = 14.dp, vertical = 8.dp)) {
+            Text(message, style = paperInk.copy(fontSize = 13.sp, color = Color(0xFFF3E9D7), textAlign = TextAlign.Center))
+        }
+    }
+}
+
+/** A pickable line in a paper list (search hits, games): ruled underneath, a brass «›» shows it opens. */
+@Composable
+internal fun PaperListRow(title: String, sub: String = "", enabled: Boolean = true, onClick: (() -> Unit)? = null) {
+    val tap = roomTap(Sfx.CLICK, .14f, 1.1f)
+    Row(Modifier.fillMaxWidth().alpha(if (enabled) 1f else .55f)
+        .then(if (onClick != null) Modifier.paperPress(enabled) { tap(); onClick() } else Modifier)
+        .drawBehind { drawLine(Color(0x407A4A22), Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
+        .padding(horizontal = 4.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = paperInk.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold))
+            if (sub.isNotBlank()) Text(sub, style = paperInk.copy(fontSize = 12.sp, color = Color(0xFF6A4020)))
+        }
+        if (onClick != null) Text("›", style = paperInk.copy(fontFamily = roomKurale, fontSize = 22.sp, color = Color(0xFF9C6A1C)))
     }
 }
