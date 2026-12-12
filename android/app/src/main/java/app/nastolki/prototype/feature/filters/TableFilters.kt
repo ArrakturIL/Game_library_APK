@@ -183,7 +183,7 @@ internal fun TableFilterTray(
         val closeTray by rememberUpdatedState(close)
         // Taps outside the tray close it (like the PWA veil), except on the strip of filter objects: the dismiss
         // surface leaves that strip open, so a tap there reaches the objects and switches to another filter
-        // (the owner sets several in a row) or, on the same one, closes the tray.
+        // (the owner sets several in a row); the same one keeps it open.
         Box(Modifier.fillMaxWidth().height(l.felt.top.dp).pointerInput(Unit) { detectTapGestures { closeTray() } })
         Box(Modifier.fillMaxSize().padding(top = l.felt.bottom.dp).pointerInput(Unit) { detectTapGestures { closeTray() } })
         val anchor = l.felt.top - 10f * u

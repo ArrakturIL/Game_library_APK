@@ -66,7 +66,7 @@ for label, title in [("игроки", "Сколько игроков"), ("вре
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
         time.sleep(0.8)
 # Owner (12.12): several filters in a row. With a tray open, a tap on another object switches the tray, a tap on
-# the same object closes it, a tap above the table closes it too.
+# the same object keeps it open (AgeFilterUiTest), a tap above the table closes it.
 def tray(title):
     return f'text="{title}"' in dump()
 
@@ -78,11 +78,10 @@ if p and m:
     adb("shell", "input", "tap", str(m[0]), str(m[1])); time.sleep(1)
     switched = tray("Сколько есть времени") and not tray("Сколько игроков")
     adb("shell", "input", "tap", str(m[0]), str(m[1])); time.sleep(1)
-    same_closes = not tray("Сколько есть времени")
-    adb("shell", "input", "tap", str(p[0]), str(p[1])); time.sleep(1)
+    same_stays = tray("Сколько есть времени")
     adb("shell", "input", "tap", str(p[0]), "60"); time.sleep(1)
-    outside_closes = not tray("Сколько игроков")
-    report.append(f"switch: {'yes' if switched else 'NO'} / same closes: {'yes' if same_closes else 'NO'}"
+    outside_closes = not tray("Сколько есть времени")
+    report.append(f"switch: {'yes' if switched else 'NO'} / same stays: {'yes' if same_stays else 'NO'}"
                   f" / outside closes: {'yes' if outside_closes else 'NO'}")
 (out / "logcat-filter.txt").write_bytes(adb("logcat", "-d", "-v", "time", "-s", "NastolkiFilter:D", "AndroidRuntime:E"))
 (out / "logcat-all.txt").write_bytes(adb("logcat", "-d", "-v", "time", timeout=60))
