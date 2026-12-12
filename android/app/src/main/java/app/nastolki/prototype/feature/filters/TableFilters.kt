@@ -181,15 +181,11 @@ internal fun TableFilterTray(
         val l = RoomLayout(maxWidth.value, maxHeight.value)
         val u = l.unit
         val closeTray by rememberUpdatedState(close)
-        // An extra touch on the opening strip must not reach the dismiss surface.
-        // Choices, the explicit close button, Back and taps outside the strip still work.
-        Box(Modifier.fillMaxSize().pointerInput(l.felt.top, l.felt.bottom) {
-            val filterTop = l.felt.top.dp.toPx()
-            val filterBottom = l.felt.bottom.dp.toPx()
-            detectTapGestures { tap ->
-                if (tap.y < filterTop || tap.y >= filterBottom) closeTray()
-            }
-        })
+        // Taps outside the tray close it (like the PWA veil), except on the strip of filter objects: the dismiss
+        // surface leaves that strip open, so a tap there reaches the objects and switches to another filter
+        // (the owner sets several in a row) or, on the same one, closes the tray.
+        Box(Modifier.fillMaxWidth().height(l.felt.top.dp).pointerInput(Unit) { detectTapGestures { closeTray() } })
+        Box(Modifier.fillMaxSize().padding(top = l.felt.bottom.dp).pointerInput(Unit) { detectTapGestures { closeTray() } })
         val anchor = l.felt.top - 10f * u
         val margin = ((maxWidth.value - 390f * u) / 2f + 14f * u).dp
         val pointer = (kind.ordinal + .5f) / if (owners.size > 1) 8f else 7f

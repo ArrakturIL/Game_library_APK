@@ -1,5 +1,7 @@
 package app.nastolki.prototype.feature.tools
 
+import app.nastolki.prototype.feature.room.case3d.LocalCaseBackdrop
+
 import app.nastolki.prototype.ui.RoomIcon
 
 import app.nastolki.prototype.data.party.DAY_MS
@@ -98,8 +100,12 @@ private fun PartyCase(plays: List<PartyPlay>, players: List<PartyPlayer>, onOpen
             if (travel > size.width * .25f) liveBack()
         }) { change, delta -> change.consume(); travel += delta }
     }) {
-        PartyArt(R.drawable.room_room, Modifier.matchParentSize(), ContentScale.Crop)
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color(0x77100502), Color(0xBD0A0502)))))
+        val backdrop = LocalCaseBackdrop.current
+        if (backdrop != null) Image(backdrop, null, Modifier.matchParentSize(), contentScale = ContentScale.FillBounds)
+        else {
+            PartyArt(R.drawable.room_room, Modifier.matchParentSize(), ContentScale.Crop)
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color(0x77100502), Color(0xBD0A0502)))))
+        }
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             PartyPlate("Инструментарий", Modifier.fillMaxWidth(.78f).widthIn(max = 300.dp).height(56.dp))
@@ -120,16 +126,17 @@ private fun PartyCase(plays: List<PartyPlay>, players: List<PartyPlayer>, onOpen
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
                 val w = min(maxWidth.value * .91f, (maxHeight.value * .83f) * 1044f / 1296f).dp
                 val h = w * (1296f / 1044f)
-                // Same painted table, from above: the felt fills the case's footprint.
-                PartyArt(R.drawable.catalog_table,
+                // Same painted table, from above: the felt fills the case's footprint. With the 3D frame behind,
+                // the table and the open case are already there.
+                if (backdrop == null) PartyArt(R.drawable.catalog_table,
                     Modifier.requiredSize(w * 4.0f, h * 2.06f).offset(y = h * .365f), ContentScale.FillBounds)
-                Canvas(Modifier.requiredSize(w * 1.04f, h * .91f).offset(y = h * .10f)) {
+                if (backdrop == null) Canvas(Modifier.requiredSize(w * 1.04f, h * .91f).offset(y = h * .10f)) {
                     drawRoundRect(Brush.radialGradient(listOf(Color(0xBB0D140A), Color.Transparent),
                         center = center, radius = size.height * .65f),
                         cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
                 }
                 Box(Modifier.size(w, h).onGloballyPositioned { onCaseBounds(it.boundsInRoot()) }) {
-                    PartyArt(R.drawable.room_case, Modifier.matchParentSize(), ContentScale.FillBounds)
+                    if (backdrop == null) PartyArt(R.drawable.room_case, Modifier.matchParentSize(), ContentScale.FillBounds)
                     Tool.entries.forEach { t ->
                         Box(Modifier.offset(w * t.x, h * t.y).size(w * t.w, h * t.h)
                             .semantics { contentDescription = t.label }

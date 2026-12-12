@@ -255,7 +255,7 @@ internal fun LocalCatalog(store: CatalogStore) {
                         onSelect = ::open, onClose = { selectedId = null }, onIndex = { showIndex = true },
                         onAdd = { panel = "add" }, onInfo = { infoOpen = true }, onEdit = ::edit,
                         onPlay = { playId = it.id; selectedId = null; panel = "tools" }, onPlayed = ::togglePlayed,
-                        onFilter = { openFilter = it }, onRoll = ::roll,
+                        onFilter = { openFilter = if (openFilter == it) null else it }, onRoll = ::roll,
                         onRollFinished = { id ->
                             if (rollId == id) {
                                 rollId = null

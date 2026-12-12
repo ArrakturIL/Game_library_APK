@@ -43,6 +43,7 @@ internal class CaseScene(context: Context) : Choreographer.FrameCallback {
     private val cameraEntity = EntityManager.get().create()
     private val camera = engine.createCamera(cameraEntity)
     private var ui: UiHelper? = null
+    private var target: TextureView? = null
     private var swapChain: SwapChain? = null
     /** Off-screen target for the warm-up: nothing in the view tree until the move itself. */
     private val warmChain = engine.createSwapChain(WARM_W, WARM_H, 0L)
@@ -106,7 +107,7 @@ internal class CaseScene(context: Context) : Choreographer.FrameCallback {
         lid = Node(asset.getFirstEntityByName("LidHinge"))
         latch = Node(asset.getFirstEntityByName("LatchPivot"))
         LightManager.Builder(LightManager.Type.SPOT)
-            .color(1f, .79f, .54f).intensityCandela(9f)
+            .color(1f, .79f, .54f).intensityCandela(11f)
             .position(CaseTimeline.TABLE_X - .05f, 2.55f, .08f).direction(.05f, -1.77f, -.08f)
             .spotLightCone(.25f, .95f).falloff(6f).castShadows(true)
             .shadowOptions(LightManager.ShadowOptions().apply { mapSize = 1024 })
@@ -115,7 +116,7 @@ internal class CaseScene(context: Context) : Choreographer.FrameCallback {
             .color(1f, .6f, .31f).intensityCandela(.8f).position(.6f, 2.2f, -1.2f).falloff(5f)
             .build(engine, lights[1])
         lights.forEach(scene::addEntity)
-        indirect = IndirectLight.Builder().irradiance(1, floatArrayOf(.6f, .5f, .38f)).intensity(1f).build(engine)
+        indirect = IndirectLight.Builder().irradiance(1, floatArrayOf(.6f, .5f, .38f)).intensity(.45f).build(engine)
         scene.indirectLight = indirect
         view.viewport = Viewport(0, 0, WARM_W, WARM_H)
         camera.setProjection(CaseTimeline.FOV, WARM_W.toDouble() / WARM_H, .02, 40.0, Camera.Fov.VERTICAL)
@@ -125,6 +126,7 @@ internal class CaseScene(context: Context) : Choreographer.FrameCallback {
     fun attach(textureView: TextureView) {
         detach()
         shownOnce = false
+        target = textureView
         ui = UiHelper(UiHelper.ContextErrorPolicy.DONT_CHECK).also { helper ->
             helper.renderCallback = object : UiHelper.RendererCallback {
                 override fun onNativeWindowChanged(surface: Surface) {
@@ -147,7 +149,11 @@ internal class CaseScene(context: Context) : Choreographer.FrameCallback {
         }
     }
 
+    /** What the attached view shows now, or null. */
+    fun snapshot(): Bitmap? = target?.takeIf { it.isAvailable }?.bitmap
+
     fun detach() {
+        target = null
         ui?.detach(); ui = null
         swapChain?.let { engine.destroySwapChain(it); engine.flushAndWait() }
         swapChain = null

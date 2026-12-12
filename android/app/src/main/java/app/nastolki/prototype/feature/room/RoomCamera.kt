@@ -36,6 +36,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.IntSize
 import app.nastolki.prototype.feature.room.case3d.CaseFilm
+import app.nastolki.prototype.feature.room.case3d.LocalCaseBackdrop
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.runtime.withFrameNanos
 import app.nastolki.prototype.feature.room.case3d.CaseScene
 import app.nastolki.prototype.feature.room.case3d.CaseSounds
 import app.nastolki.prototype.feature.room.case3d.CaseTimeline
@@ -71,6 +74,7 @@ internal fun RoomCamera(
     var scene by remember { mutableStateOf<CaseScene?>(null) }
     var ready by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf(false) }
+    var backdrop by remember { mutableStateOf<ImageBitmap?>(null) }
     fun prepare() {
         if (scene != null || broken) return
         runCatching { CaseScene(context).also { it.onReady = { ready = true }; it.onShown = { shown = true }; it.start() } }
@@ -102,6 +106,11 @@ internal fun RoomCamera(
             if (CaseFilm.on) CaseFilm.step(clock, CaseTimeline.END, scene)
             else clock.animateTo(CaseTimeline.END, tween(((CaseTimeline.END - start) * 1000).toInt(), easing = LinearEasing)) {
                 if (playSound) sounds.advance(value)
+            }
+            scene?.takeIf { !broken }?.let { room ->
+                val seen = room.rendered
+                withTimeoutOrNull(800) { while (room.rendered <= seen + 1) withFrameNanos { } }
+                backdrop = room.snapshot()?.asImageBitmap()
             }
             station = Station.TOOLS
             chrome = 1f
@@ -145,7 +154,7 @@ internal fun RoomCamera(
                 }
                 // Gives the second room the whole plane for hit testing, including empty felt.
                 .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } },
-        ) { tools { caseBounds = it } }
+        ) { CompositionLocalProvider(LocalCaseBackdrop provides backdrop) { tools { caseBounds = it } } }
         if (station == Station.MOVING) Box(Modifier.matchParentSize().pointerInput(Unit) {
             awaitPointerEventScope {
                 while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }

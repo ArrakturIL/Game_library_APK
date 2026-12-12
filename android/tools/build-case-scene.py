@@ -172,7 +172,7 @@ def main():
     m_dark = b.material(color=lin(110, 70, 48), tex=t_floor, rough=.5)
     m_side = b.material(color=lin(150, 72, 34), rough=.38, metal=.08)
     m_inside = b.material(tex=t_case, rough=.7, mask=.4)
-    m_lid = b.material(tex=t_lid, rough=.45, mask=.4)
+    m_lid = b.material(tex=t_lid, rough=.62, mask=.4)
     m_lid_in = b.material(color=lin(120, 160, 135), tex=t_felt, rough=1)
     m_brass = b.material(color=lin(215, 170, 90), rough=.4, metal=.7)
     m_shade = b.material(color=lin(40, 85, 60), rough=.6, metal=.2, double=True)
