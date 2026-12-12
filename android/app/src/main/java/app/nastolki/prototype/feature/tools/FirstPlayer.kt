@@ -1,5 +1,12 @@
 package app.nastolki.prototype.feature.tools
 
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.draw.clipToBounds
+import app.nastolki.prototype.ui.paperPress
 import app.nastolki.prototype.ui.Sfx
 import app.nastolki.prototype.ui.Feel
 import app.nastolki.prototype.ui.feel
@@ -85,6 +92,7 @@ internal fun FirstPlayerTool(back: () -> Unit) {
     fun chosen() { sfx.play(Sfx.COINS, .42f); buzz(true) }
     val scope = rememberCoroutineScope()
     var spin by remember { mutableStateOf<Job?>(null) }
+    var count by remember { mutableIntStateOf(0) }
     fun reset(keepLive: Boolean = true) {
         spin?.cancel(); spin = null
         phase = Phase.WAIT; lit = null; winner = null; order = emptyList(); shown = 0; team = emptyList()
@@ -115,8 +123,12 @@ internal fun FirstPlayerTool(back: () -> Unit) {
     // fingers as soon as the lamp starts, and that change used to cancel the draw half-way and leave the lamp
     // spinning for ever (owner, 12.12: «Кто первый не работает»).
     LaunchedEffect(live, phase, mode, teams) {
+        count = 0
         if (phase != Phase.WAIT || live.size < 2) return@LaunchedEffect
-        delay(1500)
+        delay(350)
+        // A visible count 3-2-1 before the lamp starts (owner, 12.12: without it the felt looked frozen).
+        for (n in 3 downTo 1) { count = n; sfx.play(Sfx.CLICK, .22f, .8f + (3 - n) * .12f); buzz(); delay(600) }
+        count = 0
         val ps = fingers
         if (ps.size < 2) return@LaunchedEffect
         phase = Phase.SPIN; buzz()
@@ -130,7 +142,7 @@ internal fun FirstPlayerTool(back: () -> Unit) {
                 val on = m == mode
                 PartyText(m.option + if (m == Pick.TEAMS && on) " ×$teams" else "", 16,
                     Modifier.then(if (on) Modifier.background(Brush.verticalGradient(listOf(Color(0xFFF4D38A), Color(0xFFC9963F))), RoundedCornerShape(18.dp)) else Modifier)
-                        .clickable(role = Role.Tab) { if (m == Pick.TEAMS && mode == Pick.TEAMS) teams = if (teams >= 4) 2 else teams + 1; mode = m; reset() }
+                        .paperPress(role = Role.Tab) { if (m == Pick.TEAMS && mode == Pick.TEAMS) teams = if (teams >= 4) 2 else teams + 1; mode = m; reset() }
                         .padding(horizontal = 14.dp, vertical = 5.dp), if (on) partyInk else Color(0xFFE8C98E))
             }
         }
@@ -166,9 +178,19 @@ internal fun FirstPlayerTool(back: () -> Unit) {
                 }
             }
         }) {
-            Canvas(Modifier.matchParentSize()) {
-                if (spotAlpha > 0f) drawRect(Brush.radialGradient(0f to Color(0x47FFDC96), .47f to Color(0x1FFFDC96), 1f to Color(0xB8000000),
-                    center = spot.value, radius = 150.dp.toPx()), Offset(-3000f, -3000f), Size(6000f, 6000f), alpha = spotAlpha)
+            // The lamp darkens the felt only: it fades out towards the tabs so the title and tabs stay lit, with no edge.
+            Canvas(Modifier.matchParentSize().layout { m, c ->
+                // Wider than the felt box (which has side margins) and past the bottom, so only the top edge exists.
+                val extra = 400.dp.roundToPx()
+                val p = m.measure(Constraints.fixed(c.maxWidth + 2 * extra, c.maxHeight + extra))
+                layout(c.maxWidth, c.maxHeight) { p.place(-extra, 0) }
+            }.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+                if (spotAlpha > 0f) {
+                    drawRect(Brush.radialGradient(0f to Color(0x47FFDC96), .47f to Color(0x1FFFDC96), 1f to Color(0xB8000000),
+                        center = spot.value + Offset(400.dp.toPx(), 0f), radius = 150.dp.toPx()), alpha = spotAlpha)
+                    drawRect(Brush.verticalGradient(0f to Color.Black, 1f to Color(0x00000000), endY = 90.dp.toPx()),
+                        size = Size(size.width, 90.dp.toPx()), blendMode = BlendMode.DstOut)
+                }
             }
             fingers.forEachIndexed { i, f ->
                 val color = if (mode == Pick.TEAMS && team.isNotEmpty()) teamColors[team.getOrElse(i) { 0 } % 4] else f.color
@@ -176,6 +198,7 @@ internal fun FirstPlayerTool(back: () -> Unit) {
                     phase == Phase.DONE && mode == Pick.FIRST && winner != i, mode == Pick.FIRST,
                     if (mode == Pick.ORDER && order.isNotEmpty()) order.indexOf(i).takeIf { it in 0 until shown } else null)
             }
+            Countdown(count, Modifier.align(Alignment.Center))
             Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 PartyText(when {
@@ -205,22 +228,26 @@ private fun FingerMeeple(at: Offset, color: Color, phase: Phase, lit: Boolean, w
     val density = LocalDensity.current
     val px = with(density) { 1.dp.toPx() }
     Box(Modifier.offset { IntOffset(at.x.roundToInt(), at.y.roundToInt()) }) {
-        Canvas(Modifier.size(0.dp).graphicsLayer { alpha = fade }) {
+        // A real-size canvas around the finger. The old zero-size canvas inside an alpha layer rendered its glow as a
+        // solid black disc on the S24 (owner, 12.12: «чёрный круг»).
+        Canvas(Modifier.offset((-180).dp, (-260).dp).size(360.dp, 360.dp)) {
+          translate(180 * px, 260 * px) {
             val waiting = phase == Phase.WAIT
             val r = 46 * px * (if (waiting) 1f + .08f * pulse.value else 1f)
             val a = if (waiting) .85f - .3f * pulse.value else .35f
-            for (k in 3 downTo 1) drawCircle(color.copy(alpha = a * .18f), r, Offset.Zero, style = Stroke((3 + k * 5) * px))
-            drawCircle(color.copy(alpha = a), r, Offset.Zero, style = Stroke(3 * px))
-            if (lit || won) drawCircle(Brush.radialGradient(listOf(Color(0x99FFDC8C), Color.Transparent), Offset(0f, -80 * px), 70 * px), 70 * px, Offset(0f, -80 * px))
+            for (k in 3 downTo 1) drawCircle(color.copy(alpha = a * .18f * fade), r, Offset.Zero, style = Stroke((3 + k * 5) * px))
+            drawCircle(color.copy(alpha = a * fade), r, Offset.Zero, style = Stroke(3 * px))
+            if (lit || won) drawCircle(Brush.radialGradient(listOf(Color(0x99FFDC8C), Color(0x00FFDC8C)), Offset(0f, -80 * px), 70 * px), 70 * px, Offset(0f, -80 * px), alpha = fade)
             if (burst.value in .001f..0.999f) {
                 val b = burst.value
-                drawCircle(Color(0xFFFFE3A3).copy(alpha = .9f * (1 - b)), 50 * px * (.2f + 3f * b), Offset(0f, -60 * px), style = Stroke(3 * px))
+                drawCircle(Color(0xFFFFE3A3).copy(alpha = .9f * (1 - b) * fade), 50 * px * (.2f + 3f * b), Offset(0f, -60 * px), style = Stroke(3 * px))
                 repeat(12) { k ->
                     val ang = k / 12f * 2 * PI.toFloat(); val rr = (90 + (k % 3) * 22) * px * b
-                    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF6D8), Color(0xFFF2B84B), Color.Transparent)),
-                        4 * px * (1 - .8f * b), Offset(cos(ang) * rr, -60 * px + sin(ang) * rr), alpha = 1 - b)
+                    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF6D8), Color(0xFFF2B84B), Color(0x00F2B84B))),
+                        4 * px * (1 - .8f * b), Offset(cos(ang) * rr, -60 * px + sin(ang) * rr), alpha = (1 - b) * fade)
                 }
             }
+          }
         }
         if (token) {
             val t = remember { Animatable(0f) }
@@ -244,3 +271,15 @@ private fun FingerMeeple(at: Offset, color: Color, phase: Phase, lit: Boolean, w
     }
 }
 
+
+/** Big gold 3-2-1 in the middle of the felt: each number swells in and fades. */
+@Composable
+private fun Countdown(n: Int, modifier: Modifier) {
+    val pop = remember { Animatable(0f) }
+    LaunchedEffect(n) { if (n > 0) { pop.snapTo(0f); pop.animateTo(1f, tween(560, easing = LinearOutSlowInEasing)) } }
+    if (n > 0) PartyText("$n", 96, modifier.graphicsLayer {
+        val t = pop.value
+        scaleX = 1.5f - .5f * t; scaleY = scaleX
+        alpha = if (t < .25f) t / .25f else 1f - (t - .25f) / .75f * .7f
+    }, Color(0xFFFFE3A3), "kurale_regular")
+}
