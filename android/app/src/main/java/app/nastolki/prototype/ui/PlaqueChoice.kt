@@ -62,7 +62,7 @@ internal fun ArtChoice(title: String, hint: String, selected: Boolean = false, i
                     Size(size.width - 12.dp.toPx(), size.height - 10.dp.toPx()), CornerRadius(8.dp.toPx()))
             }
             .clickable(source, null, role = Role.Button) { tap(); onClick() }
-            .padding(start = 16.dp, end = 26.dp, top = 17.dp, bottom = 19.dp),
+            .padding(start = 18.dp, end = 28.dp, top = 21.dp, bottom = 25.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) Box(Modifier.padding(end = 12.dp).size(50.dp), contentAlignment = Alignment.Center) {
@@ -72,9 +72,9 @@ internal fun ArtChoice(title: String, hint: String, selected: Boolean = false, i
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(title, style = paperInk.copy(fontFamily = roomHandTitle, fontSize = 22.sp, lineHeight = 25.sp, color = Color(0xFFF6DC95),
+            Text(title, style = paperInk.copy(fontFamily = roomHandTitle, fontSize = 21.sp, lineHeight = 23.sp, color = Color(0xFFF6DC95),
                 shadow = Shadow(Color(0xFF1D0D03), Offset(0f, -1.5f), 0f)))
-            if (hint.isNotEmpty()) Text(hint, style = paperInk.copy(fontSize = 12.5.sp, lineHeight = 15.sp, color = Color(0xD9E6CFA2)))
+            if (hint.isNotEmpty()) Text(hint, style = paperInk.copy(fontSize = 12.5.sp, lineHeight = 15.sp, color = Color(0xE6EAD6AE)))
         }
     }
 }

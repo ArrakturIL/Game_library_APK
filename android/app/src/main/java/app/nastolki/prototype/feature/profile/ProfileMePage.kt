@@ -69,7 +69,7 @@ internal fun ProfileMePage(
                 About("Общая библиотека (семья, друзья) — отдельно, по коду. На её полках игры всех, кто в ней, а твои остаются твоими.")
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PaperButton("Войти", { acts.open("login") }, Modifier.weight(1f), compact = true)
-                    PaperButton("Создать профиль", { acts.open("register") }, Modifier.weight(1f), compact = true)
+                    PaperButton("Создать профиль", { acts.open("register") }, Modifier.weight(1f), link = true, compact = true)
                 }
                 PaperButton("Сохранить копию в файл", onExport, Modifier.fillMaxWidth(), enabled = games > 0, link = true)
             }

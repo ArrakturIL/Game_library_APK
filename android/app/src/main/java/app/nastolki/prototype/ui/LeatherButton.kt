@@ -52,10 +52,15 @@ internal fun leatherInk(kind: Leather) = kind.ink
 /** The pad: shadow, brass rim, leather with grain, stitching; [press] 0..1 pushes it in. */
 internal fun DrawScope.leatherPad(kind: Leather, radius: Dp, press: Float, glow: Boolean = false) {
     val r = radius.toPx()
-    val lift = (1f - press) * 4.dp.toPx()
     if (glow) drawRoundRect(Color(0x80FFC864), Offset(-4.dp.toPx(), -4.dp.toPx()),
         Size(size.width + 8.dp.toPx(), size.height + 8.dp.toPx()), CornerRadius(r + 4.dp.toPx()))
-    drawRoundRect(Color(0x99301505), Offset(0f, 1.dp.toPx() + lift), size, CornerRadius(r))
+    // Sewn onto the page, not standing on it: a soft shadow hugging the edge, a little deeper below.
+    val drop = (1f - press) * 2.dp.toPx()
+    for (i in 4 downTo 1) {
+        val g = i * 1.2f.dp.toPx()
+        drawRoundRect(Color(0x142A1005), Offset(-g * .6f, drop + g * .4f - g * .6f), Size(size.width + g * 1.2f, size.height + g * 1.2f),
+            CornerRadius(r + g))
+    }
     // Brass rim: dark edge, polished band, dark inner edge.
     drawRoundRect(Color(0xFF2A1205), size = size, cornerRadius = CornerRadius(r))
     val b1 = 1.5f.dp.toPx(); val b2 = 3.5f.dp.toPx(); val b3 = 4.5f.dp.toPx()
@@ -65,12 +70,12 @@ internal fun DrawScope.leatherPad(kind: Leather, radius: Dp, press: Float, glow:
         val cr = CornerRadius(r - b3)
         drawRoundRect(Brush.radialGradient(listOf(kind.top, kind.mid, kind.low), Offset(size.width / 2, 0f),
             maxOf(size.width, size.height) * .9f), inner, cr)
-        drawRoundRect(grainBrush, inner, cr, alpha = .5f)
+        drawRoundRect(grainBrush, inner, cr, alpha = .22f)
         // Light from above on the upper edge, shade along the bottom; pressed in, the shade wins.
         drawRoundRect(Brush.verticalGradient(listOf(Color(0x40FFDDB0), Color.Transparent, Color(0x66000000)),
             startY = b3, endY = size.height - b3), inner, cr)
         if (press > 0f) drawRoundRect(Color.Black.copy(alpha = .28f * press), inner, cr)
-        val st = 3.dp.toPx()
+        val st = 4.5f.dp.toPx()
         drawRoundRect(kind.stitch, Offset(st, st), Size(inner.width - 2 * st, inner.height - 2 * st), CornerRadius(maxOf(1f, r - b3 - st)),
             style = Stroke(1.4f.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 2.6f.dp.toPx()))))
     }
@@ -109,8 +114,8 @@ internal fun LeatherBox(
     val pressed by source.collectIsPressedAsState()
     val press by animateFloatAsState(if (pressed && enabled) 1f else 0f, spring(.6f, 1400f), label = "leather")
     Box(
-        modifier.alpha(if (enabled) 1f else .5f).padding(bottom = 4.dp)
-            .graphicsLayer { translationY = press * 3f * density; scaleX = 1f - press * .015f; scaleY = 1f - press * .015f }
+        modifier.alpha(if (enabled) 1f else .5f).padding(vertical = 2.dp)
+            .graphicsLayer { translationY = press * 1.5f * density; scaleX = 1f - press * .01f; scaleY = 1f - press * .01f }
             .drawBehind { leatherPad(kind, radius, press, glow) }
             .clickable(source, null, enabled = enabled, role = role, onClick = onClick)
             .heightIn(min = minHeight).padding(horizontal = 12.dp, vertical = 8.dp),

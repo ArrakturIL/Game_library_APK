@@ -96,7 +96,7 @@ internal fun PaperButton(label: String, onClick: () -> Unit, modifier: Modifier 
     val kind = when { sure -> Leather.ARMED; red -> Leather.RED; link || ghost -> Leather.LIGHT; else -> Leather.DARK }
     LeatherBox(kind, { tap(); onClick() }, modifier, enabled, radius = if (small) 9.dp else 12.dp,
         minHeight = if (small) 34.dp else if (link || compact) 44.dp else 52.dp, glow = sure) {
-        LeatherLabel(label, kind, if (small) 15f else if (compact) 17f else if (link) 18f else 21f)
+        LeatherLabel(label, kind, if (small) 16f else if (compact) 18f else if (link) 20f else 22f)
     }
 }
 
