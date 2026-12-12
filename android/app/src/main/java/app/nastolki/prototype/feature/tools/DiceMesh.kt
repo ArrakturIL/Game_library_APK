@@ -1,10 +1,5 @@
 package app.nastolki.prototype.feature.tools
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.RadialGradient
-import android.graphics.Shader
 import kotlin.math.PI
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -56,37 +51,19 @@ internal object DiceMesh {
         }
     }
 
-    private val PIPS = mapOf(
+    val PIPS = mapOf(
         1 to listOf(.5f to .5f), 2 to listOf(.27f to .27f, .73f to .73f), 3 to listOf(.27f to .27f, .5f to .5f, .73f to .73f),
         4 to listOf(.27f to .27f, .73f to .27f, .27f to .73f, .73f to .73f),
         5 to listOf(.27f to .27f, .73f to .27f, .5f to .5f, .27f to .73f, .73f to .73f),
         6 to listOf(.27f to .25f, .73f to .25f, .27f to .5f, .73f to .5f, .27f to .75f, .73f to .75f),
     )
 
-    /** The six faces side by side: warm ivory, pips pressed in (dark pit, light lip below), the one is red. */
-    fun atlas(): Bitmap {
-        val s = TILE.toFloat()
-        val bmp = Bitmap.createBitmap(TILE * 6, TILE, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        DiceWorld.FACE_VALUES.forEachIndexed { f, value ->
-            c.save(); c.translate(f * s, 0f)
-            p.shader = RadialGradient(s * .4f, s * .35f, s * .9f, 0xFFFFFDF6.toInt(), 0xFFF1E6CC.toInt(), Shader.TileMode.CLAMP)
-            c.drawRect(0f, 0f, s, s, p)
-            val red = value == 1
-            val rad = (if (red) .13f else .082f) * s
-            PIPS.getValue(value).forEach { (x, y) ->
-                val px = x * s; val py = y * s
-                p.shader = RadialGradient(px + rad * .25f, py + rad * .3f, rad * 1.25f, 0xCCFFFFFF.toInt(), 0x00FFFFFF, Shader.TileMode.CLAMP)
-                c.drawCircle(px + rad * .12f, py + rad * .16f, rad * 1.18f, p)
-                p.shader = RadialGradient(px - rad * .2f, py - rad * .25f, rad * 1.3f,
-                    if (red) intArrayOf(0xFF2A0603.toInt(), 0xFF8F1C10.toInt(), 0xFFC23A2A.toInt())
-                    else intArrayOf(0xFF000000.toInt(), 0xFF141210.toInt(), 0xFF3B3631.toInt()),
-                    floatArrayOf(0f, .62f, 1f), Shader.TileMode.CLAMP)
-                c.drawCircle(px, py, rad, p)
-            }
-            c.restore()
-        }
-        return bmp
+    /** Point on the unit cube for face [f] at s, t in −1..1, the same mapping as the mesh and its texture. */
+    fun cubePoint(f: Int, s: Float, t: Float, out: FloatArray) {
+        val n = DiceWorld.AXES[f]
+        val ax = if (n.x != 0f) 0f else if (n.y != 0f) 1f else n.z
+        val az = if (n.x != 0f) -n.x else 0f
+        val bx = n.y * az - n.z * 0f; val by = n.z * ax - n.x * az; val bz = n.x * 0f - n.y * ax
+        out[0] = n.x + ax * s + bx * t; out[1] = n.y + by * t; out[2] = n.z + az * s + bz * t
     }
 }

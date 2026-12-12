@@ -27,6 +27,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
@@ -160,11 +162,13 @@ internal fun DicePartyTool(back: () -> Unit) {
     var count by rememberSaveable { mutableIntStateOf(pref.getInt("diceCount", 2).coerceIn(1, 6)) }
     var settled by remember { mutableStateOf(true) }
     val world = remember { DiceWorld().apply { setCount(count); layOut() } }
-    val dice = remember { DiceView() }
+    var style by remember { mutableStateOf(DiceStyle.entries.getOrElse(pref.getInt("diceStyle", 0)) { DiceStyle.RUBY }) }
+    // The material is painted once per style off the main thread; the old dice stay until the new ones are ready.
+    var dice by remember { mutableStateOf(DiceView.cached(style) ?: DiceView.make(style)) }
+    LaunchedEffect(style) { dice = withContext(Dispatchers.Default) { DiceView.make(style) } }
     var values by remember { mutableStateOf(world.values()) }
     var tick by remember { mutableLongStateOf(0L) }
-    var lastKnock by remember { mutableLongStateOf(0L) }
-    val sfx = rememberRoomSfx()
+    val sounds = rememberDiceSounds()
     var serial by remember { mutableIntStateOf(0) }
     // Frames only while the dice move: an endless frame loop would also keep tests from ever going idle.
     LaunchedEffect(serial) {
@@ -173,20 +177,14 @@ internal fun DicePartyTool(back: () -> Unit) {
         while (world.rolling) withFrameNanos { now ->
             if (last != 0L) {
                 val result = world.step(((now - last) / 1e9f).coerceAtMost(.05f))
-                val knock = world.knock.also { world.knock = 0f }
-                if (knock > 2.5f && now - lastKnock > 60_000_000L) {
-                    lastKnock = now
-                    sfx.play(Sfx.FELT, (knock / 14f).coerceIn(.12f, .6f), .95f + (knock % 1f) * .1f)
-                    if (knock > 6f) view.feel(Feel.TICK)
-                }
+                if (sounds.play(world, now) > 6f) view.feel(Feel.TICK)
                 if (result != null) { values = result; settled = true; view.feel(Feel.CONFIRM) }
             }
             last = now; tick = now
         }
     }
     val roll = {
-        // The dice rattle in the hand a moment before they leave it.
-        sfx.play(Sfx.CUP, .38f, .92f + (serial % 5) * .04f)
+        sounds.toss()
         settled = false; world.throwDice(count); serial++
     }
     fun change(next: Int) {
@@ -213,5 +211,30 @@ internal fun DicePartyTool(back: () -> Unit) {
             PartyText("$count ${if (count == 1) "кубик" else if (count < 5) "кубика" else "кубиков"}", 19, Modifier.width(110.dp))
             PartyButton("+", Modifier.semantics { contentDescription = "Больше кубиков" }, enabled = count < 6) { change(count + 1) }
         }
+        DiceStylePicker(style) { style = it; pref.edit().putInt("diceStyle", it.ordinal).apply(); roll() }
     }
 }
+
+/** Which dice to throw: four gems on the felt edge, the chosen one glows (owner, 12.12: not plain white dice). */
+@Composable
+private fun DiceStylePicker(current: DiceStyle, pick: (DiceStyle) -> Unit) {
+    Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        DiceStyle.entries.forEach { s ->
+            val on = s == current
+            val base = Color(s.swatch)
+            Box(Modifier.size(34.dp).semantics { contentDescription = "Кубики: ${s.title}" }
+                .paperPress { if (!on) pick(s) }, contentAlignment = Alignment.Center) {
+                Canvas(Modifier.matchParentSize()) {
+                    val r = size.minDimension / 2
+                    if (on) drawCircle(Brush.radialGradient(listOf(Color(0x99FFD978), Color.Transparent), center, r * 1.25f), r * 1.25f)
+                    drawCircle(Brush.linearGradient(listOf(Color(0xFFFFE3A3), Color(0xFF9C6A1C)), Offset.Zero, Offset(size.width, size.height)), r * .92f)
+                    drawCircle(Brush.radialGradient(listOf(base.copy(alpha = 1f).let { lerpColor(it, Color.White, .35f) }, base,
+                        lerpColor(base, Color.Black, .45f)), Offset(center.x - r * .25f, center.y - r * .3f), r), r * .74f)
+                    drawCircle(Color(0x66FFFFFF), r * .16f, Offset(center.x - r * .3f, center.y - r * .32f))
+                }
+            }
+        }
+    }
+}
+
+private fun lerpColor(a: Color, b: Color, k: Float) = Color(a.red + (b.red - a.red) * k, a.green + (b.green - a.green) * k, a.blue + (b.blue - a.blue) * k)

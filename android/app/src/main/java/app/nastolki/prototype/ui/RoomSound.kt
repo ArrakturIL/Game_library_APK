@@ -27,7 +27,6 @@ internal enum class Sfx(val raw: Int) {
     CLICK(R.raw.case3d_click),   // brass lamp step, keypad
     KNOCK(R.raw.case3d_knock),   // wood on wood: the hourglass lands
     FELT(R.raw.party_dice_felt), // a die hits the felt
-    CUP(R.raw.party_cup),        // dice shaken in the hand
     COINS(R.raw.party_coins),    // the lamp has chosen
     PAGE(R.raw.party_page),      // a page of the journal or a fresh score sheet
     CLOSE(R.raw.party_close),    // the party is written down

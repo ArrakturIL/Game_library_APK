@@ -19,11 +19,11 @@ import kotlin.math.tan
 
 /**
  * Draws [DiceWorld] seen from above at a slant (camera of src/scene/dice3d.ts: fov 32°, at (0, 0.94d, 0.34d)):
- * rounded ivory dice ([DiceMesh]) lit per vertex with a gloss, pressed-in pips, lamp light from the upper left, a
+ * rounded game dice ([DiceMesh], material from [DiceSkin]) lit per vertex with a gloss, pressed-in pips, lamp light from the upper left, a
  * long soft shadow and a tight contact shadow on the felt. Also sets the table edges from what the screen shows.
  */
-internal class DiceView {
-    private val atlas = DiceMesh.atlas()
+internal class DiceView(val style: DiceStyle = DiceStyle.RUBY) {
+    private val atlas = DiceSkin.atlas(style)
     private val facePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
         shader = BitmapShader(atlas, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
     }
@@ -129,7 +129,7 @@ internal class DiceView {
             var hx = light.x + vx; var hy = light.y + vy; var hz = light.z + vz
             val hl = sqrt(hx * hx + hy * hy + hz * hz); hx /= hl; hy /= hl; hz /= hl
             val nh = max(0f, rx * hx + ry * hy + rz * hz)
-            val s = (255 * min(1f, .55f * nh.pow(60) + .08f * nh.pow(8))).toInt()
+            val s = (255 * min(1f, style.gloss * .7f * nh.pow(90) + style.sheen * nh.pow(8))).toInt()
             gloss[v] = (255 shl 24) or (s shl 16) or (s shl 8) or s
         }
         // Only triangles that face the camera (a die is convex, so that is the whole depth sort).
@@ -159,11 +159,15 @@ internal class DiceView {
 
     private fun dist(p: V3) = (p.x - cam.x).let { it * it } + (p.y - cam.y).let { it * it } + (p.z - cam.z).let { it * it }
 
-    private companion object {
-        val VERTS = 6 * DiceMesh.PER_FACE
+    companion object {
+        private val VERTS = 6 * DiceMesh.PER_FACE
+        private val made = java.util.concurrent.ConcurrentHashMap<DiceStyle, DiceView>()
+        fun cached(style: DiceStyle): DiceView? = made[style]
+        /** Paints the material (a fraction of a second): call off the main thread. */
+        fun make(style: DiceStyle): DiceView = made.getOrPut(style) { DiceView(style) }
 
         /** Convex hull of the 8 projected points, as a path. */
-        fun hull(pts: FloatArray): android.graphics.Path {
+        private fun hull(pts: FloatArray): android.graphics.Path {
             val list = (0 until 8).map { pts[it * 2] to pts[it * 2 + 1] }.sortedWith(compareBy({ it.first }, { it.second }))
             fun turn(o: Pair<Float, Float>, a: Pair<Float, Float>, b: Pair<Float, Float>) =
                 (a.first - o.first) * (b.second - o.second) - (a.second - o.second) * (b.first - o.first)

@@ -51,14 +51,26 @@ internal class DiceWorld(private val random: SecureRandom = SecureRandom()) {
     var rolling = false; private set
     private var rollTime = 0f
     private var still = 0f
-    /** Strongest knock this frame (for the sound), reset by the reader. */
-    var knock = 0f
+    /**
+     * Strongest knock per die and surface since the reader last looked: index die * 3 + [FELT], [RIM] or [DIE].
+     * The tool turns them into separate sounds (felt thud, wooden rim, dice clacking together).
+     */
+    var hits = FloatArray(0); private set
+    private var current = 0
 
     private fun rnd(a: Float, b: Float) = a + random.nextFloat() * (b - a)
 
     fun setCount(n: Int) {
         while (dice.size > n) dice.removeAt(dice.size - 1)
         while (dice.size < n) dice += Die()
+        if (hits.size != n * 3) hits = FloatArray(n * 3)
+    }
+
+    /** Takes the knocks gathered since the last call; returns the strongest overall (for the vibration). */
+    fun takeHits(out: FloatArray): Float {
+        var top = 0f
+        for (i in hits.indices) { out[i] = hits[i]; if (hits[i] > top) top = hits[i]; hits[i] = 0f }
+        return top
     }
 
     /** Lay the dice calmly on the felt, each on a random face (the tool just opened). */
@@ -81,13 +93,20 @@ internal class DiceWorld(private val random: SecureRandom = SecureRandom()) {
 
     fun throwDice(n: Int) {
         setCount(n)
+        // One hand throws them all: a shared direction with a little spread, each die tumbling over the way it
+        // flies (spin axis across the flight), plus some wobble so no two throws look alike.
+        val aim = rnd(-.35f, .35f)
+        val speed = rnd(4.2f, 6.2f)
         dice.forEachIndexed { i, d ->
-            d.pos.set(((i % 3) - 1) * xMax * .45f + rnd(-.3f, .3f), 2.6f + (i / 3) * 1.2f, zMax - .9f - (i / 3) * 1.1f)
+            d.pos.set(((i % 3) - 1) * .75f + rnd(-.2f, .2f) + aim * 1.5f, 2.2f + (i / 3) * .9f + rnd(0f, .3f), zMax - .7f - (i / 3) * .8f)
             val g = FloatArray(4) { random.nextGaussian().toFloat() }
             val gn = sqrt(g.sumOf { (it * it).toDouble() }).toFloat().coerceAtLeast(1e-3f)
             d.q.w = g[0] / gn; d.q.x = g[1] / gn; d.q.y = g[2] / gn; d.q.z = g[3] / gn
-            d.vel.set(rnd(-2.5f, 2.5f), rnd(2f, 5f), -rnd(3.5f, 5.5f))
-            d.spin.set(rnd(-18f, 18f), rnd(-18f, 18f), rnd(-18f, 18f))
+            val vx = (aim + rnd(-.25f, .25f)) * speed; val vz = -speed * rnd(.85f, 1.1f)
+            d.vel.set(vx, rnd(1.5f, 3.5f), vz)
+            // Rolling forward: ω = (v_z, 0, −v_x) / r, a bit faster than pure rolling, then random wobble.
+            val k = rnd(1.6f, 2.6f) / HALF
+            d.spin.set(vz * k * .5f + rnd(-5f, 5f), rnd(-6f, 6f), -vx * k * .5f + rnd(-5f, 5f))
         }
         rolling = true; still = 0f; rollTime = 0f
     }
@@ -105,7 +124,9 @@ internal class DiceWorld(private val random: SecureRandom = SecureRandom()) {
         if (still > .2f) {
             val tilted = dice.firstOrNull { d -> AXES.none { d.q.rotate(it).y > .97f } }
             if (tilted == null) { rolling = false; return values() }
-            tilted.vel.set(rnd(-1f, 1f), 3f, rnd(-1f, 1f)); tilted.spin.set(rnd(-4f, 4f), 0f, rnd(-4f, 4f)); still = 0f
+            // Balanced on an edge: a small push over to the side it leans to, like a nudge of the table.
+            val up = AXES.maxBy { tilted.q.rotate(it).y }.let { tilted.q.rotate(it) }
+            tilted.vel.set(up.x * .8f, 1.2f, up.z * .8f); tilted.spin.set(up.z * 5f, 0f, -up.x * 5f); still = 0f
         }
         return null
     }
@@ -138,15 +159,16 @@ internal class DiceWorld(private val random: SecureRandom = SecureRandom()) {
             floatArrayOf(0f, 1f, 0f, 0f), floatArrayOf(1f, 0f, 0f, -xMax), floatArrayOf(-1f, 0f, 0f, -xMax),
             floatArrayOf(0f, 0f, 1f, zMin), floatArrayOf(0f, 0f, -1f, -zMax),
         )
-        for (w in walls) {
+        for ((wi, w) in walls.withIndex()) {
             val n = V3(w[0], w[1], w[2])
+            current = if (wi == 0) FELT else RIM
             var deepest = 0f
             for (c in CORNERS) {
                 val r = d.q.rotate(c)
                 val depth = d.pos.x * n.x + d.pos.y * n.y + d.pos.z * n.z + r.dot(n) - w[3]
                 if (depth < 0f) {
                     deepest = min(deepest, depth)
-                    contact(d, null, r, null, n, .35f, .35f)
+                    if (current == FELT) contact(d, null, r, null, n, .3f, .6f) else contact(d, null, r, null, n, .55f, .25f)
                 }
             }
             if (deepest < 0f) d.pos.set(d.pos.x - n.x * deepest * .8f, d.pos.y - n.y * deepest * .8f, d.pos.z - n.z * deepest * .8f)
@@ -167,7 +189,8 @@ internal class DiceWorld(private val random: SecureRandom = SecureRandom()) {
             val n = b.q.rotate(axis)
             val depth = min(px, min(py, pz))
             val rb = V3(a.pos.x + ra.x - b.pos.x, a.pos.y + ra.y - b.pos.y, a.pos.z + ra.z - b.pos.z)
-            contact(a, b, ra, rb, n, .45f, .2f)
+            current = DIE
+            contact(a, b, ra, rb, n, .5f, .3f)
             val k = depth * .4f
             a.pos.set(a.pos.x + n.x * k, a.pos.y + n.y * k, a.pos.z + n.z * k)
             b.pos.set(b.pos.x - n.x * k, b.pos.y - n.y * k, b.pos.z - n.z * k)
@@ -181,10 +204,11 @@ internal class DiceWorld(private val random: SecureRandom = SecureRandom()) {
         val rel = V3(va.x - vb.x, va.y - vb.y, va.z - vb.z)
         val vn = rel.dot(n)
         if (vn >= 0f) return
-        if (-vn > knock) knock = -vn
+        val slot = dice.indexOf(a) * 3 + current
+        if (slot >= 0 && slot < hits.size && -vn > hits[slot]) hits[slot] = -vn
         fun mass(r: V3, dir: V3) = INV_MASS + INV_I * cross(cross(r, dir), r).dot(dir)
         val k = mass(ra, n) + if (b != null && rb != null) mass(rb, n) else 0f
-        val e = if (-vn < 1.2f) 0f else bounce
+        val e = if (-vn < .7f) 0f else bounce
         val j = -(1 + e) * vn / k
         apply(a, ra, n, j); if (b != null && rb != null) apply(b, rb, n, -j)
         val t = V3(rel.x - vn * n.x, rel.y - vn * n.y, rel.z - vn * n.z)
@@ -203,6 +227,9 @@ internal class DiceWorld(private val random: SecureRandom = SecureRandom()) {
     }
 
     companion object {
+        const val FELT = 0
+        const val RIM = 1
+        const val DIE = 2
         const val SIZE = .95f
         const val HALF = SIZE / 2
         private const val INV_MASS = 1f
