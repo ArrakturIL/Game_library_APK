@@ -33,4 +33,25 @@ class DiceWorldTest {
         assertTrue(seen.drop(1).all { it > 0 })
         assertTrue("dice keep rolling: $timeouts of 60 throws hit the limit", timeouts <= 6)
     }
+
+    @Test
+    fun diceNeverSinkIntoEachOther() {
+        val world = DiceWorld().apply { xMax = 2.3f; zMin = -4f; zMax = 3.5f }
+        var closest = Float.MAX_VALUE
+        repeat(40) {
+            world.throwDice(6)
+            var t = 0f
+            var result: List<Int>? = null
+            while (result == null && t < 6f) {
+                result = world.step(1f / 60); t += 1f / 60
+                for (i in world.dice.indices) for (j in i + 1 until world.dice.size) {
+                    val a = world.dice[i].pos; val b = world.dice[j].pos
+                    val d = kotlin.math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z))
+                    closest = minOf(closest, d)
+                }
+            }
+        }
+        println("closest centres ${closest / DiceWorld.SIZE} of an edge")
+        assertTrue("dice overlapped: centres ${closest / DiceWorld.SIZE} of an edge apart", closest > DiceWorld.SIZE * .9f)
+    }
 }
