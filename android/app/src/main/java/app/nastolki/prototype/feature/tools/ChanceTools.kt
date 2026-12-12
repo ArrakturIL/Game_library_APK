@@ -168,6 +168,9 @@ internal fun GlassPartyTool(back: () -> Unit) {
     var minutes by rememberSaveable { mutableStateOf("") }
     val sound = remember(local) { PartySound(local, R.raw.party_sand_end) }
     DisposableEffect(sound) { onDispose { sound.release() } }
+    val sand = remember(local) { SandRenderer(local.resources) }
+    val settle = remember { Animatable(1f) }
+    var tick by remember { mutableLongStateOf(0L) }
     LaunchedEffect(end) {
         if (end == 0L) return@LaunchedEffect
         while (true) {
@@ -196,6 +199,8 @@ internal fun GlassPartyTool(back: () -> Unit) {
                 left = flipSand(total, old)
                 end = if (left > 0) SystemClock.elapsedRealtime() + left else 0L
                 flipping = false
+                settle.snapTo(0f)
+                launch { settle.animateTo(1f, tween(700)) }
                 view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             }
         }
@@ -208,8 +213,18 @@ internal fun GlassPartyTool(back: () -> Unit) {
                 .semantics { contentDescription = "Перевернуть часы" }.clickable(role = Role.Button, onClick = turn)) {
                 PartyArt(R.drawable.play_hourglass_empty, Modifier.matchParentSize(), androidx.compose.ui.layout.ContentScale.FillBounds)
                 val level = left.toFloat() / total.coerceAtLeast(1L)
+                val frame = SandFrame(level, reversed, end != 0L, angle.value, settle.value)
+                val current by rememberUpdatedState(frame)
+                LaunchedEffect(Unit) {
+                    var last = 0L
+                    while (true) withFrameNanos { now ->
+                        if (last != 0L) sand.step(((now - last) / 1e9f).coerceAtMost(.05f), current)
+                        last = now; tick = now
+                    }
+                }
                 Canvas(Modifier.matchParentSize()) {
-                    drawPartySand(level, reversed, end != 0L, total - left)
+                    tick
+                    sand.draw(this, frame)
                 }
             }
         }

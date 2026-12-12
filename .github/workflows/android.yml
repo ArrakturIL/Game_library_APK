@@ -75,7 +75,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: APK still frames (Robolectric, 412x915 dp)
         working-directory: android
-        run: ./gradlew --no-daemon :app:testDebugUnitTest --tests '*ReferenceScreensTest*' "-Pnastolki.shots=$GITHUB_WORKSPACE/shots/apk"
+        run: ./gradlew --no-daemon :app:testDebugUnitTest --tests '*ReferenceScreensTest*' --tests '*SandFramesTest*' "-Pnastolki.shots=$GITHUB_WORKSPACE/shots/apk"
       - name: Glue PWA | APK
         if: always()
         run: |
