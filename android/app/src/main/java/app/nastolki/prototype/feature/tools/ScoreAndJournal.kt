@@ -50,6 +50,8 @@ private enum class Editor { GAME, PLAYERS, SCORE }
 @Composable
 internal fun ScoreTool(games: List<GameDocument>, startGame: GameDocument?, players: List<PartyPlayer>, store: PartyJournal,
                        refresh: () -> Unit, back: () -> Unit, onSaved: (String) -> Unit) {
+    val sfx = rememberPartySfx()
+    val view = androidx.compose.ui.platform.LocalView.current
     val saved = remember(store, startGame?.id) {
         store.draft()?.takeUnless { startGame != null && it.title != startGame.title && it.players.isEmpty() }
     }
@@ -134,6 +136,7 @@ internal fun ScoreTool(games: List<GameDocument>, startGame: GameDocument?, play
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Bottom) {
         PartyRoundButton("↺", "Новый лист") {
+            sfx.play(Sfx.PAGE, .4f); view.feel(Feel.TICK)
             seats.clear(); scores.clear(); rounds = 1; low = false; startedAt = System.currentTimeMillis()
         }
         PartyButton("Конец партии", Modifier.width(210.dp).height(62.dp), red = true) {
@@ -144,6 +147,7 @@ internal fun ScoreTool(games: List<GameDocument>, startGame: GameDocument?, play
                 val elapsed = ((now - startedAt + 30_000L) / 60_000L).coerceIn(1L, 600L).toInt()
                 val ps = seats.mapIndexed { i, p -> PartySeat(p.id, p.name, p.color, totals[i], i in winners) }
                 val id = store.record(gameId, title, now, elapsed, ps, "")
+                sfx.play(Sfx.CLOSE, .5f); view.feel(Feel.CONFIRM)
                 complete = true
                 store.clearDraft()
                 onSaved(id)
@@ -177,6 +181,8 @@ internal fun JournalTool(games: List<GameDocument>, plays: List<PartyPlay>, play
                          focus: String?, refresh: () -> Unit, back: () -> Unit) {
     val tabs = listOf("Партии", "Игроки", "Игры")
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    val sfx = rememberPartySfx()
+    val view = androidx.compose.ui.platform.LocalView.current
     var expanded by rememberSaveable(focus) { mutableStateOf(focus) }
     var add by rememberSaveable { mutableStateOf(false) }
     var addPlayer by rememberSaveable { mutableStateOf(false) }
@@ -194,7 +200,7 @@ internal fun JournalTool(games: List<GameDocument>, plays: List<PartyPlay>, play
                 PartyText(label, 16, Modifier.alpha(if (selected) 1f else .75f).clip(ribbon)
                     .background(Brush.verticalGradient(if (selected) listOf(Color(0xFFC33322), Color(0xFF8A1B10))
                         else listOf(Color(0xFF9A2418), Color(0xFF6E140C))))
-                    .clickable(role = Role.Tab) { tab = i }.padding(start = 14.dp, end = 14.dp, top = 6.dp,
+                    .clickable(role = Role.Tab) { if (tab != i) { sfx.play(Sfx.PAGE, .32f, .95f + i * .05f); view.feel(Feel.TICK) }; tab = i }.padding(start = 14.dp, end = 14.dp, top = 6.dp,
                         bottom = if (selected) 14.dp else 10.dp), Color(0xFFF6D9A8))
             }
         }

@@ -25,6 +25,7 @@ import app.nastolki.prototype.R
 /** PWA .keypad: dark leather sheet from the bottom, round brass-rimmed keys, «Готово» and «Дальше →». */
 @Composable
 internal fun ScoreKeypad(label: String, initial: String, close: (String) -> Unit, next: (String) -> Unit) {
+    val view = androidx.compose.ui.platform.LocalView.current
     var value by remember(label) { mutableStateOf(initial) }
     Dialog(onDismissRequest = { close(value) }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = "Готово") { close(value) },
@@ -46,6 +47,7 @@ internal fun ScoreKeypad(label: String, initial: String, close: (String) -> Unit
                                 .background(Brush.radialGradient(listOf(Color(0xFF6A3A18), Color(0xFF3A1C08))), CircleShape)
                                 .border(2.dp, Color(0xFFC9963F), CircleShape)
                                 .clickable(role = Role.Button) {
+                                    view.feel(Feel.KEY)
                                     value = when (key) {
                                         "⌫" -> value.dropLast(1)
                                         "±" -> if (value.startsWith("-")) value.drop(1) else "-$value"
@@ -61,7 +63,7 @@ internal fun ScoreKeypad(label: String, initial: String, close: (String) -> Unit
                         PartyText("Готово", 15, color = Color(0xFFF6D58E), face = "pt_serif_bold")
                     }
                     Box(Modifier.weight(1f).heightIn(min = 44.dp).background(Color(0xFF7A4A22), RoundedCornerShape(8.dp))
-                        .clickable(role = Role.Button) { next(value) }, contentAlignment = Alignment.Center) {
+                        .clickable(role = Role.Button) { view.feel(Feel.TICK); next(value) }, contentAlignment = Alignment.Center) {
                         PartyText("Дальше →", 15, color = Color(0xFFFFE9BC), face = "pt_serif_bold")
                     }
                 }

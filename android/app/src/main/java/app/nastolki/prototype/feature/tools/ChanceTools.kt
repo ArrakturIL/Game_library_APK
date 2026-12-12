@@ -6,11 +6,7 @@ import app.nastolki.prototype.data.party.partyColors
 import app.nastolki.prototype.data.party.randomOrder
 import app.nastolki.prototype.data.party.remainingSand
 import app.nastolki.prototype.data.party.sandClock
-import android.content.Context
-import android.media.AudioAttributes
-import android.media.SoundPool
 import android.os.SystemClock
-import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.spring
@@ -51,7 +47,6 @@ import app.nastolki.prototype.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.security.SecureRandom
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.*
 
 @Composable
@@ -73,8 +68,7 @@ internal fun GlassPartyTool(back: () -> Unit) {
     var flipping by remember { mutableStateOf(false) }
     var reversed by rememberSaveable { mutableStateOf(false) }
     val angle = remember { Animatable(if (reversed) 180f else 0f) }
-    val sound = remember(local) { PartySound(local, R.raw.party_sand_end) }
-    DisposableEffect(sound) { onDispose { sound.release() } }
+    val sfx = rememberPartySfx()
     val sand = remember(local) { SandRenderer(local.resources) }
     val settle = remember { Animatable(1f) }
     var tick by remember { mutableLongStateOf(0L) }
@@ -84,8 +78,8 @@ internal fun GlassPartyTool(back: () -> Unit) {
             left = remainingSand(end, SystemClock.elapsedRealtime())
             if (left == 0L) {
                 end = 0L; ring = true
-                sound.play(.32f)
-                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                sfx.play(Sfx.SAND_END, .32f)
+                view.feel(Feel.HEAVY)
                 break
             }
             delay(40)
@@ -100,6 +94,7 @@ internal fun GlassPartyTool(back: () -> Unit) {
         if (!flipping) {
             val old = if (end == 0L) left else remainingSand(end, SystemClock.elapsedRealtime())
             end = 0L; flipping = true; ring = false
+            view.feel(Feel.TICK)
             scope.launch {
                 angle.animateTo(angle.value + 180f, spring(dampingRatio = .78f, stiffness = 170f))
                 reversed = !reversed
@@ -108,7 +103,9 @@ internal fun GlassPartyTool(back: () -> Unit) {
                 flipping = false
                 settle.snapTo(0f)
                 launch { settle.animateTo(1f, tween(700)) }
-                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                // The wooden frame lands on the felt: a soft knock and a firm tap.
+                sfx.play(Sfx.KNOCK, .42f, .9f)
+                view.feel(Feel.CONFIRM)
             }
         }
     }
@@ -165,8 +162,7 @@ internal fun DicePartyTool(back: () -> Unit) {
     var values by remember { mutableStateOf(world.values()) }
     var tick by remember { mutableLongStateOf(0L) }
     var lastKnock by remember { mutableLongStateOf(0L) }
-    val sound = remember(local) { PartySound(local, R.raw.party_dice_felt) }
-    DisposableEffect(sound) { onDispose { sound.release() } }
+    val sfx = rememberPartySfx()
     var serial by remember { mutableIntStateOf(0) }
     // Frames only while the dice move: an endless frame loop would also keep tests from ever going idle.
     LaunchedEffect(serial) {
@@ -178,15 +174,19 @@ internal fun DicePartyTool(back: () -> Unit) {
                 val knock = world.knock.also { world.knock = 0f }
                 if (knock > 2.5f && now - lastKnock > 60_000_000L) {
                     lastKnock = now
-                    sound.play((knock / 14f).coerceIn(.12f, .6f), .95f + (knock % 1f) * .1f)
-                    if (knock > 6f) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    sfx.play(Sfx.FELT, (knock / 14f).coerceIn(.12f, .6f), .95f + (knock % 1f) * .1f)
+                    if (knock > 6f) view.feel(Feel.TICK)
                 }
-                if (result != null) { values = result; settled = true }
+                if (result != null) { values = result; settled = true; view.feel(Feel.CONFIRM) }
             }
             last = now; tick = now
         }
     }
-    val roll = { settled = false; world.throwDice(count); serial++ }
+    val roll = {
+        // The dice rattle in the hand a moment before they leave it.
+        sfx.play(Sfx.CUP, .38f, .92f + (serial % 5) * .04f)
+        settled = false; world.throwDice(count); serial++
+    }
     fun change(next: Int) {
         count = next.coerceIn(1, 6); pref.edit().putInt("diceCount", count).apply(); roll()
     }
@@ -212,25 +212,4 @@ internal fun DicePartyTool(back: () -> Unit) {
             PartyButton("+", Modifier.semantics { contentDescription = "Больше кубиков" }, enabled = count < 6) { change(count + 1) }
         }
     }
-}
-
-private class PartySound(private val context: Context, raw: Int) {
-    private val ready = AtomicBoolean()
-    private val pool = SoundPool.Builder().setMaxStreams(2)
-        .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
-    private val id: Int
-
-    init {
-        pool.setOnLoadCompleteListener { _, _, status -> ready.set(status == 0) }
-        id = pool.load(context, raw, 1)
-    }
-
-    fun play(volume: Float, rate: Float = 1f) {
-        if (ready.get() && context.getSharedPreferences("room_accessibility", 0).getBoolean("sound", true)) {
-            pool.play(id, volume, volume, 1, 0, rate)
-        }
-    }
-
-    fun release() = pool.release()
 }

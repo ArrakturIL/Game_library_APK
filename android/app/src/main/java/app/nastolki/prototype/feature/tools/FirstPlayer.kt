@@ -1,6 +1,5 @@
 package app.nastolki.prototype.feature.tools
 
-import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -73,7 +72,11 @@ internal fun FirstPlayerTool(back: () -> Unit) {
     var team by remember { mutableStateOf(emptyList<Int>()) }
     val random = remember { SecureRandom() }
     val view = LocalView.current
-    fun buzz(strong: Boolean = false) = view.performHapticFeedback(if (strong) HapticFeedbackConstants.LONG_PRESS else HapticFeedbackConstants.CLOCK_TICK)
+    val sfx = rememberPartySfx()
+    fun buzz(strong: Boolean = false) = view.feel(if (strong) Feel.CONFIRM else Feel.TICK)
+    // The lamp clicks from meeple to meeple; the clicks rise in pitch as it slows down, coins ring on the choice.
+    fun step(i: Int, of: Int) { sfx.play(Sfx.CLICK, .2f, .85f + .45f * i / of.coerceAtLeast(1)); buzz() }
+    fun chosen() { sfx.play(Sfx.COINS, .42f); buzz(true) }
     fun reset(keepLive: Boolean = true) {
         phase = Phase.WAIT; lit = null; winner = null; order = emptyList(); shown = 0; team = emptyList()
         fingers = if (keepLive) fingers.filter { it.id in live } else emptyList()
@@ -87,19 +90,20 @@ internal fun FirstPlayerTool(back: () -> Unit) {
         if (ps.size < 2) return@LaunchedEffect
         phase = Phase.SPIN; buzz()
         if (mode == Pick.TEAMS) {
-            repeat(9) { i -> delay(60L + i * 25L); team = assignTeams(ps.size, teams, random); buzz() }
-            delay(300); team = assignTeams(ps.size, teams, random); phase = Phase.DONE; buzz(true)
+            repeat(9) { i -> delay(60L + i * 25L); team = assignTeams(ps.size, teams, random); step(i, 9) }
+            delay(300); team = assignTeams(ps.size, teams, random); phase = Phase.DONE; chosen()
             return@LaunchedEffect
         }
         val cx = ps.map { it.at.x }.average().toFloat(); val cy = ps.map { it.at.y }.average().toFloat()
         val ring = ps.indices.sortedBy { ((atan2(ps[it].at.y - cy, ps[it].at.x - cx) + PI * 2.5) % (PI * 2)) }
         val ord = randomOrder(ps.size, random)
-        spinPath(ps.size, ring.indexOf(ord[0]), 10 + random.nextInt(ps.size)).forEach { (pos, d) -> delay(d); lit = ring[pos]; buzz() }
+        val path = spinPath(ps.size, ring.indexOf(ord[0]), 10 + random.nextInt(ps.size))
+        path.forEachIndexed { i, (pos, d) -> delay(d); lit = ring[pos]; step(i, path.size) }
         delay(350)
-        winner = ord[0]; phase = Phase.DONE; buzz(true)
+        winner = ord[0]; phase = Phase.DONE; chosen()
         if (mode == Pick.ORDER) {
             order = ord
-            ord.indices.forEach { i -> delay(if (i == 0) 250 else 280); shown = i + 1 }
+            ord.indices.forEach { i -> delay(if (i == 0) 250 else 280); shown = i + 1; if (i > 0) step(i, ord.size) }
         }
     }
 
