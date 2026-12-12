@@ -59,4 +59,18 @@ class CaseTimelineTest {
         assertEquals("settled before the toolbox appears", CaseTimeline.LID_OPEN, CaseTimeline.lid(3.75f + .3f), .02f)
         assertEquals("no bounce on the way back", CaseTimeline.LID_OPEN, CaseTimeline.lid(CaseTimeline.LID_LANDS + .08f, closing = true), 0f)
     }
+
+    @Test
+    fun lidSwingsInOneSmoothMoveWithoutStoppingAtTheTop() {
+        val dt = 1f / 120
+        val span = CaseTimeline.LID_LANDS - CaseTimeline.LID
+        val speeds = (0 until (span / dt).toInt()).map {
+            val t = CaseTimeline.LID + it * dt
+            (CaseTimeline.lid(t + dt) - CaseTimeline.lid(t)) / dt
+        }
+        val inner = speeds.drop(12)
+        assertTrue("never stalls on the way over", inner.all { it > .8f })
+        val jumps = inner.zipWithNext { a, b -> kotlin.math.abs(b - a) }
+        assertTrue("no jerk between frames", jumps.all { it < .5f })
+    }
 }
