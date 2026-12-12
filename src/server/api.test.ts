@@ -185,3 +185,71 @@ describe('api', () => {
     expect(p2.body.more).toBe(false)
   })
 })
+
+
+describe('cloud journal', () => {
+  const player = (id: string, updatedAt = 10) => ({ id, name: 'Игрок', color: '#aabbcc', createdAt: 1, updatedAt })
+  const play = (id: string, updatedAt = 10, extra: object = {}) => ({
+    id, gameTitle: 'Азул', at: 1, seats: [{ name: 'Игрок', color: '#aabbcc', score: 10, win: true }],
+    createdAt: 1, updatedAt, ...extra,
+  })
+  it('syncs changes and tombstones across devices, ignores stale writes and leaves legacy responses unchanged', async () => {
+    const db = memoryDb()
+    const { token } = await profile(db, 'Аня')
+    const first = await call(db, '/api/sync', { token, journal: { players: [player('p')], plays: [play('a'), play('b')] } })
+    expect(first.status).toBe(200)
+    expect(first.body.journal.plays).toEqual([play('a'), play('b')])
+    expect(first.body.journal.players).toEqual([player('p')])
+    const next = await call(db, '/api/sync', { token, journal: { cursors: first.body.journal.cursors,
+      plays: [play('a', 5), play('b', 20, { deletedAt: 20 })] } })
+    expect(next.body.journal.plays).toEqual([play('b', 20, { deletedAt: 20 })])
+    expect(next.body.journal.players).toEqual([])
+    const old = await call(db, '/api/sync', { token })
+    expect(old.status).toBe(200)
+    expect(old.body).not.toHaveProperty('journal')
+    expect(old.body.games).toEqual([])
+  })
+  it('scopes writes to the authenticated profile and shared reads to current members', async () => {
+    const db = memoryDb()
+    const a = await profile(db, 'Аня')
+    const b = await profile(db, 'Борис')
+    const c = await profile(db, 'Чужой')
+    await call(db, '/api/sync', { token: a.token, journal: { plays: [play('same')] } })
+    await call(db, '/api/sync', { token: b.token, journal: { plays: [play('same', 99, { owner: a.id, gameTitle: 'Брасс' })] } })
+    const { code } = (await call(db, '/api/libraries', { token: a.token })).body
+    const before = await call(db, '/api/sync', { token: b.token, circles: [{ code }], journal: {} })
+    expect(before.body.circles[0].status).toBe(403)
+    await call(db, '/api/join', { token: b.token, code })
+    const shared = await call(db, '/api/sync', { token: b.token, circles: [{ code }], journal: {} })
+    expect(shared.body.journal.plays[0].gameTitle).toBe('Брасс')
+    expect(shared.body.circles[0].journal[a.id].plays).toEqual([play('same')])
+    expect(shared.body.circles[0].journal[c.id]).toBeUndefined()
+    await call(db, '/api/leave', { token: b.token, code })
+    const after = await call(db, '/api/sync', { token: b.token, circles: [{ code }], journal: {} })
+    expect(after.body.circles[0].status).toBe(403)
+    expect(after.body.circles[0]).not.toHaveProperty('journal')
+  })
+  it('rejects malformed journal before writing any games or players', async () => {
+    const db = memoryDb()
+    const { token } = await profile(db, 'Аня')
+    const bad = await call(db, '/api/sync', { token, changes: [game('g', 'Азул', 10)],
+      journal: { players: [player('p')], plays: [{ id: 'bad' }] } })
+    expect(bad.status).toBe(400)
+    const next = await call(db, '/api/sync', { token, journal: {} })
+    expect(next.body.games).toEqual([])
+    expect(next.body.journal.players).toEqual([])
+  })
+  it('pages journal independently from games without losing records', async () => {
+    const db = memoryDb()
+    const { token } = await profile(db, 'Аня')
+    const rows = Array.from({ length: 200 }, (_, i) => play('p' + i))
+    await call(db, '/api/sync', { token, journal: { plays: rows } })
+    await call(db, '/api/sync', { token, journal: { plays: [play('last')] } })
+    const first = await call(db, '/api/sync', { token, journal: {} })
+    expect(first.body.journal.more).toBe(true)
+    expect(first.body.journal.plays).toHaveLength(200)
+    const second = await call(db, '/api/sync', { token, journal: { cursors: first.body.journal.cursors } })
+    expect(second.body.journal.plays).toEqual([play('last')])
+    expect(second.body.journal.more).toBe(false)
+  })
+})
