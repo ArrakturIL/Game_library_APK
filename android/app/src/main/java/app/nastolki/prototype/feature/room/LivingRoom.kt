@@ -193,7 +193,7 @@ internal fun LivingRoom(
             val target = selectedId?.let(byId::get)
             if (target == null) {
                 if (flight != null) {
-                    flightProgress.animateTo(0f, spring(.95f, 150f))
+                    flightProgress.animateTo(0f, tween(900, easing = boxEase))
                     if (playEffects) sound.close()
                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     flight = null
@@ -203,7 +203,7 @@ internal fun LivingRoom(
             focus.clearFocus()
             if (flight?.id != target.id) {
                 if (flight != null) {
-                    flightProgress.animateTo(0f, spring(.96f, 280f))
+                    flightProgress.animateTo(0f, tween(520, easing = boxEase))
                     flight = null
                     withFrameMillis { }
                 }
@@ -223,7 +223,8 @@ internal fun LivingRoom(
                     shelfChanges++
                 }
             }
-            flightProgress.animateTo(1f, spring(.95f, 120f))
+            // Slow and soft (owner, 12.12: the box still flew off the shelf too fast): one second, eased both ends.
+            flightProgress.animateTo(1f, tween(1050, easing = boxEase))
         }
 
         LaunchedEffect(rollId) {
@@ -462,3 +463,6 @@ private class RoomSideShelves(context: Context) {
     fun frequentIds(ids: Set<String>) = ids.map { it to data.getInt("seen:$it", 0) }.filter { it.second > 0 }
         .sortedWith(compareByDescending<Pair<String,Int>> { it.second }.thenBy { it.first }).take(4).map { it.first }
 }
+
+/** The box is lifted gently, travels, and settles: slow start, long soft finish. */
+private val boxEase = androidx.compose.animation.core.CubicBezierEasing(.42f, 0f, .2f, 1f)
