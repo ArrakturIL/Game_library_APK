@@ -26,7 +26,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -76,14 +81,20 @@ internal fun CatalogIndex(
 ) {
     val sections = remember(games) { catalogSections(games) }
     val scope = rememberCoroutineScope()
+    // Only the stacks in sight when the drawer opens settle in; scrolling later must not replay it.
+    val openedAt = remember { state.firstVisibleItemIndex }
+    val seen = remember { mutableSetOf<String>() }
     Column(modifier) {
         Subtitle(games.size, total, filtered, onResetFilters)
         Row(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(state = state, modifier = Modifier.weight(1f).fillMaxHeight(),
                 contentPadding = PaddingValues(top = 2.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (sections.isEmpty()) item("empty") { EmptyDrawer(total > 0) }
-                items(sections, key = { "section:${it.first}" }) { (letter, group) ->
-                    CardStack(letter, group, last = letter == sections.last().first, onOpen)
+                itemsIndexed(sections, key = { _, it -> "section:${it.first}" }) { index, (letter, group) ->
+                    val step = index - openedAt
+                    val enter = step in 0..5 && seen.add(letter)
+                    CardStack(letter, group, last = letter == sections.last().first, onOpen,
+                        Modifier.settleIn(if (enter) step else -1))
                 }
             }
             if (sections.size > 6) Column(Modifier.width(22.dp).fillMaxHeight(), verticalArrangement = Arrangement.Center,
@@ -114,8 +125,8 @@ private fun Subtitle(shown: Int, total: Int, filtered: Boolean, onReset: () -> U
 }
 
 @Composable
-private fun CardStack(letter: String, group: List<GameDocument>, last: Boolean, onOpen: (GameDocument) -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
+private fun CardStack(letter: String, group: List<GameDocument>, last: Boolean, onOpen: (GameDocument) -> Unit, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
         val w = maxWidth
         val lead = w * .083f
         val tops = group.indices.map { i -> if (i == 0) 0.dp else lead + STRIP * i }
@@ -197,4 +208,16 @@ private fun range(a: String, b: String): String = listOf(a, b).filter(String::is
 private fun plural(n: Int, one: String, few: String, many: String): String {
     val d = n % 10; val dd = n % 100
     return when { d == 1 && dd != 11 -> one; d in 2..4 && dd !in 12..14 -> few; else -> many }
+}
+
+/** Stack [step] of the open drawer drops onto the one before it, a beat after it, with a small spring. -1 = no entrance. */
+@Composable
+private fun Modifier.settleIn(step: Int): Modifier {
+    val k = remember { Animatable(if (step < 0) 1f else 0f) }
+    if (step >= 0) LaunchedEffect(Unit) { delay(60L + step * 55L); k.animateTo(1f, spring(.7f, 380f)) }
+    return graphicsLayer {
+        val v = k.value
+        translationY = (1f - v) * -26f * density
+        alpha = v.coerceIn(0f, 1f)
+    }
 }

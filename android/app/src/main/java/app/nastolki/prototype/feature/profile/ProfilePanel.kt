@@ -32,6 +32,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -120,7 +123,7 @@ internal fun ProfilePanel(
             Column(Modifier.width(w), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.fillMaxWidth().height(ht + 22.dp)) {
                     HorizontalPager(state = pager, modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(ht)) { page ->
-                        Box(Modifier.fillMaxSize().clipToBounds()) {
+                        Box(Modifier.fillMaxSize().folderTurn(pager, page).clipToBounds()) {
                             ProfileFolderPage(page, paperHeight, Modifier.matchParentSize())
                             if (page == 0) {
                                 Box(Modifier.offset(x = w * .304f, y = minOf(paperHeight * .085f, ht * .16f))
@@ -241,4 +244,14 @@ private fun ProfileFolderPage(page: Int, paperHeight: Dp, modifier: Modifier) {
 private fun ProfileField(label: String, value: String, change: (String) -> Unit, busy: Boolean) {
     OutlinedTextField(value, change, Modifier.fillMaxWidth(), enabled = !busy, singleLine = true,
         label = { Text(label, style = paperInk) }, textStyle = paperInk)
+}
+
+/** A folder page swings on its spine while it is dragged instead of sliding flat, and dims as it turns away. */
+private fun Modifier.folderTurn(pager: PagerState, page: Int): Modifier = graphicsLayer {
+    val off = ((pager.currentPage - page) + pager.currentPageOffsetFraction).coerceIn(-1f, 1f)
+    // The leaving page hinges on its inner edge, as a sheet in a ring folder does.
+    transformOrigin = TransformOrigin(if (off > 0f) 0f else 1f, .5f)
+    rotationY = off * 32f
+    cameraDistance = 14f * density
+    alpha = 1f - kotlin.math.abs(off) * .35f
 }
