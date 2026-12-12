@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.nastolki.prototype.R
+import app.nastolki.prototype.feature.tools.DiceStyle
 import app.nastolki.prototype.feature.tools.DiceView
 import app.nastolki.prototype.feature.tools.DiceWorld
 import app.nastolki.prototype.feature.tools.PartyArt
@@ -85,6 +86,25 @@ class SandFramesTest {
                     view.draw(this, world)
                 }
             }
+        }
+    }
+
+    @Test
+    fun captureDiceStyles() {
+        assumeTrue(dir.isNotBlank())
+        val w = 1440; val h = 1240
+        DiceStyle.entries.forEachIndexed { k, style ->
+            val world = DiceWorld(java.security.SecureRandom.getInstance("SHA1PRNG").apply { setSeed(7L + k) }).apply { setCount(3); layOut() }
+            val view = DiceView(style)
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val c = android.graphics.Canvas(bmp)
+            c.drawColor(0xFF1F5A40.toInt())
+            CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(c), Size(w.toFloat(), h.toFloat())) {
+                view.resize(world, size.width, size.height)
+                view.draw(this, world)
+            }
+            java.io.File(dir).mkdirs()
+            java.io.File(dir, "26b-кубики-${style.name.lowercase()}.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
     }
 }
