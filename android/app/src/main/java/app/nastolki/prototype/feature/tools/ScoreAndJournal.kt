@@ -1,5 +1,7 @@
 package app.nastolki.prototype.feature.tools
 
+import kotlinx.coroutines.launch
+
 import app.nastolki.prototype.ui.paperPress
 import app.nastolki.prototype.ui.PaperBrownButton
 import app.nastolki.prototype.ui.PaperChip
@@ -69,6 +71,8 @@ internal fun ScoreTool(games: List<GameDocument>, startGame: GameDocument?, play
     val scores = remember { mutableStateMapOf<Pair<Int, String>, Double>().also { it.putAll(saved?.scores.orEmpty()) } }
     var rounds by rememberSaveable { mutableIntStateOf(saved?.rounds ?: 1) }
     var startedAt by rememberSaveable { mutableLongStateOf(saved?.startedAt ?: System.currentTimeMillis()) }
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
     var complete by remember { mutableStateOf(false) }
     var warning by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(store) {
@@ -147,17 +151,23 @@ internal fun ScoreTool(games: List<GameDocument>, startGame: GameDocument?, play
             seats.clear(); scores.clear(); rounds = 1; low = false; startedAt = System.currentTimeMillis()
         }
         PartyButton("Конец партии", Modifier.width(210.dp).height(62.dp), red = true) {
+            if (saving) return@PartyButton
             if (title.isBlank()) open = Editor.GAME
             else if (seats.isEmpty()) { warning = true; open = Editor.PLAYERS }
             else {
                 val now = System.currentTimeMillis()
                 val elapsed = ((now - startedAt + 30_000L) / 60_000L).coerceIn(1L, 600L).toInt()
                 val ps = seats.mapIndexed { i, p -> PartySeat(p.id, p.name, p.color, totals[i], i in winners) }
-                val id = store.record(gameId, title, now, elapsed, ps, "")
-                sfx.play(Sfx.CLOSE, .5f); view.feel(Feel.CONFIRM)
-                complete = true
-                store.clearDraft()
-                onSaved(id)
+                saving = true
+                scope.launch {
+                    try {
+                        val id = store.record(gameId, title, now, elapsed, ps, "")
+                        sfx.play(Sfx.CLOSE, .5f); view.feel(Feel.CONFIRM)
+                        complete = true
+                        store.clearDraft()
+                        onSaved(id)
+                    } finally { saving = false }
+                }
             }
         }
         Spacer(Modifier.width(48.dp))
@@ -243,6 +253,8 @@ internal fun JournalTool(games: List<GameDocument>, plays: List<PartyPlay>, play
 private fun WriteParty(games: List<GameDocument>, players: List<PartyPlayer>, store: PartyJournal, refresh: () -> Unit,
                        start: ChosenGame?, people: List<PartyPlayer>, scores: List<Double?> = emptyList(),
                        winIndices: Set<Int> = emptySet(), frozenScore: Boolean = false, close: () -> Unit, onSaved: (String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
     var pick by remember { mutableStateOf<Editor?>(null) }
     var game by remember { mutableStateOf(start) }
     val seats = remember { mutableStateListOf<PartyPlayer>().also { it.addAll(people) } }
@@ -272,11 +284,15 @@ private fun WriteParty(games: List<GameDocument>, players: List<PartyPlayer>, st
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PaperBrownButton("Отмена", close, Modifier.weight(1f), ghost = true)
             PaperBrownButton("Записать", {
-                game?.let { g ->
+                if (!saving) game?.let { g ->
                     val ps = seats.map { p -> PartySeat(p.id,p.name,p.color,scores.getOrNull(people.indexOfFirst { it.id == p.id }),p.id in wins) }
-                    onSaved(store.record(g.id, g.title, whenAt, mins.toIntOrNull(), ps, note))
+                    saving = true
+                    scope.launch {
+                        try { onSaved(store.record(g.id, g.title, whenAt, mins.toIntOrNull(), ps, note)) }
+                        finally { saving = false }
+                    }
                 }
-            }, Modifier.weight(1f), enabled = game != null)
+            }, Modifier.weight(1f), enabled = game != null && !saving)
         }
     }
     if (pick == Editor.GAME) PartyGamePicker(games, { pick = null }) { game = it; pick = null }
@@ -304,13 +320,20 @@ private fun PartyGamePicker(games: List<GameDocument>, close: () -> Unit, chosen
 private fun PartyPlayerPicker(players: List<PartyPlayer>, chosen: List<String>, store: PartyJournal, refresh: () -> Unit,
                               toggle: (PartyPlayer) -> Unit, close: () -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
     PartyPaper("Кто играет", close) {
         if (players.isEmpty()) PartyText("Пока никого. Впиши имя — игрок запомнится со своим цветом.", 15, color = partyInk)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             players.forEach { p -> PaperChip(p.name, p.id in chosen) { toggle(p) } }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val add = { store.addPlayer(name)?.also { p -> if (p.id !in chosen) toggle(p); refresh(); name = "" }; Unit }
+            val add = {
+                val input = name
+                scope.launch {
+                    store.addPlayer(input)?.also { p -> if (p.id !in chosen) toggle(p); refresh(); name = "" }
+                }
+                Unit
+            }
             PaperField("", name, { name = it.take(40) }, Modifier.weight(1f), placeholder = "Новый игрок", onSubmit = add)
             PaperBrownButton("Добавить", add, enabled = name.isNotBlank())
         }

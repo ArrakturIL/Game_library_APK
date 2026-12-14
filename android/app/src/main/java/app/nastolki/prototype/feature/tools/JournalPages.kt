@@ -1,5 +1,8 @@
 package app.nastolki.prototype.feature.tools
 
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+
 import app.nastolki.prototype.ui.paperPress
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -79,10 +82,11 @@ internal fun PlaysPage(plays: List<PartyPlay>, open: String?, setOpen: (String?)
     plays.forEach { p ->
         JournalLine({ setOpen(if (open == p.id) null else p.id) }) {
             LineHead(p.gameTitle, dayLabel(p.at), p.minutes?.let { "$it мин" })
+            p.ownerName?.let { PartyText(it, 13, color = partyInk) }
             Seats(p.seats)
             if (open == p.id) Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 p.note?.let { PartyText(it, 15, color = partyInk, face = "pt_serif", start = true) }
-                PaperBrownButton("Вычеркнуть партию", { remove(p.id) }, Modifier.fillMaxWidth(), ghost = true)
+                if (p.ownerName == null) PaperBrownButton("Вычеркнуть партию", { remove(p.id) }, Modifier.fillMaxWidth(), ghost = true)
             }
         }
     }
@@ -111,8 +115,20 @@ internal fun PeoplePage(plays: List<PartyPlay>, players: List<PartyPlayer>, stor
 @Composable
 private fun PlayerEdit(p: PartyPlayer, store: PartyJournal, refresh: () -> Unit, close: () -> Unit) {
     var name by remember(p.id) { mutableStateOf(p.name) }
-    val save = { if (name.isNotBlank() && name.trim() != p.name) { store.updatePlayer(p.id, name.trim()); refresh() } }
-    DisposableEffect(p.id) { onDispose { save() } }
+    val scope = rememberCoroutineScope()
+    val save = {
+        val value = name.trim()
+        if (value.isNotEmpty() && value != p.name) scope.launch { store.updatePlayer(p.id, value); refresh() }
+        Unit
+    }
+    val liveName by rememberUpdatedState(name)
+    var removing by remember(p.id) { mutableStateOf(false) }
+    DisposableEffect(p.id) {
+        onDispose {
+            val value = liveName.trim()
+            if (!removing && value.isNotEmpty() && value != p.name) store.saveNameOnClose(p.id, value)
+        }
+    }
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BasicTextField(name, { name = it.take(40) }, Modifier.fillMaxWidth().background(Color(0xB3FFFAEB), RoundedCornerShape(6.dp))
             .border(1.dp, Color(0x735A3714), RoundedCornerShape(6.dp)).padding(8.dp, 6.dp),
@@ -125,10 +141,13 @@ private fun PlayerEdit(p: PartyPlayer, store: PartyJournal, refresh: () -> Unit,
                 Box(Modifier.size(30.dp).then(if (on) Modifier.border(2.dp, Color(0xFFE9BD62), CircleShape).padding(2.dp) else Modifier)
                     .border(2.dp, if (on) Color(0xFF3B2410) else Color(0x593C1E0A), CircleShape).padding(2.dp)
                     .background(journalColor(hex), CircleShape)
-                    .paperPress(label = "Цвет") { store.updatePlayer(p.id, color = hex); refresh() })
+                    .paperPress(label = "Цвет") { scope.launch { store.updatePlayer(p.id, name, color = hex); refresh() } })
             }
         }
-        PaperBrownButton("Убрать из списка", { store.updatePlayer(p.id, remove = true); close(); refresh() }, Modifier.fillMaxWidth(), ghost = true)
+        PaperBrownButton("Убрать из списка", {
+            removing = true
+            scope.launch { store.updatePlayer(p.id, remove = true); refresh(); close() }
+        }, Modifier.fillMaxWidth(), ghost = true)
     }
 }
 

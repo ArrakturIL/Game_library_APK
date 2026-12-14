@@ -1,6 +1,10 @@
 package app.nastolki.prototype.data.cloud
 
 import app.nastolki.prototype.data.catalog.GameDocument
+import app.nastolki.prototype.data.party.JournalCursor
+import app.nastolki.prototype.data.party.JournalPage
+import app.nastolki.prototype.data.party.JournalPush
+import app.nastolki.prototype.data.party.readJournalPage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -35,16 +39,17 @@ internal data class CloudCirclePage(
     val cursors: Map<String, Long>,
     val more: Boolean,
     val games: List<CloudOwnedGame>,
+    val journal: Map<String, JournalPage> = emptyMap(),
 )
 
 internal data class CloudOwnedGame(val owner: String, val game: GameDocument)
-internal data class CloudCircleQuery(val code: String, val cursors: Map<String, Long>)
+internal data class CloudCircleQuery(val code: String, val cursors: Map<String, Long>, val journalCursors: Map<String, JournalCursor> = emptyMap())
 internal sealed interface CloudCircleResult {
     val code: String
     data class Page(override val code: String, val page: CloudCirclePage) : CloudCircleResult
     data class Failure(override val code: String, val status: Int, val message: String) : CloudCircleResult
 }
-internal data class CloudFullPage(val profile: CloudProfilePage, val circles: List<CloudCircleResult>)
+internal data class CloudFullPage(val profile: CloudProfilePage, val circles: List<CloudCircleResult>, val journal: JournalPage? = null)
 
 internal interface CloudApi {
     suspend fun register(login: String, password: String, name: String): CloudSession
@@ -53,6 +58,8 @@ internal interface CloudApi {
     suspend fun rename(token: String, name: String): CloudProfileName
     suspend fun profileSync(token: String, since: Long, changes: List<GameDocument>): CloudProfilePage
     suspend fun sync(token: String, since: Long, changes: List<GameDocument>, circles: List<CloudCircleQuery>): CloudFullPage
+    suspend fun syncWithJournal(token: String, since: Long, changes: List<GameDocument>,
+        circles: List<CloudCircleQuery>, journal: JournalPush): CloudFullPage = sync(token, since, changes, circles)
     suspend fun createLibrary(token: String, name: String): CloudCircleCreated
     suspend fun join(token: String, code: String): CloudProfileName
     suspend fun leave(token: String, code: String)
@@ -154,14 +161,23 @@ internal class JsonCloudApi(private val transport: CloudTransport) : CloudApi {
         post("/api/profile/sync", request(token, since, changes), ::profilePage)
 
     override suspend fun sync(token: String, since: Long, changes: List<GameDocument>, circles: List<CloudCircleQuery>) =
-        post("/api/sync", request(token, since, changes).put("circles", JSONArray(circles.map {
-            obj("code" to it.code, "cursors" to JSONObject(it.cursors))
+        full(token, since, changes, circles, null)
+
+    override suspend fun syncWithJournal(token: String, since: Long, changes: List<GameDocument>,
+        circles: List<CloudCircleQuery>, journal: JournalPush) = full(token, since, changes, circles, journal)
+
+    private suspend fun full(token: String, since: Long, changes: List<GameDocument>,
+        circles: List<CloudCircleQuery>, journal: JournalPush?) =
+        post("/api/sync", request(token, since, changes).put("journal", journal?.json()).put("circles", JSONArray(circles.map {
+            obj("code" to it.code, "cursors" to JSONObject(it.cursors)).apply {
+                if (journal != null) put("journalCursors", JSONObject(it.journalCursors.mapValues { entry -> entry.value.json() }))
+            }
         }))) { json ->
             CloudFullPage(profilePage(json), json.getJSONArray("circles").objects().map {
                 val code = it.getString("code")
                 if (it.has("error")) CloudCircleResult.Failure(code, it.getInt("status"), it.getString("error"))
                 else CloudCircleResult.Page(code, circlePage(it))
-            })
+            }, json.optJSONObject("journal")?.let(::readJournalPage))
         }
 
     override suspend fun createLibrary(token: String, name: String) =
@@ -203,5 +219,6 @@ private fun circlePage(j: JSONObject): CloudCirclePage {
     return CloudCirclePage(j.getString("id"), j.getString("name"),
         j.getJSONArray("members").objects().map { CloudMember(it.getString("id"), it.getString("name")) },
         cursors.keys().asSequence().associateWith(cursors::getLong), j.getBoolean("more"),
-        j.getJSONArray("games").objects().map { CloudOwnedGame(it.getString("owner"), game(it.getJSONObject("game"))) })
+        j.getJSONArray("games").objects().map { CloudOwnedGame(it.getString("owner"), game(it.getJSONObject("game"))) },
+        j.optJSONObject("journal")?.let { all -> all.keys().asSequence().associateWith { readJournalPage(all.getJSONObject(it)) } }.orEmpty())
 }
