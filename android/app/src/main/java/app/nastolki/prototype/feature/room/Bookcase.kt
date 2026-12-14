@@ -1,17 +1,5 @@
 package app.nastolki.prototype.feature.room
 
-import kotlinx.coroutines.flow.drop
-
-import androidx.compose.runtime.snapshotFlow
-
-import androidx.compose.ui.platform.LocalView
-
-import app.nastolki.prototype.ui.feel
-
-import app.nastolki.prototype.ui.Feel
-
-import app.nastolki.prototype.ui.rememberRoomSfx
-
 import androidx.compose.ui.draw.drawBehind
 
 import androidx.compose.runtime.LaunchedEffect
@@ -33,6 +21,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -52,7 +41,10 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import app.nastolki.prototype.R
 import app.nastolki.prototype.data.catalog.GameDocument
 import app.nastolki.prototype.feature.shelves.Spine
@@ -75,14 +67,6 @@ internal fun BookcaseWindow(
     modifier: Modifier = Modifier,
 ) {
     val spineTap = roomTap(Sfx.SPINE, .36f)
-    // Each shelf that passes the frame gives a small wooden click under the finger.
-    val shelfSounds = rememberRoomSfx()
-    val shelfView = LocalView.current
-    LaunchedEffect(state) {
-        snapshotFlow { state.firstVisibleItemIndex }.drop(1).collect {
-            shelfSounds.play(Sfx.KNOCK, .14f, 1.35f); shelfView.feel(Feel.TICK)
-        }
-    }
     // The die's pick glows: three warm pulses, then a steady gold edge (finite, so tests can go idle).
     val glow = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(highlightedId) {
@@ -95,9 +79,17 @@ internal fun BookcaseWindow(
     BoxWithConstraints(modifier.clipToBounds()) {
         val rowHeight = (91.93f * sceneUnit).dp
         val unity = sceneUnit.dp
+        val rowPx = with(LocalDensity.current) { rowHeight.roundToPx() }
+        // The wooden window clips part of the last row. Keep enough scroll range to align the last group at the top.
+        val scrollViewport = with(LocalDensity.current) {
+            shelfScrollViewport(visibleRows, rowPx).toDp()
+        }
+        val railTravel = maxHeight - 29.dp
         LazyColumn(
-            modifier = Modifier.fillMaxSize(), state = state,
-            flingBehavior = rememberSnapFlingBehavior(state),
+            modifier = Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true)
+                .height(scrollViewport),
+            state = state,
+            flingBehavior = rememberSnapFlingBehavior(state, snapPosition = SnapPosition.Start),
             userScrollEnabled = interactive,
         ) {
             items(rows.size) { index ->
@@ -158,9 +150,13 @@ internal fun BookcaseWindow(
             ),
         )
         if (rows.size > visibleRows) {
-            val fraction = (state.firstVisibleItemIndex / (rows.size - visibleRows).toFloat()).coerceIn(0f, 1f)
             Box(
-                Modifier.align(Alignment.TopEnd).offset(y = (maxHeight - 29.dp) * fraction)
+                Modifier.align(Alignment.TopEnd).offset {
+                    val fraction = shelfScrollFraction(
+                        state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, rows.size, visibleRows, rowPx,
+                    )
+                    IntOffset(0, (railTravel.toPx() * fraction).roundToInt())
+                }
                     .width(2.dp).height(29.dp).background(Color(0xFFEAC581)),
             )
         }
