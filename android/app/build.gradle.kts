@@ -51,6 +51,8 @@ android {
         unitTests.isIncludeAndroidResources = true
         // Reference screens for "PWA | APK" comparisons: only when CI passes -Pnastolki.shots=<dir>.
         unitTests.all { test ->
+            // Robolectric resolves its instrumented SDK separately from Gradle's Maven Central.
+            test.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
             val shots = providers.gradleProperty("nastolki.shots").orNull
             if (shots != null) {
                 test.systemProperty("nastolki.shots", shots)
