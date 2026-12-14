@@ -114,12 +114,21 @@ internal fun FlyingBox(game: GameDocument, source: RoomRect, layout: RoomLayout,
     }
     val density = LocalDensity.current.density
     val drawn = cover.isBlank()
-    fun artAlpha() = if (drawn) ((progress() - .94f) / .06f).coerceIn(0f, 1f) else 0f
+    val readyPicture = picture
+    val lidPainter = remember { PwaLidPainter() }
+    fun artAlpha() = if (drawn || readyPicture != null) ((progress() - .94f) / .06f).coerceIn(0f, 1f) else 0f
     Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - artAlpha() }.clearAndSetSemantics { }) {
         fun px(r: RoomRect) = RoomRect(r.left * density, r.top * density, r.width * density, r.height * density)
         painter.draw(this, BoxFlight(skin.aspect, thick, px(source), px(target)), skin, progress(), land.value)
     }
     if (drawn) PaintedBlankBox(game.title, face, layout, ::artAlpha)
+    else if (readyPicture != null) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = artAlpha() }.clearAndSetSemantics { }) {
+            lidPainter.draw(this, readyPicture, RoomRect(
+                target.left * density, target.top * density, target.width * density, target.height * density,
+            ))
+        }
+    }
 }
 
 /** Use the same painted lid as the web frame after the dimensional flight lands. */
