@@ -2,6 +2,9 @@ package app.nastolki.prototype
 
 import app.nastolki.prototype.ui.PaperToast
 import app.nastolki.prototype.feature.card.CatalogForm
+import app.nastolki.prototype.feature.lookup.EnrichmentSheet
+import app.nastolki.prototype.feature.lookup.EnrichmentHint
+import app.nastolki.prototype.feature.lookup.rememberCatalogEnrichment
 import app.nastolki.prototype.feature.shelves.CatalogIndex
 import app.nastolki.prototype.data.catalog.CatalogProfileState
 import app.nastolki.prototype.data.catalog.CatalogStore
@@ -55,7 +58,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LocalCatalog(store: CatalogStore) {
@@ -136,7 +138,9 @@ internal fun LocalCatalog(store: CatalogStore) {
         local = null
         store.observeLibrary(viewId).catch { readError = true }.collect { local = it }
     }
-    val pool = local.orEmpty()
+    val enrichment = rememberCatalogEnrichment(store, life, profile.accountId, viewId, editorOpen,
+        ownGames, ownIds, local) { writeSequence++ }
+    val pool = enrichment.pool
     val owners = remember(pool, circle?.id, profile.accountId) {
         if (circle == null) emptyList() else pool.mapNotNull { item ->
             val raw = JSONObject(item.raw)
@@ -266,6 +270,8 @@ internal fun LocalCatalog(store: CatalogStore) {
                         onRefreshMedal = ::refresh, onShelves = { panel = "shelves" }, onProfile = { panel = "profile" }, onTools = { playId = null; panel = "tools" },
                         contentPadding = padding,
                     )
+                    if (panel == null && selectedId == null && rollId == null && !searchOpen && q.isBlank() && filters.isEmpty)
+                        EnrichmentHint(enrichment.offers.size, padding) { enrichment.clearError(); panel = "suggestions" }
                     openFilter?.let { kind ->
                         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
                             TableFilterTray(kind, filters, tags, pool, { filters = it }, { openFilter = null }, owners)
@@ -294,6 +300,7 @@ internal fun LocalCatalog(store: CatalogStore) {
             panel = null
             viewId = PERSONAL_LIBRARY
             writeSequence++
+            enrichment.afterImport()
             scope.launch { toast.showSnackbar("Добавлено: ${it.added}. Дополнено: ${it.supplemented}.") }
         }
         "scan", "bgg", "collection" -> {
@@ -318,6 +325,7 @@ internal fun LocalCatalog(store: CatalogStore) {
                                 panel = null
                                 viewId = PERSONAL_LIBRARY
                                 writeSequence++
+                                enrichment.afterImport()
                                 toast.showSnackbar("Добавлено: ${imported.added}. Дополнено: ${imported.supplemented}.")
                             } catch (e: CancellationException) { throw e }
                             catch (_: Exception) { toast.showSnackbar("Не удалось добавить коллекцию BGG") }
@@ -353,6 +361,8 @@ internal fun LocalCatalog(store: CatalogStore) {
                 )
             }
         }
+        "suggestions" -> EnrichmentSheet(enrichment.offers, enrichment.busy, enrichment.error, { panel = null },
+            enrichment.apply, enrichment.skip)
         "shelves" -> CatalogShelfPicker(viewId, ownGames.size, circles, profile.signedIn,
             close = { panel = null }, choose = { viewId = it; panel = null }, profile = { panel = "profile" })
         "profile" -> ProfilePanel(store.cloud, profile, circles, ownGames.size, sound, onSound = {

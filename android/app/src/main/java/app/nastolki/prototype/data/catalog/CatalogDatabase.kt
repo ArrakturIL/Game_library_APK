@@ -21,6 +21,8 @@ import app.nastolki.prototype.data.cloud.CloudSyncEngine
 import app.nastolki.prototype.data.cloud.CloudTransport
 import app.nastolki.prototype.data.cloud.HttpsCloudTransport
 import app.nastolki.prototype.data.cloud.JsonCloudApi
+import app.nastolki.prototype.data.lookup.EnrichmentOffer
+import app.nastolki.prototype.data.lookup.applyEnrichment
 import app.nastolki.prototype.data.party.CatalogMigration2To3
 import app.nastolki.prototype.data.party.JournalCursorRow
 import app.nastolki.prototype.data.party.JournalDao
@@ -194,6 +196,19 @@ internal class CatalogStore(
             check(dao.update(updated) == 1)
             updated.visible()
         }
+    }
+
+    suspend fun enrichmentSnapshot(accountId: String?): List<GameDocument> = db.withTransaction {
+        if (cloudDao.profile()?.accountId != accountId) emptyList() else ownSnapshot()
+    }
+
+    suspend fun acceptEnrichment(accountId: String?, offer: EnrichmentOffer): Boolean = db.withTransaction {
+        val profile = cloudDao.profile()
+        if (profile?.accountId != accountId) return@withTransaction false
+        val row = dao.find(PERSONAL_LIBRARY, offer.id) ?: return@withTransaction false
+        val current = applyEnrichment(row.visible(), offer, clock()) ?: return@withTransaction false
+        check(dao.update(LocalGame.own(current, profile)) == 1)
+        true
     }
 
     suspend fun saveDraft(original: GameDocument, fields: GameFields): GameDocument = db.withTransaction {

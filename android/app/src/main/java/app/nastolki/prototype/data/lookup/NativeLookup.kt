@@ -18,21 +18,31 @@ internal enum class LookupMode { BARCODE, SEARCH, COLLECTION }
 
 internal class LookupFailure(message: String, val serviceOff: Boolean = false) : IOException(message)
 internal data class LookupResponse(val status: Int, val body: JSONObject)
-internal fun interface LookupTransport { suspend fun get(path: String): LookupResponse }
+internal fun interface LookupTransport {
+    suspend fun get(path: String): LookupResponse
+    suspend fun post(path: String, body: JSONObject): LookupResponse = throw LookupFailure("Сервис временно недоступен.")
+}
 
 private const val ORIGIN = "https://nastolki-6kv.pages.dev"
 private const val MAX_RESPONSE_CHARS = 2 * 1024 * 1024
-private val publicPaths = setOf("/api/barcode", "/api/bgg/search", "/api/bgg/thing", "/api/bgg/collection", "/api/gameinfo")
+private val publicPaths = setOf("/api/barcode", "/api/bgg/search", "/api/bgg/thing", "/api/bgg/collection", "/api/gameinfo", "/api/cover")
 private object HttpLookupTransport : LookupTransport {
-    override suspend fun get(path: String): LookupResponse = runInterruptible(Dispatchers.IO) {
-        require(path.substringBefore('?') in publicPaths)
+    override suspend fun get(path: String): LookupResponse = request(path, null)
+    override suspend fun post(path: String, body: JSONObject): LookupResponse = request(path, body)
+    private suspend fun request(path: String, body: JSONObject?): LookupResponse = runInterruptible(Dispatchers.IO) {
+        require(if (body == null) path.substringBefore('?') in publicPaths else path == "/api/titles")
         val connection = URI.create(ORIGIN + path).toURL().openConnection() as HttpsURLConnection
         try {
-            connection.requestMethod = "GET"
+            connection.requestMethod = if (body == null) "GET" else "POST"
             connection.connectTimeout = 8_000
             connection.readTimeout = 9_000
             connection.instanceFollowRedirects = false
             connection.setRequestProperty("Accept", "application/json")
+            if (body != null) {
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            }
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { reader ->
@@ -174,7 +184,7 @@ private fun cleanName(raw: String) = raw
     .replace(Regex("""(настольная|карточная)\s+игра""", RegexOption.IGNORE_CASE), " ")
     .replace(Regex("""[-–—:,]+\s*$"""), "").replace(Regex("""\s+"""), " ").trim().ifBlank { raw }
 
-private fun distance(a: String, b: String): Int {
+internal fun lookupEditDistance(a: String, b: String): Int {
     val row = IntArray(b.length + 1) { it }
     for (i in 1..a.length) {
         var diagonal = row[0]
@@ -196,7 +206,7 @@ private fun nearby(games: List<GameDocument>, draft: LookupDraft): GameDocument?
         if (title.length < 4 || (draft.bggId != null && id != null && draft.bggId != id)) return@mapNotNull null
         val best = names.mapNotNull { name ->
             val limit = (maxOf(title.length, name.length) / 4).coerceIn(2, 4)
-            if (kotlin.math.abs(title.length - name.length) > limit) null else distance(title, name).takeIf { it <= limit }
+            if (kotlin.math.abs(title.length - name.length) > limit) null else lookupEditDistance(title, name).takeIf { it <= limit }
         }.minOrNull()
         best?.let { game to it }
     }.minByOrNull { it.second }?.first
@@ -206,8 +216,9 @@ internal class LookupClient(
     private val transport: LookupTransport = HttpLookupTransport,
     private val pause: suspend (Long) -> Unit = { delay(it) },
 ) {
-    private suspend fun get(path: String): LookupResponse {
-        val response = transport.get(path)
+    private suspend fun get(path: String): LookupResponse = checked(transport.get(path))
+
+    private fun checked(response: LookupResponse): LookupResponse {
         if (response.status !in 200..299) throw LookupFailure(
             response.body.text("error")?.take(160) ?: "Сервис поиска временно недоступен.",
             response.body.optBoolean("off", false),
@@ -250,7 +261,32 @@ internal class LookupClient(
             else throw LookupFailure("По названию не удалось заполнить карточку. Можно ввести вручную.")
     }
 
-    private suspend fun gameInfo(title: String, year: Int? = null, id: Int? = null): GameFields? {
+    suspend fun coverFor(game: GameDocument): String? {
+        val data = JSONObject(game.raw)
+        val path = buildString {
+            append("/api/cover?title=").append(encode(game.title.take(240)))
+            for (name in data.words("altTitles").take(3)) append("&alt=").append(encode(name.take(240)))
+            game.bggNumber()?.let { append("&bggId=").append(it) }
+            data.words("barcodes").firstOrNull()?.let { append("&code=").append(encode(it)) }
+        }
+        return get(path).body.text("url").safeCover()
+    }
+
+    suspend fun titleSuggestions(titles: List<String>): Map<String, String> {
+        if (titles.isEmpty()) return emptyMap()
+        val games = titles.take(150)
+        val out = checked(transport.post("/api/titles", JSONObject().put("titles", JSONArray(games)))).body
+        return out.objects("fixes").orEmpty().mapNotNull { row ->
+            val from = games.getOrNull(row.optInt("i", -1)) ?: return@mapNotNull null
+            val to = row.text("to")?.takeIf { it.length <= 120 && it != from } ?: return@mapNotNull null
+            from to to
+        }.toMap()
+    }
+
+    suspend fun enrichmentFromBgg(ids: List<Int>): Map<Int, LookupDraft> =
+        things(ids).mapNotNull { row -> row.id()?.let { id -> row.detailDraft(null, "bgg")?.let { id to it } } }.toMap()
+
+    suspend fun gameInfo(title: String, year: Int? = null, id: Int? = null): GameFields? {
         val path = buildString {
             append("/api/gameinfo?title=").append(encode(title.take(240)))
             year?.let { append("&year=").append(it) }
