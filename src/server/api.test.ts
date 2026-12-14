@@ -56,6 +56,25 @@ describe('api', () => {
     expect((await call(db, '/api/profile/sync', { token: reg.body.token })).status).toBe(200)
   })
 
+  it('discovers only the signed-in account’s shared libraries on a clean device', async () => {
+    const db = memoryDb()
+    const owner = await profile(db, 'Хозяин')
+    const other = await profile(db, 'Посторонний')
+    const registered = await call(db, '/api/register', { login: 'fresh-device', password: 'secret1', name: 'Семьянин' })
+    const library = (await call(db, '/api/libraries', { token: owner.token, name: 'Семья' })).body
+    expect((await call(db, '/api/join', { token: registered.body.token, code: library.code })).status).toBe(200)
+    const login = await call(db, '/api/login', { login: 'fresh-device', password: 'secret1' })
+    const args = { since: 0, changes: [], circles: [], discoverLibraries: true }
+    const found = await call(db, '/api/sync', { ...args, token: login.body.token })
+    expect(found.body.memberships).toEqual([{ id: library.id, name: 'Семья', code: library.code }])
+    expect(found.body.circles).toEqual([])
+    expect((await call(db, '/api/sync', { ...args, token: other.token, accountId: registered.body.id })).body.memberships).toEqual([])
+    expect((await call(db, '/api/sync', { ...args, token: 'bad' })).status).toBe(401)
+    expect((await call(db, '/api/sync', { token: login.body.token, circles: [] })).body.memberships).toBeUndefined()
+    await call(db, '/api/leave', { token: login.body.token, code: library.code })
+    expect((await call(db, '/api/sync', { ...args, token: login.body.token })).body.memberships).toEqual([])
+  })
+
   it('limits failed logins per IP', async () => {
     const db = memoryDb()
     await call(db, '/api/register', { login: 'master', password: 'secret1' })
