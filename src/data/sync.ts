@@ -1,6 +1,7 @@
 import type { NastolkiDB } from './db'
 import { ensureLibrary } from './library'
 import type { Game, Library } from './types'
+import { applyJournal, applyShared, claimLocal, clearShared, journalBatch, journalPending, ownScope, sharedCursors, type JournalCursor, type JournalPage, type JournalPush } from './journalStore'
 
 /**
  * Облако «Настолок», вариант А (06.12.2026):
@@ -48,6 +49,7 @@ export interface CircleSync {
   cursors: Record<string, number>
   more: boolean
   games: { owner: string; game: WireGame }[]
+  journal?: Record<string, JournalPage>
 }
 
 /** Ответ /api/sync по одной общей библиотеке: полки или ошибка (код сменили, тебя убрали…). */
@@ -55,11 +57,14 @@ export type CircleResult = { code: string } & (CircleSync | { status: number; er
 
 export interface FullSync extends ProfileSync {
   circles: CircleResult[]
+  journal?: JournalPage
 }
+
+type CircleQuery = { code: string; cursors: Record<string, number>; journalCursors?: Record<string, JournalCursor> }
 
 export interface CloudApi {
   /** Всё за один запрос: свои игры и полки общих библиотек. */
-  sync(token: string, since: number, changes: WireGame[], circles: { code: string; cursors: Record<string, number> }[]): Promise<FullSync>
+  sync(token: string, since: number, changes: WireGame[], circles: CircleQuery[], journal?: JournalPush): Promise<FullSync>
   register(login: string, password: string, name: string): Promise<Session>
   login(login: string, password: string): Promise<Session>
   logout(token: string): Promise<unknown>
@@ -104,7 +109,7 @@ export function httpApi(base = ''): CloudApi {
     logout: (token) => post('/api/logout', { token }),
     rename: (token, name) => post('/api/profile', { token, name }),
     profileSync: (token, since, changes) => post('/api/profile/sync', { token, since, changes }),
-    sync: (token, since, changes, circles) => post('/api/sync', { token, since, changes, circles }),
+    sync: (token, since, changes, circles, journal) => post('/api/sync', { token, since, changes, circles, journal }),
     createLibrary: (token, name) => post('/api/libraries', { token, name }),
     join: (token, code) => post('/api/join', { token, code }),
     leave: (token, code) => post('/api/leave', { token, code }),
@@ -136,7 +141,8 @@ async function signedIn(db: NastolkiDB): Promise<Library & { token: string; acco
 /** Профиль на этом телефоне: свои игры подписываются им и уходят в облако. */
 async function attach(db: NastolkiDB, s: Session) {
   const mine = await ensureLibrary(db)
-  await db.transaction('rw', db.games, db.libraries, async () => {
+  await db.transaction('rw', [db.games, db.libraries, db.journalPlayers, db.journalPlays], async () => {
+    await claimLocal(db, s.id)
     await db.libraries.update(mine.id, { accountId: s.id, login: s.login, token: s.token, me: s.name, seq: 0, updatedAt: Date.now() })
     await db.games.where('libraryId').equals(mine.id).modify({ ownerId: s.id, ownerName: s.name, dirty: 1 })
   })
@@ -159,12 +165,16 @@ export async function logIn(db: NastolkiDB, api: CloudApi, login: string, passwo
  */
 export async function logOut(db: NastolkiDB, api: CloudApi): Promise<void> {
   const mine = await signedIn(db)
-  await syncProfile(db, api)
-  if (await db.games.where('libraryId').equals(mine.id).filter((g) => g.dirty === 1).count())
+  await syncAll(db, api).catch(async (e: unknown) => {
+    if (await journalPending(db, ownScope(mine.accountId))) throw e
+    await syncProfile(db, api)
+  })
+  if (await dirtyMine(db, mine).count() || await journalPending(db, ownScope(mine.accountId)))
     throw new Error('Не все изменения ушли в облако. Проверь интернет и попробуй ещё раз.')
   await api.logout(mine.token).catch(() => undefined)
   const circles = await listCircles(db)
-  await db.transaction('rw', db.games, db.libraries, async () => {
+  await db.transaction('rw', [db.games, db.libraries, db.journalPlayers, db.journalPlays, db.journalCheckpoints], async () => {
+    for (const circle of circles) await clearShared(db, mine.accountId, circle.id)
     for (const lib of [mine, ...circles]) await db.games.where('libraryId').equals(lib.id).delete()
     for (const c of circles) await db.libraries.delete(c.id)
     await db.libraries.put({ id: mine.id, name: mine.name, deviceId: mine.deviceId, createdAt: mine.createdAt, updatedAt: Date.now() })
@@ -311,6 +321,7 @@ export async function syncAll(db: NastolkiDB, api: CloudApi): Promise<void> {
   let mine = await ensureLibrary(db)
   if (!mine.token || !mine.accountId) return
   const me = mine as Library & { token: string; accountId: string }
+  const scope = ownScope(me.accountId)
   let first: unknown
   const fresh = (await listCircles(db)).filter((c) => !c.gone && !c.joined)
   for (const c of fresh) await syncCircle(db, api, c).catch((e) => void (first ??= e))
@@ -318,29 +329,47 @@ export async function syncAll(db: NastolkiDB, api: CloudApi): Promise<void> {
   for (let guard = 0; guard < 1000; guard++) {
     const circles = (await listCircles(db)).filter((c) => !c.gone && c.joined && c.code)
     const batch = await nextBatch(db, mine)
+    const journal = await journalBatch(db, scope)
+    const queries = await Promise.all(circles.map(async c => ({
+      code: c.code!, cursors: c.cursors ?? {}, journalCursors: await sharedCursors(db, me.accountId, c),
+    })))
     let res: FullSync
     try {
-      res = await api.sync(me.token, mine.seq ?? 0, batch.map(toWire), circles.map((c) => ({ code: c.code!, cursors: c.cursors ?? {} })))
+      res = await api.sync(me.token, mine.seq ?? 0, batch.map(toWire), queries, journal)
     } catch (e) {
       return relogin(db, mine, e)
     }
+    if ((await db.libraries.get(me.id))?.token !== me.token) return
     await applyProfile(db, me, batch, res)
     mine = { ...mine, seq: res.seq, me: res.name }
-    let more = res.more
+    const journalTables = [db.libraries, db.journalPlayers, db.journalPlays, db.journalCheckpoints]
+    const applyIfCurrent = (fn: () => Promise<void>) => db.transaction('rw', journalTables, async () => {
+      if ((await db.libraries.get(me.id))?.token === me.token) await fn()
+    })
+    if (res.journal) await applyIfCurrent(() => applyJournal(db, scope, res.journal!, journal))
+    let more = res.more || !!res.journal?.more
     for (const r of res.circles) {
       const circle = circles.find((c) => c.code === r.code)
       if (!circle) continue
       if ('error' in r) {
         const err = new CloudError(r.error, r.status)
-        if (r.status === 404 || r.status === 403) await circleGone(db, circle, err).catch((e) => void (first ??= e))
-        else first ??= err
+        if (r.status === 404 || r.status === 403) {
+          await applyIfCurrent(() => clearShared(db, me.accountId, circle.id))
+          await circleGone(db, circle, err).catch((e) => void (first ??= e))
+        } else first ??= err
         continue
       }
       await applyCircle(db, me.accountId, circle, r)
-      more ||= r.more
+      await applyIfCurrent(async () => {
+        const current = await db.libraries.get(circle.id)
+        if (current?.code !== circle.code || current?.gone || !current?.joined) return
+        await applyShared(db, me.accountId, circle.id, r.members.map(m => m.id), r.journal ?? {})
+      })
+      more ||= r.more || Object.values(r.journal ?? {}).some(p => p.more)
     }
     const left = await dirtyMine(db, mine).count()
-    if (!more && (left === 0 || batch.length === 0)) break
+    const journalLeft = !!res.journal && journal.players.length + journal.plays.length > 0 && await journalPending(db, scope) > 0
+    if (!more && !journalLeft && (left === 0 || batch.length === 0)) break
   }
   if (first) throw first
 }
@@ -373,7 +402,9 @@ export async function joinCircle(db: NastolkiDB, api: CloudApi, rawCode: string)
 }
 
 async function forget(db: NastolkiDB, circle: Library) {
-  await db.transaction('rw', db.games, db.libraries, async () => {
+  const mine = await ensureLibrary(db)
+  await db.transaction('rw', [db.games, db.libraries, db.journalPlayers, db.journalPlays, db.journalCheckpoints], async () => {
+    if (mine.accountId) await clearShared(db, mine.accountId, circle.id)
     await db.games.where('libraryId').equals(circle.id).delete()
     await db.libraries.delete(circle.id)
   })
