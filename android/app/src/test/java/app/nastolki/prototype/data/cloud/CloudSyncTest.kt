@@ -43,6 +43,30 @@ class CloudSyncTest {
         assertEquals(CloudSyncCount(), engine.syncAll())
     }
 
+    @Test fun loginRestoresExistingMembershipOnAnEmptyPhoneWithoutJoiningAgain() = runBlocking {
+        val store = MemoryStore(CloudLocalProfile("mine"))
+        val calls = mutableListOf<String>()
+        val engine = engine(store) { path, body ->
+            calls += path
+            when (path) {
+                "/api/login" -> reply("""{"id":"me","name":"Я","login":"tester","token":"fake-session"}""")
+                "/api/sync" -> if (body.optBoolean("discoverLibraries")) {
+                    assertEquals(0, body.getJSONArray("circles").length())
+                    reply("""{"name":"Я","seq":0,"more":false,"games":[],"circles":[],"memberships":[{"id":"circle","name":"Семья","code":"ABCDEFGHJK"}]}""")
+                } else {
+                    assertEquals("ABCDEFGHJK", body.getJSONArray("circles").getJSONObject(0).getString("code"))
+                    reply("""{"name":"Я","seq":0,"more":false,"games":[],"circles":[{"id":"circle","name":"Семья","code":"ABCDEFGHJK","members":[{"id":"friend","name":"Друг"}],"cursors":{"friend":1},"more":false,"games":[{"owner":"friend","game":${wire("copy", 1)}}]}]}""")
+                }
+                else -> error("Не нужно обращаться к $path")
+            }
+        }
+        assertEquals(1, engine.login("tester", "secret1").received)
+        assertEquals(listOf("/api/login", "/api/sync", "/api/sync"), calls)
+        assertTrue(store.circleRows.getValue("circle").joined)
+        assertNull(store.circleRows.getValue("circle").admin)
+        assertEquals("Друг", store.gameRows.values.first { it.libraryId == "circle" }.ownerName)
+    }
+
     @Test fun workerSyncDoesNotPollAndDoesNotFetchSharedCircles() = runBlocking {
         val store = signedIn()
         store.putCircle(CloudLocalCircle("circle", "Семья", "ABCDEFGHJK", joined = true))
