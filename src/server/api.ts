@@ -385,7 +385,12 @@ export async function handle(req: Request, db: Db, ip: string, now = Date.now())
         circles.push({ code, ...res, ...(journal ? { journal: shared } : {}) })
       }
     }
-    return json({ name: acc.name, ...profile, circles, ...(ownJournal ? { journal: ownJournal } : {}) })
+    // A device restoring its profile knows no invitation codes yet. Discover only active memberships of this session.
+    const memberships = body.discoverLibraries === true
+      ? (await db.prepare('SELECT l.id, l.name, l.code FROM members m JOIN libraries l ON l.id = m.library_id WHERE m.account_id = ? ORDER BY m.joined_at DESC, l.id')
+          .bind(acc.id).all<{ id: string; name: string; code: string }>()).results
+      : undefined
+    return json({ name: acc.name, ...profile, circles, ...(ownJournal ? { journal: ownJournal } : {}), ...(memberships ? { memberships } : {}) })
   }
 
   if (path === '/api/libraries') {
