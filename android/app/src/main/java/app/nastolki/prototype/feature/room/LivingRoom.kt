@@ -2,11 +2,8 @@ package app.nastolki.prototype.feature.room
 
 import app.nastolki.prototype.ui.paperPress
 import app.nastolki.prototype.ui.PaperButton
-
 import app.nastolki.prototype.ui.Sfx
-
 import app.nastolki.prototype.ui.rememberRoomSfx
-
 import app.nastolki.prototype.ui.roomPlace
 import app.nastolki.prototype.feature.filters.FilterKind
 import app.nastolki.prototype.ui.PlayedPill
@@ -25,13 +22,11 @@ import app.nastolki.prototype.ui.rememberRoomTilt
 import app.nastolki.prototype.ui.roomCaption
 import app.nastolki.prototype.ui.roomHand
 import app.nastolki.prototype.ui.roomSerif
-import app.nastolki.prototype.ui.roomTitle
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -58,7 +53,6 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
@@ -406,6 +400,3 @@ internal fun LivingRoom(
         }
     }
 }
-
-/** The box is lifted gently, travels, and settles: slow start, long soft finish. */
-private val boxEase = androidx.compose.animation.core.CubicBezierEasing(.42f, 0f, .2f, 1f)

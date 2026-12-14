@@ -9,7 +9,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun FittedSceneText(
@@ -28,8 +28,8 @@ internal fun FittedSceneText(
         val width = constraints.maxWidth
         val height = constraints.maxHeight
         fun at(size: Float): TextStyle = style.copy(
-            fontSize = with(density) { (size * unit).toSp() },
-            lineHeight = if (lineHeight == null) style.lineHeight else with(density) { (size * unit * lineHeight).toSp() },
+            fontSize = with(density) { (size * unit).dp.toSp() },
+            lineHeight = if (lineHeight == null) style.lineHeight else with(density) { (size * unit * lineHeight).dp.toSp() },
         )
         val lines = if (wrap) Int.MAX_VALUE else 1
         val font = fitSceneFont(start, minimum) { size ->

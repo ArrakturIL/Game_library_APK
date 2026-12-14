@@ -198,3 +198,5 @@ internal fun TableAction(label: String, icon: String, modifier: Modifier, onClic
 }
 
 internal fun GameFields.playedLabel() = if (played == "yes") "Уже играли" else "Отметить сыгранной"
+/** The box is lifted gently, travels, and settles: slow start, long soft finish. */
+internal val boxEase = androidx.compose.animation.core.CubicBezierEasing(.42f, 0f, .2f, 1f)

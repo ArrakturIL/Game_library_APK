@@ -1,7 +1,6 @@
 package app.nastolki.prototype
 
 import app.nastolki.prototype.ui.BoxColorProvider
-
 import app.nastolki.prototype.ui.PaperToast
 import app.nastolki.prototype.feature.card.CatalogForm
 import app.nastolki.prototype.feature.lookup.EnrichmentSheet
@@ -243,7 +242,6 @@ internal fun LocalCatalog(store: CatalogStore) {
             else -> closeSearch()
         }
     }
-
     RoomCamera(
         showTools = panel == "tools",
         sound = sound,
@@ -290,12 +288,10 @@ internal fun LocalCatalog(store: CatalogStore) {
                 room = store.journalRoom, onReturn = { panel = null })
         },
     )
-
     if (showIndex) RoomPaper("Картотека", { showIndex = false }) {
         CatalogIndex(matching, pool.size, matching.size != pool.size, index, ::open,
             { filters = TableFilters(); query = "" }, Modifier.fillMaxSize())
     }
-
     when (panel) {
         "add" -> CatalogAddPicker({ panel = null }) { target ->
             if (target == "manual") { panel = null; edit(null) } else panel = target
@@ -388,7 +384,6 @@ internal fun LocalCatalog(store: CatalogStore) {
     }
 
     if (infoOpen && selected != null) CatalogNote(selected.fields().note) { infoOpen = false }
-
     LaunchedEffect(pendingDelete) {
         val gone = pendingDelete ?: return@LaunchedEffect
         if (writeBusy) return@LaunchedEffect
