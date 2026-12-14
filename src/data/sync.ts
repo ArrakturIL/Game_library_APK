@@ -12,6 +12,9 @@ import { applyJournal, applyShared, claimLocal, clearShared, journalBatch, journ
 
 /** Сколько игр отправлять одним запросом (сервер принимает до 200). */
 const CHUNK = 200
+const CIRCLE_BATCH = 20
+const MEMBERSHIP_REFRESH = 30 * 60_000
+const membershipScan = new WeakMap<NastolkiDB, { token: string; at: number }>()
 /** Сколько байт игр отправлять за раз: в D1 один параметр запроса — до 2 МБ, а фото обложки бывают по 80 КБ. */
 const CHUNK_BYTES = 1_500_000
 /** Партия по размеру: столько игр, сколько влезает в CHUNK_BYTES (но хотя бы одна). */
@@ -55,7 +58,10 @@ export interface CircleSync {
 /** Ответ /api/sync по одной общей библиотеке: полки или ошибка (код сменили, тебя убрали…). */
 export type CircleResult = { code: string } & (CircleSync | { status: number; error: string })
 
+type Membership = { id: string; name: string; code: string }
+
 export interface FullSync extends ProfileSync {
+  memberships?: Membership[]
   circles: CircleResult[]
   journal?: JournalPage
 }
@@ -64,7 +70,7 @@ type CircleQuery = { code: string; cursors: Record<string, number>; journalCurso
 
 export interface CloudApi {
   /** Всё за один запрос: свои игры и полки общих библиотек. */
-  sync(token: string, since: number, changes: WireGame[], circles: CircleQuery[], journal?: JournalPush): Promise<FullSync>
+  sync(token: string, since: number, changes: WireGame[], circles: CircleQuery[], journal?: JournalPush, discoverLibraries?: boolean): Promise<FullSync>
   register(login: string, password: string, name: string): Promise<Session>
   login(login: string, password: string): Promise<Session>
   logout(token: string): Promise<unknown>
@@ -109,7 +115,7 @@ export function httpApi(base = ''): CloudApi {
     logout: (token) => post('/api/logout', { token }),
     rename: (token, name) => post('/api/profile', { token, name }),
     profileSync: (token, since, changes) => post('/api/profile/sync', { token, since, changes }),
-    sync: (token, since, changes, circles, journal) => post('/api/sync', { token, since, changes, circles, journal }),
+    sync: (token, since, changes, circles, journal, discoverLibraries) => post('/api/sync', { token, since, changes, circles, journal, discoverLibraries }),
     createLibrary: (token, name) => post('/api/libraries', { token, name }),
     join: (token, code) => post('/api/join', { token, code }),
     leave: (token, code) => post('/api/leave', { token, code }),
@@ -313,6 +319,23 @@ async function applyCircle(db: NastolkiDB, me: string, circle: Library, res: Cir
   return received
 }
 
+/** Restore links, not memberships or admin keys; the server already knows who belongs to each shelf. */
+async function restoreMemberships(db: NastolkiDB, me: Library & { token: string }, values: unknown) {
+  if (!Array.isArray(values)) return
+  const t = Date.now()
+  await db.transaction('rw', db.libraries, async () => {
+    if ((await db.libraries.get(me.id))?.token !== me.token) return
+    for (const row of values as Membership[]) {
+      if (!row || typeof row.id !== 'string' || !row.id || row.id === me.id || typeof row.name !== 'string' ||
+          typeof row.code !== 'string' || !/^[A-Z2-9]{10}$/.test(row.code)) continue
+      const old = await db.libraries.get(row.id)
+      if (old?.code === row.code && old.name === row.name && old.joined && !old.gone) continue
+      await db.libraries.put({ ...old, id: row.id, name: row.name, code: row.code, joined: true, gone: false,
+        createdAt: old?.createdAt ?? t, updatedAt: t })
+    }
+  })
+}
+
 /**
  * Всё сразу и одним запросом: свои игры и полки всех общих библиотек.
  * Ошибка одной библиотеки не мешает остальным. Новые (ещё не вошедшие) библиотеки сначала входят по коду.
@@ -326,8 +349,16 @@ export async function syncAll(db: NastolkiDB, api: CloudApi): Promise<void> {
   const fresh = (await listCircles(db)).filter((c) => !c.gone && !c.joined)
   for (const c of fresh) await syncCircle(db, api, c).catch((e) => void (first ??= e))
 
+  const previousScan = membershipScan.get(db)
+  let discover = previousScan?.token !== me.token || Date.now() - previousScan.at >= MEMBERSHIP_REFRESH
+  let queue: string[] | undefined
   for (let guard = 0; guard < 1000; guard++) {
-    const circles = (await listCircles(db)).filter((c) => !c.gone && c.joined && c.code)
+    const active = (await listCircles(db)).filter((c) => !c.gone && c.joined && c.code)
+    const scan = discover
+    discover = false
+    if (!scan) queue ??= active.map(c => c.id)
+    const ids = new Set(queue?.splice(0, CIRCLE_BATCH) ?? [])
+    const circles = active.filter(c => ids.has(c.id))
     const batch = await nextBatch(db, mine)
     const journal = await journalBatch(db, scope)
     const queries = await Promise.all(circles.map(async c => ({
@@ -335,9 +366,15 @@ export async function syncAll(db: NastolkiDB, api: CloudApi): Promise<void> {
     })))
     let res: FullSync
     try {
-      res = await api.sync(me.token, mine.seq ?? 0, batch.map(toWire), queries, journal)
+      res = await api.sync(me.token, mine.seq ?? 0, batch.map(toWire), queries, journal, scan || undefined)
     } catch (e) {
       return relogin(db, mine, e)
+    }
+    if ((await db.libraries.get(me.id))?.token !== me.token) return
+    if (scan) {
+      await restoreMemberships(db, me, res.memberships)
+      membershipScan.set(db, { token: me.token, at: Date.now() })
+      queue = (await listCircles(db)).filter(c => c.joined && !c.gone && c.code).map(c => c.id)
     }
     if ((await db.libraries.get(me.id))?.token !== me.token) return
     await applyProfile(db, me, batch, res)
@@ -365,11 +402,13 @@ export async function syncAll(db: NastolkiDB, api: CloudApi): Promise<void> {
         if (current?.code !== circle.code || current?.gone || !current?.joined) return
         await applyShared(db, me.accountId, circle.id, r.members.map(m => m.id), r.journal ?? {})
       })
-      more ||= r.more || Object.values(r.journal ?? {}).some(p => p.more)
+      const circleMore = r.more || Object.values(r.journal ?? {}).some(p => p.more)
+      if (circleMore) queue?.push(circle.id)
+      more ||= circleMore
     }
     const left = await dirtyMine(db, mine).count()
     const journalLeft = !!res.journal && journal.players.length + journal.plays.length > 0 && await journalPending(db, scope) > 0
-    if (!more && !journalLeft && (left === 0 || batch.length === 0)) break
+    if (!more && !queue?.length && !journalLeft && (left === 0 || batch.length === 0)) break
   }
   if (first) throw first
 }
