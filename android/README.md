@@ -42,6 +42,8 @@ python3 tools/room-cloud-migration-check.py
 ```
 
 То же самое запускает CI (`.github/workflows/android.yml`) на каждый PR, который трогает `android/`.
+В CI Gradle заранее скачивает и кэширует SDK Robolectric, чтобы тесты не обращались к Maven во время исполнения.
+При обновлении Robolectric или смене SDK тестов сверяй версии SDK в `app/build.gradle.kts`.
 Один тест: `./gradlew :app:testDebugUnitTest --tests '*.AgeFilterUiTest'`.
 
 Эмулятор (установка, запуск, скриншот главного экрана) — только вручную: Actions → Android → Run workflow,

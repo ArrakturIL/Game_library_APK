@@ -14,6 +14,21 @@ val previewKeyPassword = providers.environmentVariable("ANDROID_KEY_PASSWORD")
 val previewSigningReady = previewKeystore.isPresent && previewKeystorePassword.isPresent &&
     previewKeyAlias.isPresent && previewKeyPassword.isPresent
 
+// Robolectric 4.16.1: API 34 for UI tests, 35 for targetSdk, 36 for compile-time resources.
+val ciRobolectric = providers.environmentVariable("GITHUB_ACTIONS").orNull == "true"
+val robolectricSdkDir = layout.buildDirectory.dir("robolectric-sdks")
+val prepareRobolectricSdks = if (ciRobolectric) {
+    val versions = listOf("14-robolectric-10818077-i7", "15-robolectric-13954326-i7", "16-robolectric-13921718-i7")
+    // Resolve each version separately; one configuration would select only the newest version.
+    val jars = versions.map { version ->
+        configurations.detachedConfiguration(dependencies.create("org.robolectric:android-all-instrumented:$version@jar"))
+    }
+    tasks.register<Sync>("prepareRobolectricSdks") {
+        from(jars)
+        into(robolectricSdkDir)
+    }
+} else null
+
 android {
     namespace = "app.nastolki.prototype"
     compileSdk = 35
@@ -51,8 +66,13 @@ android {
         unitTests.isIncludeAndroidResources = true
         // Reference screens for "PWA | APK" comparisons: only when CI passes -Pnastolki.shots=<dir>.
         unitTests.all { test ->
-            // Robolectric resolves its instrumented SDK separately from Gradle's Maven Central.
-            test.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+            if (prepareRobolectricSdks != null) {
+                test.dependsOn(prepareRobolectricSdks)
+                test.inputs.dir(robolectricSdkDir)
+                test.systemProperty("robolectric.dependency.dir", robolectricSdkDir.get().asFile.absolutePath)
+            } else {
+                test.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+            }
             val shots = providers.gradleProperty("nastolki.shots").orNull
             if (shots != null) {
                 test.systemProperty("nastolki.shots", shots)
