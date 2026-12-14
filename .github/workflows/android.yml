@@ -51,6 +51,7 @@ jobs:
           path: |
             android/app/build/test-results/testDebugUnitTest/*.xml
             android/app/build/reports/lint-results-debug.html
+            android/app/build/qa/profile-caption.png
             android/app/build/outputs/apk/debug/*.apk
           retention-days: 14
 
