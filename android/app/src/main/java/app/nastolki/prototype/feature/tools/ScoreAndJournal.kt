@@ -148,6 +148,7 @@ internal fun ScoreTool(games: List<GameDocument>, startGame: GameDocument?, play
             verticalAlignment = Alignment.Bottom) {
         PartyRoundButton("↺", "Новый лист") {
             sfx.play(Sfx.PAGE, .4f); view.feel(Feel.TICK)
+            title = ""; gameId = null; warning = false
             seats.clear(); scores.clear(); rounds = 1; low = false; startedAt = System.currentTimeMillis()
         }
         PartyButton("Конец партии", Modifier.width(210.dp).height(62.dp), red = true) {

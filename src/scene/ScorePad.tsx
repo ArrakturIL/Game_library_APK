@@ -146,7 +146,7 @@ export function ScorePad({ games, preset, onClose, onSaved }: { games: Game[]; p
         </div>
       </div>
       <div className="tbar">
-        <button type="button" className="rb" onClick={() => setPad(fresh(pad.game))}>
+        <button type="button" className="rb" onClick={() => { setPad(fresh()); setWarn('') }}>
           <span className="i">↺</span>
           <em>Новый лист</em>
         </button>
