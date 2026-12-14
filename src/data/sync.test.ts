@@ -23,7 +23,7 @@ function localApi(server = memoryDb()): CloudApi {
     logout: (token) => post('/api/logout', { token }),
     rename: (token, name) => post('/api/profile', { token, name }),
     profileSync: (token, since, changes) => post('/api/profile/sync', { token, since, changes }),
-    sync: (token, since, changes, circles, journal) => post('/api/sync', { token, since, changes, circles, journal }),
+    sync: (token, since, changes, circles, journal, discoverLibraries) => post('/api/sync', { token, since, changes, circles, journal, discoverLibraries }),
     createLibrary: (token, name) => post('/api/libraries', { token, name }),
     join: (token, code) => post('/api/join', { token, code }),
     leave: (token, code) => post('/api/leave', { token, code }),
@@ -93,6 +93,23 @@ describe('профиль', () => {
 })
 
 describe('общие библиотеки', () => {
+  it('вход с чистого устройства восстанавливает чужие полки без кода', async () => {
+    const server = memoryDb()
+    const creator = phone()
+    const original = phone()
+    await register(creator, localApi(server), 'master', 'secret1', 'Мастер')
+    await register(original, localApi(server), 'reader', 'secret1', 'Читатель')
+    await add(creator, 'Азул')
+    const circle = await createCircle(creator, localApi(server), 'Семья')
+    await joinCircle(original, localApi(server), circle.code!)
+    const clean = phone()
+    const api = localApi(server)
+    api.join = async () => { throw new Error('повторного входа по коду быть не должно') }
+    await logIn(clean, api, 'reader', 'secret1')
+    expect((await listCircles(clean)).map(c => [c.id, c.name, c.joined, c.admin])).toEqual([[circle.id, 'Семья', true, undefined]])
+    expect(await shelf(clean, circle.id)).toEqual(['Мастер:Азул'])
+  })
+
   it('«Семья»: видно игры всех участников с подписью, свои не дублируются, чужие только смотреть', async () => {
     const server = memoryDb()
     const me = phone()

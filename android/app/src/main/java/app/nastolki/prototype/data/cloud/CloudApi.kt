@@ -49,7 +49,11 @@ internal sealed interface CloudCircleResult {
     data class Page(override val code: String, val page: CloudCirclePage) : CloudCircleResult
     data class Failure(override val code: String, val status: Int, val message: String) : CloudCircleResult
 }
-internal data class CloudFullPage(val profile: CloudProfilePage, val circles: List<CloudCircleResult>, val journal: JournalPage? = null)
+internal data class CloudMembership(val id: String, val name: String, val code: String)
+internal data class CloudFullPage(
+    val profile: CloudProfilePage, val circles: List<CloudCircleResult>, val journal: JournalPage? = null,
+    val memberships: List<CloudMembership>? = null,
+)
 
 internal interface CloudApi {
     suspend fun register(login: String, password: String, name: String): CloudSession
@@ -60,6 +64,9 @@ internal interface CloudApi {
     suspend fun sync(token: String, since: Long, changes: List<GameDocument>, circles: List<CloudCircleQuery>): CloudFullPage
     suspend fun syncWithJournal(token: String, since: Long, changes: List<GameDocument>,
         circles: List<CloudCircleQuery>, journal: JournalPush): CloudFullPage = sync(token, since, changes, circles)
+    suspend fun discoverLibraries(token: String, since: Long, changes: List<GameDocument>,
+        circles: List<CloudCircleQuery>, journal: JournalPush?): CloudFullPage =
+        if (journal == null) sync(token, since, changes, circles) else syncWithJournal(token, since, changes, circles, journal)
     suspend fun createLibrary(token: String, name: String): CloudCircleCreated
     suspend fun join(token: String, code: String): CloudProfileName
     suspend fun leave(token: String, code: String)
@@ -166,9 +173,13 @@ internal class JsonCloudApi(private val transport: CloudTransport) : CloudApi {
     override suspend fun syncWithJournal(token: String, since: Long, changes: List<GameDocument>,
         circles: List<CloudCircleQuery>, journal: JournalPush) = full(token, since, changes, circles, journal)
 
+    override suspend fun discoverLibraries(token: String, since: Long, changes: List<GameDocument>,
+        circles: List<CloudCircleQuery>, journal: JournalPush?) = full(token, since, changes, circles, journal, true)
+
     private suspend fun full(token: String, since: Long, changes: List<GameDocument>,
-        circles: List<CloudCircleQuery>, journal: JournalPush?) =
-        post("/api/sync", request(token, since, changes).put("journal", journal?.json()).put("circles", JSONArray(circles.map {
+        circles: List<CloudCircleQuery>, journal: JournalPush?, discover: Boolean = false) =
+        post("/api/sync", request(token, since, changes).apply { if (discover) put("discoverLibraries", true) }
+            .put("journal", journal?.json()).put("circles", JSONArray(circles.map {
             obj("code" to it.code, "cursors" to JSONObject(it.cursors)).apply {
                 if (journal != null) put("journalCursors", JSONObject(it.journalCursors.mapValues { entry -> entry.value.json() }))
             }
@@ -177,7 +188,11 @@ internal class JsonCloudApi(private val transport: CloudTransport) : CloudApi {
                 val code = it.getString("code")
                 if (it.has("error")) CloudCircleResult.Failure(code, it.getInt("status"), it.getString("error"))
                 else CloudCircleResult.Page(code, circlePage(it))
-            }, json.optJSONObject("journal")?.let(::readJournalPage))
+            }, json.optJSONObject("journal")?.let(::readJournalPage), json.optJSONArray("memberships")?.objects()?.mapNotNull {
+                val id = it.optString("id")
+                val code = it.optString("code")
+                if (id.isBlank() || !Regex("[A-Z2-9]{10}").matches(code)) null else CloudMembership(id, it.getString("name"), code)
+            })
         }
 
     override suspend fun createLibrary(token: String, name: String) =
