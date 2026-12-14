@@ -261,15 +261,18 @@ internal class LookupClient(
             else throw LookupFailure("По названию не удалось заполнить карточку. Можно ввести вручную.")
     }
 
-    suspend fun coverFor(game: GameDocument): String? {
+    suspend fun coverFor(game: GameDocument): AutomaticCover? {
         val data = JSONObject(game.raw)
         val path = buildString {
             append("/api/cover?title=").append(encode(game.title.take(240)))
             for (name in data.words("altTitles").take(3)) append("&alt=").append(encode(name.take(240)))
             game.bggNumber()?.let { append("&bggId=").append(it) }
             data.words("barcodes").firstOrNull()?.let { append("&code=").append(encode(it)) }
+            game.coverUrlForRecheck()?.let { append("&currentCover=").append(encode(it)) }
         }
-        return get(path).body.text("url").safeCover()
+        val body = get(path).body
+        val url = body.text("url").safeCover() ?: return null
+        return AutomaticCover(url, body.text("presentation")?.takeIf { it in setOf("flat", "box-photo") })
     }
 
     suspend fun titleSuggestions(titles: List<String>): Map<String, String> {

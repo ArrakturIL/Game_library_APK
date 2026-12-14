@@ -23,6 +23,8 @@ import app.nastolki.prototype.data.cloud.HttpsCloudTransport
 import app.nastolki.prototype.data.cloud.JsonCloudApi
 import app.nastolki.prototype.data.lookup.EnrichmentOffer
 import app.nastolki.prototype.data.lookup.applyEnrichment
+import app.nastolki.prototype.data.lookup.AutomaticCover
+import app.nastolki.prototype.data.lookup.applyAutomaticCover
 import app.nastolki.prototype.data.party.CatalogMigration2To3
 import app.nastolki.prototype.data.party.JournalCursorRow
 import app.nastolki.prototype.data.party.JournalDao
@@ -210,6 +212,16 @@ internal class CatalogStore(
         check(dao.update(LocalGame.own(current, profile)) == 1)
         true
     }
+
+    suspend fun acceptAutomaticCover(accountId: String?, expected: GameDocument, cover: AutomaticCover): Boolean =
+        db.withTransaction {
+            val profile = cloudDao.profile()
+            if (profile?.accountId != accountId) return@withTransaction false
+            val row = dao.find(PERSONAL_LIBRARY, expected.id) ?: return@withTransaction false
+            val updated = applyAutomaticCover(row.visible(), expected, cover, clock()) ?: return@withTransaction false
+            check(dao.update(LocalGame.own(updated, profile)) == 1)
+            true
+        }
 
     suspend fun saveDraft(original: GameDocument, fields: GameFields): GameDocument = db.withTransaction {
         var newId: String
