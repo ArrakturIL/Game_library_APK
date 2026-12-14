@@ -1,99 +1,34 @@
 package app.nastolki.prototype.feature.shelves
 
 import app.nastolki.prototype.ui.boxColors
-import app.nastolki.prototype.ui.paperPress
 import app.nastolki.prototype.data.catalog.GameDocument
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.style.TextAlign
+import app.nastolki.prototype.ui.fitSceneFont
+import app.nastolki.prototype.ui.spineFontSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import app.nastolki.prototype.R
-import app.nastolki.prototype.ui.RoomArt
-import app.nastolki.prototype.ui.paperInk
-import app.nastolki.prototype.ui.roomHand
-import app.nastolki.prototype.ui.roomHandTitle
 import app.nastolki.prototype.ui.roomSerif
-import kotlinx.coroutines.launch
-
-@Composable
-internal fun CatalogShelves(games: List<GameDocument>, state: LazyListState, onOpen: (GameDocument) -> Unit, modifier: Modifier = Modifier) {
-    val rows = remember(games) { shelfRows(games.map { it.id }) }
-    val map = remember(games) { games.associateBy { it.id } }
-    LaunchedEffect(rows) { if (state.firstVisibleItemIndex >= rows.size) state.scrollToItem(0) }
-    BoxWithConstraints(modifier) {
-        val rowHeight = maxHeight / 4
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(), state = state,
-            flingBehavior = rememberSnapFlingBehavior(state),
-        ) {
-            items(rows.size) { index ->
-                val row = rows[index]
-                Box(Modifier.fillMaxWidth().height(rowHeight)) {
-                    Image(
-                        painterResource(R.drawable.catalog_shelf), null, Modifier.fillMaxSize(),
-                        contentScale = ContentScale.FillBounds,
-                    )
-                    Row(
-                        Modifier.matchParentSize().padding(horizontal = 14.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        repeat(2) { number ->
-                            BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
-                                val unit = maxWidth / 99
-                                val boxHeight = minOf(maxHeight * .86f, unit * 64)
-                                Row(Modifier.align(Alignment.BottomStart), horizontalArrangement = Arrangement.spacedBy(unit)) {
-                                    row.getOrNull(number).orEmpty().forEach { id ->
-                                        map[id]?.let { game ->
-                                            Spine(
-                                                game, Modifier.width(unit * spineWidth(id)).height(boxHeight)
-                                                    .semantics { contentDescription = game.title }
-                                                    .paperPress(label = "Открыть игру") { onOpen(game) },
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 internal fun Spine(game: GameDocument, modifier: Modifier) {
     val measurer = rememberTextMeasurer()
+    val start = remember(game.title) { spineFontSize(game.title) }
     val (face, ink) = boxColors(game)
     Canvas(modifier) {
         val w = size.width
@@ -111,18 +46,26 @@ internal fun Spine(game: GameDocument, modifier: Modifier) {
         drawRect(Color.LerpForPanel(face, Color.Black, .4f), Offset(w - depth, bevel), Size(depth, h - bevel))
         drawLine(Color.Black.copy(alpha = .43f), Offset(0f, h * .74f), Offset(w, h * .74f), 1.dp.toPx())
         if (h >= 12.dp.toPx() && w >= 12.dp.toPx()) {
-            val text = measurer.measure(
+            val unit = h / 64f
+            val lineWidth = ((64f - 3f - 17f) * unit).toInt().coerceAtLeast(1)
+            val columnWidth = (w - 2 * unit).coerceAtLeast(1f)
+            fun measure(font: Float) = measurer.measure(
                 AnnotatedString(game.title),
-                TextStyle(
-                    color = ink, fontFamily = roomSerif, fontWeight = FontWeight.Bold,
-                    fontSize = if (h < 57.dp.toPx()) 9.sp else 11.sp,
-                ),
-                overflow = TextOverflow.Ellipsis, maxLines = 1,
-                constraints = Constraints(maxWidth = (h * .82f).toInt().coerceAtLeast(1)),
+                TextStyle(color = ink, fontFamily = roomSerif, fontWeight = FontWeight.Bold,
+                    fontSize = (font * unit).toSp(), lineHeight = (font * unit * 1.05f).toSp(),
+                    textAlign = TextAlign.Center),
+                constraints = Constraints(maxWidth = lineWidth),
             )
-            val middle = Offset((w - depth) / 2f, h * .52f)
+            val text = measure(fitSceneFont(start, 5.5f) { font ->
+                val trial = measure(font)
+                !trial.hasVisualOverflow && trial.size.height <= columnWidth
+            })
+            val middle = Offset(w / 2f, (3f + (64f - 3f - 17f) / 2f) * unit)
             rotate(-90f, middle) {
-                drawText(text, topLeft = Offset(middle.x - text.size.width / 2f, middle.y - text.size.height / 2f))
+                clipRect(middle.x - lineWidth / 2f, middle.y - columnWidth / 2f,
+                    middle.x + lineWidth / 2f, middle.y + columnWidth / 2f) {
+                    drawText(text, topLeft = Offset(middle.x - text.size.width / 2f, middle.y - text.size.height / 2f))
+                }
             }
         }
     }

@@ -35,7 +35,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import app.nastolki.prototype.ui.FittedSceneText
+import app.nastolki.prototype.ui.roomSerif
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.nastolki.prototype.data.catalog.GameDocument
@@ -107,9 +108,9 @@ private fun FaceBox(game: GameDocument, at: RoomRect, u: Float, interactive: Boo
         contentAlignment = Alignment.Center,
     ) {
         LocalCover(cover, Modifier.matchParentSize(), scale = ContentScale.Crop) {
-            Text(game.title, Modifier.padding((3 * u).dp), color = ink, textAlign = TextAlign.Center, maxLines = 4,
-            overflow = TextOverflow.Clip,
-            style = roomTitle.copy(fontSize = (7.5f * u).sp, lineHeight = (8f * u).sp, fontWeight = FontWeight.Bold, shadow = null))
+            FittedSceneText(game.title,
+                roomTitle.copy(color = ink, fontFamily = roomSerif, fontWeight = FontWeight.Bold, shadow = null),
+                7.5f, 5.5f, u, Modifier.padding((3 * u).dp), wrap = true, lineHeight = 1.05f)
         }
         Box(Modifier.fillMaxSize().background(Brush.linearGradient(
             listOf(Color(0x2EFFF0D2), Color.Transparent, Color(0x40000000)), Offset.Zero, Offset.Infinite)))

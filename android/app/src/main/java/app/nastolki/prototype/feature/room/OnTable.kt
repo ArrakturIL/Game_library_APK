@@ -45,6 +45,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import app.nastolki.prototype.ui.FittedSceneText
+import app.nastolki.prototype.ui.medalFontSize
 import androidx.compose.ui.unit.dp
 import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
@@ -126,6 +128,18 @@ private fun rangeValue(a: String, b: String): String? = when {
 }
 
 @Composable
+internal fun TableTitle(title: String, year: String, layout: RoomLayout) {
+    val u = layout.unit
+    Box(Modifier.roomPlace(layout.detailTitle), contentAlignment = Alignment.Center) {
+        RoomArt(R.drawable.room_nameplate, Modifier.matchParentSize(), ContentScale.FillBounds)
+        Column(Modifier.padding(horizontal = (34 * u).dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            FittedSceneText(title, roomTitle, 24f, 14f, u)
+            if (year.isNotBlank()) Text("$year г.", style = roomCaption.copy(fontSize = (11 * u).sp, color = goldText))
+        }
+    }
+}
+
+@Composable
 internal fun TableStats(game: GameDocument, layout: RoomLayout) {
     val f = game.fields()
     val u = layout.unit
@@ -147,7 +161,11 @@ internal fun TableStats(game: GameDocument, layout: RoomLayout) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size((44 * u).dp), contentAlignment = Alignment.Center) {
                     RoomArt(R.drawable.room_medal, Modifier.matchParentSize())
-                    Text(number, style = roomCaption.copy(color = medalInk, fontSize = ((if (number.length > 5) 10f else 14f) * u).sp, shadow = null))
+                    val narrow = number.length >= 5
+                    FittedSceneText(number, roomCaption.copy(color = medalInk, shadow = null, letterSpacing = (-.2f * u).sp),
+                        medalFontSize(number), 8f, u,
+                        Modifier.widthIn(max = ((if (narrow) 34f else 31f) * u).dp)
+                            .graphicsLayer { scaleX = if (narrow) .84f else 1f })
                 }
                 Text(label, style = roomCaption.copy(fontFamily = roomHand, color = goldText, fontSize = (11.5f * u).sp, lineHeight = (12f * u).sp))
             }
