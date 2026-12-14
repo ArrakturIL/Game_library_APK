@@ -1,5 +1,6 @@
 package app.nastolki.prototype.feature.shelves
 
+import app.nastolki.prototype.ui.boxColors
 import app.nastolki.prototype.ui.paperPress
 import app.nastolki.prototype.data.catalog.GameDocument
 import androidx.compose.foundation.Canvas
@@ -43,14 +44,6 @@ import app.nastolki.prototype.ui.roomHand
 import app.nastolki.prototype.ui.roomHandTitle
 import app.nastolki.prototype.ui.roomSerif
 import kotlinx.coroutines.launch
-
-private val spineColors = listOf(
-    0xFF9B1D20 to 0xFFF7E6C4, 0xFF173A5E to 0xFFF2D27A, 0xFFEDE4CF to 0xFF2B2118,
-    0xFF1F5A40 to 0xFFF3E6C4, 0xFFE0922A to 0xFF2A1608, 0xFF26262B to 0xFFEBC765,
-    0xFF5E2D73 to 0xFFF6E7C8, 0xFFB8461C to 0xFFFFF1D6, 0xFF0F5F68 to 0xFFF8E7B8,
-    0xFFF0C232 to 0xFF3A1D0A, 0xFF6E1A33 to 0xFFF3D9A4, 0xFFC8D2D9 to 0xFF1B2833,
-)
-internal fun boxInk(id: String) = spineColors[(spineHash(id) % spineColors.size).toInt()].let { (face, ink) -> Color(face) to Color(ink) }
 
 @Composable
 internal fun CatalogShelves(games: List<GameDocument>, state: LazyListState, onOpen: (GameDocument) -> Unit, modifier: Modifier = Modifier) {
@@ -101,7 +94,7 @@ internal fun CatalogShelves(games: List<GameDocument>, state: LazyListState, onO
 @Composable
 internal fun Spine(game: GameDocument, modifier: Modifier) {
     val measurer = rememberTextMeasurer()
-    val (face, ink) = boxInk(game.id)
+    val (face, ink) = boxColors(game)
     Canvas(modifier) {
         val w = size.width
         val h = size.height

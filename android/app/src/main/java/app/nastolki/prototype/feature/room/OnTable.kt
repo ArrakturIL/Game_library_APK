@@ -61,8 +61,8 @@ import androidx.compose.ui.unit.sp
 import app.nastolki.prototype.R
 import app.nastolki.prototype.data.catalog.GameDocument
 import app.nastolki.prototype.data.catalog.GameFields
-import app.nastolki.prototype.feature.card.catalogCover
-import app.nastolki.prototype.feature.shelves.boxInk
+import app.nastolki.prototype.data.covers.catalogCover
+import app.nastolki.prototype.ui.boxColors
 
 /**
  * The box leaving the shelf (approved film game-box-v3, now in real 3D): the spine slides out and tips, the box
@@ -74,17 +74,18 @@ internal fun FlyingBox(game: GameDocument, source: RoomRect, target: RoomRect, p
     val context = LocalContext.current
     val cover = game.fields().coverUrl
     val picture by produceState<Bitmap?>(null, cover) {
+        value = null
         value = if (cover.isBlank()) null
         else withContext(Dispatchers.IO) { runCatching { catalogCover(context.applicationContext, cover) }.getOrNull() }
     }
-    val (face, ink) = boxInk(game.id)
+    val (face, ink) = boxColors(game)
     val thick = (source.width / source.height).coerceIn(.22f, .5f)
     // The plain skin is ready on the first frame; the one with the cover is built off the main thread, so the
     // flight never stalls when the picture arrives.
-    val plain = remember(game.id, game.title, thick) {
+    val plain = remember(game.id, game.title, face, ink, cover, thick) {
         BoxSkin.build(context, game.title, face.toArgb(), ink.toArgb(), null, cover.isBlank(), thick)
     }
-    val covered by produceState<BoxSkin?>(null, game.id, picture, thick) {
+    val covered by produceState<BoxSkin?>(null, game.id, game.title, face, ink, cover, picture, thick) {
         value = picture?.let { pic -> withContext(Dispatchers.Default) {
             BoxSkin.build(context, game.title, face.toArgb(), ink.toArgb(), pic, cover.isBlank(), thick)
         } }

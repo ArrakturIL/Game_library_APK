@@ -17,7 +17,7 @@ import app.nastolki.prototype.data.lookup.checkEnrichmentOffers
 import app.nastolki.prototype.data.lookup.coverWork
 import app.nastolki.prototype.data.lookup.current
 import app.nastolki.prototype.data.lookup.withCachedCover
-import app.nastolki.prototype.feature.card.catalogCover
+import app.nastolki.prototype.data.covers.catalogCover
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext

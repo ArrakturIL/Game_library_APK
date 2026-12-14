@@ -1,5 +1,7 @@
 package app.nastolki.prototype
 
+import app.nastolki.prototype.ui.BoxColorProvider
+
 import app.nastolki.prototype.ui.PaperToast
 import app.nastolki.prototype.feature.card.CatalogForm
 import app.nastolki.prototype.feature.lookup.EnrichmentSheet
@@ -248,28 +250,30 @@ internal fun LocalCatalog(store: CatalogStore) {
         library = {
             Scaffold(snackbarHost = { SnackbarHost(toast) { PaperToast(it.visuals.message) } }, contentWindowInsets = WindowInsets.safeDrawing) { padding ->
                 Box(Modifier.fillMaxSize()) {
-                    LivingRoom(
-                        pool, matching, filters, local == null && !readError, readError, false,
-                        selectedId, rollId, searchOpen, query, sound, shelf,
-                        onQuery = { query = it }, onSearch = { if (searchOpen) closeSearch() else searchOpen = true },
-                        onSelect = ::open, onClose = { selectedId = null }, onIndex = { showIndex = true },
-                        onAdd = { panel = "add" }, onInfo = { infoOpen = true }, onEdit = ::edit,
-                        onPlay = { playId = it.id; selectedId = null; panel = "tools" }, onPlayed = ::togglePlayed,
-                        onFilter = { openFilter = it }, onRoll = ::roll,
-                        onRollFinished = { id ->
-                            if (rollId == id) {
-                                rollId = null
-                                matching.firstOrNull { it.id == id }?.let {
-                                    lastRollId = id
-                                    open(it)
+                    BoxColorProvider(pool) {
+                        LivingRoom(
+                            pool, matching, filters, local == null && !readError, readError, false,
+                            selectedId, rollId, searchOpen, query, sound, shelf,
+                            onQuery = { query = it }, onSearch = { if (searchOpen) closeSearch() else searchOpen = true },
+                            onSelect = ::open, onClose = { selectedId = null }, onIndex = { showIndex = true },
+                            onAdd = { panel = "add" }, onInfo = { infoOpen = true }, onEdit = ::edit,
+                            onPlay = { playId = it.id; selectedId = null; panel = "tools" }, onPlayed = ::togglePlayed,
+                            onFilter = { openFilter = it }, onRoll = ::roll,
+                            onRollFinished = { id ->
+                                if (rollId == id) {
+                                    rollId = null
+                                    matching.firstOrNull { it.id == id }?.let {
+                                        lastRollId = id
+                                        open(it)
+                                    }
                                 }
-                            }
-                        },
-                        onReset = { filters = TableFilters() }, onRetry = { readRetry++ },
-                        shelfName = circle?.name ?: "Мои игры", ownIds = ownIds, owners = owners,
-                        onRefreshMedal = ::refresh, onShelves = { panel = "shelves" }, onProfile = { panel = "profile" }, onTools = { playId = null; panel = "tools" },
-                        contentPadding = padding,
-                    )
+                            },
+                            onReset = { filters = TableFilters() }, onRetry = { readRetry++ },
+                            shelfName = circle?.name ?: "Мои игры", ownIds = ownIds, owners = owners,
+                            onRefreshMedal = ::refresh, onShelves = { panel = "shelves" }, onProfile = { panel = "profile" }, onTools = { playId = null; panel = "tools" },
+                            contentPadding = padding,
+                        )
+                    }
                     if (panel == null && selectedId == null && rollId == null && !searchOpen && q.isBlank() && filters.isEmpty)
                         EnrichmentHint(enrichment.offers.size, padding) { enrichment.clearError(); panel = "suggestions" }
                     openFilter?.let { kind ->

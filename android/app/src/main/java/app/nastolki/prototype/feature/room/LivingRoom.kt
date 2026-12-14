@@ -78,7 +78,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.nastolki.prototype.R
 import app.nastolki.prototype.data.catalog.GameDocument
-import app.nastolki.prototype.feature.shelves.boxInk
 import app.nastolki.prototype.feature.shelves.shelfRows
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first

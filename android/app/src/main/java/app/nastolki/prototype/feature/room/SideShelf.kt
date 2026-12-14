@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
@@ -39,7 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.nastolki.prototype.data.catalog.GameDocument
 import app.nastolki.prototype.feature.card.LocalCover
-import app.nastolki.prototype.feature.shelves.boxInk
+import app.nastolki.prototype.ui.boxColors
 import app.nastolki.prototype.ui.RoomRect
 import app.nastolki.prototype.ui.goldText
 import app.nastolki.prototype.ui.roomCaption
@@ -82,7 +83,7 @@ internal fun SideShelf(
 private fun FaceBox(game: GameDocument, at: RoomRect, u: Float, interactive: Boolean, right: Boolean, choose: (GameDocument, Rect?) -> Unit) {
     val tap = roomTap(Sfx.SPINE, .36f, .9f)
     var origin by remember(game.id) { mutableStateOf<Rect?>(null) }
-    val (face, ink) = boxInk(game.id)
+    val (face, ink) = boxColors(game)
     val cover = game.fields().coverUrl
     val depth = 3f * u
     // Lid edge above and the side to the right, drawn around the face.
@@ -105,10 +106,11 @@ private fun FaceBox(game: GameDocument, at: RoomRect, u: Float, interactive: Boo
                 else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        if (cover.isNotBlank()) LocalCover(cover, Modifier.matchParentSize())
-        else Text(game.title, Modifier.padding((3 * u).dp), color = ink, textAlign = TextAlign.Center, maxLines = 4,
+        LocalCover(cover, Modifier.matchParentSize(), scale = ContentScale.Crop) {
+            Text(game.title, Modifier.padding((3 * u).dp), color = ink, textAlign = TextAlign.Center, maxLines = 4,
             overflow = TextOverflow.Clip,
             style = roomTitle.copy(fontSize = (7.5f * u).sp, lineHeight = (8f * u).sp, fontWeight = FontWeight.Bold, shadow = null))
+        }
         Box(Modifier.fillMaxSize().background(Brush.linearGradient(
             listOf(Color(0x2EFFF0D2), Color.Transparent, Color(0x40000000)), Offset.Zero, Offset.Infinite)))
     }

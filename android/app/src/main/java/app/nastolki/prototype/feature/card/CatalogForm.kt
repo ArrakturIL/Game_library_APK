@@ -2,6 +2,7 @@ package app.nastolki.prototype.feature.card
 
 import app.nastolki.prototype.ui.paperError
 import app.nastolki.prototype.data.catalog.GameFields
+import app.nastolki.prototype.data.covers.catalogCover
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -56,12 +57,17 @@ internal val gameFieldsSaver = listSaver<GameFields, String>(
 )
 
 @Composable
-internal fun LocalCover(cover: String, modifier: Modifier = Modifier) {
+internal fun LocalCover(
+    cover: String, modifier: Modifier = Modifier, scale: ContentScale = ContentScale.Fit,
+    fallback: @Composable () -> Unit = {},
+) {
     val app = LocalContext.current.applicationContext
     val bitmap by produceState<ImageBitmap?>(null, cover) {
+        this.value = null
         this.value = withContext(Dispatchers.IO) { catalogCover(app, cover)?.asImageBitmap() }
     }
-    bitmap?.let { Image(it, "Обложка игры", modifier, contentScale = ContentScale.Fit) }
+    val image = bitmap
+    if (image == null) fallback() else Image(image, "Обложка игры", modifier, contentScale = scale)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
