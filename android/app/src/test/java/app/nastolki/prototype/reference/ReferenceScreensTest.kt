@@ -13,6 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.nastolki.prototype.MainActivity
 import app.nastolki.prototype.data.catalog.CatalogStore
 import app.nastolki.prototype.data.catalog.GameFields
+import app.nastolki.prototype.data.catalog.GameDocument
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import kotlinx.coroutines.runBlocking
@@ -131,7 +132,7 @@ class ReferenceScreensTest {
     private suspend fun seed(store: CatalogStore) {
         if (store.ownSnapshot().isNotEmpty()) return
         titles.forEachIndexed { i, title ->
-            store.save(null, GameFields(
+            val fields = GameFields(
                 title = title,
                 minPlayers = "${2 + i % 3}", maxPlayers = "${4 + i % 4}",
                 minMinutes = "${20 + i % 5 * 15}", maxMinutes = "${45 + i % 5 * 20}",
@@ -139,7 +140,10 @@ class ReferenceScreensTest {
                 categories = categories[i % categories.size],
                 played = if (i % 3 == 0) "yes" else "unset",
                 note = if (i % 4 == 0) "Хорошо идёт вчетвером. Правила объяснять 10 минут." else "",
-            ))
+            )
+            // The web reference derives its palette and widths from these exact IDs.
+            val doc = GameDocument.manual(title, fields.note, 1, "ref-$i").edit(fields, 2)
+            store.acceptScanned(doc)
         }
     }
 

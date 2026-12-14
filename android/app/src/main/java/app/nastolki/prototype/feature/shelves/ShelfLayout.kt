@@ -1,6 +1,7 @@
 package app.nastolki.prototype.feature.shelves
 
 import app.nastolki.prototype.data.catalog.GameDocument
+import app.nastolki.prototype.ui.pwaHash
 import java.text.Collator
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -28,9 +29,7 @@ internal fun catalogSections(games: List<GameDocument>): List<Pair<String, List<
 }
 
 internal fun spineHash(text: String): Long {
-    var hash = 0x811c9dc5.toInt()
-    for (ch in text) hash = (hash xor ch.code) * 0x01000193
-    return hash.toLong() and 0xffffffffL
+    return pwaHash(text)
 }
 
 internal fun spineWidth(id: String): Int = (21 + spineHash("w:$id") / 0xffffffffL.toDouble() * 6).roundToInt()

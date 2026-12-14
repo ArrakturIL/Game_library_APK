@@ -54,6 +54,7 @@ internal data class GameFields(
         }
         data.put("categories", JSONArray(tags))
         data.put("barcodes", JSONArray(codes))
+        if (coverUrl != data.optString("coverUrl")) data.remove("autoCover")
         if (coverUrl.isBlank()) data.remove("coverUrl") else data.put("coverUrl", coverUrl)
     }
 

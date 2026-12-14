@@ -2,11 +2,8 @@ package app.nastolki.prototype.feature.room
 
 import app.nastolki.prototype.ui.paperPress
 import app.nastolki.prototype.ui.PaperButton
-
 import app.nastolki.prototype.ui.Sfx
-
 import app.nastolki.prototype.ui.rememberRoomSfx
-
 import app.nastolki.prototype.ui.roomPlace
 import app.nastolki.prototype.feature.filters.FilterKind
 import app.nastolki.prototype.ui.PlayedPill
@@ -25,16 +22,11 @@ import app.nastolki.prototype.ui.rememberRoomTilt
 import app.nastolki.prototype.ui.roomCaption
 import app.nastolki.prototype.ui.roomHand
 import app.nastolki.prototype.ui.roomSerif
-import app.nastolki.prototype.ui.roomTitle
-import android.content.Context
-import android.media.AudioAttributes
-import android.media.SoundPool
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -61,7 +53,6 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
@@ -78,7 +69,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.nastolki.prototype.R
 import app.nastolki.prototype.data.catalog.GameDocument
-import app.nastolki.prototype.feature.shelves.boxInk
 import app.nastolki.prototype.feature.shelves.shelfRows
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -353,7 +343,6 @@ internal fun LivingRoom(
             }
             RoomBottom(layout, inputReady, onIndex, onAdd, onSearch, onProfile)
             RoomCaseEdge(layout, inputReady, onTools)
-
         }
 
         if (flight != null && activeGame != null) {
@@ -362,18 +351,12 @@ internal fun LivingRoom(
                 Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = "Вернуть коробку на полку") { onClose() })
             }
             val boxTarget = layout.openBox
-            FlyingBox(selected, flight!!.source, boxTarget, progress)
+            FlyingBox(selected, flight!!.source, layout, progress)
             if (arrived) FadeIn {
                 val fields = selected.fields()
                 val mid = layout.selectedMid
                 val u = layout.unit
-                Box(Modifier.roomPlace(layout.detailTitle), contentAlignment = Alignment.Center) {
-                    RoomArt(R.drawable.room_nameplate, Modifier.matchParentSize(), ContentScale.FillBounds)
-                    Column(Modifier.padding(horizontal = (27 * u).dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(selected.title, style = roomTitle.copy(fontSize = (24 * u).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (fields.year.isNotBlank()) Text("${fields.year} г.", style = roomCaption.copy(fontSize = (11 * u).sp, color = goldText))
-                    }
-                }
+                TableTitle(selected.title, fields.year, layout)
                 TableStats(selected, layout)
                 if (fields.note.isNotBlank()) Box(
                     Modifier.roomPlace(layout.rect(30f, 84f + mid, 262f, 128f)).paperPress(label = "Открыть заметку") { onInfo(selected) },
@@ -411,58 +394,7 @@ internal fun LivingRoom(
                         Modifier.padding(bottom = (14 * u).dp).width((176 * u).dp).height((59 * u).dp))
                     RoomNavControl("Ещё раз", "die", u, enabled = rollId == null, action = onRoll)
                 }
-
             }
         }
     }
 }
-
-@Composable
-private fun RoomBackdrop(
-    contentPadding: PaddingValues,
-    flight: State<Float>,
-    tilt: State<Offset>,
-    stageModifier: Modifier,
-    content: @Composable BoxWithConstraintsScope.() -> Unit,
-) {
-    Box(Modifier.fillMaxSize().clipToBounds().background(Color(0xFF1B1009))) {
-        RoomArt(
-            R.drawable.room_room,
-            Modifier.matchParentSize().graphicsLayer {
-                scaleX = 1f + flight.value.coerceIn(0f, 1f) * .08f; scaleY = scaleX
-                // Depth by layers: the far wall drifts most, the cabinet less, the table toward you the other way.
-                translationX = tilt.value.x * 11.dp.toPx(); translationY = tilt.value.y * 6.dp.toPx()
-            },
-            ContentScale.FillHeight,
-        )
-        BoxWithConstraints(Modifier.padding(contentPadding).consumeWindowInsets(contentPadding).then(stageModifier), content = content)
-    }
-}
-
-private class RoomEffects(context: Context) {
-    private val pool = SoundPool.Builder().setMaxStreams(1)
-        .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
-    private val slide = pool.load(context, R.raw.case_slide, 1)
-    fun close() { pool.play(slide, .27f, .27f, 1, 0, 1f) }
-    fun release() = pool.release()
-}
-
-private class RoomSideShelves(context: Context) {
-    private val data = context.getSharedPreferences("room_side_shelves", Context.MODE_PRIVATE)
-    fun favoriteIds() = data.getString("favorites", "").orEmpty().split('|').filter(String::isNotBlank)
-    fun toggleFavorite(id: String) {
-        val list = favoriteIds()
-        val next = if (id in list) list - id else (listOf(id) + list).take(4)
-        data.edit().putString("favorites", next.joinToString("|")).apply()
-    }
-    fun opened(id: String) {
-        val count = data.getInt("seen:$id", 0)
-        data.edit().putInt("seen:$id", (count + 1).coerceAtMost(100_000)).apply()
-    }
-    fun frequentIds(ids: Set<String>) = ids.map { it to data.getInt("seen:$it", 0) }.filter { it.second > 0 }
-        .sortedWith(compareByDescending<Pair<String,Int>> { it.second }.thenBy { it.first }).take(4).map { it.first }
-}
-
-/** The box is lifted gently, travels, and settles: slow start, long soft finish. */
-private val boxEase = androidx.compose.animation.core.CubicBezierEasing(.42f, 0f, .2f, 1f)

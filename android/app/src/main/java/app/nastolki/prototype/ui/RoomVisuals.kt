@@ -100,7 +100,7 @@ internal fun RoomArt(resource: Int, modifier: Modifier = Modifier, scale: Conten
 internal fun RoomPlaque(title: String, modifier: Modifier = Modifier, brass: Boolean = false) {
     Box(modifier, contentAlignment = Alignment.Center) {
         RoomArt(if (brass) R.drawable.room_nameplate else R.drawable.room_plaque, Modifier.matchParentSize(), ContentScale.FillBounds)
-        Text(title, modifier = Modifier.padding(horizontal = 24.dp), style = roomTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        FittedSceneText(title, roomTitle, 24f, 14f, 1f, Modifier.padding(horizontal = 24.dp))
     }
 }
 

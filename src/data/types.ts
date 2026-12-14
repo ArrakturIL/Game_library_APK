@@ -28,6 +28,7 @@ export interface Game {
   year?: number
   bggId?: number
   coverUrl?: string
+  autoCover?: { url: string; presentation?: 'flat' | 'box-photo' }
   minPlayers?: number
   maxPlayers?: number
   minMinutes?: number
@@ -89,7 +90,7 @@ export interface Library {
   updatedAt: number
 }
 
-export type NewGame = Omit<Game, 'id' | 'libraryId' | 'createdAt' | 'updatedAt' | 'deletedAt' | 'dirty' | 'ownerId' | 'ownerName' | 'categories' | 'barcodes' | 'source'> &
+export type NewGame = Omit<Game, 'id' | 'libraryId' | 'createdAt' | 'updatedAt' | 'deletedAt' | 'dirty' | 'autoCover' | 'ownerId' | 'ownerName' | 'categories' | 'barcodes' | 'source'> &
   Partial<Pick<Game, 'categories' | 'barcodes' | 'source'>>
 
 /** Базовый список категорий. Тот же список пойдёт в промпт «Импорт через ИИ». */

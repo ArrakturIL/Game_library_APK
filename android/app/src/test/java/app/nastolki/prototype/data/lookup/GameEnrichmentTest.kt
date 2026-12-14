@@ -74,8 +74,49 @@ class GameEnrichmentTest {
                 return LookupResponse(200, JSONObject("""{"fixes":[{"i":0,"to":"Каркассон"},{"i":-1,"to":"Не игра"}]}"""))
             }
         })
-        assertEquals("https://cf.geekdo-images.com/box.png", api.coverFor(g))
+        assertEquals("https://cf.geekdo-images.com/box.png", api.coverFor(g)?.url)
         assertEquals(mapOf("Каркасон" to "Каркассон"), api.titleSuggestions(listOf("Каркасон")))
         assertEquals("8", api.gameInfo(g.title, 2021, 42)?.minAge)
+    }
+
+    @Test fun onlyFlatReplacementOfExactAutomaticPhotoIsAccepted() {
+        val photo = "https://example.org/photo.jpg"
+        val flat = "https://example.org/flat.jpg"
+        val empty = GameDocument.manual("Ужас Аркхэма", "", 10L)
+        val found = applyAutomaticCover(empty, empty, AutomaticCover(photo, "box-photo"), 11)!!
+        assertEquals(photo, found.coverUrlForRecheck())
+        assertEquals(listOf(found), coverWork(listOf(found), emptyMap(), 11))
+        assertNull(applyAutomaticCover(found, found, AutomaticCover(flat), 12))
+        assertNull(applyAutomaticCover(found, found, AutomaticCover(photo, "flat"), 12))
+        val result = applyAutomaticCover(found, found, AutomaticCover(flat, "flat"), 12)!!
+        assertEquals(flat, result.fields().coverUrl)
+        assertNull(result.coverUrlForRecheck())
+
+        val legacy = empty.edit(empty.fields().copy(coverUrl = photo), 11)
+        assertNull(legacy.coverUrlForRecheck())
+        assertNull(applyAutomaticCover(legacy, legacy, AutomaticCover(flat, "flat"), 12))
+        val manual = found.edit(found.fields().copy(coverUrl = "https://example.org/mine.jpg"), 12)
+        assertNull(JSONObject(manual.raw).optJSONObject("autoCover"))
+        assertNull(applyAutomaticCover(manual, found, AutomaticCover(flat, "flat"), 13))
+    }
+
+    @Test fun onlyTrackedAutomaticPhotoIsSentAsCurrentCover() = runBlocking {
+        val photo = "https://example.org/a.jpg?x=1&y=2"
+        val flat = "https://example.org/flat.jpg"
+        val empty = GameDocument.manual("Аркхэм", "", 10)
+        val marked = applyAutomaticCover(empty, empty, AutomaticCover(photo, "box-photo"), 11)!!
+        val manual = empty.edit(empty.fields().copy(coverUrl = photo), 11)
+        val requests = mutableListOf<String>()
+        val api = LookupClient(object : LookupTransport {
+            override suspend fun get(path: String): LookupResponse {
+                requests += path
+                return LookupResponse(200, JSONObject().put("url", flat).put("presentation", "flat"))
+            }
+            override suspend fun post(path: String, body: JSONObject): LookupResponse = error("unexpected")
+        })
+        assertEquals(AutomaticCover(flat, "flat"), api.coverFor(marked))
+        api.coverFor(manual)
+        assertEquals(photo, java.net.URLDecoder.decode(requests.first().substringAfter("&currentCover="), "UTF-8"))
+        assertFalse("currentCover=" in requests.last())
     }
 }

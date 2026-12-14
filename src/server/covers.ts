@@ -6,6 +6,8 @@
  * Ответ кэшируется в D1: нашли — на 30 дней, не нашли — на 7.
  */
 import type { Db } from './api'
+import type { BggThing } from './bggXml'
+import { bggCoverPicture, knownOtherGameCover, preferredFlatCover, replacementFlatCover, reviewedCover, type CoverPresentation } from './coverEvidence'
 import { lookupBarcode, normalizeBarcode, searchBgg, thingsBgg, type Fetch, type LookupEnv } from './lookup'
 import { normName, wrongBggId } from '../data/similar'
 import { isBoxImage } from '../data/covers'
@@ -21,6 +23,7 @@ const THUMB = 400
 export interface CoverAnswer {
   url: string | null
   source?: 'bgg' | 'gameupc' | 'wikipedia'
+  presentation?: CoverPresentation
 }
 
 const get = async <T,>(fetcher: Fetch, url: string): Promise<T | undefined> => {
@@ -114,37 +117,51 @@ export async function coverFromWiki(fetcher: Fetch, titles: string[], bggId?: nu
 async function coverFromBarcode(env: LookupEnv, fetcher: Fetch, code: string, bggId: number | undefined, now: number): Promise<string | undefined> {
   const info = await lookupBarcode(env, fetcher, code, now)
   const c = info.candidates.find((x) => (info.verified || (x.confidence ?? 0) >= MIN_CONFIDENCE) && (!bggId || x.id === bggId) && (x.image || x.thumbnail))
-  return c?.image ?? c?.thumbnail
+  const img = c?.image ?? c?.thumbnail
+  return img && c && !knownOtherGameCover(img, c.id) ? img : undefined
 }
 
-async function bggByTitle(env: LookupEnv, fetcher: Fetch, titles: string[], now: number): Promise<string | undefined> {
+async function bggByTitle(env: LookupEnv, fetcher: Fetch, titles: string[], now: number): Promise<BggThing | undefined> {
   const want = new Set(titles.map(normName))
   const hits = (await searchBgg(env, fetcher, titles[0], now)).filter((h) => !h.isExpansion).slice(0, 5)
   if (!hits.length) return undefined
   const things = await thingsBgg(env, fetcher, hits.map((h) => h.id), now)
-  const t = things.find((x) => [x.name, ...(x.altNames ?? [])].some((n) => want.has(normName(n))))
-  return t?.image ?? t?.thumbnail
+  return things.find((x) => [x.name, ...(x.altNames ?? [])].some((n) => want.has(normName(n))))
 }
 
 export async function findCover(
   env: LookupEnv,
   fetcher: Fetch,
-  q: { titles: string[]; bggId?: number; code?: string },
+  q: { titles: string[]; bggId?: number; code?: string; currentCover?: string },
   now: number,
 ): Promise<CoverAnswer> {
   let bggId = q.bggId
+  let game: BggThing | undefined
+  const names = new Set(q.titles.map(normName))
+  const exact = (t: BggThing) => !names.size || [t.name, ...(t.altNames ?? [])].some((n) => names.has(normName(n)))
   if (env.BGG_TOKEN && bggId) {
     const [t] = await thingsBgg(env, fetcher, [bggId], now).catch(() => [])
-    if (t && q.titles[0] && wrongBggId(q.titles[0], [t.name, ...(t.altNames ?? [])])) bggId = undefined
-    else {
-      const img = t?.image ?? t?.thumbnail
-      if (img) return { url: img, source: 'bgg' }
-    }
+    if (t?.id === bggId && q.titles[0] && wrongBggId(q.titles[0], [t.name, ...(t.altNames ?? [])])) bggId = undefined
+    else if (t?.id === bggId) game = t
   }
-  // Номера нет или он чужой — ищем в BGG по названию, берём только точное совпадение (основное или другое название).
-  if (env.BGG_TOKEN && q.titles[0]) {
-    const img = await bggByTitle(env, fetcher, q.titles, now).catch(() => undefined)
-    if (img) return { url: img, source: 'bgg' }
+  // An upgrade must match an exact title (or ID if no title was supplied).
+  if ((!game || (q.currentCover && !exact(game))) && env.BGG_TOKEN && q.titles[0]) {
+    game = await bggByTitle(env, fetcher, q.titles, now).catch(() => undefined)
+  }
+  if (q.currentCover) {
+    const url = game && exact(game) ? replacementFlatCover(q.currentCover, game.id) : undefined
+    return url && bggCoverPicture(url) !== bggCoverPicture(q.currentCover)
+      ? { url, source: 'bgg', presentation: 'flat' }
+      : { url: null }
+  }
+  if (game) {
+    const flat = exact(game) ? preferredFlatCover(game.id) : undefined
+    if (flat) return { url: flat, source: 'bgg', presentation: 'flat' }
+    const url = game.image ?? game.thumbnail
+    if (url && !knownOtherGameCover(url, game.id)) {
+      const presentation = exact(game) ? reviewedCover(url, game.id)?.presentation : undefined
+      return { url, source: 'bgg', ...(presentation && { presentation }) }
+    }
   }
   if (q.code) {
     const img = await coverFromBarcode(env, fetcher, q.code, bggId, now).catch(() => undefined)
@@ -176,7 +193,10 @@ export async function handleCover(request: Request, env: LookupEnv, ip: string, 
   const bggId = Number.isInteger(id) && id > 0 ? id : undefined
   const code = normalizeBarcode(url.searchParams.get('code') ?? '')
   if (!titles.length && !bggId && !code) return json({ error: 'Нужно название, номер BGG или штрихкод' }, 400)
-  const key = `cv3:${bggId ?? ''}|${code ?? ''}|${titles.map(normName).join('|')}${env.BGG_TOKEN ? '|t' : ''}`
+  const currentCover = url.searchParams.get('currentCover')?.trim() || undefined
+  const currentPicture = bggCoverPicture(currentCover)
+  if (currentCover && !currentPicture) return json({ url: null })
+  const key = `cv4:${bggId ?? ''}|${code ?? ''}|${titles.map(normName).join('|')}${env.BGG_TOKEN ? '|t' : ''}${currentPicture ? `|from:${currentPicture}` : ''}`
   const row = await env.DB.prepare('SELECT value, at FROM lookup_cache WHERE key = ?').bind(key).first<{ value: string; at: number }>()
   if (row) {
     const v = JSON.parse(row.value) as CoverAnswer
@@ -185,7 +205,7 @@ export async function handleCover(request: Request, env: LookupEnv, ip: string, 
   if (await overLimit(env.DB, ip, now)) return json({ error: 'Слишком много запросов, попробуй через час' }, 429)
   let ans: CoverAnswer
   try {
-    ans = await findCover(env, fetcher, { titles, bggId, code }, now)
+    ans = await findCover(env, fetcher, { titles, bggId, code, currentCover }, now)
   } catch (e) {
     console.error(e)
     return json({ error: 'Источники обложек сейчас не отвечают' }, 503)

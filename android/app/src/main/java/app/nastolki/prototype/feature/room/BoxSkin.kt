@@ -11,7 +11,10 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.text.TextPaint
-import android.text.TextUtils
+import android.text.Layout
+import android.text.StaticLayout
+import app.nastolki.prototype.ui.fitSceneFont
+import app.nastolki.prototype.ui.placeholderFontSize
 import androidx.core.content.res.ResourcesCompat
 import app.nastolki.prototype.R
 
@@ -32,14 +35,14 @@ internal class BoxSkin(
             val aspect = picture?.let { (it.width.toFloat() / it.height).coerceIn(.6f, 1.6f) } ?: 1f
             val cw = if (aspect >= 1f) LONG else (LONG * aspect).toInt()
             val ch = if (aspect >= 1f) (LONG / aspect).toInt() else LONG
-            val marck = font(context, R.font.marck_script)
+            val kurale = font(context, R.font.kurale_regular)
             val serif = font(context, R.font.pt_serif_bold)
             val paper = blank && picture == null
             val body = if (paper) 0xFFD9BF8C.toInt() else face
             val cover = when {
                 picture != null -> photoCover(picture, cw, ch)
-                paper -> parchment(cw, ch, title, marck)
-                else -> printedCover(cw, ch, face, ink, title, marck)
+                paper -> parchment(cw, ch, title, kurale)
+                else -> printedCover(cw, ch, face, ink, title, kurale)
             }
             val sw = cw
             val sh = (cw * thickness).toInt().coerceIn(24, LONG)
@@ -70,15 +73,28 @@ internal class BoxSkin(
             return bmp
         }
 
-        private fun title(c: Canvas, text: String, face: Typeface, color: Int, cx: Float, cy: Float, width: Float, size: Float) {
-            val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; this.color = color; textSize = size; textAlign = Paint.Align.CENTER }
-            while (p.measureText(text) > width && p.textSize > size * .55f) p.textSize *= .92f
-            val line = TextUtils.ellipsize(text, p, width, TextUtils.TruncateAt.END).toString()
-            c.drawText(line, cx, cy - (p.descent() + p.ascent()) / 2, p)
+        private fun title(c: Canvas, text: String, face: Typeface, color: Int, cx: Float, cy: Float,
+                          width: Float, height: Float, start: Float, minimum: Float, scale: Float, maxLines: Int) {
+            val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; this.color = color }
+            fun layout(font: Float): StaticLayout {
+                p.textSize = font * scale
+                return StaticLayout.Builder.obtain(text, 0, text.length, p, width.toInt().coerceAtLeast(1))
+                    .setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(false)
+                    .setLineSpacing(0f, 1.05f).build()
+            }
+            val fitted = layout(fitSceneFont(start, minimum) { size ->
+                val trial = layout(size)
+                trial.height <= height && trial.lineCount <= maxLines
+            })
+            c.save()
+            c.clipRect(cx - width / 2, cy - height / 2, cx + width / 2, cy + height / 2)
+            c.translate(cx - width.toInt() / 2f, cy - fitted.height / 2f)
+            fitted.draw(c)
+            c.restore()
         }
 
-        /** The approved box film (game-box-v3): warm parchment, double gold frame, the title in Marck Script. */
-        private fun parchment(w: Int, h: Int, text: String, marck: Typeface): Bitmap {
+        /** The approved box film (game-box-v3): warm parchment, double gold frame, the title in Kurale (PWA cartouche). */
+        private fun parchment(w: Int, h: Int, text: String, kurale: Typeface): Bitmap {
             val (bmp, c) = canvas(w, h)
             val p = Paint(Paint.ANTI_ALIAS_FLAG)
             p.shader = RadialGradient(w / 2f, h * .45f, w * .75f, 0xFFF1E1BD.toInt(), 0xFFD9BF8C.toInt(), Shader.TileMode.CLAMP)
@@ -86,7 +102,7 @@ internal class BoxSkin(
             p.shader = null; p.style = Paint.Style.STROKE; p.color = 0xFFB8892E.toInt()
             p.strokeWidth = w * .01f; c.drawRect(RectF(w * .043f, h * .043f, w * .957f, h * .957f), p)
             p.strokeWidth = w * .004f; c.drawRect(RectF(w * .066f, h * .066f, w * .934f, h * .934f), p)
-            title(c, text, marck, 0xFF5A3415.toInt(), w / 2f, h * .48f, w * .74f, w * .12f)
+            title(c, text, kurale, 0xFF5A3415.toInt(), w / 2f, h * .48f, w * (96f / 210f), h * (36f / 210f), placeholderFontSize(text), 9f, w / 210f, 3)
             p.style = Paint.Style.FILL
             p.shader = RadialGradient(w / 2f, h / 2f, w * .74f, intArrayOf(0, 0, 0x40502D0A), floatArrayOf(0f, .55f, 1f), Shader.TileMode.CLAMP)
             c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
@@ -95,12 +111,12 @@ internal class BoxSkin(
         }
 
         /** Cover not loaded (or none): the box colour with the title in a thin frame, as the PWA shows it. */
-        private fun printedCover(w: Int, h: Int, face: Int, ink: Int, text: String, marck: Typeface): Bitmap {
+        private fun printedCover(w: Int, h: Int, face: Int, ink: Int, text: String, kurale: Typeface): Bitmap {
             val (bmp, c) = canvas(w, h)
             c.drawColor(face)
             val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f; color = ink and 0xB3FFFFFF.toInt() }
             c.drawRect(RectF(w * .06f, h * .06f, w * .94f, h * .94f), p)
-            title(c, text, marck, ink, w / 2f, h / 2f, w * .76f, w * .12f)
+            title(c, text, kurale, ink, w / 2f, h / 2f, w * .76f, h * .5f, placeholderFontSize(text), 9f, w / 210f, 3)
             edge(c, w, h)
             return bmp
         }
@@ -116,7 +132,7 @@ internal class BoxSkin(
                 shader = LinearGradient(0f, 0f, 0f, h.toFloat(), intArrayOf(face, face, dark), null, Shader.TileMode.CLAMP)
             })
             c.drawRect(w * .26f - 1.5f, 0f, w * .26f + 1.5f, h.toFloat(), Paint().apply { color = 0x6E000000 })
-            title(c, text, serif, ink, w * .48f, h / 2f, w * .78f, h * .46f)
+            title(c, text, serif, ink, w * .48f, h / 2f, w * .78f, h * .8f, 9.5f, 5.5f, h / 21f, 3)
             edge(c, w, h)
             return bmp
         }

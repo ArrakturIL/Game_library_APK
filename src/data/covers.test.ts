@@ -47,3 +47,31 @@ describe('covers of other people’s games', () => {
     expect(withSeenCovers(g, { a: 'https://found', b: 'https://found' }).map((x) => x.coverUrl)).toEqual(['https://found', 'https://own'])
   })
 })
+
+describe('automatic cover provenance', () => {
+  const photo = 'https://cf.geekdo-images.com/sample/pic5590299.jpg'
+  const flat = 'https://example.test/front.jpg'
+
+  it('looks again only for a photo explicitly assigned by automatic search', async () => {
+    const legacy = 'https://commons.wikimedia.org/image.jpg'
+    const rows = [
+      game('manual', { coverUrl: legacy }),
+      game('stale', { coverUrl: legacy, autoCover: { url: photo, presentation: 'box-photo' } }),
+      game('auto', { coverUrl: photo, autoCover: { url: photo, presentation: 'box-photo' } }),
+    ]
+    expect(coverCandidates(rows, 0, mem()).map((g) => g.id)).toEqual(['auto'])
+    for (const presentation of [undefined, 'box-photo', 'flat'] as const) {
+      const save = async () => true
+      expect(await fillCovers(rows, {
+        find: async () => ({ url: flat, source: 'bgg', presentation }),
+        loads: async () => true, save, now: () => 0, store: mem(),
+      })).toBe(presentation === 'flat' ? 1 : 0)
+    }
+  })
+
+  it('does not hide a manually chosen Wikimedia URL', async () => {
+    const { withSeenCovers } = await import('./covers')
+    const legacy = 'https://upload.wikimedia.org/wikipedia/commons/abc.jpg'
+    expect(withSeenCovers([game('a', { coverUrl: legacy })], { a: flat })[0].coverUrl).toBe(legacy)
+  })
+})

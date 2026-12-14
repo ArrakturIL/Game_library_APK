@@ -8,16 +8,16 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import app.nastolki.prototype.data.catalog.CatalogStore
 import app.nastolki.prototype.data.catalog.GameDocument
-import app.nastolki.prototype.data.catalog.GameFields
 import app.nastolki.prototype.data.lookup.EnrichmentCache
 import app.nastolki.prototype.data.lookup.EnrichmentOffer
 import app.nastolki.prototype.data.lookup.LookupClient
 import app.nastolki.prototype.data.lookup.LookupFailure
 import app.nastolki.prototype.data.lookup.checkEnrichmentOffers
 import app.nastolki.prototype.data.lookup.coverWork
+import app.nastolki.prototype.data.lookup.coverUrlForRecheck
 import app.nastolki.prototype.data.lookup.current
 import app.nastolki.prototype.data.lookup.withCachedCover
-import app.nastolki.prototype.feature.card.catalogCover
+import app.nastolki.prototype.data.covers.catalogCover
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -130,19 +130,22 @@ private suspend fun searchCovers(
     val now = System.currentTimeMillis()
     val mine = store.enrichmentSnapshot(account)
     val own = mine.mapTo(hashSetOf(), GameDocument::id)
-    val others = visible().filter { it.id !in own && enrichment.seen(it) == null }
+    val others = visible().filter { it.id !in own && it.fields().coverUrl.isBlank() && enrichment.seen(it) == null }
     val batch = coverWork(mine + others, enrichment.tried(), now)
     if (batch.isEmpty() || !enrichment.due("coverBatch", 30 * 60_000L, now)) return
     enrichment.markBatch("coverBatch", now)
     for (g in batch) {
         if (editorActive()) break
-        val url = try { lookup.coverFor(g) } catch (_: LookupFailure) { break }
-        if (url != null && imageLoads(url)) {
+        val candidate = try { lookup.coverFor(g) } catch (_: LookupFailure) { break }
+        val replacement = g.coverUrlForRecheck()
+        if (candidate != null && (replacement == null ||
+                (replacement != candidate.url && candidate.presentation == "flat")) && imageLoads(candidate.url)
+        ) {
             currentCoroutineContext().ensureActive()
             if (g.id in own) {
-                if (store.acceptEnrichment(account, EnrichmentOffer(g.id, g.title, fill = GameFields(coverUrl = url)))) onWrite()
+                if (store.acceptAutomaticCover(account, g, candidate)) onWrite()
             } else if (visible().any { it.id == g.id && it.title == g.title && it.fields().coverUrl.isBlank() }) {
-                enrichment.rememberSeen(g, url)
+                enrichment.rememberSeen(g, candidate.url)
                 onSeen()
             }
         }

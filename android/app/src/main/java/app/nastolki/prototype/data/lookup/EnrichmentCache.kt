@@ -51,7 +51,7 @@ internal class EnrichmentCache(context: Context, accountId: String?) {
 
     fun markCover(game: GameDocument, now: Long) {
         val state = tried().filterValues { now - it < ENRICHMENT_COVER_RETRY }
-        write("coverAttempts", JSONObject(state).put(game.lookupKey(), now))
+        write("coverAttempts", JSONObject(state).put(coverRetryKey(game), now))
     }
 
     fun seen(game: GameDocument): String? = read("seenCovers").optString(game.lookupKey()).takeIf(String::isNotBlank)

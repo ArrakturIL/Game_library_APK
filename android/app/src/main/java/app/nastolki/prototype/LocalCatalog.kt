@@ -1,5 +1,6 @@
 package app.nastolki.prototype
 
+import app.nastolki.prototype.ui.BoxColorProvider
 import app.nastolki.prototype.ui.PaperToast
 import app.nastolki.prototype.feature.card.CatalogForm
 import app.nastolki.prototype.feature.lookup.EnrichmentSheet
@@ -241,35 +242,36 @@ internal fun LocalCatalog(store: CatalogStore) {
             else -> closeSearch()
         }
     }
-
     RoomCamera(
         showTools = panel == "tools",
         sound = sound,
         library = {
             Scaffold(snackbarHost = { SnackbarHost(toast) { PaperToast(it.visuals.message) } }, contentWindowInsets = WindowInsets.safeDrawing) { padding ->
                 Box(Modifier.fillMaxSize()) {
-                    LivingRoom(
-                        pool, matching, filters, local == null && !readError, readError, false,
-                        selectedId, rollId, searchOpen, query, sound, shelf,
-                        onQuery = { query = it }, onSearch = { if (searchOpen) closeSearch() else searchOpen = true },
-                        onSelect = ::open, onClose = { selectedId = null }, onIndex = { showIndex = true },
-                        onAdd = { panel = "add" }, onInfo = { infoOpen = true }, onEdit = ::edit,
-                        onPlay = { playId = it.id; selectedId = null; panel = "tools" }, onPlayed = ::togglePlayed,
-                        onFilter = { openFilter = it }, onRoll = ::roll,
-                        onRollFinished = { id ->
-                            if (rollId == id) {
-                                rollId = null
-                                matching.firstOrNull { it.id == id }?.let {
-                                    lastRollId = id
-                                    open(it)
+                    BoxColorProvider(pool) {
+                        LivingRoom(
+                            pool, matching, filters, local == null && !readError, readError, false,
+                            selectedId, rollId, searchOpen, query, sound, shelf,
+                            onQuery = { query = it }, onSearch = { if (searchOpen) closeSearch() else searchOpen = true },
+                            onSelect = ::open, onClose = { selectedId = null }, onIndex = { showIndex = true },
+                            onAdd = { panel = "add" }, onInfo = { infoOpen = true }, onEdit = ::edit,
+                            onPlay = { playId = it.id; selectedId = null; panel = "tools" }, onPlayed = ::togglePlayed,
+                            onFilter = { openFilter = it }, onRoll = ::roll,
+                            onRollFinished = { id ->
+                                if (rollId == id) {
+                                    rollId = null
+                                    matching.firstOrNull { it.id == id }?.let {
+                                        lastRollId = id
+                                        open(it)
+                                    }
                                 }
-                            }
-                        },
-                        onReset = { filters = TableFilters() }, onRetry = { readRetry++ },
-                        shelfName = circle?.name ?: "Мои игры", ownIds = ownIds, owners = owners,
-                        onRefreshMedal = ::refresh, onShelves = { panel = "shelves" }, onProfile = { panel = "profile" }, onTools = { playId = null; panel = "tools" },
-                        contentPadding = padding,
-                    )
+                            },
+                            onReset = { filters = TableFilters() }, onRetry = { readRetry++ },
+                            shelfName = circle?.name ?: "Мои игры", ownIds = ownIds, owners = owners,
+                            onRefreshMedal = ::refresh, onShelves = { panel = "shelves" }, onProfile = { panel = "profile" }, onTools = { playId = null; panel = "tools" },
+                            contentPadding = padding,
+                        )
+                    }
                     if (panel == null && selectedId == null && rollId == null && !searchOpen && q.isBlank() && filters.isEmpty)
                         EnrichmentHint(enrichment.offers.size, padding) { enrichment.clearError(); panel = "suggestions" }
                     openFilter?.let { kind ->
@@ -286,12 +288,10 @@ internal fun LocalCatalog(store: CatalogStore) {
                 room = store.journalRoom, onReturn = { panel = null })
         },
     )
-
     if (showIndex) RoomPaper("Картотека", { showIndex = false }) {
         CatalogIndex(matching, pool.size, matching.size != pool.size, index, ::open,
             { filters = TableFilters(); query = "" }, Modifier.fillMaxSize())
     }
-
     when (panel) {
         "add" -> CatalogAddPicker({ panel = null }) { target ->
             if (target == "manual") { panel = null; edit(null) } else panel = target
@@ -384,7 +384,6 @@ internal fun LocalCatalog(store: CatalogStore) {
     }
 
     if (infoOpen && selected != null) CatalogNote(selected.fields().note) { infoOpen = false }
-
     LaunchedEffect(pendingDelete) {
         val gone = pendingDelete ?: return@LaunchedEffect
         if (writeBusy) return@LaunchedEffect

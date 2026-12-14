@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { bggCoverPicture, replacementFlatCover } from './coverEvidence'
 import { entityNames, handleCover, normName, pickEntity } from './covers'
 import type { Fetch } from './lookup'
 import { memoryDb } from './testDb'
@@ -122,5 +123,52 @@ describe('box art only', () => {
     expect(wrongBggId('Azul', ['Azul', 'Азул'])).toBe(false)
     expect(wrongBggId('Codenames', ['Codenames: Duet'])).toBe(false)
     expect(wrongBggId('Корова 006', ['6 nimmt!'])).toBe(false) // русские названия не проверяем
+  })
+})
+
+describe('confirmed cover presentation', () => {
+  const jackal = 'https://cf.geekdo-images.com/LACi47v1JOdJOyqy75HOsw__original/img/89YkfFlIi_ud5AnzLji0DUvBTYc=/0x0/filters:format(jpeg)/pic5590299.jpg'
+  const parks = 'https://cf.geekdo-images.com/mF2cSNRk2O6HtE45Sl9TcA__original/img/_KNgPoC_4l7iN0ntbFILexOJpfc=/0x0/filters:format(jpeg)/pic4852372.jpg'
+  const f: Fetch = async (url) => {
+    if (url.includes('id=119729')) return new Response(`<items><item type="boardgame" id="119729"><image>${jackal}</image><name type="primary" value="Jackal: Treasure Island"/><name type="alternate" value="Шакал. Остров сокровищ"/></item></items>`)
+    if (url.includes('id=266524')) return new Response('<items><item type="boardgame" id="266524"><image>https://cf.geekdo-images.com/unknown.jpg</image><name type="primary" value="PARKS"/></item></items>')
+    return new Response('not found', { status: 404 })
+  }
+  const env = { BGG_TOKEN: 'fake' }
+
+  it('labels the real angled Jackal artwork and preserves it when there is no confirmed flat cover', async () => {
+    const db = memoryDb()
+    const q = 'bggId=119729&title=Шакал. Остров сокровищ'
+    const first = await ask(q, f, db, env)
+    expect(first.body).toEqual({ url: jackal, source: 'bgg', presentation: 'box-photo' })
+    expect((await ask(`${q}&currentCover=${encodeURIComponent(jackal)}`, f, db, env)).body).toEqual({ url: null })
+  })
+
+  it('requires a verified pair for the same edition instead of borrowing a game cover', () => {
+    const cover = 'https://cf.geekdo-images.com/pic1000.jpg'
+    const photo = 'https://cf.geekdo-images.com/pic999.jpg'
+    const input = [
+      { game: 5, picture: 999, presentation: 'box-photo', replacement: 1000 },
+      { game: 5, picture: 1000, presentation: 'flat', url: cover },
+    ] as const
+    expect(replacementFlatCover(photo, 5, input)).toBe(cover)
+    expect(replacementFlatCover(photo, 6, input)).toBeUndefined()
+    expect(replacementFlatCover(photo, 5, input.slice(0, 1))).toBeUndefined()
+    expect(bggCoverPicture('https://geekdo-images.com.example.org/pic5590299.jpg')).toBeUndefined()
+  })
+
+  it('rejects known PARKS art if returned for another game', async () => {
+    const fake: Fetch = async (url) => url.includes('thing?')
+      ? new Response(`<items><item type="boardgame" id="268864"><image>${parks}</image><name type="primary" value="Undaunted: Normandy"/></item></items>`)
+      : new Response(null, { status: 404 })
+    expect((await ask('bggId=268864&title=Undaunted%3A%20Normandy', fake, memoryDb(), env)).body.url).toBeNull()
+  })
+
+  it('uses the visually verified flat image for the matching BGG game, not a URL from another title', async () => {
+    expect((await ask('bggId=266524&title=PARKS', f, memoryDb(), env)).body)
+      .toEqual({ url: parks, source: 'bgg', presentation: 'flat' })
+    expect((await ask(`bggId=266524&title=PARKS&currentCover=${encodeURIComponent(jackal)}`, f, memoryDb(), env)).body)
+      .toEqual({ url: null })
+    expect((await ask('bggId=266524&title=Неустрашимые%3A%20Нормандия', f, memoryDb(), env)).body.url).not.toBe(parks)
   })
 })

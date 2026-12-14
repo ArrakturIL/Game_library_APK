@@ -15,12 +15,44 @@ internal data class EnrichmentOffer(
     val fill: GameFields? = null,
 )
 
+internal data class AutomaticCover(val url: String, val presentation: String? = null)
+
+internal fun GameDocument.coverUrlForRecheck(): String? {
+    val data = JSONObject(raw)
+    val cover = data.optString("coverUrl")
+    val provenance = data.optJSONObject("autoCover") ?: return null
+    return cover.takeIf {
+        it.startsWith("https://") && it == provenance.optString("url") &&
+            provenance.optString("presentation") == "box-photo"
+    }
+}
+
+internal fun coverRetryKey(game: GameDocument): String =
+    game.coverUrlForRecheck()?.let { "${game.lookupKey()}|box-photo|$it" } ?: game.lookupKey()
+
+/** Re-evaluate provenance and expected cover against the latest owned row inside the Room transaction. */
+internal fun applyAutomaticCover(
+    current: GameDocument, expected: GameDocument, candidate: AutomaticCover, now: Long,
+): GameDocument? {
+    if (current.id != expected.id || current.title != expected.title || current.deletedAt != null) return null
+    val previous = current.fields().coverUrl
+    if (candidate.url.isBlank() || previous == candidate.url || previous != expected.fields().coverUrl) return null
+    if (previous.isNotBlank() &&
+        (current.coverUrlForRecheck() != previous || expected.coverUrlForRecheck() != previous ||
+            candidate.presentation != "flat")
+    ) return null
+    val marker = JSONObject().put("url", candidate.url)
+    if (candidate.presentation in setOf("flat", "box-photo")) marker.put("presentation", candidate.presentation)
+    return GameDocument.read(JSONObject(current.raw).put("coverUrl", candidate.url).put("autoCover", marker)
+        .put("updatedAt", maxOf(now, current.updatedAt + 1)).toString())
+}
+
 internal fun GameDocument.lookupKey() = "$id|$title"
 internal fun GameDocument.bggNumber() = JSONObject(raw).optInt("bggId").takeIf { it in 1..10_000_000 }
 internal fun coverWork(games: List<GameDocument>, tried: Map<String, Long>, now: Long) =
     games.filter { g ->
-        g.deletedAt == null && g.fields().coverUrl.isBlank() &&
-            tried[g.lookupKey()]?.let { now - it >= ENRICHMENT_COVER_RETRY } != false
+        g.deletedAt == null && (g.fields().coverUrl.isBlank() || g.coverUrlForRecheck() != null) &&
+            tried[coverRetryKey(g)]?.let { now - it >= ENRICHMENT_COVER_RETRY } != false
     }.distinctBy(GameDocument::id).take(40)
 
 internal fun titleWork(games: List<GameDocument>, skipped: Set<String>) =
@@ -73,7 +105,10 @@ internal fun applyEnrichment(game: GameDocument, offer: EnrichmentOffer, now: Lo
             "minMinutes" to f.minMinutes, "maxMinutes" to f.maxMinutes, "minAge" to f.minAge).forEach { (key, value) ->
             value.toIntOrNull()?.let { next.put(key, it) }
         }
-        if (f.coverUrl.isNotBlank()) next.put("coverUrl", f.coverUrl)
+        if (f.coverUrl.isNotBlank()) {
+            next.remove("autoCover")
+            next.put("coverUrl", f.coverUrl)
+        }
         f.complexity.toDoubleOrNull()?.let { next.put("complexity", it) }
         if (f.categories.isNotBlank()) next.put("categories", JSONArray(f.categories.split(',').map(String::trim).filter(String::isNotBlank).distinct()))
     }

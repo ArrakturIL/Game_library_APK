@@ -1,3 +1,4 @@
+import { canApplyCover } from './covers'
 import type { NastolkiDB } from './db'
 import type { Game, Library, NewGame } from './types'
 
@@ -108,8 +109,27 @@ export async function updateGame(
   id: string,
   patch: Partial<Omit<Game, 'id' | 'libraryId' | 'createdAt' | 'dirty' | 'ownerId' | 'ownerName'>>,
 ): Promise<void> {
-  const changed = await db.games.update(id, { ...patch, updatedAt: now(), dirty: 1 })
+  const changed = await db.games.update(id, {
+    ...patch,
+    ...(Object.hasOwn(patch, 'coverUrl') ? { autoCover: undefined } : {}),
+    updatedAt: now(),
+    dirty: 1,
+  })
   if (!changed) throw new Error(`Игра не найдена: ${id}`)
+}
+
+/** Сравнить в одной транзакции: ручная замена или синхронизация могли прийти, пока искали. */
+export async function saveAutoCover(
+  db: NastolkiDB, expected: Game, library: Pick<Library, 'id' | 'accountId'>, found: NonNullable<Game['autoCover']>,
+): Promise<boolean> {
+  return db.transaction('rw', db.games, db.libraries, async () => {
+    const owner = await db.libraries.get(library.id)
+    const cur = await db.games.get(expected.id)
+    if (!owner || owner.code || owner.accountId !== library.accountId || !cur || cur.deletedAt !== undefined ||
+        cur.libraryId !== owner.id || (cur.ownerId && cur.ownerId !== owner.accountId) ||
+        cur.title !== expected.title || !canApplyCover(cur, expected.coverUrl, found)) return false
+    return !!await db.games.update(cur.id, { coverUrl: found.url, autoCover: found, updatedAt: now(), dirty: 1 })
+  })
 }
 
 export async function deleteGame(db: NastolkiDB, id: string): Promise<void> {

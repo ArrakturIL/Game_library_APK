@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './data/db'
-import { addGame, addGames, deleteGame, ensureLibrary, listGames, updateGame } from './data/library'
+import { addGame, addGames, deleteGame, ensureLibrary, listGames, saveAutoCover, updateGame } from './data/library'
 import { isMine, normTitle, type Game, type NewGame } from './data/types'
 import { listCircles } from './data/sync'
 import { ViewsSheet } from './scene/ViewsSheet'
@@ -26,7 +26,7 @@ import { dropLater } from './data/scanLater'
 import { mergeFound, resolveCode, type Resolved } from './data/resolveCode'
 import { checkDue, currentOffers, loadOffers, dropOffer, fetchFixes, bggFillCandidates, fillCandidates, offerPatch, onlyEmpty, resetCheck, saveOffers, skipOffer, titlesToCheck, type Fill } from './data/titleCheck'
 import { aiGameInfo, thingsBgg, toNewGame } from './data/bgg'
-import { fetchCover, fillCovers, isAutoNonBox, isAutoWiki, loadSeenCovers, saveSeenCover, withSeenCovers } from './data/covers'
+import { fetchCover, fillCovers, loadSeenCovers, saveSeenCover, shouldLookForCover, withSeenCovers } from './data/covers'
 import { wrongBggId } from './data/similar'
 import { imageLoads } from './data/coverPhoto'
 import { SimilarSheet } from './scene/SimilarSheet'
@@ -271,34 +271,28 @@ export default function App() {
     window.clearTimeout(toastTimer.current)
     toastTimer.current = window.setTimeout(() => setToast(''), 1800)
   }
-  // Обложки для игр без обложки: BGG → база штрихкодов → Википедия. Только в пустое поле, в фоне.
+  // В фоне: пустые поля и достоверно отмеченные фото коробок из автопоиска.
   const coversTried = useRef(false)
   useEffect(() => {
     if (!library || !games || !others || coversTried.current) return
     const seen = loadSeenCovers()
-    const all = [...games, ...others.filter((g) => !seen[g.id])]
-    if (!all.some((g) => !g.coverUrl || isAutoWiki(g.coverUrl))) return
+    const all = [...games, ...others.filter((g) => !g.coverUrl && !seen[g.id])]
+    if (!all.some(shouldLookForCover)) return
     const t = window.setTimeout(() => {
       if (coversTried.current || !navigator.onLine) return
       coversTried.current = true
-      ;(async () => {
-        // Фото партий, которые раньше поставил автопоиск, убираем (свои фото коробок не трогаем — это data:).
-        for (const g of games) if (isAutoNonBox(g.coverUrl)) await updateGame(db, g.id, { coverUrl: undefined })
-        const fresh = all.map((g) => (isAutoNonBox(g.coverUrl) ? { ...g, coverUrl: undefined } : g))
-        return fillCovers(fresh, {
+      fillCovers(all, {
         find: (g) => fetchCover(g),
         loads: (u) => imageLoads(u),
-        save: async (g, url, source) => {
+        save: async (g, url, _source, presentation) => {
+          if (g.libraryId === library.id) return saveAutoCover(db, g, library, { url, presentation })
           const cur = await db.games.get(g.id)
-          if (!cur || (cur.coverUrl && !isAutoNonBox(cur.coverUrl) && !(isAutoWiki(cur.coverUrl) && source === 'bgg'))) return false // своя обложка — не трогаем
-          if (cur.coverUrl === url) return false
-          if (cur.libraryId === library.id) await updateGame(db, g.id, { coverUrl: url })
-          else setSeenCovers(saveSeenCover(g.id, url))
+          if (!cur || cur.deletedAt !== undefined || cur.coverUrl) return false
+          setSeenCovers(saveSeenCover(g.id, url))
           return true
         },
         now: () => Date.now(),
       })
-      })()
         .then((n) => n && say(`Нашлись обложки: ${n}`))
         .catch(() => undefined)
     }, 4000)
