@@ -343,7 +343,6 @@ internal fun LivingRoom(
             }
             RoomBottom(layout, inputReady, onIndex, onAdd, onSearch, onProfile)
             RoomCaseEdge(layout, inputReady, onTools)
-
         }
 
         if (flight != null && activeGame != null) {
@@ -352,7 +351,7 @@ internal fun LivingRoom(
                 Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = "Вернуть коробку на полку") { onClose() })
             }
             val boxTarget = layout.openBox
-            FlyingBox(selected, flight!!.source, boxTarget, progress)
+            FlyingBox(selected, flight!!.source, layout, progress)
             if (arrived) FadeIn {
                 val fields = selected.fields()
                 val mid = layout.selectedMid
@@ -395,7 +394,6 @@ internal fun LivingRoom(
                         Modifier.padding(bottom = (14 * u).dp).width((176 * u).dp).height((59 * u).dp))
                     RoomNavControl("Ещё раз", "die", u, enabled = rollId == null, action = onRoll)
                 }
-
             }
         }
     }
