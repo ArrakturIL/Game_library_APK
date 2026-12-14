@@ -72,7 +72,7 @@ export function GameForm({ game, draft, onSave, onDelete, deleteLock, onClose }:
       complexity: keepComplexity ? src.complexity : level ? complexityValue[level] : undefined,
       categories: cats,
       note: note.trim() || undefined,
-      coverUrl: cover,
+      ...(!game || cover !== src?.coverUrl ? { coverUrl: cover } : {}),
     })
   }
 

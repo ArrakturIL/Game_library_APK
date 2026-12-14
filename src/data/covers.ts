@@ -1,14 +1,13 @@
 /**
  * Обложки для игр, у которых их нет: спрашиваем наш сервер (BGG → база штрихкодов → Википедия).
  * Пишем только в пустое поле: обложку, которую поставил человек (фото коробки, своя ссылка), не трогаем.
- * Исключение: обложку из Википедии (поставленную автопоиском) заменяем коробкой из BGG — BGG точнее по изданию.
  * Кого уже искали — помним на телефоне неделю, чтобы не спрашивать каждый запуск.
  */
 import type { Game } from './types'
 import type { CoverAnswer } from '../server/covers'
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>
-const TRIED = 'nastolki:cover-tried3' // новая версия поиска — ищем ненайденные заново
+const TRIED = 'nastolki:cover-tried4' // новая версия поиска — ищем ненайденные заново
 export const RETRY_AFTER = 7 * 86_400_000
 
 const read = (s: Store): Record<string, number> => {
@@ -19,18 +18,28 @@ const read = (s: Store): Record<string, number> => {
   }
 }
 
-const triedKey = (g: Pick<Game, 'id' | 'title'>) => `${g.id}|${g.title}`
+const triedKey = (g: Pick<Game, 'id' | 'title' | 'coverUrl'>) => `${g.id}|${g.title}|${g.coverUrl ?? ''}`
+
+type CoverState = Pick<Game, 'coverUrl' | 'autoCover'>
+type CoverResult = CoverAnswer & { presentation?: 'flat' | 'box-photo' }
+
+export const shouldLookForCover = (g: CoverState): boolean =>
+  !g.coverUrl || (g.autoCover?.url === g.coverUrl && g.autoCover.presentation === 'box-photo')
+
+export const canApplyCover = (g: CoverState, expectedUrl: string | undefined, cover: NonNullable<Game['autoCover']>): boolean =>
+  g.coverUrl === expectedUrl && g.coverUrl !== cover.url &&
+  (!g.coverUrl || (shouldLookForCover(g) && cover.presentation === 'flat'))
 
 /** Кому искать обложку в этот раз. */
 export function coverCandidates(games: Game[], now: number, s: Store = localStorage, limit = 40): Game[] {
   const tried = read(s)
   return games.filter((g) => {
     const at = tried[triedKey(g)]
-    return (!g.coverUrl || isAutoWiki(g.coverUrl)) && (at === undefined || now - at >= RETRY_AFTER)
+    return shouldLookForCover(g) && (at === undefined || now - at >= RETRY_AFTER)
   }).slice(0, limit)
 }
 
-export function markTried(g: Pick<Game, 'id' | 'title'>, now: number, s: Store = localStorage) {
+export function markTried(g: Pick<Game, 'id' | 'title' | 'coverUrl'>, now: number, s: Store = localStorage) {
   const t = read(s)
   // Старые отметки чистим, чтобы список не рос бесконечно.
   for (const k of Object.keys(t)) if (now - t[k] >= RETRY_AFTER) delete t[k]
@@ -38,14 +47,15 @@ export function markTried(g: Pick<Game, 'id' | 'title'>, now: number, s: Store =
   s.setItem(TRIED, JSON.stringify(t))
 }
 
-export async function fetchCover(g: Pick<Game, 'title' | 'bggId' | 'barcodes'> & { altTitles?: string[] }, signal?: AbortSignal): Promise<CoverAnswer> {
+export async function fetchCover(g: Pick<Game, 'title' | 'bggId' | 'barcodes' | 'coverUrl' | 'autoCover'> & { altTitles?: string[] }, signal?: AbortSignal): Promise<CoverResult> {
   const p = new URLSearchParams({ title: g.title })
   for (const a of (g.altTitles ?? []).slice(0, 3)) p.append('alt', a)
   if (g.bggId) p.set('bggId', String(g.bggId))
   if (g.barcodes[0]) p.set('code', g.barcodes[0])
+  if (g.coverUrl && shouldLookForCover(g)) p.set('currentCover', g.coverUrl)
   const r = await fetch(`/api/cover?${p}`, { signal })
   if (!r.ok) throw new Error(`cover ${r.status}`)
-  return (await r.json()) as CoverAnswer
+  return (await r.json()) as CoverResult
 }
 
 /**
@@ -55,9 +65,9 @@ export async function fetchCover(g: Pick<Game, 'title' | 'bggId' | 'barcodes'> &
 export async function fillCovers(
   games: Game[],
   deps: {
-    find: (g: Game) => Promise<CoverAnswer>
+    find: (g: Game) => Promise<CoverResult>
     loads: (url: string) => Promise<boolean>
-    save: (g: Game, url: string, source?: CoverAnswer['source']) => Promise<boolean>
+    save: (g: Game, url: string, source?: CoverAnswer['source'], presentation?: CoverResult['presentation']) => Promise<boolean>
     now: () => number
     store?: Store
     stop?: () => boolean
@@ -66,13 +76,14 @@ export async function fillCovers(
   let found = 0
   for (const g of coverCandidates(games, deps.now(), deps.store)) {
     if (deps.stop?.()) break
-    let ans: CoverAnswer
+    let ans: CoverResult
     try {
       ans = await deps.find(g)
     } catch {
       break // сервер не отвечает или лимит — попробуем в другой раз, не помечая игру
     }
-    if (ans.url && (await deps.loads(ans.url)) && (await deps.save(g, ans.url, ans.source))) found++
+    if (ans.url && canApplyCover(g, g.coverUrl, { url: ans.url, presentation: ans.presentation }) &&
+        (await deps.loads(ans.url)) && (await deps.save(g, ans.url, ans.source, ans.presentation))) found++
     markTried(g, deps.now(), deps.store)
   }
   return found
@@ -85,8 +96,7 @@ export async function fillCovers(
 const SEEN = 'nastolki:cover-seen'
 export function loadSeenCovers(s: Pick<Storage, 'getItem'> = localStorage): Record<string, string> {
   try {
-    const m = (JSON.parse(s.getItem(SEEN) ?? 'null') as Record<string, string>) ?? {}
-    return Object.fromEntries(Object.entries(m).filter(([, u]) => !isAutoNonBox(u)))
+    return (JSON.parse(s.getItem(SEEN) ?? 'null') as Record<string, string>) ?? {}
   } catch {
     return {}
   }
@@ -99,8 +109,7 @@ export function saveSeenCover(id: string, url: string, s: Store = localStorage):
 /** Подставить найденные обложки туда, где своей нет. */
 export const withSeenCovers = <G extends Pick<Game, 'id' | 'coverUrl'>>(games: G[], seen: Record<string, string>): G[] =>
   games.map((g) => {
-    if (g.coverUrl && !isAutoNonBox(g.coverUrl)) return g
-    return seen[g.id] ? { ...g, coverUrl: seen[g.id] } : g.coverUrl ? { ...g, coverUrl: undefined } : g
+    return !g.coverUrl && seen[g.id] ? { ...g, coverUrl: seen[g.id] } : g
   })
 
 /**
@@ -113,9 +122,3 @@ export function isBoxImage(url: string): boolean {
   const file = decodeURIComponent(url.split('?')[0].split('/').pop() ?? '')
   return /box|cover|обложк|коробк/i.test(file)
 }
-
-/** Обложка, которую поставил автопоиск из Википедии, но это не коробка (фото партии) — убрать. */
-export const isAutoNonBox = (url: string | undefined) => !!url && /^https:\/\/(upload|thumb|commons)\.wikimedia\.org\//.test(url) && !isBoxImage(url)
-
-/** Обложку поставил автопоиск из Википедии (там бывает другое издание) — её можно заменить коробкой из BGG. */
-export const isAutoWiki = (url: string | undefined) => !!url && /^https:\/\/(upload|thumb|commons)\.wikimedia\.org\//.test(url)
