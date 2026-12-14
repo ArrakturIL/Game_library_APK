@@ -18,6 +18,8 @@ internal class CloudSyncEngine(
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val lock = Mutex()
+    private var membershipSession: String? = null
+    private var membershipAt = 0L
 
     suspend fun syncAll(): CloudSyncCount = lock.withLock { syncAllLocked() }
     suspend fun syncProfile(): CloudSyncCount = lock.withLock {
@@ -185,6 +187,7 @@ internal class CloudSyncEngine(
             var profileMore: Boolean
             var left: Boolean
             var pages = 0
+            val discover = includeCircles && (membershipSession != mine.token || now() - membershipAt >= 30 * 60_000L)
             do {
                 if (++pages > MAX_PAGES) badPage()
                 val ids = List(minOf(CLOUD_CIRCLES, queue.size)) { queue.removeFirst() }.toSet()
@@ -195,9 +198,12 @@ internal class CloudSyncEngine(
                         journal?.batch(mine.accountId), active.map { CloudCircleQuery(it.code, it.cursors,
                             journal?.circleCursors(mine.accountId, it.id).orEmpty()) })
                 }
-                val page = request.journal?.let {
-                    api.syncWithJournal(mine.token, request.mine.seq, request.batch.map { row -> row.game }, request.queries, it)
-                } ?: api.sync(mine.token, request.mine.seq, request.batch.map { it.game }, request.queries)
+                val scan = discover && pages == 1
+                val changes = request.batch.map(CloudLocalGame::game)
+                val page = if (scan) api.discoverLibraries(mine.token, request.mine.seq, changes, request.queries, request.journal)
+                    else request.journal?.let { api.syncWithJournal(mine.token, request.mine.seq, changes, request.queries, it) }
+                        ?: api.sync(mine.token, request.mine.seq, changes, request.queries)
+                val memberships = if (scan) page.memberships.orEmpty().associateBy(CloudMembership::id) else emptyMap()
                 if (page.profile.more && page.profile.seq <= request.mine.seq) badPage()
                 val expected = request.circles.associateBy { it.code }
                 if (page.circles.map { it.code }.distinct().size != page.circles.size ||
@@ -225,6 +231,7 @@ internal class CloudSyncEngine(
                                 if (res.page.more || res.page.journal.values.any { it.more }) more += old.id
                             }
                             is CloudCircleResult.Failure -> {
+                                if (res.status == 404 && memberships[old.id]?.let { it.code != old.code } == true) continue
                                 if (res.status == 403 || res.status == 404) {
                                     putCircle(old.copy(gone = true))
                                     journal?.applyCircle(mine.accountId, old.id, emptySet(), emptyMap())
@@ -233,11 +240,16 @@ internal class CloudSyncEngine(
                             }
                         }
                     }
+                    more.addAll(restoreMemberships(mine.libraryId, memberships.values))
                     (request.batch.isNotEmpty() && games(mine.libraryId, true, 1).isNotEmpty()) ||
                         (page.journal != null && request.journal?.hasRows == true && journal?.pending(mine.accountId) == true)
                 }
                 received += count
-                queue.addAll(more)
+                for (id in more.distinct()) if (id !in queue) queue.addLast(id)
+                if (scan && page.memberships != null) {
+                    membershipSession = mine.token
+                    membershipAt = now()
+                }
                 if (throttled != null) throw circleError(throttled.status, throttled.message)
                 profileMore = page.profile.more || page.journal?.more == true
             } while (queue.isNotEmpty() || profileMore || left)

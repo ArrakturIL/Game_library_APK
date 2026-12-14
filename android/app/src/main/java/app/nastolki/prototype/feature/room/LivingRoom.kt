@@ -122,6 +122,7 @@ internal fun LivingRoom(
     onProfile: () -> Unit,
     onTools: () -> Unit,
     contentPadding: PaddingValues,
+    profileName: String? = null,
 ) {
     val rows = remember(games) { shelfRows(games.map { it.id }) }
     val byId = remember(games) { games.associateBy { it.id } }
@@ -351,7 +352,7 @@ internal fun LivingRoom(
                 Text("Подходит ${matching.size} ${gameWord(matching.size)}", style = roomCaption.copy(fontSize = (13.5f * layout.unit).sp))
                 if (!filters.isEmpty) PaperButton("сбросить", onReset, Modifier.padding(start = 8.dp), enabled = inputReady, link = true, small = true)
             }
-            RoomBottom(layout, inputReady, onIndex, onAdd, onSearch, onProfile)
+            RoomBottom(layout, inputReady, onIndex, onAdd, onSearch, onProfile, profileName)
             RoomCaseEdge(layout, inputReady, onTools)
 
         }

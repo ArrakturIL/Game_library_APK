@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextOverflow
 import app.nastolki.prototype.R
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.draw.alpha
@@ -89,7 +90,9 @@ internal fun RoomHeader(layout: RoomLayout, count: Int, shelfName: String, enabl
 }
 
 @Composable
-internal fun RoomBottom(layout: RoomLayout, enabled: Boolean, index: () -> Unit, add: () -> Unit, search: () -> Unit, profile: () -> Unit) {
+internal fun RoomBottom(layout: RoomLayout, enabled: Boolean, index: () -> Unit, add: () -> Unit,
+    search: () -> Unit, profile: () -> Unit, profileName: String? = null,
+) {
     val searchTap = roomTap(Sfx.CLICK, .26f, .8f)
     val u = layout.unit
     Row(Modifier.roomPlace(layout.tools).chrome(), horizontalArrangement = Arrangement.SpaceBetween,
@@ -104,14 +107,19 @@ internal fun RoomBottom(layout: RoomLayout, enabled: Boolean, index: () -> Unit,
                 Text("Найти", style = roomCaption.copy(fontSize = (21 * u).sp, fontFamily = roomHand))
             }
         }
-        RoomNavControl("Профиль", "profile", u, enabled, profile, Sfx.FOLDER)
+        val name = profileName?.takeIf(String::isNotBlank)
+        RoomNavControl(name ?: "Профиль", "profile", u, enabled, profile, Sfx.FOLDER,
+            accessibility = name?.let { "Профиль: $it" } ?: "Профиль", smallLabel = (name?.length ?: 0) > 9)
     }
 }
 
 @Composable
-internal fun RoomNavControl(label: String, glyph: String, unit: Float, enabled: Boolean = true, action: () -> Unit, sound: Sfx = Sfx.CLICK) {
+internal fun RoomNavControl(label: String, glyph: String, unit: Float, enabled: Boolean = true,
+    action: () -> Unit, sound: Sfx = Sfx.CLICK, accessibility: String? = null, smallLabel: Boolean = false,
+) {
     val tap = roomTap(sound, if (sound == Sfx.CLICK) .22f else .32f)
-    Column(Modifier.width((62 * unit).dp).paperPress(enabled) { tap(); action() },
+    val description = if (accessibility == null) Modifier else Modifier.semantics { contentDescription = accessibility }
+    Column(Modifier.width((62 * unit).dp).then(description).paperPress(enabled) { tap(); action() },
         horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size((if (glyph == "drawer") 62 * unit else 54 * unit).dp, (if (glyph == "drawer") 49 * unit else 54 * unit).dp),
             contentAlignment = Alignment.Center) {
@@ -120,7 +128,8 @@ internal fun RoomNavControl(label: String, glyph: String, unit: Float, enabled: 
             else if (glyph != "drawer") RoomGlyph(glyph, Modifier.size((22 * unit).dp))
         }
         Text(label, Modifier.padding(top = (2 * unit).dp), style = roomCaption.copy(
-            color = Color(0xFFF6D58E), fontFamily = roomHand, fontSize = (12 * unit).sp), maxLines = 1)
+            color = Color(0xFFF6D58E), fontFamily = roomHand, fontSize = ((if (smallLabel) 10.5f else 12f) * unit).sp),
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

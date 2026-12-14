@@ -98,3 +98,17 @@ internal fun cloudBatch(rows: List<CloudLocalGame>, maxBytes: Int = CLOUD_BYTES)
     return out
 }
 
+
+/** Restore device-local links only: no re-join, no transfer of creator credentials. */
+internal suspend fun CloudTransaction.restoreMemberships(localLibraryId: String, links: Collection<CloudMembership>): List<String> {
+    if (links.isEmpty()) return emptyList()
+    val existing = circles().associateBy(CloudLocalCircle::id)
+    return links.mapNotNull { link ->
+        if (link.id == localLibraryId) return@mapNotNull null
+        val old = existing[link.id]
+        if (old?.code == link.code && old.name == link.name && old.joined && !old.gone) return@mapNotNull null
+        putCircle(old?.copy(name = link.name, code = link.code, joined = true, gone = false)
+            ?: CloudLocalCircle(link.id, link.name, link.code, joined = true))
+        link.id
+    }
+}

@@ -268,7 +268,7 @@ internal fun LocalCatalog(store: CatalogStore) {
                         onReset = { filters = TableFilters() }, onRetry = { readRetry++ },
                         shelfName = circle?.name ?: "Мои игры", ownIds = ownIds, owners = owners,
                         onRefreshMedal = ::refresh, onShelves = { panel = "shelves" }, onProfile = { panel = "profile" }, onTools = { playId = null; panel = "tools" },
-                        contentPadding = padding,
+                        contentPadding = padding, profileName = profile.name.takeIf { profile.signedIn },
                     )
                     if (panel == null && selectedId == null && rollId == null && !searchOpen && q.isBlank() && filters.isEmpty)
                         EnrichmentHint(enrichment.offers.size, padding) { enrichment.clearError(); panel = "suggestions" }
