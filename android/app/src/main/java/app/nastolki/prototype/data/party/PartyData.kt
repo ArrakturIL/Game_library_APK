@@ -2,7 +2,13 @@ package app.nastolki.prototype.data.party
 
 import android.content.Context
 import app.nastolki.prototype.data.catalog.GameDocument
+import app.nastolki.prototype.data.catalog.CatalogStore
+import app.nastolki.prototype.data.cloud.scheduleCatalogCloudPush
 import app.nastolki.prototype.data.catalog.normalizeTitle
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.SecureRandom
@@ -16,7 +22,7 @@ internal const val DAY_MS = 86_400_000L
 internal data class PartyPlayer(val id: String, val name: String, val color: String, val createdAt: Long)
 internal data class PartySeat(val pid: String, val name: String, val color: String, val score: Double?, val win: Boolean)
 internal data class PartyPlay(val id: String, val gameId: String?, val gameTitle: String, val at: Long,
-    val minutes: Int?, val seats: List<PartySeat>, val note: String?)
+    val minutes: Int?, val seats: List<PartySeat>, val note: String?, val ownerName: String? = null)
 
 internal fun winningSeats(scores: List<Double?>, low: Boolean): Set<Int> {
     val best = scores.filterNotNull().filter(Double::isFinite).let { if (low) it.minOrNull() else it.maxOrNull() }
@@ -71,12 +77,13 @@ internal data class PartyDraft(
     val players: List<PartyPlayer>, val scores: Map<Pair<Int, String>, Double>,
 )
 
-internal class PartyJournal(context: Context) {
+private val journalWrites = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+internal class PartyJournal(private val context: Context, private val room: JournalRoom = CatalogStore.open(context).journalRoom) {
     private val prefs = context.applicationContext.getSharedPreferences("nastolki-party-journal-v1", Context.MODE_PRIVATE)
-    private fun read(key: String): List<JSONObject> = runCatching {
-        val rows = JSONArray(prefs.getString(key, "[]"))
-        (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
-    }.getOrDefault(emptyList())
+    suspend fun ensureLocal() = room.ensureLocal()
+    fun visible(circleId: String?) = room.visible(circleId)
+    private fun changed() = scheduleCatalogCloudPush(context)
 
     fun draft(): PartyDraft? = runCatching {
         val item = JSONObject(prefs.getString("draft", "{}"))
@@ -105,63 +112,81 @@ internal class PartyJournal(context: Context) {
     }
     fun clearDraft() { prefs.edit().remove("draft").apply() }
 
-    fun players(): List<PartyPlayer> = read("players").filterNot { it.has("deletedAt") }.mapNotNull { row ->
-        runCatching { PartyPlayer(row.getString("id"), row.getString("name"), row.getString("color"), row.getLong("createdAt")) }.getOrNull()
-    }
-    fun addPlayer(raw: String): PartyPlayer? {
+    suspend fun addPlayer(raw: String): PartyPlayer? {
         val name = raw.trim().take(40).takeIf(String::isNotEmpty) ?: return null
-        val active = players()
-        active.find { it.name.equals(name, ignoreCase = true) }?.let { return it }
-        val used = active.mapTo(mutableSetOf()) { it.color }
-        val p = PartyPlayer(UUID.randomUUID().toString(), name, partyColors.firstOrNull { it !in used }
-            ?: partyColors[active.size % partyColors.size], System.currentTimeMillis())
-        write("players", read("players") + JSONObject().put("id", p.id).put("name", p.name)
-            .put("color", p.color).put("createdAt", p.createdAt).put("updatedAt", p.createdAt))
-        return p
+        val player = room.edit { scope, dao ->
+            val active = dao.rows(scope, "players").mapNotNull { playerFrom(JSONObject(it.raw)) }
+            active.find { it.name.equals(name, ignoreCase = true) }?.let { return@edit it }
+            val used = active.mapTo(mutableSetOf()) { it.color }
+            val p = PartyPlayer(UUID.randomUUID().toString(), name, partyColors.firstOrNull { it !in used }
+                ?: partyColors[active.size % partyColors.size], System.currentTimeMillis())
+            val data = JSONObject().put("id", p.id).put("name", p.name).put("color", p.color)
+                .put("createdAt", p.createdAt).put("updatedAt", p.createdAt)
+            dao.write(JournalRow(scope, "players", p.id, p.createdAt, data.toString(), true))
+            p
+        }
+        changed()
+        return player
     }
-    fun updatePlayer(id: String, name: String? = null, color: String? = null, remove: Boolean = false) {
-        write("players", read("players").map {
-            if (it.optString("id") == id && !it.has("deletedAt")) {
-                name?.trim()?.take(40)?.takeIf(String::isNotEmpty)?.let { value -> it.put("name", value) }
-                color?.takeIf(partyColors::contains)?.let { value -> it.put("color", value) }
-                val now = System.currentTimeMillis()
-                it.put("updatedAt", now)
-                if (remove) it.put("deletedAt", now)
-            }
-            it
-        })
-    }
-    fun plays(): List<PartyPlay> = read("plays").filterNot { it.has("deletedAt") }.mapNotNull { row ->
-        runCatching {
-            val seats = row.getJSONArray("seats")
-            PartyPlay(row.getString("id"), row.optionalText("gameId"), row.getString("gameTitle"),
-                row.getLong("at"), row.optInt("minutes").takeIf { it > 0 },
-                (0 until seats.length()).map { i ->
-                    val seat = seats.getJSONObject(i)
-                    PartySeat(seat.optString("pid"), seat.getString("name"), seat.getString("color"),
-                        seat.optDouble("score").takeIf(Double::isFinite), seat.optBoolean("win"))
-                }, row.optionalText("note"))
-        }.getOrNull()
-    }.sortedByDescending(PartyPlay::at)
 
-    fun record(gameId: String?, title: String, at: Long, minutes: Int?, seats: List<PartySeat>, note: String): String {
+    suspend fun updatePlayer(id: String, name: String? = null, color: String? = null, remove: Boolean = false) =
+        edit("players", id, remove) {
+            name?.trim()?.take(40)?.takeIf(String::isNotEmpty)?.let { value -> put("name", value) }
+            color?.takeIf(partyColors::contains)?.let { value -> put("color", value) }
+        }
+
+    suspend fun record(gameId: String?, title: String, at: Long, minutes: Int?, seats: List<PartySeat>, note: String): String {
         val now = System.currentTimeMillis()
         val id = UUID.randomUUID().toString()
-        val json = JSONObject().put("id", id).put("gameId", gameId).put("gameTitle", title.trim().take(240))
-            .put("at", at).put("minutes", minutes?.takeIf { it > 0 })
+        val json = JSONObject().put("id", id).put("gameId", gameId?.substringAfterLast('/')?.take(64))
+            .put("gameTitle", title.trim().take(240))
+            .put("at", at.coerceAtLeast(0)).put("minutes", minutes?.takeIf { it in 1..10080 })
             .put("createdAt", now).put("updatedAt", now).put("note", note.trim().take(4000).ifBlank { null })
             .put("seats", JSONArray(seats.map { seat ->
                 JSONObject().put("pid", seat.pid.ifBlank { null }).put("name", seat.name).put("color", seat.color)
                     .put("score", seat.score?.takeIf(Double::isFinite)).put("win", seat.win)
             }))
-        write("plays", read("plays") + json)
+        room.edit { scope, dao -> dao.write(JournalRow(scope, "plays", id, now, json.toString(), true)) }
+        changed()
         return id
     }
-    fun erase(id: String) {
-        val now = System.currentTimeMillis()
-        write("plays", read("plays").map { if (it.optString("id") == id) it.put("deletedAt", now).put("updatedAt", now) else it })
+
+    fun saveNameOnClose(id: String, value: String) {
+        journalWrites.launch { updatePlayer(id, value) }
     }
-    private fun write(key: String, records: List<JSONObject>) =
-        prefs.edit().putString(key, JSONArray(records).toString()).apply()
+
+    suspend fun erase(id: String) = edit("plays", id, true) {}
+
+    private suspend fun edit(kind: String, id: String, remove: Boolean, change: JSONObject.() -> Unit) {
+        room.edit { scope, dao ->
+            val row = dao.row(scope, kind, id) ?: return@edit
+            val data = JSONObject(row.raw)
+            if (!data.isNull("deletedAt")) return@edit
+            val now = maxOf(System.currentTimeMillis(), row.stamp + 1)
+            data.change()
+            data.put("updatedAt", now)
+            if (remove) data.put("deletedAt", now)
+            dao.write(row.copy(stamp = now, raw = data.toString(), dirty = true))
+        }
+        changed()
+    }
 }
-private fun JSONObject.optionalText(key: String): String? = optString(key, "").takeIf(String::isNotBlank)
+
+internal fun playerFrom(row: JSONObject): PartyPlayer? = runCatching {
+    if (!row.isNull("deletedAt")) null
+    else PartyPlayer(row.getString("id"), row.getString("name"), row.getString("color"), row.getLong("createdAt"))
+}.getOrNull()
+
+internal fun playFrom(row: JSONObject): PartyPlay? = runCatching {
+    if (!row.isNull("deletedAt")) return null
+    val seats = row.getJSONArray("seats")
+    PartyPlay(row.getString("id"), row.optionalText("gameId"), row.getString("gameTitle"),
+        row.getLong("at"), row.optInt("minutes").takeIf { it > 0 }, (0 until seats.length()).map { i ->
+            val seat = seats.getJSONObject(i)
+            PartySeat(seat.optionalText("pid").orEmpty(), seat.getString("name"), seat.getString("color"),
+                seat.optDouble("score").takeIf(Double::isFinite), seat.optBoolean("win"))
+        }, row.optionalText("note"))
+}.getOrNull()
+
+private fun JSONObject.optionalText(key: String): String? =
+    if (isNull(key)) null else optString(key, "").takeIf(String::isNotBlank)

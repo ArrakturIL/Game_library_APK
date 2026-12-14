@@ -4,104 +4,12 @@ import app.nastolki.prototype.data.catalog.GameDocument
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
-import java.text.Normalizer
-import java.util.Locale
+import app.nastolki.prototype.data.party.JournalPush
 
 internal const val CLOUD_CHUNK = 200
 internal const val CLOUD_BYTES = 1_500_000
 private const val CLOUD_CIRCLES = 20
 private const val MAX_PAGES = 1000
-
-internal data class CloudLocalProfile(
-    val libraryId: String,
-    val accountId: String? = null,
-    val name: String? = null,
-    val login: String? = null,
-    val token: String? = null,
-    val seq: Long = 0,
-    val syncedAt: Long? = null,
-) {
-    override fun toString() = "CloudLocalProfile(seq=$seq, token=***)"
-}
-
-internal data class CloudLocalCircle(
-    val id: String,
-    val name: String,
-    val code: String,
-    val admin: String? = null,
-    val members: List<CloudMember> = emptyList(),
-    val cursors: Map<String, Long> = emptyMap(),
-    val joined: Boolean = false,
-    val gone: Boolean = false,
-    val syncedAt: Long? = null,
-) {
-    override fun toString() = "CloudLocalCircle(id=$id, joined=$joined, gone=$gone)"
-}
-
-internal data class CloudLocalGame(
-    val localId: String,
-    val libraryId: String,
-    val game: GameDocument,
-    val dirty: Boolean,
-    val ownerId: String? = null,
-    val ownerName: String? = null,
-) {
-    /** Copy for a UI keyed by the existing GameDocument.id; do not send it over the network. */
-    fun localDocument(): GameDocument = if (localId == game.id) game
-        else GameDocument.read(JSONObject(game.raw).put("id", localId).toString())
-}
-
-/** Room should implement this with a suspend transaction; no network inside the transaction. */
-internal interface CloudStore {
-    suspend fun <T> transaction(block: suspend CloudTransaction.() -> T): T
-}
-
-internal interface CloudTransaction {
-    suspend fun profile(): CloudLocalProfile
-    suspend fun putProfile(profile: CloudLocalProfile)
-    suspend fun circles(): List<CloudLocalCircle>
-    suspend fun putCircle(circle: CloudLocalCircle)
-    suspend fun deleteCircle(id: String)
-    suspend fun game(libraryId: String, localId: String): CloudLocalGame?
-    suspend fun games(libraryId: String, dirtyOnly: Boolean = false, limit: Int = Int.MAX_VALUE): List<CloudLocalGame>
-    suspend fun putGame(row: CloudLocalGame)
-    suspend fun deleteGame(libraryId: String, localId: String)
-}
-
-internal data class CloudSyncCount(val sent: Int = 0, val received: Int = 0)
-
-internal fun normalizeCloudLogin(raw: String): String {
-    val login = Normalizer.normalize(raw, Normalizer.Form.NFKC).trim().lowercase(Locale.ROOT)
-    if (!Regex("^[\\p{L}\\p{N}][\\p{L}\\p{N}._-]{2,29}$").matches(login))
-        throw CloudError(400, "Логин: 3–30 букв, цифр, точек, дефисов или подчёркиваний")
-    return login
-}
-
-internal fun normalizeCircleCode(raw: String): String {
-    val alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
-    fun normalize(value: String) = value.replace(Regex("[^A-Za-z0-9]"), "").uppercase(Locale.ROOT)
-    fun valid(value: String) = value.length == 10 && value.all { it in alphabet }
-    val invite = Regex("[#&?]join=([A-Za-z0-9-]+)").find(raw)?.groupValues?.get(1)?.let(::normalize)
-    if (invite != null && valid(invite)) return invite
-    val pattern = Regex("(?<![A-Za-z0-9])([$alphabet]{5})[\\s-]?([$alphabet]{5})(?![A-Za-z0-9])", RegexOption.IGNORE_CASE)
-    val found = pattern.find(raw)?.let { it.groupValues[1] + it.groupValues[2] }?.let(::normalize) ?: normalize(raw)
-    if (!valid(found)) throw CloudError(400, "Проверь код общей библиотеки")
-    return found
-}
-
-internal fun cloudForeignId(circleId: String, owner: String, originalId: String) = "$circleId/$owner/$originalId"
-
-internal fun cloudBatch(rows: List<CloudLocalGame>, maxBytes: Int = CLOUD_BYTES): List<CloudLocalGame> {
-    val out = mutableListOf<CloudLocalGame>()
-    var bytes = 2 // []
-    for (row in rows.take(CLOUD_CHUNK)) {
-        val need = wireJson(row.game).toString().toByteArray(Charsets.UTF_8).size + if (out.isEmpty()) 0 else 1
-        if (out.isNotEmpty() && bytes + need > maxBytes) break
-        out += row
-        bytes += need
-    }
-    return out
-}
 
 /** Calls queue behind a single mutex. The UI scheduler can coalesce timer/connectivity requests. */
 internal class CloudSyncEngine(
@@ -122,9 +30,12 @@ internal class CloudSyncEngine(
     suspend fun syncPendingOwned(): CloudSyncCount = lock.withLock {
         val mine = store.transaction {
             val current = profile()
-            current.takeIf { it.token != null && it.accountId != null && games(it.libraryId, true, 1).isNotEmpty() }
+            if (current.token == null || current.accountId == null) return@transaction null
+            val hasJournal = journal?.pending(current.accountId) == true
+            if (hasJournal || games(current.libraryId, true, 1).isNotEmpty()) current to hasJournal else null
         } ?: return@withLock CloudSyncCount()
-        authenticated(mine) { profilePages(mine) }
+        if (mine.second) syncAllLocked(includeCircles = false)
+        else authenticated(mine.first) { profilePages(mine.first) }
     }
 
     suspend fun register(login: String, password: String, name: String): CloudSyncCount = lock.withLock {
@@ -155,6 +66,7 @@ internal class CloudSyncEngine(
         if (isNewOwner) for (row in games(local.libraryId)) {
             putGame(row.asOwned(session.id, session.name, dirty = true))
         }
+        journal?.claim(session.id)
         putProfile(local.copy(accountId = session.id, name = session.name, login = session.login, token = session.token,
             seq = if (isNewOwner) 0 else local.seq))
     }
@@ -175,15 +87,17 @@ internal class CloudSyncEngine(
     suspend fun logout(): Unit = lock.withLock {
         val profile = needProfile()
         authenticated(profile) {
-            profilePages(profile)
+            val account = requireNotNull(profile.accountId)
+            if (store.transaction { journal?.pending(account) == true }) syncAllLocked(includeCircles = false)
+            else profilePages(profile)
             store.transaction {
                 ensureCurrent(profile)
-                if (games(profile.libraryId, true, 1).isNotEmpty()) unsent()
+                if (games(profile.libraryId, true, 1).isNotEmpty() || journal?.pending(account) == true) unsent()
             }
             api.logout(profile.token!!)
             val removed = store.transaction {
                 ensureCurrent(profile)
-                if (games(profile.libraryId, true, 1).isNotEmpty()) {
+                if (games(profile.libraryId, true, 1).isNotEmpty() || journal?.pending(account) == true) {
                     putProfile(profile().copy(token = null))
                     false // An edit during logout stays on the device and requires reauthentication.
                 } else {
@@ -253,21 +167,21 @@ internal class CloudSyncEngine(
         store.transaction { ensureCircle(circle); forget(circle.id) }
     }
 
-    private suspend fun syncAllLocked(): CloudSyncCount {
+    private suspend fun syncAllLocked(includeCircles: Boolean = true): CloudSyncCount {
         val mine = store.transaction { profile() }
         if (mine.token == null || mine.accountId == null) return CloudSyncCount()
         return authenticated(mine) {
             var firstError: CloudError? = null
             var received = 0
             var sent = 0
-            val fresh = store.transaction { circles().filter { !it.joined && !it.gone } }
+            val fresh = if (includeCircles) store.transaction { circles().filter { !it.joined && !it.gone } } else emptyList()
             for (circle in fresh) try {
                 received += circlePages(mine, circle)
             } catch (e: CloudError) {
                 if (e.status == 401 || e.status == 429) throw e
                 if (firstError == null) firstError = e
             }
-            val queue = ArrayDeque(store.transaction { circles().filter { it.joined && !it.gone }.map { it.id } })
+            val queue = ArrayDeque(if (includeCircles) store.transaction { circles().filter { it.joined && !it.gone }.map { it.id } } else emptyList())
             var profileMore: Boolean
             var left: Boolean
             var pages = 0
@@ -276,10 +190,14 @@ internal class CloudSyncEngine(
                 val ids = List(minOf(CLOUD_CIRCLES, queue.size)) { queue.removeFirst() }.toSet()
                 val request = store.transaction {
                     ensureCurrent(mine)
-                    Request(profile(), cloudBatch(games(mine.libraryId, true, CLOUD_CHUNK)), circles().filter { it.id in ids })
+                    val active = circles().filter { it.id in ids }
+                    Request(profile(), cloudBatch(games(mine.libraryId, true, CLOUD_CHUNK)), active,
+                        journal?.batch(mine.accountId), active.map { CloudCircleQuery(it.code, it.cursors,
+                            journal?.circleCursors(mine.accountId, it.id).orEmpty()) })
                 }
-                val page = api.sync(mine.token, request.mine.seq, request.batch.map { it.game },
-                    request.circles.map { CloudCircleQuery(it.code, it.cursors) })
+                val page = request.journal?.let {
+                    api.syncWithJournal(mine.token, request.mine.seq, request.batch.map { row -> row.game }, request.queries, it)
+                } ?: api.sync(mine.token, request.mine.seq, request.batch.map { it.game }, request.queries)
                 if (page.profile.more && page.profile.seq <= request.mine.seq) badPage()
                 val expected = request.circles.associateBy { it.code }
                 if (page.circles.map { it.code }.distinct().size != page.circles.size ||
@@ -296,33 +214,40 @@ internal class CloudSyncEngine(
                 left = store.transaction {
                     ensureCurrent(mine)
                     count += applyProfile(request.mine, request.batch, page.profile)
+                    if (request.journal != null && page.journal != null) journal?.applyOwn(mine.accountId, page.journal, request.journal)
                     for (res in page.circles) {
                         val old = expected.getValue(res.code)
                         ensureCircle(old)
                         when (res) {
                             is CloudCircleResult.Page -> {
                                 count += applyCircle(mine, old, res.page)
-                                if (res.page.more) more += old.id
+                                journal?.applyCircle(mine.accountId, old.id, res.page.members.map { it.id }.toSet(), res.page.journal)
+                                if (res.page.more || res.page.journal.values.any { it.more }) more += old.id
                             }
                             is CloudCircleResult.Failure -> {
-                                if (res.status == 403 || res.status == 404) putCircle(old.copy(gone = true))
+                                if (res.status == 403 || res.status == 404) {
+                                    putCircle(old.copy(gone = true))
+                                    journal?.applyCircle(mine.accountId, old.id, emptySet(), emptyMap())
+                                }
                                 if (firstError == null) firstError = circleError(res.status, res.message)
                             }
                         }
                     }
-                    request.batch.isNotEmpty() && games(mine.libraryId, true, 1).isNotEmpty()
+                    (request.batch.isNotEmpty() && games(mine.libraryId, true, 1).isNotEmpty()) ||
+                        (page.journal != null && request.journal?.hasRows == true && journal?.pending(mine.accountId) == true)
                 }
                 received += count
                 queue.addAll(more)
                 if (throttled != null) throw circleError(throttled.status, throttled.message)
-                profileMore = page.profile.more
+                profileMore = page.profile.more || page.journal?.more == true
             } while (queue.isNotEmpty() || profileMore || left)
             firstError?.let { throw it }
             CloudSyncCount(sent, received)
         }
     }
 
-    private data class Request(val mine: CloudLocalProfile, val batch: List<CloudLocalGame>, val circles: List<CloudLocalCircle>)
+    private data class Request(val mine: CloudLocalProfile, val batch: List<CloudLocalGame>, val circles: List<CloudLocalCircle>,
+        val journal: JournalPush? = null, val queries: List<CloudCircleQuery> = emptyList())
 
     private suspend fun profilePages(mine: CloudLocalProfile): CloudSyncCount {
         var sent = 0
@@ -440,6 +365,7 @@ internal class CloudSyncEngine(
     }
 
     private suspend fun CloudTransaction.forget(id: String) {
+        profile().accountId?.let { journal?.applyCircle(it, id, emptySet(), emptyMap()) }
         for (row in games(id)) deleteGame(id, row.localId)
         deleteCircle(id)
     }

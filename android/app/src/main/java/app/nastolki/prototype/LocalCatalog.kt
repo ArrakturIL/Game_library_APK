@@ -1,9 +1,6 @@
 package app.nastolki.prototype
 
 import app.nastolki.prototype.ui.PaperToast
-import app.nastolki.prototype.feature.room.gameWord
-import app.nastolki.prototype.ui.ArtChoice
-import app.nastolki.prototype.ui.ArtChoices
 import app.nastolki.prototype.feature.card.CatalogForm
 import app.nastolki.prototype.feature.shelves.CatalogIndex
 import app.nastolki.prototype.data.catalog.CatalogProfileState
@@ -12,6 +9,10 @@ import app.nastolki.prototype.feature.filters.FilterKind
 import app.nastolki.prototype.data.catalog.GameDocument
 import app.nastolki.prototype.data.catalog.GameFields
 import app.nastolki.prototype.feature.importing.ImportPanel
+import app.nastolki.prototype.feature.room.CatalogAddPicker
+import app.nastolki.prototype.feature.room.CatalogNote
+import app.nastolki.prototype.feature.room.CatalogShelfPicker
+import app.nastolki.prototype.feature.room.catalogVellum
 import app.nastolki.prototype.feature.room.LivingRoom
 import app.nastolki.prototype.data.catalog.PERSONAL_LIBRARY
 import app.nastolki.prototype.feature.profile.ProfilePanel
@@ -25,10 +26,6 @@ import app.nastolki.prototype.data.catalog.exportLibrary
 import app.nastolki.prototype.feature.filters.filtersSaver
 import app.nastolki.prototype.feature.card.gameFieldsSaver
 import app.nastolki.prototype.data.catalog.normalizeTitle
-import app.nastolki.prototype.ui.paperBrown
-import app.nastolki.prototype.ui.paperInk
-import app.nastolki.prototype.ui.PaperBrownButton
-import app.nastolki.prototype.ui.PaperGroup
 import app.nastolki.prototype.feature.shelves.shelfRows
 import android.content.Context
 import androidx.activity.compose.BackHandler
@@ -39,15 +36,11 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import app.nastolki.prototype.data.cloud.scheduleCatalogCloudPush
 import app.nastolki.prototype.feature.tools.PlayRoom
 import app.nastolki.prototype.data.lookup.DeferredBarcodeStore
@@ -283,7 +276,8 @@ internal fun LocalCatalog(store: CatalogStore) {
         },
         tools = { onCaseBounds ->
             PlayRoom(games = pool, startGame = pool.firstOrNull { it.id == playId },
-                active = panel == "tools", onCaseBounds = onCaseBounds, onReturn = { panel = null })
+                active = panel == "tools", onCaseBounds = onCaseBounds, circleId = circle?.id,
+                room = store.journalRoom, onReturn = { panel = null })
         },
     )
 
@@ -293,21 +287,8 @@ internal fun LocalCatalog(store: CatalogStore) {
     }
 
     when (panel) {
-        "add" -> RoomPaper("Добавить", { panel = null }) {
-            ArtChoices {
-                val choices = listOf(
-                    Triple("Через ИИ по фото полок", "Твой ИИ-помощник соберёт файл со всеми играми", "import"),
-                    Triple("Коллекция с BGG", "Если игры уже отмечены на BoardGameGeek — по нику", "collection"),
-                    Triple("Из файла", "Копия библиотеки или готовый файл «Настолок»", "file"),
-                    Triple("Штрихкод", "Камерой, одну коробку или подряд", "scan"),
-                    Triple("Найти по названию", "В BoardGameGeek, параметры и обложка подтянутся сами", "bgg"),
-                    Triple("Вручную", "Название и параметры, всё остальное по желанию", "manual"),
-                )
-                choices.forEachIndexed { i, (title, hint, target) ->
-                    if (i == 0 || i == 3) PaperGroup(if (i == 0) "Много сразу" else "По одной")
-                    ArtChoice(title, hint, icon = target) { if (target == "manual") { panel = null; edit(null) } else panel = target }
-                }
-            }
+        "add" -> CatalogAddPicker({ panel = null }) { target ->
+            if (target == "manual") { panel = null; edit(null) } else panel = target
         }
         "import", "file" -> ImportPanel(panel == "file", ownGames, { panel = null }, store::importLibrary) {
             panel = null
@@ -372,22 +353,8 @@ internal fun LocalCatalog(store: CatalogStore) {
                 )
             }
         }
-        "shelves" -> RoomPaper("Полки", { panel = null }) {
-            ArtChoices {
-                ArtChoice("Мои игры", "${ownGames.size} ${gameWord(ownGames.size)}, только твои", selected = viewId == PERSONAL_LIBRARY, icon = "library") {
-                    viewId = PERSONAL_LIBRARY; panel = null
-                }
-                circles.filter { it.joined || it.gone }.forEach { library ->
-                    ArtChoice(library.name, if (library.gone) "код больше не действует" else
-                        library.members.joinToString(", ") { it.name }.ifBlank { "общая библиотека" },
-                        selected = viewId == library.id, icon = "circle") { if (!library.gone) { viewId = library.id; panel = null } }
-                }
-                PaperGroup("Общие библиотеки")
-                ArtChoice(if (circles.isEmpty()) "Семья, друзья, клуб" else "Создать или войти по коду",
-                    if (profile.signedIn) "В профиле: новая общая библиотека или вход по коду"
-                    else "Сначала войди в профиль — потом общая библиотека по коду", icon = "circle") { panel = "profile" }
-            }
-        }
+        "shelves" -> CatalogShelfPicker(viewId, ownGames.size, circles, profile.signedIn,
+            close = { panel = null }, choose = { viewId = it; panel = null }, profile = { panel = "profile" })
         "profile" -> ProfilePanel(store.cloud, profile, circles, ownGames.size, sound, onSound = {
             sound = !sound
             roomPrefs.edit().putBoolean("sound", sound).apply()
@@ -397,7 +364,7 @@ internal fun LocalCatalog(store: CatalogStore) {
         else -> Unit
     }
 
-    if (editorOpen) MaterialTheme(colorScheme = vellum) {
+    if (editorOpen) MaterialTheme(colorScheme = catalogVellum) {
         CatalogForm(draft, { draft = it; message = null }, editorId != null, writeBusy, message,
             onCancel = { editorOpen = false }, onSave = ::save, onDelete = if (editorId != null) ({
                 // The form's own two-tap «Убрать из библиотеки» already asked (PWA .del); no system dialog.
@@ -406,12 +373,7 @@ internal fun LocalCatalog(store: CatalogStore) {
             }) else null)
     }
 
-    if (infoOpen && selected != null) RoomPaper("Заметка", { infoOpen = false }, compact = true) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-            Text(selected.fields().note, style = paperInk)
-            PaperBrownButton("Закрыть", { infoOpen = false }, Modifier.fillMaxWidth().padding(top = 12.dp), ghost = true)
-        }
-    }
+    if (infoOpen && selected != null) CatalogNote(selected.fields().note) { infoOpen = false }
 
     LaunchedEffect(pendingDelete) {
         val gone = pendingDelete ?: return@LaunchedEffect
@@ -426,11 +388,3 @@ internal fun LocalCatalog(store: CatalogStore) {
         finally { pendingDeleteId = null; writeBusy = false }
     }
 }
-
-private val vellum = lightColorScheme(
-    primary = Color(0xFF6C361D), onPrimary = Color(0xFFFFF0D3),
-    surface = Color(0xFFF9EBD0), surfaceContainer = Color(0xFFF3E4C6),
-    surfaceContainerHigh = Color(0xFFF1E2C1), onSurface = Color(0xFF362113),
-    onSurfaceVariant = Color(0xFF61412A), outline = Color(0xFF876442),
-    error = Color(0xFF932E23),
-)

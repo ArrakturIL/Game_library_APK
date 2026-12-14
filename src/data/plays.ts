@@ -3,6 +3,7 @@ import type { NastolkiDB } from './db'
 import type { Game } from './types'
 import { MEEPLE_COLORS } from './firstPlayer'
 import { normTitle } from './types'
+import { currentScope, editJournal } from './journalStore'
 
 export interface Player {
   id: string
@@ -49,7 +50,7 @@ export function nextColor(players: { color: string }[]): string {
 }
 
 export async function listPlayers(db: NastolkiDB): Promise<Player[]> {
-  const all = await db.players.toArray()
+  const all = await db.journalPlayers.where('scope').equals(await currentScope(db)).toArray()
   return all.filter((p) => !p.deletedAt).sort((a, b) => a.createdAt - b.createdAt)
 }
 
@@ -61,34 +62,48 @@ export async function addPlayer(db: NastolkiDB, name: string, color?: string): P
   if (same) return same
   const t = Date.now()
   const p: Player = { id: uuid(), name: clean, color: color ?? nextColor(live), createdAt: t, updatedAt: t }
-  await db.players.add(p)
+  await editJournal(db, scope => db.journalPlayers.add({ ...p, scope, dirty: 1 }))
   return p
 }
 
 export async function updatePlayer(db: NastolkiDB, id: string, patch: Partial<Pick<Player, 'name' | 'color'>>) {
-  await db.players.update(id, { ...patch, updatedAt: Date.now() })
+  await editJournal(db, async scope => {
+    const row = await db.journalPlayers.get([scope, id])
+    if (row && !row.deletedAt) await db.journalPlayers.update([scope, id], {
+      ...patch, updatedAt: Math.max(Date.now(), row.updatedAt + 1), dirty: 1,
+    })
+  })
 }
 
 export async function removePlayer(db: NastolkiDB, id: string) {
-  const t = Date.now()
-  await db.players.update(id, { deletedAt: t, updatedAt: t })
+  await editJournal(db, async scope => {
+    const row = await db.journalPlayers.get([scope, id])
+    if (!row || row.deletedAt) return
+    const t = Math.max(Date.now(), row.updatedAt + 1)
+    await db.journalPlayers.update([scope, id], { deletedAt: t, updatedAt: t, dirty: 1 })
+  })
 }
 
 export async function listPlays(db: NastolkiDB): Promise<Play[]> {
-  const all = await db.plays.orderBy('at').reverse().toArray()
-  return all.filter((p) => !p.deletedAt)
+  const all = await db.journalPlays.where('scope').equals(await currentScope(db)).toArray()
+  return all.filter((p) => !p.deletedAt).sort((a,b) => b.at - a.at)
 }
 
 export async function addPlay(db: NastolkiDB, play: Omit<Play, 'id' | 'createdAt' | 'updatedAt'>): Promise<Play> {
   const t = Date.now()
-  const p: Play = { ...play, id: uuid(), createdAt: t, updatedAt: t }
-  await db.plays.add(p)
+  const gameId = play.gameId?.split("/").at(-1)?.slice(0, 64) || undefined
+  const p: Play = { ...play, gameId, id: uuid(), createdAt: t, updatedAt: t }
+  await editJournal(db, scope => db.journalPlays.add({ ...p, scope, dirty: 1 }))
   return p
 }
 
 export async function removePlay(db: NastolkiDB, id: string) {
-  const t = Date.now()
-  await db.plays.update(id, { deletedAt: t, updatedAt: t })
+  await editJournal(db, async scope => {
+    const row = await db.journalPlays.get([scope, id])
+    if (!row || row.deletedAt) return
+    const t = Math.max(Date.now(), row.updatedAt + 1)
+    await db.journalPlays.update([scope, id], { deletedAt: t, updatedAt: t, dirty: 1 })
+  })
 }
 
 /** Победители по очкам: больше лучше (или меньше, если low). Без очков — никого. */

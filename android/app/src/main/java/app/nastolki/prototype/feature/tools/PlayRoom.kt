@@ -19,6 +19,8 @@ import app.nastolki.prototype.ui.RoomIcon
 
 import app.nastolki.prototype.data.party.DAY_MS
 import app.nastolki.prototype.data.party.PartyJournal
+import app.nastolki.prototype.data.party.JournalRoom
+import app.nastolki.prototype.data.party.JournalVisible
 import app.nastolki.prototype.data.party.PartyPlay
 import app.nastolki.prototype.data.party.PartyPlayer
 import app.nastolki.prototype.data.party.PartySeat
@@ -80,25 +82,25 @@ private enum class Tool(val label: String, val x: Float, val y: Float, val w: Fl
 
 @Composable
 internal fun PlayRoom(games: List<GameDocument>, startGame: GameDocument? = null, active: Boolean = true,
-    onCaseBounds: (Rect) -> Unit = {}, onReturn: () -> Unit) {
+    onCaseBounds: (Rect) -> Unit = {}, circleId: String? = null, room: JournalRoom? = null, onReturn: () -> Unit) {
     val context = LocalContext.current
-    val journal = remember(context) { PartyJournal(context) }
+    val journal = remember(context, room) { if (room == null) PartyJournal(context) else PartyJournal(context, room) }
     var tool by rememberSaveable(startGame?.id) { mutableStateOf(if (startGame == null) null else Tool.SCORE) }
     var focus by rememberSaveable { mutableStateOf<String?>(null) }
-    var revision by remember { mutableIntStateOf(0) }
-    val plays = remember(revision, journal) { journal.plays() }
-    val players = remember(revision, journal) { journal.players() }
+    LaunchedEffect(journal) { journal.ensureLocal() }
+    val state by remember(journal, circleId) { journal.visible(circleId) }.collectAsState(JournalVisible())
+    val plays = state.plays
+    val players = state.players
     val back: () -> Unit = { if (tool == null) onReturn() else { tool = null; focus = null } }
     BackHandler(enabled = active, onBack = back)
     when (tool) {
         null -> PartyCase(plays, players, { tool = it }, onCaseBounds, onReturn)
         Tool.FIRST -> FirstPlayerTool(back)
-        Tool.SCORE -> ScoreTool(games, startGame, players, journal, { revision++ }, back) { id ->
-            revision++
+        Tool.SCORE -> ScoreTool(games, startGame, players, journal, {}, back) { id ->
             focus = id
             tool = Tool.JOURNAL
         }
-        Tool.JOURNAL -> JournalTool(games, plays, players, journal, focus, { revision++ }, back)
+        Tool.JOURNAL -> JournalTool(games, plays, players, journal, focus, {}, back)
         Tool.DICE -> DicePartyTool(back)
         Tool.GLASS -> GlassPartyTool(back)
     }

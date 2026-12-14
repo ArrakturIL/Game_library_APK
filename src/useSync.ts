@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { journalPending, ownScope } from './data/journalStore'
 import { db } from './data/db'
 import { httpApi, syncAll } from './data/sync'
 import type { Library } from './data/types'
@@ -71,7 +72,8 @@ export function useSync(library: Library | undefined): SyncState & { run: (manua
     }
   }, [signedIn, run])
 
-  const pending = useLiveQuery(() => db.games.where('dirty').equals(1).count(), [])
+  const pending = useLiveQuery(async () => (await db.games.where('dirty').equals(1).count()) +
+    (library?.accountId ? await journalPending(db, ownScope(library.accountId)) : 0), [library?.accountId])
   useEffect(() => {
     if (!signedIn || !pending) return
     const t = window.setTimeout(() => void run(), AFTER_EDIT_MS)

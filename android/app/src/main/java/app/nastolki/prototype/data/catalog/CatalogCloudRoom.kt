@@ -13,6 +13,7 @@ import app.nastolki.prototype.data.cloud.CloudMember
 import app.nastolki.prototype.data.cloud.CloudSecretCodec
 import app.nastolki.prototype.data.cloud.CloudStore
 import app.nastolki.prototype.data.cloud.CloudTransaction
+import app.nastolki.prototype.data.party.JournalRoom
 import kotlinx.coroutines.flow.Flow
 import org.json.JSONArray
 import org.json.JSONObject
@@ -145,14 +146,16 @@ internal interface CatalogCloudDao {
 internal class CatalogCloudRoom(
     private val db: CatalogDatabase,
     private val secrets: CloudSecretCodec,
+    private val journal: JournalRoom? = null,
 ) : CloudStore {
     private val dao = db.catalogCloudDao()
 
     override suspend fun <T> transaction(block: suspend CloudTransaction.() -> T) = db.withTransaction {
-        block(Adapter(dao, secrets))
+        block(Adapter(dao, secrets, journal))
     }
 
-    private class Adapter(private val dao: CatalogCloudDao, private val secrets: CloudSecretCodec) : CloudTransaction {
+    private class Adapter(private val dao: CatalogCloudDao, private val secrets: CloudSecretCodec,
+        override val journal: JournalRoom?) : CloudTransaction {
         override suspend fun profile() = (dao.profile() ?: CatalogProfileRow()).read(secrets)
         override suspend fun putProfile(profile: CloudLocalProfile) =
             dao.putProfile(CatalogProfileRow.of(profile, secrets, dao.profile()))

@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../data/db'
 import { dayLabel, listPlayers, listPlays, summary } from '../data/plays'
-import type { Game } from '../data/types'
+import type { Game, Library } from '../data/types'
 import { FirstPlayer } from './FirstPlayer'
 import { ToolOrigin } from './toolGrow'
 import { ScorePad } from './ScorePad'
@@ -20,7 +20,7 @@ export type Tool = 'first' | 'score' | 'journal' | 'dice' | 'glass'
  * Игровой стол — второй экран, рядом с библиотекой (свайп вбок). Раскрытый кейс-органайзер,
  * в ячейках инструменты: кто первый, счёт, журнал, кубики, песочные часы.
  */
-export function PlayRoom({ open, onClose, games, start }: { open: boolean; onClose: () => void; games: Game[]; start?: { tool: Tool; game?: { id?: string; title: string } } }) {
+export function PlayRoom({ open, onClose, games, circle, start }: { open: boolean; onClose: () => void; games: Game[]; circle?: Library; start?: { tool: Tool; game?: { id?: string; title: string } } }) {
   const [tool, setTool] = useState<Tool | null>(null)
   const [preset, setPreset] = useState<{ id?: string; title: string }>()
   const [focus, setFocus] = useState<string>()
@@ -146,7 +146,7 @@ export function PlayRoom({ open, onClose, games, start }: { open: boolean; onClo
               }}
             />
           )}
-          {open && tool === 'journal' && <Journal key="journal" games={games} focus={focus} onClose={back} />}
+          {open && tool === 'journal' && <Journal key="journal" games={games} circle={circle} focus={focus} onClose={back} />}
           {open && tool === 'dice' && <DiceTool key="dice" onClose={back} />}
           {open && tool === 'glass' && <Hourglass key="glass" onClose={back} />}
         </AnimatePresence>

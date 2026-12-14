@@ -4,16 +4,18 @@ import { AnimatePresence, motion } from 'motion/react'
 import { db } from '../data/db'
 import { MEEPLE_COLORS } from '../data/firstPlayer'
 import { addPlay, dayLabel, dustyIds, gameStats, listPlayers, listPlays, personStats, removePlay, removePlayer, updatePlayer, type Play, type PlaySeat, type Player } from '../data/plays'
-import type { Game } from '../data/types'
+import type { Game, Library } from '../data/types'
+import { sharedPlays } from '../data/journalStore'
 import { GamePicker, Meeple, PlayerPicker, ToolShell } from './ToolShell'
 import laurel from '../assets/scene/laurel.webp'
 import quill from '../assets/scene/quill.webp'
 
+type VisiblePlay = Play & { ownerName?: string }
 type Tab = 'plays' | 'people' | 'games'
 const TABS: [Tab, string][] = [['plays', 'Партии'], ['people', 'Игроки'], ['games', 'Игры']]
 
 /** Журнал партий: лента партий, игроки со счётом побед, игры по частоте и «давно не доставали». */
-export function Journal({ games, onClose, focus }: { games: Game[]; onClose: () => void; focus?: string }) {
+export function Journal({ games, onClose, focus, circle }: { games: Game[]; circle?: Library; onClose: () => void; focus?: string }) {
   const [tab, setTabRaw] = useState<Tab>('plays')
   const [dir, setDir] = useState(1)
   const idx = (t: Tab) => TABS.findIndex(([x]) => x === t)
@@ -23,7 +25,8 @@ export function Journal({ games, onClose, focus }: { games: Game[]; onClose: () 
   }
   const [open, setOpen] = useState<string | undefined>(focus)
   const [writing, setWriting] = useState(false)
-  const plays = useLiveQuery(() => listPlays(db), []) ?? []
+  const plays = useLiveQuery(async () =>
+    [...await listPlays(db), ...await sharedPlays(db, circle)].sort((a, b) => b.at - a.at), [circle]) ?? []
   const players = useLiveQuery(() => listPlayers(db), []) ?? []
 
   return (
@@ -79,18 +82,19 @@ function Seats({ seats }: { seats: PlaySeat[] }) {
   )
 }
 
-function PlaysPage({ plays, open, setOpen }: { plays: Play[]; open?: string; setOpen: (id?: string) => void }) {
+function PlaysPage({ plays, open, setOpen }: { plays: VisiblePlay[]; open?: string; setOpen: (id?: string) => void }) {
   if (!plays.length) return <p className="empty">Журнал пуст. Сыграй партию с блокнотом счёта или запиши её пером внизу.</p>
   return (
     <ul className="jlist">
       {plays.map((p) => (
         <li key={p.id} className={open === p.id ? 'open' : undefined} onClick={() => setOpen(open === p.id ? undefined : p.id)}>
           <div className="jl1"><span className="d">{dayLabel(p.at)}</span><b>{p.gameTitle}</b>{p.minutes ? <span className="m">{p.minutes} мин</span> : null}</div>
+          {p.ownerName && <small>{p.ownerName}</small>}
           <Seats seats={p.seats} />
           {open === p.id && (
             <div className="jmore" onClick={(e) => e.stopPropagation()}>
               {p.note && <p>{p.note}</p>}
-              <button type="button" className="btn ghost" onClick={() => void removePlay(db, p.id)}>Вычеркнуть партию</button>
+              {!p.ownerName && <button type="button" className="btn ghost" onClick={() => void removePlay(db, p.id)}>Вычеркнуть партию</button>}
             </div>
           )}
         </li>

@@ -529,7 +529,7 @@ export default function App() {
           <path d="M6.5 2.5 1.8 8l4.7 5.5M10.6 2.5 5.9 8l4.7 5.5" fill="none" stroke="#4A2C0A" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
-      <PlayRoom open={play} onClose={closePlay} games={list} start={playStart} />
+      <PlayRoom open={play} onClose={closePlay} games={list} circle={circle} start={playStart} />
 
       <nav id="bar">
         <button className="rb" type="button" onClick={() => setForm({ mode: 'catalog' })}>

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the actual 1→2 SQL against Room's checked-in contracts; no Android/device/cloud needed."""
+"""Exercise the actual 1→2→3 SQL against Room's checked-in contracts; no Android/device/cloud needed."""
 import json
 import re
 import sqlite3
@@ -8,6 +8,9 @@ from pathlib import Path
 ANDROID = Path(__file__).resolve().parents[1]
 SCHEMAS = ANDROID / "app/schemas/app.nastolki.prototype.data.catalog.CatalogDatabase"
 SOURCE = ANDROID / "app/src/main/java/app/nastolki/prototype/data/catalog/CatalogDatabase.kt"
+
+
+JOURNAL = SOURCE.parent.parent / "party/JournalRoom.kt"
 
 
 def schema(version):
@@ -79,6 +82,24 @@ def check():
         assert {row[1] for row in rows} == expected, (library, rows)
         assert all(row[0] != "deleted" for row in rows), rows
     print("Room 1→2: schema, raw documents, tombstones, dirty flags and scoped reads preserved.")
+
+    old_rows = list(migrated.execute("SELECT * FROM games ORDER BY libraryId,id"))
+    fresh_v3 = sqlite3.connect(":memory:")
+    create(fresh_v3, 3)
+    journal_src = JOURNAL.read_text().split("internal object CatalogMigration2To3", 1)[1].split(
+        "internal data class JournalCursor", 1)[0]
+    journal_sql = re.findall(r'db.execSQL\("([^"]+)"\)', journal_src)
+    assert len(journal_sql) == 2
+    for statement in journal_sql:
+        migrated.execute(statement)
+    assert fingerprint(migrated) == fingerprint(fresh_v3), "Migration differs from Room v3 schema"
+    assert list(migrated.execute("SELECT * FROM games ORDER BY libraryId,id")) == old_rows
+    migrated.executemany(
+        "INSERT INTO party_rows VALUES (?, ?, 'shared-id', 1, '{}', 1)",
+        [("account:a", "players"), ("account:a", "plays"), ("account:b", "plays")],
+    )
+    assert migrated.execute("SELECT count(*) FROM party_rows").fetchone() == (3,)
+    print("Room 2→3: journal schema matches; games are unchanged and profile/kind keys are isolated.")
 
 
 if __name__ == "__main__":

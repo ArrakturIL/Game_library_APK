@@ -21,6 +21,11 @@ import app.nastolki.prototype.data.cloud.CloudSyncEngine
 import app.nastolki.prototype.data.cloud.CloudTransport
 import app.nastolki.prototype.data.cloud.HttpsCloudTransport
 import app.nastolki.prototype.data.cloud.JsonCloudApi
+import app.nastolki.prototype.data.party.CatalogMigration2To3
+import app.nastolki.prototype.data.party.JournalCursorRow
+import app.nastolki.prototype.data.party.JournalDao
+import app.nastolki.prototype.data.party.JournalRoom
+import app.nastolki.prototype.data.party.JournalRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -89,15 +94,16 @@ internal interface CatalogDao {
     @Update suspend fun update(row: LocalGame): Int
 }
 
-@Database(entities = [LocalGame::class, CatalogProfileRow::class, CatalogCircleRow::class], version = 2)
+@Database(entities = [LocalGame::class, CatalogProfileRow::class, CatalogCircleRow::class, JournalRow::class, JournalCursorRow::class], version = 3)
 internal abstract class CatalogDatabase : RoomDatabase() {
     abstract fun catalogDao(): CatalogDao
     abstract fun catalogCloudDao(): CatalogCloudDao
+    abstract fun journalDao(): JournalDao
 
     companion object {
         fun build(context: Context) =
             Room.databaseBuilder(context.applicationContext, CatalogDatabase::class.java, "nastolki-catalog.db")
-                .addMigrations(CatalogMigration1To2)
+                .addMigrations(CatalogMigration1To2, CatalogMigration2To3)
                 .build()
     }
 }
@@ -137,8 +143,10 @@ internal class CatalogStore(
     private val cloudDao = db.catalogCloudDao()
     private val secrets = AndroidCloudSecrets.codec()
 
+    val journalRoom by lazy { JournalRoom(db, context) }
+
     val cloud: CloudSyncEngine by lazy {
-        CloudSyncEngine(JsonCloudApi(transport ?: HttpsCloudTransport(NASTOLKI_CLOUD_ORIGIN)), CatalogCloudRoom(db, secrets), clock)
+        CloudSyncEngine(JsonCloudApi(transport ?: HttpsCloudTransport(NASTOLKI_CLOUD_ORIGIN)), CatalogCloudRoom(db, secrets, journalRoom), clock)
     }
 
     companion object {
