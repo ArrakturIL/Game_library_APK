@@ -98,6 +98,12 @@ class ReferenceScreensTest {
                 compose.onNodeWithText(item).performClick()
             }
         }
+        // «Что нового»: a phone that already had games, without the seen mark, gets the latest note once.
+        app.getSharedPreferences("nastolki-news", 0).edit().clear().commit()
+        org.robolectric.Shadows.shadowOf(app.packageManager).getInternalMutablePackageInfo(app.packageName).apply {
+            firstInstallTime = 1L; lastUpdateTime = 2L
+        }
+        screen("16-что-нового") {}
         flight(app)
     }
 

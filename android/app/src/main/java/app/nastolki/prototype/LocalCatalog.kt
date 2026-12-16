@@ -52,6 +52,7 @@ import app.nastolki.prototype.data.lookup.LookupDraft
 import app.nastolki.prototype.data.lookup.LookupMode
 import app.nastolki.prototype.feature.lookup.LookupSheetContent
 import org.json.JSONArray
+import app.nastolki.prototype.feature.news.WhatsNewOnce
 import org.json.JSONObject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -384,6 +385,8 @@ internal fun LocalCatalog(store: CatalogStore) {
     }
 
     if (infoOpen && selected != null) CatalogNote(selected.fields().note) { infoOpen = false }
+    WhatsNewOnce(local != null && panel == null && selectedId == null && rollId == null && !searchOpen && !showIndex &&
+        !infoOpen && !editorOpen && openFilter == null && pendingDeleteId == null, ownGames.isNotEmpty() || profile.signedIn)
     LaunchedEffect(pendingDelete) {
         val gone = pendingDelete ?: return@LaunchedEffect
         if (writeBusy) return@LaunchedEffect
