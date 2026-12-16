@@ -143,8 +143,11 @@ internal fun PaperDelete(label: String, ask: String, onDelete: () -> Unit, modif
 /** PWA .chip on paper: a small pill; chosen = gold. */
 @Composable
 internal fun PaperChip(label: String, selected: Boolean, enabled: Boolean = true, change: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
     val tap = roomTap(Sfx.CLICK, .14f, 1.2f)
+    // On paper a chip is a small stamp too (owner, 16.12): faint blue until chosen, then red with a light ink wash.
+    if (!LocalLeatherButtons.current) return StampButton(label, if (selected) Stamp.PICKED else Stamp.FAINT, { tap(); change() },
+        enabled = enabled, textSize = 15f, minHeight = 36.dp, caps = false, selected = selected)
+    val shape = RoundedCornerShape(16.dp)
     Box(Modifier.alpha(if (enabled) 1f else .5f).background(if (selected) Color(0xFFF4D38A) else Color(0x80FFFAEB), shape)
         .border(1.dp, if (selected) Color(0xFF8C5A1E) else Color(0x805A3714), shape)
         .toggleable(value = selected, enabled = enabled, role = Role.Checkbox) { tap(); change() }

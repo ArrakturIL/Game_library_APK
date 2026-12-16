@@ -3,6 +3,7 @@ package app.nastolki.prototype.ui
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -44,6 +45,8 @@ internal val LocalLeatherButtons = compositionLocalOf { false }
 /** Stamp inks: [RED] main action, [BLUE] secondary, [DANGER] destructive, [ARMED] destructive asking again. */
 internal enum class Stamp(val ink: Color, val heavy: Boolean = false, val tint: Float = 0f) {
     RED(Color(0xFF9A1F14)), BLUE(Color(0xFF2C3D6E)), DANGER(Color(0xFF7A0E0A), heavy = true), ARMED(Color(0xFFB0170C), heavy = true, tint = .14f),
+    /** A chosen chip: red ink, the field faintly inked. */
+    PICKED(Color(0xFF9A1F14), tint = .12f), FAINT(Color(0xB32C3D6E)),
 }
 
 internal fun stampOf(kind: Leather) = when (kind) {
@@ -60,7 +63,7 @@ internal fun stampOf(kind: Leather) = when (kind) {
 @Composable
 internal fun StampButton(
     label: String, kind: Stamp, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
-    textSize: Float = 18f, minHeight: Dp = 50.dp, role: Role = Role.Button,
+    textSize: Float = 18f, minHeight: Dp = 50.dp, role: Role = Role.Button, caps: Boolean = true, selected: Boolean? = null,
 ) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -94,12 +97,13 @@ internal fun StampButton(
                 val dot = 1.dp.toPx() * (1f - press * .5f)
                 specks.forEach { (x, y, s) -> drawCircle(Color.Black, dot * s, Offset(x * this.size.width, y * this.size.height), blendMode = BlendMode.DstOut) }
             }
-            .clickable(source, null, enabled = enabled, role = role, onClick = onClick)
-            .heightIn(min = minHeight).padding(horizontal = 16.dp, vertical = 9.dp),
+            .then(if (selected == null) Modifier.clickable(source, null, enabled = enabled, role = role, onClick = onClick)
+                else Modifier.toggleable(selected, source, null, enabled, Role.Checkbox) { onClick() })
+            .heightIn(min = minHeight).padding(horizontal = if (caps) 16.dp else 11.dp, vertical = if (caps) 9.dp else 5.dp),
         contentAlignment = Alignment.Center,
     ) {
         // Read aloud and found by tests as written, shown in stamp capitals.
-        Text(label.uppercase(), Modifier.clearAndSetSemantics { text = AnnotatedString(label) }, textAlign = TextAlign.Center, style = paperInk.copy(
+        Text(if (caps) label.uppercase() else label, Modifier.clearAndSetSemantics { text = AnnotatedString(label) }, textAlign = TextAlign.Center, style = paperInk.copy(
             fontFamily = roomKurale, fontSize = textSize.sp, lineHeight = (textSize * 1.2f).sp, letterSpacing = (textSize * .09f).sp,
             color = if (press > .5f) ink.copy(red = ink.red * .8f, green = ink.green * .8f, blue = ink.blue * .8f) else ink,
             textAlign = TextAlign.Center,
