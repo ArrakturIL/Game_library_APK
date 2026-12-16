@@ -60,7 +60,7 @@ internal fun stampOf(kind: Leather) = when (kind) {
 @Composable
 internal fun StampButton(
     label: String, kind: Stamp, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
-    size: Float = 18f, minHeight: Dp = 50.dp, role: Role = Role.Button,
+    textSize: Float = 18f, minHeight: Dp = 50.dp, role: Role = Role.Button,
 ) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -100,7 +100,7 @@ internal fun StampButton(
     ) {
         // Read aloud and found by tests as written, shown in stamp capitals.
         Text(label.uppercase(), Modifier.clearAndSetSemantics { text = AnnotatedString(label) }, textAlign = TextAlign.Center, style = paperInk.copy(
-            fontFamily = roomKurale, fontSize = size.sp, lineHeight = (size * 1.2f).sp, letterSpacing = (size * .09f).sp,
+            fontFamily = roomKurale, fontSize = textSize.sp, lineHeight = (textSize * 1.2f).sp, letterSpacing = (textSize * .09f).sp,
             color = if (press > .5f) ink.copy(red = ink.red * .8f, green = ink.green * .8f, blue = ink.blue * .8f) else ink,
             textAlign = TextAlign.Center,
         ))
