@@ -23,7 +23,6 @@ import app.nastolki.prototype.ui.goldText
 import app.nastolki.prototype.ui.medalInk
 import app.nastolki.prototype.ui.roomCaption
 import app.nastolki.prototype.ui.roomHand
-import app.nastolki.prototype.ui.roomKurale
 import app.nastolki.prototype.ui.roomTitle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,10 +38,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
@@ -51,14 +46,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import app.nastolki.prototype.ui.FittedSceneText
 import app.nastolki.prototype.ui.medalFontSize
-import app.nastolki.prototype.ui.placeholderFontSize
 import androidx.compose.ui.unit.dp
 import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -113,38 +106,10 @@ internal fun FlyingBox(game: GameDocument, source: RoomRect, layout: RoomLayout,
         }
     }
     val density = LocalDensity.current.density
-    val drawn = cover.isBlank()
-    val readyPicture = picture
-    val lidPainter = remember { PwaLidPainter() }
-    fun artAlpha() = if (drawn || readyPicture != null) ((progress() - .94f) / .06f).coerceIn(0f, 1f) else 0f
-    Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - artAlpha() }.clearAndSetSemantics { }) {
+    // The same 3D box stays on the felt with its cover glued on the lid (owner, 16.12): no swap to a flat picture.
+    Canvas(Modifier.fillMaxSize().clearAndSetSemantics { }) {
         fun px(r: RoomRect) = RoomRect(r.left * density, r.top * density, r.width * density, r.height * density)
         painter.draw(this, BoxFlight(skin.aspect, thick, px(source), px(target)), skin, progress(), land.value)
-    }
-    if (drawn) PaintedBlankBox(game.title, face, layout, ::artAlpha)
-    else if (readyPicture != null) {
-        Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = artAlpha() }.clearAndSetSemantics { }) {
-            lidPainter.draw(this, readyPicture, RoomRect(
-                target.left * density, target.top * density, target.width * density, target.height * density,
-            ))
-        }
-    }
-}
-
-/** Use the same painted lid as the web frame after the dimensional flight lands. */
-@Composable
-private fun PaintedBlankBox(title: String, face: Color, layout: RoomLayout, opacity: () -> Float) {
-    val u = layout.unit
-    Box(Modifier.roomPlace(layout.blankBox).graphicsLayer { alpha = opacity() }) {
-        Image(
-            painterResource(R.drawable.room_box_blank), null, Modifier.matchParentSize(), contentScale = ContentScale.FillBounds,
-            colorFilter = ColorFilter.tint(lerp(Color.White, face, .4f), BlendMode.Modulate),
-        )
-        Box(Modifier.offset((50f * u).dp, (52f * u).dp).size((110f * u).dp, (42f * u).dp)
-            .graphicsLayer { rotationZ = -5f }, contentAlignment = Alignment.Center) {
-            FittedSceneText(title, androidx.compose.ui.text.TextStyle(fontFamily = roomKurale, color = Color(0xFF5A2C0C), textAlign = androidx.compose.ui.text.style.TextAlign.Center),
-                placeholderFontSize(title), 9f, u, wrap = true, lineHeight = 1.05f)
-        }
     }
 }
 
