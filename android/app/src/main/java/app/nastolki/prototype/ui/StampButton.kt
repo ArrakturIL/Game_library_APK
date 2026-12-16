@@ -94,8 +94,9 @@ internal fun StampButton(
                 drawRoundRect(ink, Offset(gap, gap), Size(size.width - 2 * gap, size.height - 2 * gap), CornerRadius(r * .6f), Stroke(thin))
                 drawContent()
                 // Worn ink: paper shows through in small specks; a firmer press leaves fewer.
-                val dot = 1.dp.toPx() * (1f - press * .5f)
-                specks.forEach { (x, y, s) -> drawCircle(Color.Black, dot * s, Offset(x * this.size.width, y * this.size.height), blendMode = BlendMode.DstOut) }
+                // Small chips get finer, fewer specks, or the letters wear away.
+                val dot = 1.dp.toPx() * (1f - press * .5f) * (textSize / 18f).coerceAtMost(1f) * if (caps) 1f else .55f
+                (if (caps) specks else specks.take(35)).forEach { (x, y, s) -> drawCircle(Color.Black, dot * s, Offset(x * this.size.width, y * this.size.height), blendMode = BlendMode.DstOut) }
             }
             .then(if (selected == null) Modifier.clickable(source, null, enabled = enabled, role = role, onClick = onClick)
                 else Modifier.toggleable(selected, source, null, enabled, Role.Checkbox) { onClick() })
