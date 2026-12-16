@@ -65,9 +65,12 @@ internal fun RoomPaper(
                 Column(Modifier.fillMaxSize().padding(horizontal = (38 * u).dp, vertical = paddingY),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     // Kept clear of the carved corners (owner, 16.12: «Импорт через ИИ» ran under them): shrinks to fit one line.
-                    FittedSceneText(title, roomTitle.copy(color = Color(0xFF26140A), textAlign = TextAlign.Center,
-                        shadow = Shadow(Color(0xCC26140A), Offset.Zero, 1f)), 30f, 20f, u,
-                        Modifier.padding(start = (44 * u).dp, end = (44 * u).dp, bottom = (10 * u).dp))
+                    // A fixed band, so a shrunk title stays centred and the text below starts under the corners' curls.
+                    Box(Modifier.fillMaxWidth().height((48 * u).dp).padding(horizontal = (44 * u).dp), contentAlignment = Alignment.Center) {
+                        FittedSceneText(title, roomTitle.copy(color = Color(0xFF26140A), textAlign = TextAlign.Center,
+                            shadow = Shadow(Color(0xCC26140A), Offset.Zero, 1f)), 30f, 20f, u)
+                    }
+                    Spacer(Modifier.height((8 * u).dp))
                     Box(Modifier.fillMaxSize(), content = content)
                 }
             }
