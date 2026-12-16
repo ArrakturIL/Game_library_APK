@@ -194,9 +194,17 @@ internal fun ScoreTool(games: List<GameDocument>, startGame: GameDocument?, play
     }
 }
 
+/** The journal is a leather ledger: its buttons stay leather (owner, 16.12); everywhere else on paper they are stamps. */
 @Composable
 internal fun JournalTool(games: List<GameDocument>, plays: List<PartyPlay>, players: List<PartyPlayer>, store: PartyJournal,
-                         focus: String?, refresh: () -> Unit, back: () -> Unit) {
+                         focus: String?, refresh: () -> Unit, back: () -> Unit) =
+    androidx.compose.runtime.CompositionLocalProvider(app.nastolki.prototype.ui.LocalLeatherButtons provides true) {
+        JournalBook(games, plays, players, store, focus, refresh, back)
+    }
+
+@Composable
+private fun JournalBook(games: List<GameDocument>, plays: List<PartyPlay>, players: List<PartyPlayer>, store: PartyJournal,
+                        focus: String?, refresh: () -> Unit, back: () -> Unit) {
     val tabs = listOf("Партии", "Игроки", "Игры")
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val sfx = rememberRoomSfx()

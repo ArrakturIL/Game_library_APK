@@ -85,7 +85,7 @@ internal fun PaperGroup(label: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * Button on paper, in leather (owner chose variant В, 12.12): the main action is dark leather with gold letters,
+ * Button on paper: an ink stamp (owner, 16.12, variant Б); leather only where [LocalLeatherButtons] is set (journal). Was leather (variant В, 12.12): the main action is dark leather with gold letters,
  * [link] is the light leather secondary button, [red] the dangerous one, [sure] the red one waiting for the second
  * tap; [ghost] a quieter light pad. [small] and [compact] only change the size.
  */
@@ -94,6 +94,8 @@ internal fun PaperButton(label: String, onClick: () -> Unit, modifier: Modifier 
     link: Boolean = false, red: Boolean = false, ghost: Boolean = false, sure: Boolean = false, small: Boolean = false, compact: Boolean = false) {
     val tap = roomTap(Sfx.CLICK, .16f, 1.05f)
     val kind = when { sure -> Leather.ARMED; red -> Leather.RED; link || ghost -> Leather.LIGHT; else -> Leather.DARK }
+    if (!LocalLeatherButtons.current) return StampButton(label, stampOf(kind), { tap(); onClick() }, modifier, enabled,
+        if (small) 14f else if (compact) 16f else 17f, if (small) 36.dp else if (link || compact) 46.dp else 52.dp)
     LeatherBox(kind, { tap(); onClick() }, modifier, enabled, radius = if (small) 9.dp else 12.dp,
         minHeight = if (small) 34.dp else if (link || compact) 44.dp else 52.dp, glow = sure) {
         LeatherLabel(label, kind, if (small) 16f else if (compact) 18f else if (link) 20f else 22f)
@@ -108,12 +110,13 @@ internal fun LeatherLabel(label: String, kind: Leather, size: Float) {
         shadow = if (light) Shadow(Color(0x99FFF0C8), Offset(0f, 1.2f), 0f) else Shadow(Color(0xFF1D0A02), Offset(0f, -1.2f), 0f)))
 }
 
-/** PWA .btn on sheets, now dark leather like every main button; [ghost] (.btn.ghost) is the light leather one. */
+/** PWA .btn on sheets: an ink stamp on paper, dark leather in the journal; [ghost] (.btn.ghost) is the light leather one. */
 @Composable
 internal fun PaperBrownButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
     ghost: Boolean = false) {
     val tap = roomTap(Sfx.CLICK, .16f, .95f)
     val kind = if (ghost) Leather.LIGHT else Leather.DARK
+    if (!LocalLeatherButtons.current) return StampButton(label, stampOf(kind), { tap(); onClick() }, modifier.padding(top = 2.dp), enabled, 17f, 50.dp)
     LeatherBox(kind, { tap(); onClick() }, modifier.padding(top = 2.dp), enabled, minHeight = 48.dp) { LeatherLabel(label, kind, 19f) }
 }
 
