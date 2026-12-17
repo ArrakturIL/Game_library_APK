@@ -276,9 +276,9 @@ private fun WriteParty(games: List<GameDocument>, players: List<PartyPlayer>, st
         // «Когда» without the system date dialog: a day back or forward with brass arrows, as on a desk calendar.
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PartyText("Когда", 16, color = partyInk)
-            PaperButton("‹", { whenAt -= DAY_MS }, link = true, compact = true)
+            PaperButton("‹", { whenAt -= DAY_MS }, Modifier.width(48.dp), link = true, compact = true)
             PaperPickField(dayLabel(whenAt), "Когда", Modifier.weight(1f)) { whenAt = System.currentTimeMillis() }
-            PaperButton("›", { whenAt = minOf(System.currentTimeMillis(), whenAt + DAY_MS) }, link = true, compact = true)
+            PaperButton("›", { whenAt = minOf(System.currentTimeMillis(), whenAt + DAY_MS) }, Modifier.width(48.dp), link = true, compact = true)
         }
         if (!frozenScore) PaperPickField(seats.takeIf { it.isNotEmpty() }?.let { "Кто играл — изменить" }, "Кто играл?") { pick = Editor.PLAYERS }
         if (seats.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

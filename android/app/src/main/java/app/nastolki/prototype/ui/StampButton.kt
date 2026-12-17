@@ -100,7 +100,7 @@ internal fun StampButton(
             }
             .then(if (selected == null) Modifier.clickable(source, null, enabled = enabled, role = role, onClick = onClick)
                 else Modifier.toggleable(selected, source, null, enabled, Role.Checkbox) { onClick() })
-            .heightIn(min = minHeight).padding(horizontal = if (caps) 16.dp else 11.dp, vertical = if (caps) 9.dp else 5.dp),
+            .heightIn(min = minHeight).padding(horizontal = if (label.length <= 2) 6.dp else if (caps) 16.dp else 11.dp, vertical = if (caps) 9.dp else 5.dp),
         contentAlignment = Alignment.Center,
     ) {
         // Read aloud and found by tests as written, shown in stamp capitals.
