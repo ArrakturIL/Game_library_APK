@@ -22,6 +22,7 @@ import app.nastolki.prototype.data.catalog.GameFields
 import app.nastolki.prototype.data.lookup.EnrichmentOffer
 import app.nastolki.prototype.ui.PaperButton
 import app.nastolki.prototype.ui.PaperSave
+import app.nastolki.prototype.ui.RoomLeather
 import app.nastolki.prototype.ui.RoomPaper
 import app.nastolki.prototype.ui.RoomLayout
 import app.nastolki.prototype.ui.roomPlace
@@ -84,7 +85,7 @@ internal fun EnrichmentHint(count: Int, padding: PaddingValues, onOpen: () -> Un
     BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
         val hits = RoomLayout(maxWidth.value, maxHeight.value).hits
         Box(Modifier.roomPlace(hits.copy(top = hits.centerY - 22f, height = 44f)), contentAlignment = Alignment.Center) {
-            PaperButton("✦ ИИ предлагает $count $word", onOpen, small = true)
+            RoomLeather { PaperButton("✦ ИИ предлагает $count $word", onOpen, small = true) }
         }
     }
 }

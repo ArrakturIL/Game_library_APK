@@ -194,9 +194,17 @@ internal fun ScoreTool(games: List<GameDocument>, startGame: GameDocument?, play
     }
 }
 
+/** The journal is a leather ledger: its buttons stay leather (owner, 16.12); everywhere else on paper they are stamps. */
 @Composable
 internal fun JournalTool(games: List<GameDocument>, plays: List<PartyPlay>, players: List<PartyPlayer>, store: PartyJournal,
-                         focus: String?, refresh: () -> Unit, back: () -> Unit) {
+                         focus: String?, refresh: () -> Unit, back: () -> Unit) =
+    androidx.compose.runtime.CompositionLocalProvider(app.nastolki.prototype.ui.LocalLeatherButtons provides true) {
+        JournalBook(games, plays, players, store, focus, refresh, back)
+    }
+
+@Composable
+private fun JournalBook(games: List<GameDocument>, plays: List<PartyPlay>, players: List<PartyPlayer>, store: PartyJournal,
+                        focus: String?, refresh: () -> Unit, back: () -> Unit) {
     val tabs = listOf("Партии", "Игроки", "Игры")
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val sfx = rememberRoomSfx()
@@ -268,9 +276,9 @@ private fun WriteParty(games: List<GameDocument>, players: List<PartyPlayer>, st
         // «Когда» without the system date dialog: a day back or forward with brass arrows, as on a desk calendar.
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PartyText("Когда", 16, color = partyInk)
-            PaperButton("‹", { whenAt -= DAY_MS }, link = true, small = true)
+            PaperButton("‹", { whenAt -= DAY_MS }, Modifier.width(48.dp), link = true, compact = true)
             PaperPickField(dayLabel(whenAt), "Когда", Modifier.weight(1f)) { whenAt = System.currentTimeMillis() }
-            PaperButton("›", { whenAt = minOf(System.currentTimeMillis(), whenAt + DAY_MS) }, link = true, small = true)
+            PaperButton("›", { whenAt = minOf(System.currentTimeMillis(), whenAt + DAY_MS) }, Modifier.width(48.dp), link = true, compact = true)
         }
         if (!frozenScore) PaperPickField(seats.takeIf { it.isNotEmpty() }?.let { "Кто играл — изменить" }, "Кто играл?") { pick = Editor.PLAYERS }
         if (seats.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -344,14 +352,17 @@ private fun PartyPlayerPicker(players: List<PartyPlayer>, chosen: List<String>, 
 
 @Composable
 private fun PartyPaper(title: String, close: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    // A paper sheet laid over the journal: stamps here, not the journal's leather (owner, 17.12: «не понял»).
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        androidx.compose.runtime.CompositionLocalProvider(app.nastolki.prototype.ui.LocalLeatherButtons provides false) {
         Box(Modifier.fillMaxWidth(.94f).widthIn(max = 400.dp).heightIn(max = 660.dp)) {
             PartyArt(R.drawable.room_panel, Modifier.matchParentSize(), ContentScale.FillBounds)
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(34.dp, 44.dp, 34.dp, 36.dp),
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(38.dp, 44.dp, 38.dp, 54.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PartyText(title, 26, color = partyInk, face = "marck_script")
                 content()
             }
+        }
         }
     }
 }
