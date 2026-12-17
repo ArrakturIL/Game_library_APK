@@ -183,7 +183,6 @@ internal fun CatalogForm(
                         }
                     }
                 }
-                FormBarcodes(fields.barcodes, !busy) { onChange(fields.copy(barcodes = it)) }
                 if (onDelete != null) PaperDelete("Убрать из библиотеки", "Точно убрать? Нажми ещё раз", onDelete, enabled = !blocked)
                 if (photoBusy) Text("Обрабатываю фото…")
                 photoError?.let { Text(it, color = paperError) }
