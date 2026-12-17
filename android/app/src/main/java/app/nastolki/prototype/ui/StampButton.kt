@@ -96,7 +96,7 @@ internal fun StampButton(
                 // Worn ink: paper shows through in small specks; a firmer press leaves fewer.
                 // Small chips get finer, fewer specks, or the letters wear away.
                 val dot = 1.dp.toPx() * (1f - press * .5f) * (textSize / 18f).coerceAtMost(1f) * if (caps) 1f else .55f
-                (if (caps) specks else specks.take(35)).forEach { (x, y, s) -> drawCircle(Color.Black, dot * s, Offset(x * this.size.width, y * this.size.height), blendMode = BlendMode.DstOut) }
+                (if (caps && label.length > 2) specks else specks.take(35)).forEach { (x, y, s) -> drawCircle(Color.Black, dot * s, Offset(x * this.size.width, y * this.size.height), blendMode = BlendMode.DstOut) }
             }
             .then(if (selected == null) Modifier.clickable(source, null, enabled = enabled, role = role, onClick = onClick)
                 else Modifier.toggleable(selected, source, null, enabled, Role.Checkbox) { onClick() })
@@ -105,7 +105,7 @@ internal fun StampButton(
     ) {
         // Read aloud and found by tests as written, shown in stamp capitals.
         Text(if (caps) label.uppercase() else label, Modifier.clearAndSetSemantics { text = AnnotatedString(label) }, textAlign = TextAlign.Center, style = paperInk.copy(
-            fontFamily = roomKurale, fontSize = textSize.sp, lineHeight = (textSize * 1.2f).sp, letterSpacing = (textSize * .09f).sp,
+            fontFamily = roomKurale, fontSize = (textSize * if (label.length <= 2) 1.9f else 1f).sp, lineHeight = (textSize * 1.2f).sp, letterSpacing = (textSize * .09f).sp,
             color = if (press > .5f) ink.copy(red = ink.red * .8f, green = ink.green * .8f, blue = ink.blue * .8f) else ink,
             textAlign = TextAlign.Center,
         ))
