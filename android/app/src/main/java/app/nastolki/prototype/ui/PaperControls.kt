@@ -168,10 +168,11 @@ internal fun PaperPickField(value: String?, placeholder: String, modifier: Modif
             drawRoundRect(Brush.verticalGradient(0f to Color(0x2E5A3214), .25f to Color.Transparent, endY = size.height),
                 cornerRadius = CornerRadius(8.dp.toPx()))
             drawRoundRect(Color(0x997A4A22), cornerRadius = CornerRadius(8.dp.toPx()),
-                style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 3.dp.toPx()))))
+                style = Stroke(1.dp.toPx()))
         }
         .heightIn(min = 44.dp).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
-        Text(value ?: placeholder, style = paperInk.copy(fontFamily = roomHand, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+        // Same frame and ink as a typed field (PaperField), so a form reads as one sheet.
+        Text(value ?: placeholder, style = paperInk.copy(fontSize = 16.sp,
             color = if (value == null) Color(0x995A3416) else Color(0xFF3B2410)))
     }
 }

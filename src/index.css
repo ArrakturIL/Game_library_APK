@@ -840,20 +840,20 @@ header{top:max(var(--top), calc(env(safe-area-inset-top) / var(--s, 1) - 2px))}
 
 /* Кнопки по материалу (владелец, 16.12, вариант Б): на бумаге — оттиск чернильного штампа. Красный — главное действие,
    синий — второе, тёмно-красный жирный — опасное. Журнал (кожаная книга) и клавиатура счёта остаются как были. */
-:is(.btn,.pf-btn,.pf-link):not(.t-journal *):not(.kp *){
+:is(.btn,.pf-btn,.pf-link):not(.t-journal :not(.tsheet *)):not(.kp *){
  --ink:#9A1F14;position:relative;background:none;border:2.4px solid var(--ink);border-radius:4px;box-shadow:none;
  outline:1.1px solid var(--ink);outline-offset:-6px;color:var(--ink);font-family:Kurale,serif;font-weight:400;
  text-transform:uppercase;letter-spacing:.09em;-webkit-text-stroke:0;padding:12px 16px;transform:rotate(-.8deg);
  -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='60'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1.1 1.35'/%3E%3C/filter%3E%3Crect width='120' height='60' filter='url(%23n)'/%3E%3C/svg%3E");
  mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='60'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1.1 1.35'/%3E%3C/filter%3E%3Crect width='120' height='60' filter='url(%23n)'/%3E%3C/svg%3E")}
-:is(.btn,.pf-btn,.pf-link):not(.t-journal *):not(.kp *):nth-of-type(2n){transform:rotate(.7deg)}
-:is(.btn.ghost,.pf-btn.ghost,.pf-link):not(.t-journal *):not(.kp *){--ink:#2C3D6E}
-:is(.pf-link.red,.pf-link.sure):not(.t-journal *):not(.kp *){--ink:#7A0E0A;border-width:3.2px}
-.pf-link.sure:not(.t-journal *){background:rgba(176,23,12,.14)}
-:is(.btn,.pf-btn,.pf-link):not(.t-journal *):not(.kp *):active{transform:translateY(2px) scale(.98);filter:brightness(.8)}
-.pf-link:not(.t-journal *):not(.kp *){padding:7px 12px;outline-offset:-5px}
+:is(.btn,.pf-btn,.pf-link):not(.t-journal :not(.tsheet *)):not(.kp *):nth-of-type(2n){transform:rotate(.7deg)}
+:is(.btn.ghost,.pf-btn.ghost,.pf-link):not(.t-journal :not(.tsheet *)):not(.kp *){--ink:#2C3D6E}
+:is(.pf-link.red,.pf-link.sure):not(.t-journal :not(.tsheet *)):not(.kp *){--ink:#7A0E0A;border-width:3.2px}
+.pf-link.sure:not(.t-journal :not(.tsheet *)){background:rgba(176,23,12,.14)}
+:is(.btn,.pf-btn,.pf-link):not(.t-journal :not(.tsheet *)):not(.kp *):active{transform:translateY(2px) scale(.98);filter:brightness(.8)}
+.pf-link:not(.t-journal :not(.tsheet *)):not(.kp *){padding:7px 12px;outline-offset:-5px}
 /* Чипы на бумаге — маленькие штампы: бледно-синие, выбранный — красный с лёгкой заливкой чернилами. */
-:is(.chip):not(.t-journal *):not(.kp *):not(:has(img)){
+:is(.chip):not(.t-journal :not(.tsheet *)):not(.kp *):not(:has(img)){
  --ink:rgba(44,61,110,.7);background:none;border:1.6px solid var(--ink);border-radius:4px;box-shadow:none;outline:.8px solid var(--ink);outline-offset:-4.5px;
  color:var(--ink);font-family:Kurale,serif;font-weight:400;font-size:15px;-webkit-text-stroke:0;padding:6px 11px}
-:is(.chip.on):not(.t-journal *):not(.kp *):not(:has(img)){--ink:#9A1F14;background:rgba(154,31,20,.12);border-width:2.2px}
+:is(.chip.on):not(.t-journal :not(.tsheet *)):not(.kp *):not(:has(img)){--ink:#9A1F14;background:rgba(154,31,20,.12);border-width:2.2px}

@@ -352,7 +352,9 @@ private fun PartyPlayerPicker(players: List<PartyPlayer>, chosen: List<String>, 
 
 @Composable
 private fun PartyPaper(title: String, close: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    // A paper sheet laid over the journal: stamps here, not the journal's leather (owner, 17.12: «не понял»).
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        androidx.compose.runtime.CompositionLocalProvider(app.nastolki.prototype.ui.LocalLeatherButtons provides false) {
         Box(Modifier.fillMaxWidth(.94f).widthIn(max = 400.dp).heightIn(max = 660.dp)) {
             PartyArt(R.drawable.room_panel, Modifier.matchParentSize(), ContentScale.FillBounds)
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(34.dp, 44.dp, 34.dp, 36.dp),
@@ -360,6 +362,7 @@ private fun PartyPaper(title: String, close: () -> Unit, content: @Composable Co
                 PartyText(title, 26, color = partyInk, face = "marck_script")
                 content()
             }
+        }
         }
     }
 }
