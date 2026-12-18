@@ -42,7 +42,10 @@ header>*{position:absolute}
  box-shadow:0 1.5px 2px rgba(0,0,0,.65);transition:filter .3s,box-shadow .3s}
 .box::before{content:"";position:absolute;left:0;right:0;top:-3px;height:3px;background:var(--c);filter:brightness(1.35);transform:skewX(-35deg);transform-origin:bottom;box-shadow:inset 0 1px 0 rgba(255,240,210,.35)}
 .box .sp{position:absolute;left:1px;right:1px;top:3px;bottom:17px;display:flex;align-items:safe center;justify-content:center;writing-mode:vertical-rl;transform:rotate(180deg);
- font-family:'PT Serif';font-weight:700;font-size:9px;line-height:1.05;text-align:center;white-space:normal;overflow-wrap:normal;word-break:normal;overflow:hidden}
+ font-family:Kurale;font-weight:400;font-size:9px;line-height:1.05;text-align:center;white-space:normal;overflow-wrap:normal;word-break:normal;overflow:hidden;
+ -webkit-text-stroke:.035em currentColor;text-shadow:-.4px -.4px 0 rgba(255,255,255,.3)}
+/* Turned 180°: an offset of (-x,-y) here lands down and right on screen. */
+.box .sp.foil{color:#EBC97A;text-shadow:-.4px -.4px 0 rgba(0,0,0,.7)}
 .box.dim{filter:brightness(.32) saturate(.4)}
 .box.hit{box-shadow:0 0 0 1.5px #FFD47A,0 0 10px rgba(255,200,100,.85);z-index:2}
 #rail{position:absolute;left:311.5px;width:3px;height:40px;border-radius:2px;background:linear-gradient(180deg,#FCE3A8,#B88A3E);box-shadow:0 0 6px rgba(255,210,140,.8)}

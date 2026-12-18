@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { coverColorVersion, fillCoverColors, subscribeCoverColors } from '../data/coverColor'
 import { coverSrc, ensureThumbs, subscribeThumbs, thumbVersion } from '../data/coverThumb'
-import { fitFont, overflows, spineTitles } from './fit'
+import { fitFont, foilInk, overflows, spineTitles } from './fit'
 import { type Game, normTitle } from '../data/types'
 import { boxColors, layoutCubbies, rowsOf } from './layout'
 import { ROW_H } from '../useStageScale'
@@ -153,7 +153,7 @@ export function Cabinet({ cutRows = 0, games, matches, highlight, focusId, hidde
                         style={{ width: w, height: h, ['--c' as string]: c, ['--t' as string]: t, visibility: game.id === hiddenId ? 'hidden' : undefined }}
                         onClick={(e) => onOpen(game, e.currentTarget)}
                       >
-                        <span className="sp" style={{ fontSize: spineFont(game.title) }}>{short.has(game.id) ? spineTitles(game.title).slice(-1)[0] : game.title}</span>
+                        <span className={foilInk(t) ? 'sp foil' : 'sp'} style={{ fontSize: spineFont(game.title) }}>{short.has(game.id) ? spineTitles(game.title).slice(-1)[0] : game.title}</span>
                         {dusty?.has(game.id) && <i className="dust" aria-hidden="true" />}
                         {(copies?.get(normTitle(game.title)) ?? 1) > 1 && <i className="dup">×{copies!.get(normTitle(game.title))}</i>}
                       </button>
