@@ -96,6 +96,15 @@ internal val filtersSaver = listSaver<TableFilters, String>(
 )
 internal data class RoomOwner(val id: String, val label: String)
 
+/** «Чьи игры» on a shared shelf: everyone who has a box there, me («мои») first. */
+internal fun roomOwners(pool: List<app.nastolki.prototype.data.catalog.GameDocument>, accountId: String?): List<RoomOwner> =
+    pool.mapNotNull { item ->
+        val raw = org.json.JSONObject(item.raw)
+        raw.optString("ownerId").takeIf(String::isNotBlank)?.let { id ->
+            RoomOwner(id, if (id == accountId) "мои" else raw.optString("ownerName").ifBlank { "?" })
+        }
+    }.distinctBy { it.id }.sortedWith(compareBy({ if (it.id == accountId) 0 else 1 }, { it.label }))
+
 internal fun chooseRoomGame(games: List<GameDocument>, avoid: String?, rng: Random = Random.Default): GameDocument? {
     val pool = if (games.size > 1) games.filterNot { it.id == avoid } else games
     return pool.randomOrNull(rng)
