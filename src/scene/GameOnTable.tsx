@@ -38,6 +38,12 @@ interface Props {
   onToggleFav?: () => void
   /** «Играем»: игру — на игровой стол, в блокнот счёта */
   onPlay?: () => void
+  /** дополнения этой игры (своих коробок у них нет) */
+  dlc?: Game[]
+  /** если это дополнение — его основная игра */
+  base?: Game
+  /** переложить на стол другую игру: дополнение или основную */
+  onSwitch?: (g: Game) => void
 }
 
 /** Время на медали: до двух часов в минутах, дольше — в часах («2–4»), чтобы число влезало в медаль. */
@@ -61,7 +67,7 @@ function placeholderFont(title: string): number {
   return n <= 10 ? 17 : n <= 18 ? 15 : n <= 26 ? 13 : 11.5
 }
 
-export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdit, onAgain, owner, fav, onToggleFav, onPlay }: Props) {
+export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdit, onAgain, owner, fav, onToggleFav, onPlay, dlc, base, onSwitch }: Props) {
   useSyncExternalStore(subscribeCoverColors, coverColorVersion)
   useSyncExternalStore(subscribeThumbs, thumbVersion)
   const [c, t] = boxColors(game)
@@ -166,6 +172,21 @@ export function GameOnTable({ game, open, leaving, onBack, onTogglePlayed, onEdi
           <div className="st cats" style={{ ['--fx' as string]: '0px', ['--fy' as string]: '-100px', transitionDelay: '.25s' }}>
             <img src={cards} alt="" />
             <span>{game.categories.join(' · ')}</span>
+          </div>
+        )}
+        {(base || !!dlc?.length) && (
+          <div className="st dlcs" style={{ ['--fx' as string]: '0px', ['--fy' as string]: '-150px', transitionDelay: '.3s' }}>
+            {base ? (
+              <>
+                <span>дополнение к</span>
+                <button type="button" onClick={() => onSwitch?.(base)}>{base.title}</button>
+              </>
+            ) : (
+              <>
+                <span>{dlc!.length > 1 ? 'дополнения:' : 'дополнение:'}</span>
+                {dlc!.map((d) => <button type="button" key={d.id} onClick={() => onSwitch?.(d)}>{d.title}</button>)}
+              </>
+            )}
           </div>
         )}
       </div>

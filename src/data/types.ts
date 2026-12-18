@@ -40,6 +40,10 @@ export interface Game {
   /** Необязательная отметка: undefined = не отмечали */
   played?: boolean
   note?: string
+  /** Серия: игры с одним названием серии лежат в картотеке одной стопкой (на полке — каждая своей коробкой) */
+  series?: string
+  /** Дополнение без самостоятельной игры: id основной игры. Своей коробки нет, видно в основной игре */
+  expansionOf?: string
   barcodes: string[]
   source: GameSource
   createdAt: number

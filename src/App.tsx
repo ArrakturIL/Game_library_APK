@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './data/db'
-import { addGame, addGames, deleteGame, ensureLibrary, listGames, saveAutoCover, updateGame } from './data/library'
+import { addGame, addGames, deleteGame, ensureLibrary, listGames, saveAutoCover, setExpansionOf, setSeries, updateGame } from './data/library'
+import { dlcByBase, suggestGroups, withoutDlc, type Suggestion } from './data/groups'
+import { dismiss, loadDismissed, loadLinks, refreshLinks } from './data/groupHints'
 import { isMine, normTitle, type Game, type NewGame } from './data/types'
 import { listCircles } from './data/sync'
 import { ViewsSheet } from './scene/ViewsSheet'
@@ -33,7 +35,7 @@ import { SimilarSheet } from './scene/SimilarSheet'
 import { TypoSheet } from './scene/TypoSheet'
 import { useSync } from './useSync'
 import { findCode } from './server/api'
-import { CatalogSheet } from './scene/CatalogSheet'
+import { CatalogSheet, type GroupAction } from './scene/CatalogSheet'
 import { WhatsNew } from './scene/WhatsNew'
 import { markNewsSeen, unseenNews, type NewsEntry } from './data/whatsNew'
 import { frequent, loadShelves, noteOpen, saveShelves, toggleFav, type ShelfState } from './data/shelves'
@@ -142,6 +144,9 @@ export default function App() {
     return [...mine, ...withSeenCovers(theirs ?? [], seenCovers)].sort((a, b) => a.title.localeCompare(b.title, 'ru', { numeric: true, sensitivity: 'base' }))
   }, [games, theirs, circle, seenCovers])
   const mineList = games ?? []
+  // Дополнения своей коробки не имеют: на полках, в фильтрах и в «во что сыграть» — только игры со своей коробкой.
+  const shelf = useMemo(() => withoutDlc(list), [list])
+  const dlcMap = useMemo(() => dlcByBase(list), [list])
   const plays = useLiveQuery(() => listPlays(db), [])
   const dusty = useMemo(() => dustyIds(list, plays ?? []), [list, plays])
   const count = list.length
@@ -158,9 +163,11 @@ export default function App() {
 
   const q = query.trim().toLowerCase()
   const filtered = useMemo(() => {
-    const byFilters = applyFilters(list, filters)
-    return q ? byFilters.filter((g) => g.title.toLowerCase().includes(q)) : byFilters
-  }, [list, filters, q])
+    const byFilters = applyFilters(shelf, filters)
+    // Поиск по названию дополнения находит его основную игру.
+    const hit = (g: Game) => g.title.toLowerCase().includes(q) || !!dlcMap.get(g.id)?.some((d) => d.title.toLowerCase().includes(q))
+    return q ? byFilters.filter(hit) : byFilters
+  }, [shelf, dlcMap, filters, q])
   const active = !!q || !isEmpty(filters)
   const matches = useMemo(() => (active ? new Set(filtered.map((g) => g.id)) : undefined), [active, filtered])
   // Общая библиотека: чьи копии и сколько одинаковых игр.
@@ -182,7 +189,7 @@ export default function App() {
     return `владелец: ${g.ownerName ?? '?'}`
   }
   // Боковые полки: любимые (сердце на столе) и частые (что открывают чаще) — свои на каждом телефоне.
-  const byId = useMemo(() => new Map(list.map((g) => [g.id, g])), [list])
+  const byId = useMemo(() => new Map(shelf.map((g) => [g.id, g])), [shelf])
   const favGames = useMemo(() => shelves.fav.map((id) => byId.get(id)).filter((g): g is Game => !!g), [shelves.fav, byId])
   const freqGames = useMemo(() => frequent(shelves, new Set(byId.keys())).map((id) => byId.get(id)!), [shelves, byId])
   const favSet = useMemo(() => new Set(shelves.fav), [shelves.fav])
@@ -191,6 +198,35 @@ export default function App() {
     setShelves(r.state)
     const dropped = r.dropped && byId.get(r.dropped)
     say(r.state.fav.includes(g.id) ? (dropped ? `В любимых. «${dropped.title}» уступила место` : 'В любимых — слева на полке') : 'Убрана из любимых')
+  }
+  // Серии и дополнения: подсказки по BGG («похоже, одна серия»), когда открыта картотека.
+  const [links, setLinks] = useState(() => loadLinks())
+  const [groupNo, setGroupNo] = useState(() => loadDismissed())
+  const catalogOpen = form?.mode === 'catalog'
+  useEffect(() => {
+    if (!catalogOpen || !games?.length) return
+    let alive = true
+    void refreshLinks(games.flatMap((g) => (g.bggId ? [g.bggId] : []))).then((changed) => alive && changed && setLinks(loadLinks()))
+    return () => { alive = false }
+  }, [catalogOpen, games])
+  const suggestion = useMemo<Suggestion | undefined>(() => suggestGroups(games ?? [], links, groupNo)[0], [games, links, groupNo])
+  const mineIds = useMemo(() => new Set(list.filter((g) => isMine(g, library)).map((g) => g.id)), [list, library])
+  const group = async (a: GroupAction) => {
+    const ids = a.ids.filter((id) => mineIds.has(id))
+    if (a.kind === 'series') {
+      await setSeries(db, ids, a.name)
+      say(`Серия «${a.name.trim()}» собрана в одну стопку`)
+    } else if (a.kind === 'dlc') {
+      await setExpansionOf(db, ids, a.base)
+      const n = ids.filter((id) => id !== a.base).length
+      say(`${n} ${plural(n, ['дополнение', 'дополнения', 'дополнений'])} — в коробке «${list.find((g) => g.id === a.base)?.title ?? ''}»`)
+    } else {
+      // Разгруппировать основную игру — значит вернуть коробки и её дополнениям.
+      const all = [...ids, ...list.filter((g) => g.expansionOf && ids.includes(g.expansionOf) && mineIds.has(g.id)).map((g) => g.id)]
+      await setSeries(db, all, undefined)
+      await setExpansionOf(db, all, undefined)
+      say("Каждая игра снова сама по себе")
+    }
   }
   // Проверка опечаток в названиях: раз в сутки, в фоне, только предложения.
   const [storedOffers, setStoredOffers] = useState(() => loadOffers())
@@ -471,9 +507,9 @@ export default function App() {
       </header>
 
       <div id="world">
-        <Cabinet cutRows={fit.cutRows} games={list} dusty={dusty} emptyText={circle ? [`В «${circle.name}» пока пусто.`, 'Здесь встанут игры всех участников. Свои добавляй через «Добавить» — они появятся и тут.'] : undefined} matches={matches} highlight={!!q} focusId={focusId} hiddenId={phase !== 'idle' ? selId : undefined} copies={copies} favs={favGames} freq={freqGames} onOpen={(g) => openGame(g)} />
+        <Cabinet cutRows={fit.cutRows} games={shelf} dusty={dusty} emptyText={circle ? [`В «${circle.name}» пока пусто.`, 'Здесь встанут игры всех участников. Свои добавляй через «Добавить» — они появятся и тут.'] : undefined} matches={matches} highlight={!!q} focusId={focusId} hiddenId={phase !== 'idle' ? selId : undefined} copies={copies} favs={favGames} freq={freqGames} onOpen={(g) => openGame(g)} />
         <section id="table" aria-label="Стол" />
-        <FilterTable filters={filters} categories={categories} owners={owners} meId={library?.accountId} onChange={setFilters} onRoll={() => roll()} rolling={rolling} games={list} />
+        <FilterTable filters={filters} categories={categories} owners={owners} meId={library?.accountId} onChange={setFilters} onRoll={() => roll()} rolling={rolling} games={shelf} />
         {/* «На полках N» не пишем: число игр и так на монете. Строка — только при поиске/фильтрах и для подсказок. */}
         <div id="hits">
           {matches ? (
@@ -493,6 +529,9 @@ export default function App() {
           fav={favSet.has(selected.id)}
           onToggleFav={() => flipFav(selected)}
           game={selected}
+          dlc={dlcMap.get(selected.id)}
+          base={selected.expansionOf ? list.find((g) => g.id === selected.expansionOf) : undefined}
+          onSwitch={(g) => setSelId(g.id)}
           open={phase === 'open'}
           leaving={phase === 'leaving'}
           onBack={() => putBack()}
@@ -523,7 +562,7 @@ export default function App() {
           <path d="M6.5 2.5 1.8 8l4.7 5.5M10.6 2.5 5.9 8l4.7 5.5" fill="none" stroke="#4A2C0A" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
-      <PlayRoom open={play} onClose={closePlay} games={list} circle={circle} start={playStart} />
+      <PlayRoom open={play} onClose={closePlay} games={shelf} circle={circle} start={playStart} />
 
       <nav id="bar">
         <button className="rb" type="button" onClick={() => setForm({ mode: 'catalog' })}>
@@ -673,6 +712,10 @@ export default function App() {
               games={list}
               matches={matches}
               favs={favSet}
+              mine={mineIds}
+              suggestion={suggestion}
+              onDismiss={(s) => setGroupNo(dismiss(s.key))}
+              onGroup={(a) => void group(a)}
               onResetFilters={() => {
                 setFilters({})
                 setQuery('')

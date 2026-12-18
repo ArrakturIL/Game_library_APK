@@ -837,3 +837,24 @@ header{top:max(var(--top), calc(env(safe-area-inset-top) / var(--s, 1) - 2px))}
 .quill em{font-family:var(--hand);font-style:normal;font-size:19px;color:#FFE3A3;text-shadow:0 1px 3px #000}
 .pad .who{margin:18px auto 0;display:flex;flex-direction:column;align-items:center;gap:4px;font-family:var(--hand);font-size:20px;color:#5A3414;background:none}
 .pad .who span{width:52px;height:52px;border-radius:50%;border:2px dashed rgba(140,58,30,.6);display:flex;align-items:center;justify-content:center;font-size:30px;color:#8C3A1E}
+/* Картотека: серии и дополнения. Стопка серии раскрывается; игры серии и дополнения — со сдвигом вправо. */
+.lnk:disabled{opacity:.45}
+.kt-act{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:-2px 0 8px}
+.kt-act .lnk{margin-left:0}
+.kt-name input{flex:1 1 100%;min-width:0;font-family:'PT Serif';font-weight:700;font-size:16px;color:#3B2410;background:rgba(255,248,230,.55);border:1px solid rgba(122,74,34,.45);border-radius:6px;padding:6px 9px;outline:0}
+.kt-hint{margin:0 4px 8px;padding:7px 10px 8px;border:1px dashed rgba(122,74,34,.55);border-radius:6px;background:rgba(255,248,230,.35);text-align:center}
+.kt-hint p{margin:0 0 6px;font-size:12.5px;line-height:1.3;color:#5A3416}
+.kt-hint div{display:flex;justify-content:center;gap:6px}
+.kt-hint .lnk{margin-left:0}
+.sheet.kt .kc.ksub{margin-left:14px;width:calc(100% - 14px)}
+.sheet.kt .kc.off{opacity:.55}
+.sheet.kt .kc .kchk{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;margin-right:6px;vertical-align:-2px;border:1.5px solid #7A4A22;border-radius:50%;font-style:normal;font-size:12px;line-height:1;color:#8A1F10}
+.sheet.kt .kc.on .kchk{background:rgba(232,182,76,.35)}
+.sheet.kt .kc .kplus{font-style:normal;font-family:Kurale;font-size:12px;color:#8A3416;white-space:nowrap}
+.sheet.kt .kser .km i.kfold{font-size:10.5px;color:#8A3416}
+/* Дополнения на столе: латунная плашка под категориями; названия — кнопки, тап кладёт на стол эту игру. */
+#stats .st.dlcs{pointer-events:auto;left:50%;right:auto;top:596px;transform:translate(-50%,-150px) scale(.3);display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:2px 8px;padding:4px 12px;border-radius:12px;background:linear-gradient(rgba(28,14,5,.72),rgba(18,9,3,.8));box-shadow:inset 0 0 0 1px rgba(232,190,110,.55),0 2px 6px rgba(0,0,0,.6);width:max-content;max-width:330px}
+#stage.open #stats .st.dlcs{transform:translateX(-50%)}
+#stats .st.dlcs span{font-family:var(--hand);font-size:14px;color:#F3CE80}
+#stats .st.dlcs button{font-family:Kurale;font-size:14.5px;line-height:1.2;color:#FFE3A3;text-shadow:0 1px 2px #000;text-decoration:underline;text-decoration-color:rgba(255,227,163,.45);text-underline-offset:3px}
+#stats .st.dlcs button:active{transform:translateY(1px)}
