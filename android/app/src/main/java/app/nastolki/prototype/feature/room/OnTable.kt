@@ -137,10 +137,10 @@ internal fun TableTitle(title: String, year: String, layout: RoomLayout, owner: 
     Box(Modifier.roomPlace(layout.detailTitle), contentAlignment = Alignment.Center) {
         RoomArt(R.drawable.room_nameplate, Modifier.matchParentSize(), ContentScale.FillBounds)
         // Lifted off the lower rim: with the owner added the small line sat on the brass edge (owner, 18.12).
-        Column(Modifier.padding(start = (34 * u).dp, end = (34 * u).dp, top = (6 * u).dp, bottom = (7 * u).dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            // A long title goes to two lines instead of being cut (owner, 18.12: «…Туманно»).
-            FittedSceneText(title, roomTitle, 24f, 10f, u, Modifier.heightIn(max = ((if (year.isBlank() && owner == null) 44f else 29f) * u).dp),
-                lineHeight = 1f, twoLinesBelow = 16f)
+        Column(Modifier.padding(start = (34 * u).dp, end = (34 * u).dp, top = (10 * u).dp, bottom = (8 * u).dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            // A long title goes to two lines instead of being cut (owner, 18.12: «…Туманно»), clear of the crest on the rim.
+            FittedSceneText(title, roomTitle, 24f, 10f, u, Modifier.heightIn(max = ((if (year.isBlank() && owner == null) 44f else 25f) * u).dp),
+                lineHeight = 1f, twoLinesBelow = 13f)
             // GameOnTable.tsx <small>: «2015 г. · владелец: Аня» — on a shared shelf the owner is always shown.
             val small = listOfNotNull(year.takeIf(String::isNotBlank)?.let { "$it г." }, owner).joinToString(" · ")
             if (small.isNotEmpty()) Text(small, style = roomCaption.copy(fontSize = (11 * u).sp, color = goldText))

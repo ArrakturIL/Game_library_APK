@@ -45,7 +45,7 @@ class TableLabelsTest {
         compose.runOnUiThread { compose.activity.setContent {
             BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF1F5A40))) {
                 val layout = RoomLayout(maxWidth.value, maxHeight.value)
-                TableTitle("Adventure Games. Квест-приключение: Туманное утро", "2021", layout, "владелец: Пиява")
+                TableTitle("Adventure Games. Квест-приключение: Туманное королевство", "2021", layout, "владелец: Пиява")
                 TableStats(game(1, "Метро 2033. 2-е издание", "1.9", "Приключения, Карточные, Детективы, Кооперативные"), layout)
             }
         } }
