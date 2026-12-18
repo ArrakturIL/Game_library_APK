@@ -98,7 +98,7 @@ private fun CircleCard(acts: ProfileActs, cloud: CloudSyncEngine, c: CatalogCirc
 @Composable
 internal fun NewCircleCard(acts: ProfileActs, cloud: CloudSyncEngine, more: Boolean, signed: Boolean, onView: (String) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
-    var code by rememberSaveable { mutableStateOf("") }
+    var code by rememberSaveable(acts.invite) { mutableStateOf(acts.invite?.let(::formatCode).orEmpty()) }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         when (acts.form) {
             "create" -> {
@@ -114,7 +114,7 @@ internal fun NewCircleCard(acts: ProfileActs, cloud: CloudSyncEngine, more: Bool
                     PaperButton("вставить", { acts.pasted()?.let { code = formatCode(it) } }, link = true, small = true)
                 }
                 FormRow(acts, if (acts.busy) "Вхожу…" else "Войти", !acts.busy && code.count(Char::isLetterOrDigit) >= 10) {
-                    acts.run { val c = cloud.joinCircle(code); code = ""; acts.form = null; onView(c.id); "Ты в библиотеке «${c.name}»" }
+                    acts.run { val c = cloud.joinCircle(code); code = ""; acts.form = null; acts.invite = null; onView(c.id); "Ты в библиотеке «${c.name}»" }
                 }
             }
             else -> {

@@ -59,11 +59,19 @@ import kotlinx.coroutines.launch
 internal fun ProfilePanel(
     cloud: CloudSyncEngine, profile: CatalogProfileState, circles: List<CatalogCircleState>, games: Int,
     sound: Boolean, onSound: () -> Unit, onExport: () -> Unit, close: () -> Unit, onView: (String) -> Unit,
+    invite: String? = null,
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val acts = remember { ProfileActs(scope, ctx) }
     val pager = rememberPagerState(pageCount = { 2 })
+    // ProfileSheet.tsx invite: signed in — the right page with «Войти по коду» filled in; not yet — sign-in first.
+    LaunchedEffect(invite) {
+        if (invite == null) return@LaunchedEffect
+        acts.invite = invite
+        acts.open(if (profile.signedIn) "join" else "login")
+        if (profile.signedIn) pager.scrollToPage(1)
+    }
     // A page of the folder turns: paper sound and a light tick, whether swiped or tapped.
     val sounds = rememberRoomSfx()
     val view = LocalView.current
@@ -87,7 +95,7 @@ internal fun ProfilePanel(
                                 Column(Modifier.fillMaxSize().padding(start = w * .11f, end = w * .09f,
                                     top = minOf(paperHeight * .185f, ht * .36f), bottom = minOf(paperHeight * .07f, ht * .13f))
                                     .verticalScroll(rememberScrollState())) {
-                                    ProfileMePage(acts, cloud, profile, games, sound, onSound, onExport)
+                                    ProfileMePage(acts, cloud, profile, games, sound, onSound, onExport, onView)
                                 }
                             } else ProfileCirclesPage(acts, cloud, circles, profile.signedIn, paperHeight, onView)
                         }

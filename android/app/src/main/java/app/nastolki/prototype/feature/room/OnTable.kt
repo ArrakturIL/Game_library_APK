@@ -2,6 +2,7 @@ package app.nastolki.prototype.feature.room
 
 import app.nastolki.prototype.ui.paperPress
 import app.nastolki.prototype.ui.paperInk
+import app.nastolki.prototype.ui.roomKurale
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.platform.LocalView
 
@@ -25,7 +26,6 @@ import app.nastolki.prototype.ui.goldText
 import app.nastolki.prototype.ui.medalInk
 import app.nastolki.prototype.ui.roomCaption
 import app.nastolki.prototype.ui.roomHand
-import app.nastolki.prototype.ui.roomKurale
 import app.nastolki.prototype.ui.roomTitle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,10 +41,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
@@ -53,14 +49,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import app.nastolki.prototype.ui.FittedSceneText
 import app.nastolki.prototype.ui.medalFontSize
-import app.nastolki.prototype.ui.placeholderFontSize
 import androidx.compose.ui.unit.dp
 import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -115,38 +109,10 @@ internal fun FlyingBox(game: GameDocument, source: RoomRect, layout: RoomLayout,
         }
     }
     val density = LocalDensity.current.density
-    val drawn = cover.isBlank()
-    val readyPicture = picture
-    val lidPainter = remember { PwaLidPainter() }
-    fun artAlpha() = if (drawn || readyPicture != null) ((progress() - .94f) / .06f).coerceIn(0f, 1f) else 0f
-    Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - artAlpha() }.clearAndSetSemantics { }) {
+    // The same 3D box stays on the felt with its cover glued on the lid (owner, 16.12): no swap to a flat picture.
+    Canvas(Modifier.fillMaxSize().clearAndSetSemantics { }) {
         fun px(r: RoomRect) = RoomRect(r.left * density, r.top * density, r.width * density, r.height * density)
         painter.draw(this, BoxFlight(skin.aspect, thick, px(source), px(target)), skin, progress(), land.value)
-    }
-    if (drawn) PaintedBlankBox(game.title, face, layout, ::artAlpha)
-    else if (readyPicture != null) {
-        Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = artAlpha() }.clearAndSetSemantics { }) {
-            lidPainter.draw(this, readyPicture, RoomRect(
-                target.left * density, target.top * density, target.width * density, target.height * density,
-            ))
-        }
-    }
-}
-
-/** Use the same painted lid as the web frame after the dimensional flight lands. */
-@Composable
-private fun PaintedBlankBox(title: String, face: Color, layout: RoomLayout, opacity: () -> Float) {
-    val u = layout.unit
-    Box(Modifier.roomPlace(layout.blankBox).graphicsLayer { alpha = opacity() }) {
-        Image(
-            painterResource(R.drawable.room_box_blank), null, Modifier.matchParentSize(), contentScale = ContentScale.FillBounds,
-            colorFilter = ColorFilter.tint(lerp(Color.White, face, .4f), BlendMode.Modulate),
-        )
-        Box(Modifier.offset((50f * u).dp, (52f * u).dp).size((110f * u).dp, (42f * u).dp)
-            .graphicsLayer { rotationZ = -5f }, contentAlignment = Alignment.Center) {
-            FittedSceneText(title, androidx.compose.ui.text.TextStyle(fontFamily = roomKurale, color = Color(0xFF5A2C0C), textAlign = androidx.compose.ui.text.style.TextAlign.Center),
-                placeholderFontSize(title), 9f, u, wrap = true, lineHeight = 1.05f)
-        }
     }
 }
 
@@ -166,13 +132,18 @@ private fun rangeValue(a: String, b: String): String? = when {
 }
 
 @Composable
-internal fun TableTitle(title: String, year: String, layout: RoomLayout) {
+internal fun TableTitle(title: String, year: String, layout: RoomLayout, owner: String? = null) {
     val u = layout.unit
     Box(Modifier.roomPlace(layout.detailTitle), contentAlignment = Alignment.Center) {
         RoomArt(R.drawable.room_nameplate, Modifier.matchParentSize(), ContentScale.FillBounds)
-        Column(Modifier.padding(horizontal = (34 * u).dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            FittedSceneText(title, roomTitle, 24f, 14f, u)
-            if (year.isNotBlank()) Text("$year г.", style = roomCaption.copy(fontSize = (11 * u).sp, color = goldText))
+        // Lifted off the lower rim: with the owner added the small line sat on the brass edge (owner, 18.12).
+        Column(Modifier.padding(start = (34 * u).dp, end = (34 * u).dp, top = (6 * u).dp, bottom = (7 * u).dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            // A long title goes to two lines instead of being cut (owner, 18.12: «…Туманно»).
+            FittedSceneText(title, roomTitle, 24f, 10f, u, Modifier.heightIn(max = ((if (year.isBlank() && owner == null) 44f else 29f) * u).dp),
+                lineHeight = 1f, twoLinesBelow = 16f)
+            // GameOnTable.tsx <small>: «2015 г. · владелец: Аня» — on a shared shelf the owner is always shown.
+            val small = listOfNotNull(year.takeIf(String::isNotBlank)?.let { "$it г." }, owner).joinToString(" · ")
+            if (small.isNotEmpty()) Text(small, style = roomCaption.copy(fontSize = (11 * u).sp, color = goldText))
         }
     }
 }
@@ -193,7 +164,8 @@ internal fun TableStats(game: GameDocument, layout: RoomLayout) {
     stats.forEachIndexed { i, (art, number, label) ->
         val right = i >= 2
         val y = (if (i % 2 == 0) 365f else 460f) + mid
-        Row(Modifier.roomPlace(layout.rect(if (right) 289f else 11f, y, 91f, 65f)),
+        // 65 cut the second line of «средняя / сложность» (owner, 18.12): medal 44 + two lines of 12.
+        Row(Modifier.roomPlace(layout.rect(if (right) 289f else 11f, y, 91f, 74f)),
             horizontalArrangement = Arrangement.spacedBy((4 * u).dp), verticalAlignment = Alignment.Top) {
             if (!right) RoomArt(art, Modifier.size((39 * u).dp, (45 * u).dp))
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -215,9 +187,9 @@ internal fun TableStats(game: GameDocument, layout: RoomLayout) {
             .border(.6.dp, Color(0xAAA88747), RoundedCornerShape(12.dp)).padding(horizontal = 9.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             RoomArt(R.drawable.room_cards, Modifier.size((32 * u).dp, (36 * u).dp))
-            Text(f.categories.split(',').joinToString(" · ") { it.trim() },
-                style = roomCaption.copy(fontFamily = roomHand, fontSize = (17 * u).sp, color = goldText),
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Shrinks before it cuts (owner, 18.12: «Детективы · К…»).
+            FittedSceneText(f.categories.split(',').joinToString(" · ") { it.trim() },
+                roomCaption.copy(fontFamily = roomHand, color = goldText), 17f, 11f, u)
         }
     }
 }

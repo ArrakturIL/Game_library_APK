@@ -143,8 +143,11 @@ internal fun PaperDelete(label: String, ask: String, onDelete: () -> Unit, modif
 /** PWA .chip on paper: a small pill; chosen = gold. */
 @Composable
 internal fun PaperChip(label: String, selected: Boolean, enabled: Boolean = true, change: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
     val tap = roomTap(Sfx.CLICK, .14f, 1.2f)
+    // On paper a chip is a small stamp too (owner, 16.12): faint blue until chosen, then red with a light ink wash.
+    if (!LocalLeatherButtons.current) return StampButton(label, if (selected) Stamp.PICKED else Stamp.FAINT, { tap(); change() },
+        enabled = enabled, textSize = 15f, minHeight = 36.dp, caps = false, selected = selected)
+    val shape = RoundedCornerShape(16.dp)
     Box(Modifier.alpha(if (enabled) 1f else .5f).background(if (selected) Color(0xFFF4D38A) else Color(0x80FFFAEB), shape)
         .border(1.dp, if (selected) Color(0xFF8C5A1E) else Color(0x805A3714), shape)
         .toggleable(value = selected, enabled = enabled, role = Role.Checkbox) { tap(); change() }
@@ -165,10 +168,11 @@ internal fun PaperPickField(value: String?, placeholder: String, modifier: Modif
             drawRoundRect(Brush.verticalGradient(0f to Color(0x2E5A3214), .25f to Color.Transparent, endY = size.height),
                 cornerRadius = CornerRadius(8.dp.toPx()))
             drawRoundRect(Color(0x997A4A22), cornerRadius = CornerRadius(8.dp.toPx()),
-                style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 3.dp.toPx()))))
+                style = Stroke(1.dp.toPx()))
         }
         .heightIn(min = 44.dp).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
-        Text(value ?: placeholder, style = paperInk.copy(fontFamily = roomHand, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+        // Same frame and ink as a typed field (PaperField), so a form reads as one sheet.
+        Text(value ?: placeholder, style = paperInk.copy(fontSize = 16.sp,
             color = if (value == null) Color(0x995A3416) else Color(0xFF3B2410)))
     }
 }

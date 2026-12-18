@@ -14,6 +14,8 @@ import android.text.TextPaint
 import android.text.Layout
 import android.text.StaticLayout
 import app.nastolki.prototype.ui.fitSceneFont
+import app.nastolki.prototype.feature.shelves.spineTitles
+import app.nastolki.prototype.feature.shelves.spineWords
 import app.nastolki.prototype.ui.placeholderFontSize
 import androidx.core.content.res.ResourcesCompat
 import app.nastolki.prototype.R
@@ -76,16 +78,26 @@ internal class BoxSkin(
         private fun title(c: Canvas, text: String, face: Typeface, color: Int, cx: Float, cy: Float,
                           width: Float, height: Float, start: Float, minimum: Float, scale: Float, maxLines: Int) {
             val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; this.color = color }
-            fun layout(font: Float): StaticLayout {
+            fun layout(line: String, font: Float): StaticLayout {
                 p.textSize = font * scale
-                return StaticLayout.Builder.obtain(text, 0, text.length, p, width.toInt().coerceAtLeast(1))
+                // A place to break after a hyphen, so «Квест-приклю|чение» is never cut inside the word (owner, 18.12).
+                val shown = line.replace("-", "-\u200B")
+                return StaticLayout.Builder.obtain(shown, 0, shown.length, p, width.toInt().coerceAtLeast(1))
                     .setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(false)
                     .setLineSpacing(0f, 1.05f).build()
             }
-            val fitted = layout(fitSceneFont(start, minimum) { size ->
-                val trial = layout(size)
-                trial.height <= height && trial.lineCount <= maxLines
-            })
+            fun fits(line: String, font: Float): Boolean {
+                p.textSize = font * scale
+                if (spineWords(line).any { p.measureText(it) >= width.toInt() }) return false
+                val trial = layout(line, font)
+                return trial.height <= height && trial.lineCount <= maxLines
+            }
+            // As on the shelf: whole words; when the full title cannot fit, the main title without its subtitle.
+            val titles = spineTitles(text)
+            val pick = titles.firstNotNullOfOrNull { line ->
+                fitSceneFont(start, minimum) { fits(line, it) }.takeIf { fits(line, it) }?.let { line to it }
+            } ?: (titles.last() to minimum)
+            val fitted = layout(pick.first, pick.second)
             c.save()
             c.clipRect(cx - width / 2, cy - height / 2, cx + width / 2, cy + height / 2)
             c.translate(cx - width.toInt() / 2f, cy - fitted.height / 2f)

@@ -2,6 +2,8 @@ package app.nastolki.prototype.feature.room
 
 import app.nastolki.prototype.ui.paperPress
 import app.nastolki.prototype.ui.PaperButton
+import app.nastolki.prototype.feature.shelves.LocalShelfMarks
+import app.nastolki.prototype.ui.RoomLeather
 import app.nastolki.prototype.ui.Sfx
 import app.nastolki.prototype.ui.rememberRoomSfx
 import app.nastolki.prototype.ui.roomPlace
@@ -316,7 +318,7 @@ internal fun LivingRoom(
             ) {
                 if (loading || loadError) {
                     Text(if (loading) "Открываю библиотеку…" else "Не удалось открыть каталог", style = roomCaption)
-                    if (loadError) PaperButton("Повторить", onRetry, Modifier.padding(top = 8.dp), link = true)
+                    if (loadError) RoomLeather { PaperButton("Повторить", onRetry, Modifier.padding(top = 8.dp), link = true) }
                 } else {
                     val radius = RoundedCornerShape((10 * layout.unit).dp)
                     val emptyText = roomCaption.copy(
@@ -339,12 +341,7 @@ internal fun LivingRoom(
             }
             TableObjects(filters, onFilter, onRoll, diceProgress.asState(), inputReady, layout.unit,
                 Modifier.roomPlace(layout.felt), owners)
-            if (query.isNotBlank() || !filters.isEmpty) Row(
-                Modifier.roomPlace(layout.hits), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Подходит ${matching.size} ${gameWord(matching.size)}", style = roomCaption.copy(fontSize = (13.5f * layout.unit).sp))
-                if (!filters.isEmpty) PaperButton("сбросить", onReset, Modifier.padding(start = 8.dp), enabled = inputReady, link = true, small = true)
-            }
+            if (query.isNotBlank() || !filters.isEmpty) RoomHits(layout, matching.size, !filters.isEmpty, inputReady, onReset)
             RoomBottom(layout, inputReady, onIndex, onAdd, onSearch, onProfile, profileName)
             RoomCaseEdge(layout, inputReady, onTools)
         }
@@ -360,7 +357,7 @@ internal fun LivingRoom(
                 val fields = selected.fields()
                 val mid = layout.selectedMid
                 val u = layout.unit
-                TableTitle(selected.title, fields.year, layout)
+                TableTitle(selected.title, fields.year, layout, LocalShelfMarks.current.owners[selected.id])
                 TableStats(selected, layout)
                 TableDlc(dlc[selected.id].orEmpty(), selected.expansionOf?.let(byId::get), layout, onSelect)
                 if (fields.note.isNotBlank()) TableNote(fields.note, layout) { onInfo(selected) }

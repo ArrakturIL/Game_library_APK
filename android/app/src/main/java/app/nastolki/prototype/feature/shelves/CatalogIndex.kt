@@ -37,6 +37,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -255,11 +257,7 @@ private fun CardLine(game: GameDocument, dlc: Int, checked: Boolean?, modifier: 
             .background(if (checked) Color(0x59E8B64C) else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
             if (checked) Text("✓", style = paperInk.copy(fontSize = 12.sp, lineHeight = 12.sp, color = Color(0xFF8A1F10)))
         }
-        Text(buildAnnotatedString {
-            append(game.title)
-            if (checked == null && dlc > 0) withStyle(SpanStyle(fontFamily = roomKurale, fontSize = 12.sp, color = Color(0xFF8A3416), fontWeight = FontWeight.Normal)) { append(" +$dlc") }
-        }, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
-            style = paperInk.copy(fontFamily = roomHand, color = titleInk, fontSize = 16.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold))
+        CardTitle(game.title, Modifier.weight(1f), if (checked == null && dlc > 0) " +$dlc" else "")
         Column(Modifier.width(68.dp), horizontalAlignment = Alignment.End) {
             MetaValue(range(f.minPlayers, f.maxPlayers), " игр.")
             MetaValue(range(f.minMinutes, f.maxMinutes), " мин")
@@ -267,12 +265,36 @@ private fun CardLine(game: GameDocument, dlc: Int, checked: Boolean?, modifier: 
     }
 }
 
+/**
+ * The title on a card, whole (owner, 18.12: «Архитекторы Западного коро…» was cut): one line, shrinking from 16sp
+ * to 12.5; if it is still too long, two lines from 13sp down to 10.5. Only past that does it end in «…».
+ */
+@Composable
+private fun CardTitle(title: String, modifier: Modifier, suffix: String = "") = BoxWithConstraints(modifier) {
+    val measurer = rememberTextMeasurer()
+    val width = constraints.maxWidth
+    fun style(size: Float) = paperInk.copy(fontFamily = roomHand, color = titleInk, fontSize = size.sp,
+        lineHeight = (size * 1.15f).sp, fontWeight = FontWeight.Bold)
+    val (size, lines) = remember(title, suffix, width) {
+        fun fits(size: Float, lines: Int) = !measurer.measure(title + suffix, style(size), maxLines = lines,
+            constraints = Constraints(maxWidth = width)).hasVisualOverflow
+        cardTitleSizes.firstOrNull { (s, l) -> fits(s, l) } ?: cardTitleSizes.last()
+    }
+    // «+N» — сколько дополнений в коробке этой игры (PWA .kplus).
+    Text(buildAnnotatedString {
+        append(title)
+        if (suffix.isNotEmpty()) withStyle(SpanStyle(fontFamily = roomKurale, fontSize = (size * .75f).sp, color = Color(0xFF8A3416),
+            fontWeight = FontWeight.Normal)) { append(suffix) }
+    }, maxLines = lines, overflow = TextOverflow.Ellipsis, style = style(size))
+}
+
+private val cardTitleSizes = listOf(16f, 15f, 14f, 13f, 12.5f).map { it to 1 } + listOf(13f, 12f, 11f, 10.5f).map { it to 2 }
+
 @Composable
 private fun SeriesLine(series: CatalogItem.Series, open: Boolean, modifier: Modifier) {
     val n = series.entries.size
     Row(modifier.fillMaxWidth().height(36.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(series.title, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
-            style = paperInk.copy(fontFamily = roomHand, color = titleInk, fontSize = 16.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold))
+        CardTitle(series.title, Modifier.weight(1f))
         Column(Modifier.width(68.dp), horizontalAlignment = Alignment.End) {
             Text("$n ${plural(n, "игра", "игры", "игр")}", maxLines = 1, style = paperInk.copy(fontFamily = roomSerif, color = metaInk, fontSize = 12.sp, lineHeight = 18.sp))
             Text(if (open) "свернуть" else "открыть", maxLines = 1, style = paperInk.copy(fontFamily = roomSerif, color = Color(0xFF8A3416), fontSize = 10.5.sp, lineHeight = 18.sp))
