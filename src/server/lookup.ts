@@ -117,7 +117,9 @@ export async function thingsBgg(env: LookupEnv, fetcher: Fetch, ids: number[], n
   const missing: number[] = []
   for (const id of ids) {
     const row = await env.DB.prepare('SELECT value, at FROM lookup_cache WHERE key = ?').bind(`bgg:t:${id}`).first<{ value: string; at: number }>()
-    if (row && now - row.at < 30 * DAY) out.set(id, JSON.parse(row.value) as BggThing)
+    const hit = row && now - row.at < 30 * DAY ? (JSON.parse(row.value) as BggThing) : undefined
+    // Записи из кэша до серий и дополнений (без series) запрашиваем заново.
+    if (hit && Array.isArray(hit.series)) out.set(id, hit)
     else missing.push(id)
   }
   if (missing.length) {
