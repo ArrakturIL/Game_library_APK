@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { coverColorVersion, fillCoverColors, subscribeCoverColors } from '../data/coverColor'
 import { coverSrc, ensureThumbs, subscribeThumbs, thumbVersion } from '../data/coverThumb'
-import { fitFont } from './fit'
+import { fitFont, overflows, spineTitles } from './fit'
 import { type Game, normTitle } from '../data/types'
 import { boxColors, layoutCubbies, rowsOf } from './layout'
 import { ROW_H } from '../useStageScale'
@@ -93,13 +93,23 @@ export function Cabinet({ cutRows = 0, games, matches, highlight, focusId, hidde
   }, [favs, freq])
 
   // Надпись на корешке целиком: начинаем с одного кегля для всех и ужимаем только то, что не влезает.
+  // Не влезло и самым мелким — на корешке остаётся название без подзаголовка (короткое влезает почти всегда).
+  const [short, setShort] = useState<ReadonlySet<string>>(() => new Set())
   useLayoutEffect(() => {
-    const run = () => win.current?.querySelectorAll<HTMLElement>('.box .sp').forEach((el) => fitFont(el, 5.5, el, spineFont(el.textContent ?? '')))
+    const run = () => {
+      const more = new Set(short)
+      win.current?.querySelectorAll<HTMLElement>('.box .sp').forEach((el) => {
+        fitFont(el, 5.5, el, spineFont(el.textContent ?? ''))
+        const id = el.parentElement?.dataset.id
+        if (id && !short.has(id) && overflows(el) && spineTitles(el.textContent ?? '').length > 1) more.add(id)
+      })
+      if (more.size > short.size) setShort(more)
+    }
     run()
     let alive = true
     void document.fonts?.ready.then(() => alive && run())
     return () => { alive = false }
-  }, [rows])
+  }, [rows, short])
 
   // Поиск и фильтры: шкаф сам доезжает до первой подходящей игры, кубик — до выпавшей.
   useEffect(() => {
@@ -134,11 +144,12 @@ export function Cabinet({ cutRows = 0, games, matches, highlight, focusId, hidde
                         key={game.id}
                         type="button"
                         data-id={game.id}
+                        aria-label={game.title}
                         className={`box${dim ? ' dim' : ''}${hit ? ' hit' : ''}${dusty?.has(game.id) ? ' dusty' : ''}`}
                         style={{ width: w, height: h, ['--c' as string]: c, ['--t' as string]: t, visibility: game.id === hiddenId ? 'hidden' : undefined }}
                         onClick={(e) => onOpen(game, e.currentTarget)}
                       >
-                        <span className="sp" style={{ fontSize: spineFont(game.title) }}>{game.title}</span>
+                        <span className="sp" style={{ fontSize: spineFont(game.title) }}>{short.has(game.id) ? spineTitles(game.title).slice(-1)[0] : game.title}</span>
                         {dusty?.has(game.id) && <i className="dust" aria-hidden="true" />}
                         {(copies?.get(normTitle(game.title)) ?? 1) > 1 && <i className="dup">×{copies!.get(normTitle(game.title))}</i>}
                       </button>
