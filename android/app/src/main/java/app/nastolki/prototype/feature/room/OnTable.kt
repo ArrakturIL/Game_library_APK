@@ -129,13 +129,15 @@ private fun rangeValue(a: String, b: String): String? = when {
 }
 
 @Composable
-internal fun TableTitle(title: String, year: String, layout: RoomLayout) {
+internal fun TableTitle(title: String, year: String, layout: RoomLayout, owner: String? = null) {
     val u = layout.unit
     Box(Modifier.roomPlace(layout.detailTitle), contentAlignment = Alignment.Center) {
         RoomArt(R.drawable.room_nameplate, Modifier.matchParentSize(), ContentScale.FillBounds)
         Column(Modifier.padding(horizontal = (34 * u).dp), horizontalAlignment = Alignment.CenterHorizontally) {
             FittedSceneText(title, roomTitle, 24f, 14f, u)
-            if (year.isNotBlank()) Text("$year г.", style = roomCaption.copy(fontSize = (11 * u).sp, color = goldText))
+            // GameOnTable.tsx <small>: «2015 г. · владелец: Аня» — on a shared shelf the owner is always shown.
+            val small = listOfNotNull(year.takeIf(String::isNotBlank)?.let { "$it г." }, owner).joinToString(" · ")
+            if (small.isNotEmpty()) Text(small, style = roomCaption.copy(fontSize = (11 * u).sp, color = goldText))
         }
     }
 }
