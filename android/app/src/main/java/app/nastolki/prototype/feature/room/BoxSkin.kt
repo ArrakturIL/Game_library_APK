@@ -14,6 +14,11 @@ import android.text.TextPaint
 import android.text.Layout
 import android.text.StaticLayout
 import app.nastolki.prototype.ui.fitSceneFont
+import app.nastolki.prototype.feature.shelves.spineTitles
+import app.nastolki.prototype.feature.shelves.spineWords
+import app.nastolki.prototype.feature.shelves.spineFoil
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import app.nastolki.prototype.ui.placeholderFontSize
 import androidx.core.content.res.ResourcesCompat
 import app.nastolki.prototype.R
@@ -36,7 +41,6 @@ internal class BoxSkin(
             val cw = if (aspect >= 1f) LONG else (LONG * aspect).toInt()
             val ch = if (aspect >= 1f) (LONG / aspect).toInt() else LONG
             val kurale = font(context, R.font.kurale_regular)
-            val serif = font(context, R.font.pt_serif_bold)
             val paper = blank && picture == null
             val body = if (paper) 0xFFD9BF8C.toInt() else face
             val cover = when {
@@ -46,7 +50,7 @@ internal class BoxSkin(
             }
             val sw = cw
             val sh = (cw * thickness).toInt().coerceIn(24, LONG)
-            return BoxSkin(cover, spine(sw, sh, body, if (paper) 0xFF5A3415.toInt() else ink, title, serif),
+            return BoxSkin(cover, spine(sw, sh, body, if (paper) 0xFF5A3415.toInt() else ink, title, kurale),
                 plain(sh, ch, body), aspect)
         }
 
@@ -74,21 +78,40 @@ internal class BoxSkin(
         }
 
         private fun title(c: Canvas, text: String, face: Typeface, color: Int, cx: Float, cy: Float,
-                          width: Float, height: Float, start: Float, minimum: Float, scale: Float, maxLines: Int) {
+                          width: Float, height: Float, start: Float, minimum: Float, scale: Float, maxLines: Int,
+                          foil: Boolean = false) {
             val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; this.color = color }
-            fun layout(font: Float): StaticLayout {
+            fun layout(line: String, font: Float): StaticLayout {
                 p.textSize = font * scale
-                return StaticLayout.Builder.obtain(text, 0, text.length, p, width.toInt().coerceAtLeast(1))
+                // A place to break after a hyphen, so «Квест-приклю|чение» is never cut inside the word (owner, 18.12).
+                val shown = line.replace("-", "-\u200B")
+                return StaticLayout.Builder.obtain(shown, 0, shown.length, p, width.toInt().coerceAtLeast(1))
                     .setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(false)
                     .setLineSpacing(0f, 1.05f).build()
             }
-            val fitted = layout(fitSceneFont(start, minimum) { size ->
-                val trial = layout(size)
-                trial.height <= height && trial.lineCount <= maxLines
-            })
+            fun fits(line: String, font: Float): Boolean {
+                p.textSize = font * scale
+                if (spineWords(line).any { p.measureText(it) >= width.toInt() }) return false
+                val trial = layout(line, font)
+                return trial.height <= height && trial.lineCount <= maxLines
+            }
+            // As on the shelf: whole words; when the full title cannot fit, the main title without its subtitle.
+            val titles = spineTitles(text)
+            val pick = titles.firstNotNullOfOrNull { line ->
+                fitSceneFont(start, minimum) { fits(line, it) }.takeIf { fits(line, it) }?.let { line to it }
+            } ?: (titles.last() to minimum)
+            val fitted = layout(pick.first, pick.second)
             c.save()
             c.clipRect(cx - width / 2, cy - height / 2, cx + width / 2, cy + height / 2)
             c.translate(cx - width.toInt() / 2f, cy - fitted.height / 2f)
+            if (foil) {
+                // As drawSpineLabel: a crisp dark edge below, then the gold thickened by a hairline of itself.
+                val edge = pick.second * scale * .035f
+                c.save(); c.translate(edge * 1.4f, edge * 1.4f)
+                p.color = 0xB3000000.toInt(); p.style = Paint.Style.FILL_AND_STROKE; p.strokeWidth = edge
+                fitted.draw(c); c.restore()
+                p.color = color
+            }
             fitted.draw(c)
             c.restore()
         }
@@ -125,14 +148,15 @@ internal class BoxSkin(
          * The spine as the shelf shows it, laid along the texture: the title runs along the long side, the shelf's
          * left-to-right shading runs top to bottom here, and the lid seam sits at a quarter from the left.
          */
-        private fun spine(w: Int, h: Int, face: Int, ink: Int, text: String, serif: Typeface): Bitmap {
+        private fun spine(w: Int, h: Int, face: Int, ink: Int, text: String, kurale: Typeface): Bitmap {
             val (bmp, c) = canvas(w, h)
             val dark = blend(face, 0xFF000000.toInt(), .25f)
             c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply {
                 shader = LinearGradient(0f, 0f, 0f, h.toFloat(), intArrayOf(face, face, dark), null, Shader.TileMode.CLAMP)
             })
             c.drawRect(w * .26f - 1.5f, 0f, w * .26f + 1.5f, h.toFloat(), Paint().apply { color = 0x6E000000 })
-            title(c, text, serif, ink, w * .48f, h / 2f, w * .78f, h * .8f, 9.5f, 5.5f, h / 21f, 3)
+            // Gold-stamped Kurale, the same as the spines on the shelf (owner, 18.12: one font everywhere).
+            title(c, text, kurale, spineFoil(Color(ink)).toArgb(), w * .48f, h / 2f, w * .78f, h * .8f, 9.5f, 5.5f, h / 21f, 3, foil = true)
             edge(c, w, h)
             return bmp
         }

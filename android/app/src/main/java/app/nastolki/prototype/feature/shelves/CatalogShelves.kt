@@ -9,7 +9,10 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -38,7 +41,10 @@ internal fun Spine(game: GameDocument, modifier: Modifier) {
             measurer.measure("×$it", TextStyle(fontFamily = roomKurale, fontSize = (8 * unit).toSp(), lineHeight = (8 * unit).toSp(),
                 color = Color(0xFF3A1D06)))
         }
-        onDrawBehind {
+        // The whole spine is painted once into a bitmap: the room redraws on every tilt of the phone, and
+        // re-stamping 40 stroked titles each frame made the labels stutter (owner, 18.12).
+        val picture = ImageBitmap(w.toInt().coerceAtLeast(1), h.toInt().coerceAtLeast(1))
+        CanvasDrawScope().draw(this, layoutDirection, Canvas(picture), size) {
             drawPath(
                 Path().apply { moveTo(0f, bevel); lineTo(depth, 0f); lineTo(w, 0f); lineTo(w - depth, bevel); close() },
                 Color.LerpForPanel(face, Color.White, .2f),
@@ -59,6 +65,7 @@ internal fun Spine(game: GameDocument, modifier: Modifier) {
                 drawText(text, topLeft = at + Offset(2 * unit, unit))
             }
         }
+        onDrawBehind { drawImage(picture) }
     })
 }
 

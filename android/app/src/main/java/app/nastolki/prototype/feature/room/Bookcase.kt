@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
@@ -96,7 +97,8 @@ internal fun BookcaseWindow(
                 val row = rows[index]
                 Box(Modifier.fillMaxWidth().height(rowHeight)) {
                     RoomArt(R.drawable.catalog_shelf, Modifier.matchParentSize(), ContentScale.FillBounds)
-                    Canvas(Modifier.matchParentSize()) {
+                    // Own layer: the tilt redraws only this glow, not the spines beside it.
+                    Canvas(Modifier.matchParentSize().graphicsLayer()) {
                         val ambient = tilt.value
                         val y = size.height * .10f
                         drawRect(Brush.radialGradient(

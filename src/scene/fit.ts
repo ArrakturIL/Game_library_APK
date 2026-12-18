@@ -34,3 +34,10 @@ export function spineTitles(title: string): string[] {
 export function overflows(el: HTMLElement): boolean {
   return el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight
 }
+
+/** Light ink means a dark box: pale gold foil; a light box gets deep gold (black print was «не то», owner 18.12). */
+export function foilInk(ink: string): boolean {
+  const n = parseInt(ink.replace('#', '').slice(0, 6), 16)
+  const lum = (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255
+  return lum > 0.5
+}
