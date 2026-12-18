@@ -1,0 +1,92 @@
+package app.nastolki.prototype.feature.shelves
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import app.nastolki.prototype.ui.fitSceneFont
+import app.nastolki.prototype.ui.roomSerif
+import app.nastolki.prototype.ui.spineFontSize
+
+/** fit.ts floor for spines. */
+internal const val SPINE_MIN = 5.5f
+
+/**
+ * Titles to try on a spine, longest first: the full title, then the main title without the subtitle
+ * («Метро 2033. 2-е издание» → «Метро 2033»), used only when the full one cannot fit with whole words even at
+ * [SPINE_MIN]: expansions share the main title, so it is a last resort, not a way to make letters bigger.
+ */
+internal fun spineTitles(title: String): List<String> {
+    val full = title.trim().replace(Regex("\\s+"), " ")
+    val cut = Regex("[:.,;]\\s|\\s[—–-]\\s|\\s\\(").find(full)?.range?.first
+    val main = cut?.let { full.substring(0, it).trim() }
+    return listOfNotNull(full, main?.takeIf { it.length >= 3 && it != full })
+}
+
+/** Pieces that must never be split across lines: words, and the halves of a hyphenated word. */
+internal fun spineWords(text: String): List<String> = text.split(Regex("\\s+|(?<=-)")).filter(String::isNotEmpty)
+
+internal class SpineLabel(val text: TextLayoutResult, val font: Float, val fits: Boolean)
+
+/**
+ * Lays the title out along the front face of the box: whole words only, the font shrinks until every word
+ * and every line fits ([fitSceneFont], the same steps as fit.ts); [column] is the face width, [line] its height.
+ */
+internal fun spineLabel(measurer: TextMeasurer, density: Density, title: String, ink: Color, unit: Float,
+    line: Float, column: Float): SpineLabel {
+    fun style(font: Float) = with(density) {
+        TextStyle(color = ink, fontFamily = roomSerif, fontWeight = FontWeight.Bold,
+            fontSize = (font * unit).toSp(), lineHeight = (font * unit * 1.05f).toSp(), textAlign = TextAlign.Center,
+            shadow = if (ink.luminance() > .5f) Shadow(Color.Black.copy(alpha = .55f), Offset.Zero, unit * 1.2f)
+            else Shadow(Color.White.copy(alpha = .22f), Offset.Zero, unit))
+    }
+    // The line breaker would rather cut «детектив-конс|ультант» than break after the hyphen: give it an explicit place.
+    fun layout(text: String, font: Float) =
+        measurer.measure(AnnotatedString(text.replace("-", "-\u200B")), style(font), constraints = Constraints(maxWidth = line.toInt().coerceAtLeast(1)))
+    fun fits(text: String, font: Float): Boolean {
+        val wordsFit = spineWords(text).all { measurer.measure(it, style(font), softWrap = false).size.width <= line }
+        if (!wordsFit) return false
+        // By the letters, not the line boxes: cap line of the first line to the descenders of the last.
+        val laid = layout(text, font)
+        val em = font * unit
+        return laid.getLineBaseline(laid.lineCount - 1) + em * .22f - (laid.getLineBaseline(0) - em * .7f) <= column
+    }
+    val titles = spineTitles(title)
+    for (text in titles) {
+        val font = fitSceneFont(spineFontSize(text), SPINE_MIN) { fits(text, it) }
+        if (fits(text, font)) return SpineLabel(layout(text, font), font, true)
+    }
+    return SpineLabel(layout(titles.last(), SPINE_MIN), SPINE_MIN, false)
+}
+
+/**
+ * Draws [label] across [area] (screen coordinates, read bottom to top like the PWA's vertical-rl + 180°).
+ * Centred by the letters themselves, from the cap line of the first line to the baseline of the last,
+ * not by the font's line box, which sits lower than the ink and pushed short titles off the middle.
+ */
+internal fun DrawScope.drawSpineLabel(label: SpineLabel, area: Rect, unit: Float) {
+    val text = label.text
+    val em = label.font * unit
+    val inkTop = text.getLineBaseline(0) - em * .66f
+    val inkBottom = text.getLineBaseline(text.lineCount - 1) + em * .06f
+    val middle = area.center
+    rotate(-90f, middle) {
+        clipRect(middle.x - area.height / 2f, middle.y - area.width / 2f - unit,
+            middle.x + area.height / 2f, middle.y + area.width / 2f + unit) {
+            drawText(text, topLeft = Offset(middle.x - text.size.width / 2f, middle.y - (inkTop + inkBottom) / 2f))
+        }
+    }
+}
