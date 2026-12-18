@@ -28,6 +28,15 @@ internal fun catalogSections(games: List<GameDocument>): List<Pair<String, List<
         })
 }
 
+/** Карточки картотеки по буквам: серия — под буквой своего названия. */
+internal fun itemSections(items: List<app.nastolki.prototype.data.catalog.CatalogItem>): List<Pair<String, List<app.nastolki.prototype.data.catalog.CatalogItem>>> {
+    fun rank(letter: String) = when (letter) { "#" -> 0; LATIN_SECTION -> 2; else -> 1 }
+    val collator = Collator.getInstance(Locale.forLanguageTag("ru"))
+    return items.groupBy { catalogLetter(it.title) }.toList()
+        .sortedWith(compareBy<Pair<String, List<app.nastolki.prototype.data.catalog.CatalogItem>>> { rank(it.first) }
+            .thenComparator { a, b -> collator.compare(a.first, b.first) })
+}
+
 internal fun spineHash(text: String): Long {
     return pwaHash(text)
 }

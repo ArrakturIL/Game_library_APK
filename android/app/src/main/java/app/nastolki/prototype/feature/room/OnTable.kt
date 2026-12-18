@@ -1,6 +1,9 @@
 package app.nastolki.prototype.feature.room
 
 import app.nastolki.prototype.ui.paperPress
+import app.nastolki.prototype.ui.paperInk
+import app.nastolki.prototype.ui.roomKurale
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.platform.LocalView
 
 import app.nastolki.prototype.ui.feel
@@ -187,6 +190,39 @@ internal fun TableStats(game: GameDocument, layout: RoomLayout) {
             // Shrinks before it cuts (owner, 18.12: «Детективы · К…»).
             FittedSceneText(f.categories.split(',').joinToString(" · ") { it.trim() },
                 roomCaption.copy(fontFamily = roomHand, color = goldText), 17f, 11f, u)
+        }
+    }
+}
+
+/** Дополнения на столе (PWA .st.dlcs): плашка под категориями; тап по названию кладёт на стол эту игру. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun TableDlc(dlc: List<GameDocument>, base: GameDocument?, layout: RoomLayout, onOpen: (GameDocument) -> Unit) {
+    val targets = if (base != null) listOf(base) else dlc
+    if (targets.isEmpty()) return
+    val u = layout.unit
+    val label = when { base != null -> "дополнение к"; dlc.size > 1 -> "дополнения:"; else -> "дополнение:" }
+    Box(Modifier.roomPlace(layout.rect(30f, 596f + layout.selectedMid, 330f, 76f)), contentAlignment = Alignment.TopCenter) {
+        FlowRow(Modifier.background(Color(0xCE251406), RoundedCornerShape(12.dp)).border(.6.dp, Color(0xAAA88747), RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+            Text(label, style = roomCaption.copy(fontFamily = roomHand, fontSize = (14 * u).sp, color = goldText))
+            for (g in targets) Text(g.title, Modifier.paperPress(label = "Положить на стол «${g.title}»") { onOpen(g) },
+                style = roomCaption.copy(fontFamily = roomKurale, fontSize = (14.5f * u).sp, color = Color(0xFFFFE3A3),
+                    textDecoration = TextDecoration.Underline))
+        }
+    }
+}
+
+/** Записка с заметкой на столе: тап открывает её целиком. */
+@Composable
+internal fun TableNote(note: String, layout: RoomLayout, onOpen: () -> Unit) {
+    val u = layout.unit
+    Box(Modifier.roomPlace(layout.rect(30f, 84f + layout.selectedMid, 262f, 128f)).paperPress(label = "Открыть заметку", onClick = onOpen)) {
+        RoomArt(R.drawable.room_note, Modifier.matchParentSize(), ContentScale.FillBounds)
+        RoomArt(R.drawable.room_pin, Modifier.align(Alignment.TopCenter).size((22 * u).dp, (25 * u).dp))
+        Column(Modifier.padding(start = (20 * u).dp, top = (29 * u).dp, end = (20 * u).dp, bottom = (15 * u).dp)) {
+            Text(note, style = paperInk.copy(fontSize = (13 * u).sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text("читать", Modifier.align(Alignment.End), style = paperInk.copy(fontSize = (11 * u).sp))
         }
     }
 }

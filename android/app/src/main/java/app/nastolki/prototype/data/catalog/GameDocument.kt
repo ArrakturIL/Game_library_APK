@@ -18,6 +18,21 @@ internal class GameDocument private constructor(private val json: JSONObject) {
     val note get() = if (json.isNull("note")) "" else json.optString("note")
     val updatedAt get() = json.getLong("updatedAt")
     val deletedAt get() = if (json.isNull("deletedAt")) null else json.getLong("deletedAt")
+    val bggId get() = json.optInt("bggId").takeIf { it > 0 }
+    /** Серия (PWA `series`): игры одной серии лежат в картотеке одной стопкой. */
+    val series get() = if (json.isNull("series")) null else json.optString("series").trim().takeIf(String::isNotEmpty)
+    /** Дополнение (PWA `expansionOf`): id основной игры; своей коробки на полке нет. */
+    val expansionOf get() = if (json.isNull("expansionOf")) null else json.optString("expansionOf").takeIf(String::isNotEmpty)
+
+    /** Серия и «дополнение к»; null убирает поле, как undefined в PWA. */
+    fun grouped(series: String?, expansionOf: String?, now: Long): GameDocument {
+        require(deletedAt == null)
+        val data = JSONObject(raw)
+        if (series.isNullOrBlank()) data.remove("series") else data.put("series", series.trim().take(60))
+        if (expansionOf.isNullOrBlank() || expansionOf == id) data.remove("expansionOf") else data.put("expansionOf", expansionOf)
+        data.put("updatedAt", maxOf(now, updatedAt + 1))
+        return GameDocument(data)
+    }
 
     fun edit(title: String, note: String, now: Long): GameDocument {
         require(deletedAt == null)

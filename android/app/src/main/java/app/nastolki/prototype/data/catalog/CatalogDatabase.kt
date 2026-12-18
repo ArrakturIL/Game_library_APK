@@ -255,6 +255,17 @@ internal class CatalogStore(
         }
     }
 
+    /** Серия и «дополнение к» для своих игр: id → (series, expansionOf). Чужие игры не трогаем. */
+    suspend fun group(changes: Map<String, Pair<String?, String?>>) = db.withTransaction {
+        val profile = cloudDao.profile()
+        for ((id, value) in changes) {
+            val row = dao.find(PERSONAL_LIBRARY, id) ?: continue
+            val doc = GameDocument.read(row.raw)
+            if (doc.series == value.first?.trim()?.takeIf(String::isNotEmpty) && doc.expansionOf == value.second) continue
+            check(dao.update(LocalGame.own(doc.grouped(value.first, value.second, clock()), profile)) == 1)
+        }
+    }
+
     suspend fun delete(id: String) = db.withTransaction {
         val row = dao.find(PERSONAL_LIBRARY, id) ?: return@withTransaction
         check(dao.update(LocalGame.own(GameDocument.read(row.raw).delete(clock()), cloudDao.profile())) == 1)

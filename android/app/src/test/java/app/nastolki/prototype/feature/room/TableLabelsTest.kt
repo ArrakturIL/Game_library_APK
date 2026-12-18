@@ -17,6 +17,7 @@ import app.nastolki.prototype.MainActivity
 import app.nastolki.prototype.data.catalog.GameDocument
 import app.nastolki.prototype.data.catalog.GameFields
 import app.nastolki.prototype.feature.shelves.CatalogIndex
+import app.nastolki.prototype.feature.shelves.IndexGrouping
 import app.nastolki.prototype.ui.RoomLayout
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -57,7 +58,8 @@ class TableLabelsTest {
             "Игра престолов. Настольная игра. Второе издание", "Паладины Западного королевства", "Андор")
         compose.runOnUiThread { compose.activity.setContent {
             Box(Modifier.fillMaxSize().background(Color(0xFFE9D3A4))) {
-                CatalogIndex(titles.mapIndexed(::game), titles.size, false, rememberLazyListState(), {}, {})
+                CatalogIndex(titles.mapIndexed(::game), null, titles.size, rememberLazyListState(),
+                    IndexGrouping(emptySet(), null, {}, {}), {}, {})
             }
         } }
         compose.mainClock.advanceTimeBy(2_000)
