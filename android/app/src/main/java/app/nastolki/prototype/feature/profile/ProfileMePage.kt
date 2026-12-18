@@ -32,7 +32,7 @@ import java.util.Locale
 @Composable
 internal fun ProfileMePage(
     acts: ProfileActs, cloud: CloudSyncEngine, profile: CatalogProfileState, games: Int,
-    sound: Boolean, onSound: () -> Unit, onExport: () -> Unit,
+    sound: Boolean, onSound: () -> Unit, onExport: () -> Unit, onView: (String) -> Unit,
 ) {
     var name by rememberSaveable(profile.name) { mutableStateOf(profile.name.orEmpty()) }
     var login by rememberSaveable { mutableStateOf(profile.login.orEmpty()) }
@@ -60,7 +60,14 @@ internal fun ProfileMePage(
                     acts.run {
                         if (register) cloud.register(login, secret, name.ifBlank { login }) else cloud.login(login, secret)
                         acts.form = null
-                        if (register) "Профиль создан." else "С возвращением!"
+                        val hello = if (register) "Профиль создан." else "С возвращением!"
+                        // Came by an invitation: straight into that library (afterAuth in ProfileSheet.tsx).
+                        acts.invite?.let { code ->
+                            val circle = cloud.joinCircle(code)
+                            acts.invite = null
+                            onView(circle.id)
+                            "$hello Ты в библиотеке «${circle.name}»"
+                        } ?: hello
                     }
                 }
             }

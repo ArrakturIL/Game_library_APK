@@ -39,6 +39,8 @@ internal class ProfileActs(private val scope: CoroutineScope, private val ctx: C
     var armed by mutableStateOf("")
     var form by mutableStateOf<String?>(null)
     var copied by mutableStateOf<String?>(null)
+    /** Code from an invitation link: the join form opens filled in; after signing in it is used right away. */
+    var invite by mutableStateOf<String?>(null)
 
     /** PWA act(): runs one cloud action; its returned sentence becomes the note. */
     fun run(action: suspend () -> String) {
@@ -86,6 +88,9 @@ internal class ProfileActs(private val scope: CoroutineScope, private val ctx: C
 }
 
 internal fun formatCode(raw: String) = raw.take(5) + "-" + raw.drop(5)
+
+internal fun sameCode(a: String, b: String) =
+    a.filter(Char::isLetterOrDigit).equals(b.filter(Char::isLetterOrDigit), ignoreCase = true)
 
 internal fun findCode(text: String): String? {
     Regex("join=([A-Za-z0-9]{10})").find(text)?.let { return it.groupValues[1].uppercase() }

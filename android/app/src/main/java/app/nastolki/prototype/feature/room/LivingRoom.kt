@@ -2,6 +2,7 @@ package app.nastolki.prototype.feature.room
 
 import app.nastolki.prototype.ui.paperPress
 import app.nastolki.prototype.ui.PaperButton
+import app.nastolki.prototype.feature.shelves.LocalShelfMarks
 import app.nastolki.prototype.ui.RoomLeather
 import app.nastolki.prototype.ui.Sfx
 import app.nastolki.prototype.ui.rememberRoomSfx
@@ -353,7 +354,7 @@ internal fun LivingRoom(
                 val fields = selected.fields()
                 val mid = layout.selectedMid
                 val u = layout.unit
-                TableTitle(selected.title, fields.year, layout)
+                TableTitle(selected.title, fields.year, layout, LocalShelfMarks.current.owners[selected.id])
                 TableStats(selected, layout)
                 if (fields.note.isNotBlank()) Box(
                     Modifier.roomPlace(layout.rect(30f, 84f + mid, 262f, 128f)).paperPress(label = "Открыть заметку") { onInfo(selected) },

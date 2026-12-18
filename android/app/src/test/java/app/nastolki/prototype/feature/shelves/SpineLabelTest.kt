@@ -58,12 +58,15 @@ class SpineLabelTest {
                 results += "$title@$width×$scale" to spineLabel(measurer, density, title, Color.White, px,
                     h * .74f - px * .8f - (h * .075f + px * .5f), w - w * .11f - 1.2f * px)
             }
+            // Two boxes carry «×2», as on a shared shelf where two members own the same game.
+            androidx.compose.runtime.CompositionLocalProvider(LocalShelfMarks provides ShelfMarks(mapOf("own-1" to 2, "own-7" to 3))) {
             FlowRow(Modifier.fillMaxSize().background(Color(0xFF3B2414)).padding(6.dp),
                 horizontalArrangement = Arrangement.spacedBy(3.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 owners.forEachIndexed { i, title ->
                     Spine(GameDocument.manual(title, "", 1, "own-$i"),
                         Modifier.width((unit * spineWidth("own-$i")).dp).height((unit * 64).dp))
                 }
+            }
             }
         } }
         compose.waitForIdle()

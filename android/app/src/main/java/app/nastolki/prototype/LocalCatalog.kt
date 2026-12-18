@@ -19,9 +19,15 @@ import app.nastolki.prototype.feature.room.CatalogShelfPicker
 import app.nastolki.prototype.feature.room.catalogVellum
 import app.nastolki.prototype.feature.room.LivingRoom
 import app.nastolki.prototype.data.catalog.PERSONAL_LIBRARY
+import app.nastolki.prototype.feature.profile.CloudHeartbeat
+import app.nastolki.prototype.feature.profile.LastShelf
 import app.nastolki.prototype.feature.profile.ProfilePanel
+import app.nastolki.prototype.feature.profile.sameCode
+import app.nastolki.prototype.feature.shelves.LocalShelfMarks
+import app.nastolki.prototype.feature.shelves.shelfMarks
+import kotlinx.coroutines.flow.first
 import app.nastolki.prototype.feature.room.RoomCamera
-import app.nastolki.prototype.feature.filters.RoomOwner
+import app.nastolki.prototype.feature.filters.roomOwners
 import app.nastolki.prototype.ui.RoomPaper
 import app.nastolki.prototype.feature.filters.TableFilterTray
 import app.nastolki.prototype.feature.filters.TableFilters
@@ -35,8 +41,6 @@ import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -56,14 +60,15 @@ import app.nastolki.prototype.feature.news.WhatsNewOnce
 import org.json.JSONObject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun LocalCatalog(store: CatalogStore) {
+internal fun LocalCatalog(store: CatalogStore, invite: String? = null, onInviteSeen: () -> Unit = {}) {
     var viewId by rememberSaveable { mutableStateOf(PERSONAL_LIBRARY) }
+    var shelfRestored by rememberSaveable { mutableStateOf(false) }
+    var profileInvite by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var playId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -83,7 +88,6 @@ internal fun LocalCatalog(store: CatalogStore) {
     val profile by remember(store) { store.profileFlow() }.collectAsState(CatalogProfileState())
     val circles by remember(store) { store.circlesFlow() }.collectAsState(emptyList())
     val ownGames by remember(store) { store.observe() }.collectAsState(emptyList())
-    val syncedAt by rememberUpdatedState(profile.syncedAt)
     val ownIds = remember(ownGames) { ownGames.mapTo(mutableSetOf()) { it.id } }
     val circle = circles.firstOrNull { it.id == viewId && it.joined && !it.gone }
     var writeSequence by remember { mutableIntStateOf(0) }
@@ -116,17 +120,14 @@ internal fun LocalCatalog(store: CatalogStore) {
             catch (e: Exception) { toast.showSnackbar(e.message ?: "Не удалось обновить полки") }
         }
     }
-    LaunchedEffect(profile.signedIn, life) {
-        if (!profile.signedIn) return@LaunchedEffect
-        life.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            if (System.currentTimeMillis() - (syncedAt ?: 0L) >= 60_000L) {
-                try { store.cloud.syncAll() } catch (e: CancellationException) { throw e } catch (_: Exception) { }
-            }
-            while (true) {
-                delay(300_000)
-                try { store.cloud.syncAll() } catch (e: CancellationException) { throw e } catch (_: Exception) { }
-            }
-        }
+    CloudHeartbeat(store, profile)
+    LastShelf(store, viewId, shelfRestored) { id -> if (id != null && viewId == PERSONAL_LIBRARY) viewId = id; shelfRestored = true }
+    // Invitation link (…/#join=CODE): a library I am already in just opens; otherwise the folder opens on «Войти по коду».
+    LaunchedEffect(invite) {
+        val code = invite ?: return@LaunchedEffect
+        val known = store.circlesFlow().first().firstOrNull { it.joined && !it.gone && sameCode(it.code, code) }
+        if (known != null) viewId = known.id else { profileInvite = code; panel = "profile" }
+        onInviteSeen()
     }
     LaunchedEffect(writeSequence) {
         if (writeSequence > 0 && profile.signedIn) scheduleCatalogCloudPush(context)
@@ -143,14 +144,7 @@ internal fun LocalCatalog(store: CatalogStore) {
     val enrichment = rememberCatalogEnrichment(store, life, profile.accountId, viewId, editorOpen,
         ownGames, ownIds, local) { writeSequence++ }
     val pool = enrichment.pool
-    val owners = remember(pool, circle?.id, profile.accountId) {
-        if (circle == null) emptyList() else pool.mapNotNull { item ->
-            val raw = JSONObject(item.raw)
-            raw.optString("ownerId").takeIf(String::isNotBlank)?.let { id ->
-                RoomOwner(id, if (id == profile.accountId) "мои" else raw.optString("ownerName").ifBlank { "?" })
-            }
-        }.distinctBy { it.id }.sortedWith(compareBy({ if (it.id == profile.accountId) 0 else 1 }, { it.label }))
-    }
+    val owners = remember(pool, circle?.id, profile.accountId) { if (circle == null) emptyList() else roomOwners(pool, profile.accountId) }
     val selected = pool.firstOrNull { it.id == selectedId }
     val pendingDelete = ownGames.firstOrNull { it.id == pendingDeleteId }
     val tags = remember(pool) { pool.flatMap { it.fields().categories.split(',') }.map(String::trim)
@@ -249,7 +243,8 @@ internal fun LocalCatalog(store: CatalogStore) {
         library = {
             Scaffold(snackbarHost = { SnackbarHost(toast) { PaperToast(it.visuals.message) } }, contentWindowInsets = WindowInsets.safeDrawing) { padding ->
                 Box(Modifier.fillMaxSize()) {
-                    BoxColorProvider(pool) {
+                    val marks = remember(pool, circle?.id, profile.accountId, ownIds) { shelfMarks(pool, circle != null, profile.accountId, ownIds) }
+                    CompositionLocalProvider(LocalShelfMarks provides marks) { BoxColorProvider(pool) {
                         LivingRoom(
                             pool, matching, filters, local == null && !readError, readError, false,
                             selectedId, rollId, searchOpen, query, sound, shelf,
@@ -272,7 +267,7 @@ internal fun LocalCatalog(store: CatalogStore) {
                             onRefreshMedal = ::refresh, onShelves = { panel = "shelves" }, onProfile = { panel = "profile" }, onTools = { playId = null; panel = "tools" },
                             contentPadding = padding, profileName = profile.name.takeIf { profile.signedIn },
                         )
-                    }
+                    } }
                     if (panel == null && selectedId == null && rollId == null && !searchOpen && q.isBlank() && filters.isEmpty)
                         EnrichmentHint(enrichment.offers.size, padding) { enrichment.clearError(); panel = "suggestions" }
                     openFilter?.let { kind ->
@@ -369,8 +364,8 @@ internal fun LocalCatalog(store: CatalogStore) {
         "profile" -> ProfilePanel(store.cloud, profile, circles, ownGames.size, sound, onSound = {
             sound = !sound
             roomPrefs.edit().putBoolean("sound", sound).apply()
-        }, onExport = { export.launch("nastolki.json") }, close = { panel = null },
-            onView = { viewId = it; panel = null })
+        }, onExport = { export.launch("nastolki.json") }, close = { panel = null; profileInvite = null },
+            onView = { viewId = it; panel = null; profileInvite = null }, invite = profileInvite)
         null -> Unit
         else -> Unit
     }
