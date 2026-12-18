@@ -133,8 +133,11 @@ internal fun TableTitle(title: String, year: String, layout: RoomLayout, owner: 
     val u = layout.unit
     Box(Modifier.roomPlace(layout.detailTitle), contentAlignment = Alignment.Center) {
         RoomArt(R.drawable.room_nameplate, Modifier.matchParentSize(), ContentScale.FillBounds)
-        Column(Modifier.padding(horizontal = (34 * u).dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            FittedSceneText(title, roomTitle, 24f, 14f, u)
+        // Lifted off the lower rim: with the owner added the small line sat on the brass edge (owner, 18.12).
+        Column(Modifier.padding(start = (34 * u).dp, end = (34 * u).dp, top = (6 * u).dp, bottom = (7 * u).dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            // A long title goes to two lines instead of being cut (owner, 18.12: «…Туманно»).
+            FittedSceneText(title, roomTitle, 24f, 10f, u, Modifier.heightIn(max = ((if (year.isBlank() && owner == null) 44f else 29f) * u).dp),
+                lineHeight = 1f, twoLinesBelow = 16f)
             // GameOnTable.tsx <small>: «2015 г. · владелец: Аня» — on a shared shelf the owner is always shown.
             val small = listOfNotNull(year.takeIf(String::isNotBlank)?.let { "$it г." }, owner).joinToString(" · ")
             if (small.isNotEmpty()) Text(small, style = roomCaption.copy(fontSize = (11 * u).sp, color = goldText))
@@ -158,7 +161,8 @@ internal fun TableStats(game: GameDocument, layout: RoomLayout) {
     stats.forEachIndexed { i, (art, number, label) ->
         val right = i >= 2
         val y = (if (i % 2 == 0) 365f else 460f) + mid
-        Row(Modifier.roomPlace(layout.rect(if (right) 289f else 11f, y, 91f, 65f)),
+        // 65 cut the second line of «средняя / сложность» (owner, 18.12): medal 44 + two lines of 12.
+        Row(Modifier.roomPlace(layout.rect(if (right) 289f else 11f, y, 91f, 74f)),
             horizontalArrangement = Arrangement.spacedBy((4 * u).dp), verticalAlignment = Alignment.Top) {
             if (!right) RoomArt(art, Modifier.size((39 * u).dp, (45 * u).dp))
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -180,9 +184,9 @@ internal fun TableStats(game: GameDocument, layout: RoomLayout) {
             .border(.6.dp, Color(0xAAA88747), RoundedCornerShape(12.dp)).padding(horizontal = 9.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             RoomArt(R.drawable.room_cards, Modifier.size((32 * u).dp, (36 * u).dp))
-            Text(f.categories.split(',').joinToString(" · ") { it.trim() },
-                style = roomCaption.copy(fontFamily = roomHand, fontSize = (17 * u).sp, color = goldText),
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Shrinks before it cuts (owner, 18.12: «Детективы · К…»).
+            FittedSceneText(f.categories.split(',').joinToString(" · ") { it.trim() },
+                roomCaption.copy(fontFamily = roomHand, color = goldText), 17f, 11f, u)
         }
     }
 }
