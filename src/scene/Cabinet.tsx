@@ -99,9 +99,13 @@ export function Cabinet({ cutRows = 0, games, matches, highlight, focusId, hidde
     const run = () => {
       const more = new Set(short)
       win.current?.querySelectorAll<HTMLElement>('.box .sp').forEach((el) => {
-        fitFont(el, 5.5, el, spineFont(el.textContent ?? ''))
+        const text = el.textContent ?? ''
+        fitFont(el, 5.5, el, spineFont(text))
+        if (!overflows(el)) return
         const id = el.parentElement?.dataset.id
-        if (id && !short.has(id) && overflows(el) && spineTitles(el.textContent ?? '').length > 1) more.add(id)
+        if (id && !short.has(id) && spineTitles(text).length > 1) more.add(id)
+        // одно длинное слово на узкой коробке («Имаджинариум»): буквы мельче, но слово целиком
+        else fitFont(el, 4.5, el, 5.5)
       })
       if (more.size > short.size) setShort(more)
     }
