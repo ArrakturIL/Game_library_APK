@@ -7,6 +7,10 @@ import app.nastolki.prototype.feature.lookup.EnrichmentSheet
 import app.nastolki.prototype.feature.lookup.EnrichmentHint
 import app.nastolki.prototype.feature.lookup.rememberCatalogEnrichment
 import app.nastolki.prototype.feature.shelves.CatalogIndex
+import app.nastolki.prototype.feature.shelves.rememberIndexGrouping
+import app.nastolki.prototype.feature.lookup.LookupPanel
+import app.nastolki.prototype.data.catalog.dlcByBase
+import app.nastolki.prototype.data.catalog.withoutDlc
 import app.nastolki.prototype.data.catalog.CatalogProfileState
 import app.nastolki.prototype.data.catalog.CatalogStore
 import app.nastolki.prototype.feature.filters.FilterKind
@@ -156,9 +160,16 @@ internal fun LocalCatalog(store: CatalogStore) {
     val tags = remember(pool) { pool.flatMap { it.fields().categories.split(',') }.map(String::trim)
         .filter(String::isNotEmpty).distinctBy(::normalizeTitle).sorted() }
     val q = normalizeTitle(query)
-    val matching = remember(pool, q, filters) {
-        pool.filter { normalizeTitle(it.title).contains(q) && (filters.isEmpty || filters.accepts(it.fields(), if (filters.owner != null) JSONObject(it.raw).optString("ownerId") else null)) }
+    // Дополнения своей коробки не имеют: на полках, в фильтрах и в «во что сыграть» — только игры со своей коробкой.
+    val shelfPool = remember(pool) { withoutDlc(pool) }
+    val dlcMap = remember(pool) { dlcByBase(pool) }
+    val extras = remember(pool, shelfPool) { pool - shelfPool.toSet() }
+    val matching = remember(shelfPool, dlcMap, q, filters) {
+        // Поиск по названию дополнения находит его основную игру.
+        shelfPool.filter { g -> (normalizeTitle(g.title).contains(q) || dlcMap[g.id].orEmpty().any { normalizeTitle(it.title).contains(q) }) &&
+            (filters.isEmpty || filters.accepts(g.fields(), if (filters.owner != null) JSONObject(g.raw).optString("ownerId") else null)) }
     }
+    val grouping = rememberIndexGrouping(store, ownGames, pool, ownIds, showIndex) { scope.launch { toast.showSnackbar(it) }; writeSequence++ }
     val shelf = rememberLazyListState()
     val index = rememberLazyListState()
 
@@ -251,7 +262,7 @@ internal fun LocalCatalog(store: CatalogStore) {
                 Box(Modifier.fillMaxSize()) {
                     BoxColorProvider(pool) {
                         LivingRoom(
-                            pool, matching, filters, local == null && !readError, readError, false,
+                            shelfPool, matching, filters, local == null && !readError, readError, false,
                             selectedId, rollId, searchOpen, query, sound, shelf,
                             onQuery = { query = it }, onSearch = { if (searchOpen) closeSearch() else searchOpen = true },
                             onSelect = ::open, onClose = { selectedId = null }, onIndex = { showIndex = true },
@@ -271,6 +282,7 @@ internal fun LocalCatalog(store: CatalogStore) {
                             shelfName = circle?.name ?: "Мои игры", ownIds = ownIds, owners = owners,
                             onRefreshMedal = ::refresh, onShelves = { panel = "shelves" }, onProfile = { panel = "profile" }, onTools = { playId = null; panel = "tools" },
                             contentPadding = padding, profileName = profile.name.takeIf { profile.signedIn },
+                            extras = extras, dlc = dlcMap,
                         )
                     }
                     if (panel == null && selectedId == null && rollId == null && !searchOpen && q.isBlank() && filters.isEmpty)
@@ -284,13 +296,13 @@ internal fun LocalCatalog(store: CatalogStore) {
             }
         },
         tools = { onCaseBounds ->
-            PlayRoom(games = pool, startGame = pool.firstOrNull { it.id == playId },
+            PlayRoom(games = shelfPool, startGame = pool.firstOrNull { it.id == playId },
                 active = panel == "tools", onCaseBounds = onCaseBounds, circleId = circle?.id,
                 room = store.journalRoom, onReturn = { panel = null })
         },
     )
     if (showIndex) RoomPaper("Картотека", { showIndex = false }) {
-        CatalogIndex(matching, pool.size, matching.size != pool.size, index, ::open,
+        CatalogIndex(pool, if (q.isEmpty() && filters.isEmpty) null else matching.mapTo(HashSet()) { it.id }, pool.size, index, grouping, ::open,
             { filters = TableFilters(); query = "" }, Modifier.fillMaxSize())
     }
     when (panel) {
@@ -304,64 +316,22 @@ internal fun LocalCatalog(store: CatalogStore) {
             enrichment.afterImport()
             scope.launch { toast.showSnackbar("Добавлено: ${it.added}. Дополнено: ${it.supplemented}.") }
         }
-        "scan", "bgg", "collection" -> {
-            val mode = when (panel) { "scan" -> LookupMode.BARCODE; "collection" -> LookupMode.COLLECTION; else -> LookupMode.SEARCH }
-            RoomPaper(when (mode) {
-                LookupMode.BARCODE -> "Штрихкод"
-                LookupMode.COLLECTION -> "Коллекция с BGG"
-                LookupMode.SEARCH -> "Найти по названию"
-            }, { panel = null }) {
-                LookupSheetContent(
-                    mode, ownGames,
-                    onDraft = { found ->
-                        panel = null
-                        edit(null)
-                        lookupDraft = found
-                        draft = found.fields
-                    },
-                    onCollection = { found ->
-                        scope.launch {
-                            try {
-                                val imported = store.importLibrary(JSONArray(found.map { it.toImportObject() }).toString())
-                                panel = null
-                                viewId = PERSONAL_LIBRARY
-                                writeSequence++
-                                enrichment.afterImport()
-                                toast.showSnackbar("Добавлено: ${imported.added}. Дополнено: ${imported.supplemented}.")
-                            } catch (e: CancellationException) { throw e }
-                            catch (_: Exception) { toast.showSnackbar("Не удалось добавить коллекцию BGG") }
-                        }
-                    },
-                    onExisting = { game, newCode, cover ->
-                        scope.launch {
-                            val f = game.fields()
-                            val codes = (f.barcodes.split(',').map(String::trim).filter(String::isNotEmpty) + listOfNotNull(newCode)).distinct()
-                            try {
-                                if (newCode != null || (cover != null && f.coverUrl.isBlank())) {
-                                    store.save(game.id, f.copy(barcodes = codes.joinToString(", "), coverUrl = f.coverUrl.ifBlank { cover.orEmpty() }))
-                                    writeSequence++
-                                }
-                                panel = null
-                                open(game)
-                            } catch (e: CancellationException) { throw e }
-                            catch (_: Exception) { toast.showSnackbar("Не удалось обновить игру") }
-                        }
-                    }, modifier = Modifier.fillMaxSize(),
-                    onBatchAdd = { found ->
-                        store.acceptScanned(found.toGameDocument(System.currentTimeMillis()))
-                        writeSequence++
-                    },
-                    onBatchExisting = { game, code, cover ->
-                        val current = store.ownSnapshot().firstOrNull { it.id == game.id }
-                            ?: throw IllegalArgumentException("Игра больше не в каталоге")
-                        val f = current.fields()
-                        val codes = (f.barcodes.split(',').map(String::trim).filter(String::isNotEmpty) + code).distinct()
-                        store.save(current.id, f.copy(barcodes = codes.joinToString(", "), coverUrl = f.coverUrl.ifBlank { cover.orEmpty() }))
-                        writeSequence++
-                    },
-                )
-            }
-        }
+        "scan", "bgg", "collection" -> LookupPanel(panel.orEmpty(), store, ownGames, close = { panel = null },
+            onDraft = { found ->
+                panel = null
+                edit(null)
+                lookupDraft = found
+                draft = found.fields
+            },
+            onImported = { imported ->
+                panel = null
+                viewId = PERSONAL_LIBRARY
+                writeSequence++
+                enrichment.afterImport()
+                scope.launch { toast.showSnackbar("Добавлено: ${imported.added}. Дополнено: ${imported.supplemented}.") }
+            },
+            onOpen = { panel = null; open(it) }, onWritten = { writeSequence++ },
+            onError = { scope.launch { toast.showSnackbar(it) } })
         "suggestions" -> EnrichmentSheet(enrichment.offers, enrichment.busy, enrichment.error, { panel = null },
             enrichment.apply, enrichment.skip)
         "shelves" -> CatalogShelfPicker(viewId, ownGames.size, circles, profile.signedIn,

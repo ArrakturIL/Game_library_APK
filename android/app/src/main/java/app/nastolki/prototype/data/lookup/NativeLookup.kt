@@ -1,5 +1,6 @@
 package app.nastolki.prototype.data.lookup
 
+import app.nastolki.prototype.data.catalog.BggLinks
 import app.nastolki.prototype.data.catalog.GameDocument
 import app.nastolki.prototype.data.catalog.GameFields
 import app.nastolki.prototype.data.catalog.normalizeTitle
@@ -285,6 +286,14 @@ internal class LookupClient(
             from to to
         }.toMap()
     }
+
+    /** Серии и «дополнение к» по BGG — для подсказок «собрать серию» в картотеке. */
+    suspend fun bggLinks(ids: List<Int>): Map<Int, BggLinks> = things(ids).mapNotNull { row ->
+        val id = row.id() ?: return@mapNotNull null
+        fun list(key: String) = row.optJSONArray(key)?.let { a -> (0 until a.length()).map { a.opt(it) } }.orEmpty()
+        id to BggLinks(list("series").filterIsInstance<String>(), list("expands").mapNotNull { (it as? Number)?.toInt() },
+            row.optBoolean("isExpansion"))
+    }.toMap()
 
     suspend fun enrichmentFromBgg(ids: List<Int>): Map<Int, LookupDraft> =
         things(ids).mapNotNull { row -> row.id()?.let { id -> row.detailDraft(null, "bgg")?.let { id to it } } }.toMap()

@@ -56,7 +56,18 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.nastolki.prototype.R
+import app.nastolki.prototype.data.catalog.CatalogEntry
+import app.nastolki.prototype.data.catalog.CatalogItem
 import app.nastolki.prototype.data.catalog.GameDocument
+import app.nastolki.prototype.data.catalog.GroupAction
+import app.nastolki.prototype.data.catalog.GroupSuggestion
+import app.nastolki.prototype.data.catalog.catalogItems
+import app.nastolki.prototype.data.catalog.commonTitle
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import app.nastolki.prototype.ui.RoomArt
 import app.nastolki.prototype.ui.paperInk
 import app.nastolki.prototype.ui.roomHand
@@ -70,31 +81,88 @@ private val titleInk = Color(0xFF26140A)
 private val metaInk = Color(0xFF6E4220)
 private val tabInk = Color(0xFF4A2606)
 
+/** One card in a stack: a game (sub = inside a series or under its base game) or a series header. */
+private sealed interface IndexRow { val key: String }
+private data class GameRow(val game: GameDocument, val sub: Boolean, val dlc: Int) : IndexRow { override val key get() = game.id }
+private data class SeriesRow(val item: CatalogItem.Series, val open: Boolean) : IndexRow { override val key get() = "s:${item.key}" }
+
+private fun rowsOf(items: List<CatalogItem>, open: Set<String>, picking: Boolean): List<IndexRow> = items.flatMap { item ->
+    fun entry(e: CatalogEntry, sub: Boolean) = listOf(GameRow(e.game, sub, e.dlc.size)) +
+        if (picking) e.dlc.map { GameRow(it, true, 0) } else emptyList()
+    when (item) {
+        is CatalogItem.Single -> entry(item.entry, false)
+        is CatalogItem.Series -> {
+            val expanded = picking || item.key in open
+            listOf(SeriesRow(item, expanded)) + if (expanded) item.entries.flatMap { entry(it, true) } else emptyList()
+        }
+    }
+}
+
+/** Everything the drawer needs to group games (PWA CatalogSheet props). */
+internal class IndexGrouping(
+    val mine: Set<String>, val suggestion: GroupSuggestion?,
+    val onDismiss: (GroupSuggestion) -> Unit, val onGroup: (GroupAction) -> Unit,
+)
+
 /**
  * Картотека as in the PWA: a drawer of cards. Each letter is its own stack; the first card of a stack is the
  * divider with the brass tab and the letter, the rest overlap so only their top edge (title and the players /
- * minutes column) shows. The last stack lies open at the bottom.
+ * minutes column) shows. A series is one card under its own letter and opens in place; add-ons sit in their game.
  */
 @Composable
 internal fun CatalogIndex(
-    games: List<GameDocument>, total: Int, filtered: Boolean, state: LazyListState,
+    games: List<GameDocument>, shown: Set<String>?, total: Int, state: LazyListState, grouping: IndexGrouping,
     onOpen: (GameDocument) -> Unit, onResetFilters: () -> Unit, modifier: Modifier = Modifier,
 ) {
-    val sections = remember(games) { catalogSections(games) }
+    var mode by remember { mutableStateOf<GroupMode?>(null) }
+    var open by remember { mutableStateOf(emptySet<String>()) }
+    val picking = mode != null
+    val items = remember(games, shown, picking) { catalogItems(games, if (picking) null else shown) }
+    val sections = remember(items, open, picking) { itemSections(items).map { (l, list) -> l to rowsOf(list, open, picking) } }
+    val shownCount = remember(items) { items.sumOf { if (it is CatalogItem.Series) it.entries.size else 1 } }
+    val byId = remember(games) { games.associateBy { it.id } }
     val scope = rememberCoroutineScope()
     // Only the stacks in sight when the drawer opens settle in; scrolling later must not replay it.
     val openedAt = remember { state.firstVisibleItemIndex }
     val seen = remember { mutableSetOf<String>() }
+    fun tap(row: IndexRow) {
+        val m = mode
+        when {
+            row is SeriesRow -> if (m == null) open = if (row.item.key in open) open - row.item.key else open + row.item.key
+            row !is GameRow -> Unit
+            m == null -> onOpen(row.game)
+            row.game.id !in grouping.mine -> Unit
+            m is GroupMode.Base -> if (row.game.id in m.sel) { grouping.onGroup(GroupAction.MakeDlc(m.sel, row.game.id)); mode = null }
+            m is GroupMode.Pick -> mode = GroupMode.Pick(if (row.game.id in m.sel) m.sel - row.game.id else m.sel + row.game.id)
+        }
+    }
+    fun nameFor(ids: List<String>, suggested: String? = null) {
+        val picked = ids.mapNotNull(byId::get)
+        mode = GroupMode.Name(ids, suggested ?: picked.firstNotNullOfOrNull { it.series } ?: commonTitle(picked.map { it.title }).orEmpty())
+    }
     Column(modifier) {
-        Subtitle(games.size, total, filtered, onResetFilters)
+        Subtitle(shownCount, total, shown != null, mode, grouping.mine.size > 1, onResetFilters) { mode = GroupMode.Pick(emptyList()) }
+        mode?.let { m ->
+            GroupBar(m, m.sel.any { id -> byId[id]?.series != null || byId[id]?.expansionOf != null || games.any { it.expansionOf == id } },
+                onMode = { next -> if (next is GroupMode.Name && m is GroupMode.Pick) nameFor(next.sel) else mode = next },
+                onSeries = { grouping.onGroup(GroupAction.MakeSeries(m.sel, it)); mode = null },
+                onUngroup = { grouping.onGroup(GroupAction.Ungroup(m.sel)); mode = null })
+        }
+        val hint = grouping.suggestion
+        if (mode == null && hint != null) GroupHint(hint, onAccept = {
+            when (hint) {
+                is GroupSuggestion.Dlc -> grouping.onGroup(GroupAction.MakeDlc(hint.dlc.map { it.id } + hint.base.id, hint.base.id))
+                is GroupSuggestion.Series -> nameFor(hint.games.map { it.id }, hint.name)
+            }
+        }, onDismiss = { grouping.onDismiss(hint) })
         Row(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(state = state, modifier = Modifier.weight(1f).fillMaxHeight(),
                 contentPadding = PaddingValues(top = 2.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (sections.isEmpty()) item("empty") { EmptyDrawer(total > 0) }
-                itemsIndexed(sections, key = { _, it -> "section:${it.first}" }) { index, (letter, group) ->
+                itemsIndexed(sections, key = { _, it -> "section:${it.first}" }) { index, (letter, rows) ->
                     val step = index - openedAt
                     val enter = step in 0..5 && seen.add(letter)
-                    CardStack(letter, group, last = letter == sections.last().first, onOpen,
+                    CardStack(letter, rows, last = letter == sections.last().first, mode, grouping.mine, ::tap,
                         Modifier.settleIn(if (enter) step else -1))
                 }
             }
@@ -114,27 +182,36 @@ internal fun CatalogIndex(
 }
 
 @Composable
-private fun Subtitle(shown: Int, total: Int, filtered: Boolean, onReset: () -> Unit) {
+private fun Subtitle(shown: Int, total: Int, filtered: Boolean, mode: GroupMode?, canGroup: Boolean, onReset: () -> Unit, onGroup: () -> Unit) {
     val style = paperInk.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF7A4A22), textAlign = TextAlign.Center)
+    val link = style.copy(color = Color(0xFF8A3416))
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.Center) {
-        if (filtered) {
-            Text("Подходит $shown из $total · ", style = style)
-            Text("показать все", Modifier.paperPress(onClick = onReset),
-                style = style.copy(color = Color(0xFF8A3416)))
-        } else Text("$total ${plural(total, "игра", "игры", "игр")} по алфавиту", style = style)
+        val title = groupTitle(mode)
+        when {
+            title != null -> Text(title, style = style)
+            filtered -> {
+                Text("Подходит $shown из $total · ", style = style)
+                Text("показать все", Modifier.paperPress(onClick = onReset), style = link)
+            }
+            else -> {
+                Text("$total ${plural(total, "игра", "игры", "игр")} по алфавиту", style = style)
+                if (canGroup) Text(" · сгруппировать", Modifier.paperPress(label = "Сгруппировать игры", onClick = onGroup), style = link)
+            }
+        }
     }
 }
 
 @Composable
-private fun CardStack(letter: String, group: List<GameDocument>, last: Boolean, onOpen: (GameDocument) -> Unit, modifier: Modifier = Modifier) {
+private fun CardStack(letter: String, rows: List<IndexRow>, last: Boolean, mode: GroupMode?, mine: Set<String>,
+    onTap: (IndexRow) -> Unit, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val w = maxWidth
         val lead = w * .083f
-        val tops = group.indices.map { i -> if (i == 0) 0.dp else lead + STRIP * i }
-        val height = if (last) tops.last() + if (group.size == 1) w * .6f else w * .525f
-        else tops.last() + STRIP + if (group.size == 1) lead else 0.dp
+        val tops = rows.indices.map { i -> if (i == 0) 0.dp else lead + STRIP * i }
+        val height = if (last) tops.last() + if (rows.size == 1) w * .6f else w * .525f
+        else tops.last() + STRIP + if (rows.size == 1) lead else 0.dp
         Box(Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(bottomStart = 10.dp, bottomEnd = 10.dp))) {
-            group.forEachIndexed { i, game -> IndexCard(game, if (i == 0) letter else null, w, tops[i], onOpen) }
+            rows.forEachIndexed { i, row -> IndexCard(row, if (i == 0) letter else null, w, tops[i], mode, mine, onTap) }
             if (!last) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = w * .035f).height(5.dp)
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x47461C0A)))))
         }
@@ -142,14 +219,18 @@ private fun CardStack(letter: String, group: List<GameDocument>, last: Boolean, 
 }
 
 @Composable
-private fun IndexCard(game: GameDocument, tab: String?, w: Dp, top: Dp, onOpen: (GameDocument) -> Unit) {
+private fun IndexCard(row: IndexRow, tab: String?, w: Dp, top: Dp, mode: GroupMode?, mine: Set<String>, onTap: (IndexRow) -> Unit) {
     val tap = roomTap(Sfx.CARD, .34f)
-    val press = remember(game.id) { MutableInteractionSource() }
+    val press = remember(row.key) { MutableInteractionSource() }
     val h = if (tab != null) w * .6f else w * .525f
+    val indent = if (row is GameRow && row.sub) 14.dp else 0.dp
+    val dim = mode != null && row is GameRow && row.game.id !in mine
     // Soft shadow of this card on the one above it (PWA drop-shadow 0 -2px 3px).
-    if (top > 0.dp) Box(Modifier.offset(y = top - 4.dp).fillMaxWidth().padding(horizontal = w * .035f).height(4.dp)
+    if (top > 0.dp) Box(Modifier.offset(x = indent, y = top - 4.dp).width(w - indent).padding(horizontal = w * .035f).height(4.dp)
         .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x4D281405)))))
-    Box(Modifier.offset(y = top).fillMaxWidth().height(h).liftOnPress(press, 3.dp, .015f).clickable(press, null, role = Role.Button, onClickLabel = "Открыть игру") { tap(); onOpen(game) }) {
+    Box(Modifier.offset(x = indent, y = top).width(w - indent).height(h).graphicsLayer { alpha = if (dim) .55f else 1f }
+        .liftOnPress(press, 3.dp, .015f)
+        .clickable(press, null, role = Role.Button, onClickLabel = if (row is SeriesRow) "Открыть серию" else "Открыть игру") { tap(); onTap(row) }) {
         RoomArt(if (tab != null) R.drawable.room_kc_div else R.drawable.room_kc_card, Modifier.fillMaxSize(), ContentScale.FillBounds)
         // PWA positions the tab in % of the card box (600:315), not of the taller divider picture.
         if (tab != null) Box(Modifier.offset(x = w * .216f, y = w * .525f * .054f).size(w * .162f, w * .525f * .096f), contentAlignment = Alignment.Center) {
@@ -157,19 +238,44 @@ private fun IndexCard(game: GameDocument, tab: String?, w: Dp, top: Dp, onOpen: 
             Text(tab, maxLines = 1, style = paperInk.copy(fontFamily = roomKurale, color = tabInk, fontSize = if (latin) 9.5.sp else 13.sp,
                 textAlign = TextAlign.Center, shadow = Shadow(Color(0xA6FFECAA), androidx.compose.ui.geometry.Offset(0f, 1.5f), 0f)))
         }
-        CardLine(game, Modifier.padding(start = 16.dp, end = 16.dp, top = (if (tab != null) w * .083f else 0.dp) + 6.dp))
+        val line = Modifier.padding(start = 16.dp, end = 16.dp, top = (if (tab != null) w * .083f else 0.dp) + 6.dp)
+        when (row) {
+            is GameRow -> CardLine(row.game, row.dlc, if (mode != null && row.game.id in mine) row.game.id in mode.sel else null, line)
+            is SeriesRow -> SeriesLine(row.item, row.open, line)
+        }
     }
 }
 
+/** [checked] — null outside the grouping mode (no check circle). */
 @Composable
-private fun CardLine(game: GameDocument, modifier: Modifier) {
+private fun CardLine(game: GameDocument, dlc: Int, checked: Boolean?, modifier: Modifier) {
     val f = game.fields()
     Row(modifier.fillMaxWidth().height(36.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(game.title, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
+        if (checked != null) Box(Modifier.size(16.dp).border(1.5.dp, Color(0xFF7A4A22), CircleShape)
+            .background(if (checked) Color(0x59E8B64C) else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
+            if (checked) Text("✓", style = paperInk.copy(fontSize = 12.sp, lineHeight = 12.sp, color = Color(0xFF8A1F10)))
+        }
+        Text(buildAnnotatedString {
+            append(game.title)
+            if (checked == null && dlc > 0) withStyle(SpanStyle(fontFamily = roomKurale, fontSize = 12.sp, color = Color(0xFF8A3416), fontWeight = FontWeight.Normal)) { append(" +$dlc") }
+        }, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
             style = paperInk.copy(fontFamily = roomHand, color = titleInk, fontSize = 16.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold))
         Column(Modifier.width(68.dp), horizontalAlignment = Alignment.End) {
             MetaValue(range(f.minPlayers, f.maxPlayers), " игр.")
             MetaValue(range(f.minMinutes, f.maxMinutes), " мин")
+        }
+    }
+}
+
+@Composable
+private fun SeriesLine(series: CatalogItem.Series, open: Boolean, modifier: Modifier) {
+    val n = series.entries.size
+    Row(modifier.fillMaxWidth().height(36.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(series.title, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
+            style = paperInk.copy(fontFamily = roomHand, color = titleInk, fontSize = 16.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold))
+        Column(Modifier.width(68.dp), horizontalAlignment = Alignment.End) {
+            Text("$n ${plural(n, "игра", "игры", "игр")}", maxLines = 1, style = paperInk.copy(fontFamily = roomSerif, color = metaInk, fontSize = 12.sp, lineHeight = 18.sp))
+            Text(if (open) "свернуть" else "открыть", maxLines = 1, style = paperInk.copy(fontFamily = roomSerif, color = Color(0xFF8A3416), fontSize = 10.5.sp, lineHeight = 18.sp))
         }
     }
 }
@@ -206,7 +312,7 @@ private fun EmptyDrawer(hasGames: Boolean) {
 
 private fun range(a: String, b: String): String = listOf(a, b).filter(String::isNotBlank).distinct().joinToString("–")
 
-private fun plural(n: Int, one: String, few: String, many: String): String {
+internal fun plural(n: Int, one: String, few: String, many: String): String {
     val d = n % 10; val dd = n % 100
     return when { d == 1 && dd != 11 -> one; d in 2..4 && dd !in 12..14 -> few; else -> many }
 }

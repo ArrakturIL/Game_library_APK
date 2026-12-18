@@ -113,9 +113,12 @@ internal fun LivingRoom(
     onTools: () -> Unit,
     contentPadding: PaddingValues,
     profileName: String? = null,
+    /** дополнения: своих коробок нет, но их можно положить на стол из основной игры */
+    extras: List<GameDocument> = emptyList(),
+    dlc: Map<String, List<GameDocument>> = emptyMap(),
 ) {
     val rows = remember(games) { shelfRows(games.map { it.id }) }
-    val byId = remember(games) { games.associateBy { it.id } }
+    val byId = remember(games, extras) { (games + extras).associateBy { it.id } }
     val ids = remember(games, matching) { if (games.size == matching.size) null else matching.mapTo(mutableSetOf()) { it.id } }
     val bounds = remember { mutableMapOf<String, Rect>() }
     var clickedFrom by remember { mutableStateOf<Pair<String, Rect>?>(null) }
@@ -359,16 +362,8 @@ internal fun LivingRoom(
                 val u = layout.unit
                 TableTitle(selected.title, fields.year, layout)
                 TableStats(selected, layout)
-                if (fields.note.isNotBlank()) Box(
-                    Modifier.roomPlace(layout.rect(30f, 84f + mid, 262f, 128f)).paperPress(label = "Открыть заметку") { onInfo(selected) },
-                ) {
-                    RoomArt(R.drawable.room_note, Modifier.matchParentSize(), ContentScale.FillBounds)
-                    RoomArt(R.drawable.room_pin, Modifier.align(Alignment.TopCenter).size((22 * u).dp, (25 * u).dp))
-                    Column(Modifier.padding(start = (20 * u).dp, top = (29 * u).dp, end = (20 * u).dp, bottom = (15 * u).dp)) {
-                        Text(fields.note, style = paperInk.copy(fontSize = (13 * u).sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
-                        Text("читать", Modifier.align(Alignment.End), style = paperInk.copy(fontSize = (11 * u).sp))
-                    }
-                }
+                TableDlc(dlc[selected.id].orEmpty(), selected.expansionOf?.let(byId::get), layout, onSelect)
+                if (fields.note.isNotBlank()) TableNote(fields.note, layout) { onInfo(selected) }
                 val isLiked = favorites.any { it.id == selected.id }
                 TableAction(if (isLiked) "Убрать из любимых" else "В любимые", "heart",
                     Modifier.roomPlace(layout.rect(330f, 94f + mid, 46f, 46f)),
