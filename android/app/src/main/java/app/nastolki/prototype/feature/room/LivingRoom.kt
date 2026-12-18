@@ -337,12 +337,7 @@ internal fun LivingRoom(
             }
             TableObjects(filters, onFilter, onRoll, diceProgress.asState(), inputReady, layout.unit,
                 Modifier.roomPlace(layout.felt), owners)
-            if (query.isNotBlank() || !filters.isEmpty) Row(
-                Modifier.roomPlace(layout.hits), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Подходит ${matching.size} ${gameWord(matching.size)}", style = roomCaption.copy(fontSize = (13.5f * layout.unit).sp))
-                if (!filters.isEmpty) RoomLeather { PaperButton("сбросить", onReset, Modifier.padding(start = 8.dp), enabled = inputReady, link = true, small = true) }
-            }
+            if (query.isNotBlank() || !filters.isEmpty) RoomHits(layout, matching.size, !filters.isEmpty, inputReady, onReset)
             RoomBottom(layout, inputReady, onIndex, onAdd, onSearch, onProfile, profileName)
             RoomCaseEdge(layout, inputReady, onTools)
         }
