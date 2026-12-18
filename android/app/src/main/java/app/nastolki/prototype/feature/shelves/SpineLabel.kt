@@ -23,6 +23,8 @@ import app.nastolki.prototype.ui.spineFontSize
 
 /** fit.ts floor for spines. */
 internal const val SPINE_MIN = 5.5f
+/** Only for one long word on a narrow box («Имаджинариум»): smaller letters, but the word stays whole. */
+internal const val SPINE_LAST = 4.5f
 
 /**
  * Titles to try on a spine, longest first: the full title, then the main title without the subtitle
@@ -57,7 +59,8 @@ internal fun spineLabel(measurer: TextMeasurer, density: Density, title: String,
     fun layout(text: String, font: Float) =
         measurer.measure(AnnotatedString(text.replace("-", "-\u200B")), style(font), constraints = Constraints(maxWidth = line.toInt().coerceAtLeast(1)))
     fun fits(text: String, font: Float): Boolean {
-        val wordsFit = spineWords(text).all { measurer.measure(it, style(font), softWrap = false).size.width <= line }
+        // Whole pixels with a pixel to spare: a word exactly as wide as the line still got cut («Имаджинариу|м»).
+        val wordsFit = spineWords(text).all { measurer.measure(it, style(font), softWrap = false).size.width < line.toInt() }
         if (!wordsFit) return false
         // By the letters, not the line boxes: cap line of the first line to the descenders of the last.
         val laid = layout(text, font)
@@ -69,7 +72,9 @@ internal fun spineLabel(measurer: TextMeasurer, density: Density, title: String,
         val font = fitSceneFont(spineFontSize(text), SPINE_MIN) { fits(text, it) }
         if (fits(text, font)) return SpineLabel(layout(text, font), font, true)
     }
-    return SpineLabel(layout(titles.last(), SPINE_MIN), SPINE_MIN, false)
+    val last = titles.last()
+    val font = fitSceneFont(SPINE_MIN, SPINE_LAST) { fits(last, it) }
+    return SpineLabel(layout(last, font), font, fits(last, font))
 }
 
 /**
