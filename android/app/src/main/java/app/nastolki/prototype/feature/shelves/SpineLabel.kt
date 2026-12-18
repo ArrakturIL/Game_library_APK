@@ -3,8 +3,9 @@ package app.nastolki.prototype.feature.shelves
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.luminance
@@ -13,12 +14,11 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import app.nastolki.prototype.ui.fitSceneFont
-import app.nastolki.prototype.ui.roomSerif
+import app.nastolki.prototype.ui.roomKurale
 import app.nastolki.prototype.ui.spineFontSize
 
 /** fit.ts floor for spines. */
@@ -41,7 +41,11 @@ internal fun spineTitles(title: String): List<String> {
 /** Pieces that must never be split across lines: words, and the halves of a hyphenated word. */
 internal fun spineWords(text: String): List<String> = text.split(Regex("\\s+|(?<=-)")).filter(String::isNotEmpty)
 
-internal class SpineLabel(val text: TextLayoutResult, val font: Float, val fits: Boolean)
+/** [foil]: a dark box, gold stamped on top; otherwise the letters are pressed into a light box (owner's choice Г, 18.12). */
+internal class SpineLabel(val text: TextLayoutResult, val font: Float, val fits: Boolean, val foil: Boolean = false)
+
+/** Gold foil on dark spines. */
+internal val SpineGold = Color(0xFFEBC97A)
 
 /**
  * Lays the title out along the front face of the box: whole words only, the font shrinks until every word
@@ -49,11 +53,10 @@ internal class SpineLabel(val text: TextLayoutResult, val font: Float, val fits:
  */
 internal fun spineLabel(measurer: TextMeasurer, density: Density, title: String, ink: Color, unit: Float,
     line: Float, column: Float): SpineLabel {
+    val foil = ink.luminance() > .5f
     fun style(font: Float) = with(density) {
-        TextStyle(color = ink, fontFamily = roomSerif, fontWeight = FontWeight.Bold,
-            fontSize = (font * unit).toSp(), lineHeight = (font * unit * 1.05f).toSp(), textAlign = TextAlign.Center,
-            shadow = if (ink.luminance() > .5f) Shadow(Color.Black.copy(alpha = .55f), Offset.Zero, unit * 1.2f)
-            else Shadow(Color.White.copy(alpha = .22f), Offset.Zero, unit))
+        TextStyle(color = if (foil) SpineGold else ink, fontFamily = roomKurale,
+            fontSize = (font * unit).toSp(), lineHeight = (font * unit * 1.05f).toSp(), textAlign = TextAlign.Center)
     }
     // The line breaker would rather cut «детектив-конс|ультант» than break after the hyphen: give it an explicit place.
     fun layout(text: String, font: Float) =
@@ -70,11 +73,11 @@ internal fun spineLabel(measurer: TextMeasurer, density: Density, title: String,
     val titles = spineTitles(title)
     for (text in titles) {
         val font = fitSceneFont(spineFontSize(text), SPINE_MIN) { fits(text, it) }
-        if (fits(text, font)) return SpineLabel(layout(text, font), font, true)
+        if (fits(text, font)) return SpineLabel(layout(text, font), font, true, foil)
     }
     val last = titles.last()
     val font = fitSceneFont(SPINE_MIN, SPINE_LAST) { fits(last, it) }
-    return SpineLabel(layout(last, font), font, fits(last, font))
+    return SpineLabel(layout(last, font), font, fits(last, font), foil)
 }
 
 /**
@@ -91,7 +94,22 @@ internal fun DrawScope.drawSpineLabel(label: SpineLabel, area: Rect, unit: Float
     rotate(-90f, middle) {
         clipRect(middle.x - area.height / 2f, middle.y - area.width / 2f - unit,
             middle.x + area.height / 2f, middle.y + area.width / 2f + unit) {
-            drawText(text, topLeft = Offset(middle.x - text.size.width / 2f, middle.y - (inkTop + inkBottom) / 2f))
+            val at = Offset(middle.x - text.size.width / 2f, middle.y - (inkTop + inkBottom) / 2f)
+            // Inside the -90° turn a screen offset (d, d), down and right, is (-d, d) here.
+            val d = unit * .35f
+            // Kurale has one thin weight: a hairline stroke in the letter colour thickens it for small sizes (owner: «максимально читабельным»).
+            val thick = Stroke(width = em * .035f, join = StrokeJoin.Round)
+            if (label.foil) {
+                // Stamped foil: gold with a crisp dark edge under it, no blur, so small letters stay sharp.
+                drawText(text, color = Color.Black.copy(alpha = .7f), topLeft = at + Offset(-d, d), drawStyle = thick)
+                drawText(text, topLeft = at)
+                drawText(text, topLeft = at, drawStyle = thick)
+            } else {
+                // Pressed print: a faint light lip below the letters; the ink itself stays full strength.
+                drawText(text, color = Color.White.copy(alpha = .3f), topLeft = at + Offset(-d, d))
+                drawText(text, topLeft = at)
+                drawText(text, topLeft = at, drawStyle = thick)
+            }
         }
     }
 }
