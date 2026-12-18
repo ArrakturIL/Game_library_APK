@@ -50,11 +50,12 @@ class SpineLabelTest {
         compose.runOnUiThread { compose.activity.setContent {
             val measurer = rememberTextMeasurer(64)
             val density = LocalDensity.current
-            val px = unit * density.density
-            for (title in owners) for (width in listOf(21, 27)) {
+            // Two densities: S24 at its own scale and a 2× screen, where rounding differs.
+            for (scale in listOf(1f, 2f / 3f)) for (title in owners + reference) for (width in listOf(21, 27)) {
+                val px = unit * density.density * scale
                 val w = width * px
                 val h = 64 * px
-                results += "$title@$width" to spineLabel(measurer, density, title, Color.White, px,
+                results += "$title@$width×$scale" to spineLabel(measurer, density, title, Color.White, px,
                     h * .74f - px * .8f - (h * .075f + px * .5f), w - w * .11f - 1.2f * px)
             }
             FlowRow(Modifier.fillMaxSize().background(Color(0xFF3B2414)).padding(6.dp),
@@ -70,7 +71,7 @@ class SpineLabelTest {
         for ((name, label) in results) {
             val text = label.text
             assertTrue("$name does not fit", label.fits)
-            assertTrue("$name below ${SPINE_MIN}", label.font >= SPINE_MIN)
+            assertTrue("$name below ${SPINE_LAST}", label.font >= SPINE_LAST)
             val shown = text.layoutInput.text.text
             for (line in 0 until text.lineCount - 1) {
                 val end = text.getLineEnd(line)
@@ -89,5 +90,7 @@ class SpineLabelTest {
             "Цитадель времени", "Шакал. Остров сокровищ", "Шерлок Холмс, детектив-консультант", "Эпоха мастеров",
             "Adventure Games. Квест-приключение: Туманное утро", "Ужас Аркхэма. Третья редакция", "Брюгге", "Азул",
         )
+        val reference = listOf("Имаджинариум", "Гномы-вредители", "Взрывные котята", "Покорение Марса", "Соображарий",
+            "Спящие королевы", "Terraforming Mars", "Gloomhaven")
     }
 }
