@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import app.nastolki.prototype.data.catalog.GameDocument
 import app.nastolki.prototype.data.covers.catalogCover
+import app.nastolki.prototype.feature.shelves.SpineGold
 import app.nastolki.prototype.feature.shelves.chest.ChestCache
 import app.nastolki.prototype.feature.shelves.chest.ChestLight
 import app.nastolki.prototype.feature.shelves.chest.Plane
@@ -103,35 +104,23 @@ private fun boxFinish(title: String, color: Int, w: Int, h: Int, unit: Float, la
     val seed = pwaHash(title)
     val lamp = ChestLight.lamp(w, h, lampDx * unit)
     val eye = floatArrayOf(w / 2f, h / 2f, h * 16f)
-    fun lit(text: Plane) = ChestLight.bake(chestMaps(seed, color, w, h, unit, text), lamp, eye, unit)
-    val plain = lit(Plane(w, h))
-    val label = mask?.let { raisedDecal(plain, lit(it), it, (unit * 3f).roundToInt()) }
+    val plain = ChestLight.bake(chestMaps(seed, color, w, h, unit, Plane(w, h)), lamp, eye, unit)
+    val label = mask?.let { crispFoil(it, (unit * .26f).roundToInt().coerceAtLeast(1)) }
     return ChestFinish(bitmap(plain, w, h), label?.let { bitmap(it, w, h) })
 }
 
 private fun bitmap(pixels: IntArray, w: Int, h: Int) =
     Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
 
-/** Limits the extra texture to the letters and their #112 relief halo, not the whole plaque. */
-private fun raisedDecal(plain: IntArray, raised: IntArray, mask: Plane, halo: Int): IntArray {
-    var left = mask.w
-    var right = -1
-    var top = mask.h
-    var bottom = -1
-    for (i in mask.v.indices) {
-        if (mask.v[i] <= 0f) continue
-        val x = i % mask.w
-        val y = i / mask.w
-        left = minOf(left, x); right = maxOf(right, x)
-        top = minOf(top, y); bottom = maxOf(bottom, y)
+/** Separate foil color and coverage: the lamp can shade the box, not blur its letters. */
+internal fun crispFoil(mask: Plane, edge: Int): IntArray {
+    val gold = SpineGold.toArgb()
+    return IntArray(mask.w * mask.h) { i ->
+        val fill = mask.v[i]
+        if (fill > 0f) ((fill * 255f).roundToInt() shl 24) or (gold and 0xFFFFFF)
+        else if (i % mask.w >= edge && i / mask.w >= edge) {
+            val shadow = mask.v[i - edge * (mask.w + 1)]
+            ((shadow * 184f).roundToInt() shl 24) or 0x1A0D05
+        } else 0
     }
-    val overlay = IntArray(plain.size)
-    if (right < left) return overlay
-    for (y in maxOf(0, top - halo)..minOf(mask.h - 1, bottom + halo)) {
-        for (x in maxOf(0, left - halo)..minOf(mask.w - 1, right + halo)) {
-            val i = y * mask.w + x
-            if (raised[i] != plain[i]) overlay[i] = raised[i]
-        }
-    }
-    return overlay
 }
