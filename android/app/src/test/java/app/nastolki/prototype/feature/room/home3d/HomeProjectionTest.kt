@@ -1,6 +1,7 @@
 package app.nastolki.prototype.feature.room.home3d
 
 import app.nastolki.prototype.ui.RoomRect
+import app.nastolki.prototype.ui.RoomLayout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -43,6 +44,18 @@ class HomeProjectionTest {
         assertTrue(asset.width < 20f)
         assertTrue(asset.height in 36f..40f)
         assertEquals(48.5f, asset.centerX, 1f)
+    }
+
+    @Test fun theBottomRowFitsAndMeetsItsOwnLedgeAtBothSupportedHeights() {
+        val sizes = listOf(RoomLayout(390f, 730f) to 3, RoomLayout(390f, 810f) to 4)
+        for ((layout, rows) in sizes) {
+            assertEquals(rows, layout.shelfRowsVisible)
+            val window = homeShelfWindow(layout)
+            val lastBoxBottom = window.top + (SHELF_ROW_UNIT * rows - SHELF_BOX_BOTTOM_MARGIN) * layout.unit
+            val railTop = layout.cabinet.top + homeRailTop(rows - 1) * layout.unit
+            assertTrue(lastBoxBottom < window.bottom)
+            assertEquals(lastBoxBottom, railTop, .01f)
+        }
     }
 
     @Test fun tinySensorChangesDoNotScheduleFramesIndefinitely() {
