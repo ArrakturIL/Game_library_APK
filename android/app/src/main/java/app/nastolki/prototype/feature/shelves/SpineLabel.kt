@@ -88,7 +88,7 @@ internal fun spineLabel(measurer: TextMeasurer, density: Density, title: String,
  * Centred by the letters themselves, from the cap line of the first line to the baseline of the last,
  * not by the font's line box, which sits lower than the ink and pushed short titles off the middle.
  */
-internal fun DrawScope.drawSpineLabel(label: SpineLabel, area: Rect, unit: Float) {
+internal fun DrawScope.drawSpineLabel(label: SpineLabel, area: Rect, unit: Float, edge: Boolean = true) {
     val text = label.text
     val em = label.font * unit
     val inkTop = text.getLineBaseline(0) - em * .66f
@@ -103,7 +103,7 @@ internal fun DrawScope.drawSpineLabel(label: SpineLabel, area: Rect, unit: Float
             // Kurale has one thin weight: a hairline stroke in the letter colour thickens it for small sizes (owner: «максимально читабельным»).
             val thick = Stroke(width = em * .035f, join = StrokeJoin.Round)
             // Stamped foil: gold with a crisp dark edge under it, no blur, so small letters stay sharp.
-            drawText(text, color = Color.Black.copy(alpha = .7f), topLeft = at + Offset(-d, d), drawStyle = thick)
+            if (edge) drawText(text, color = Color.Black.copy(alpha = .7f), topLeft = at + Offset(-d, d), drawStyle = thick)
             drawText(text, topLeft = at)
             drawText(text, topLeft = at, drawStyle = thick)
         }
