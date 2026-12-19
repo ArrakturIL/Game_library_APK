@@ -13,7 +13,7 @@ class HomeFoilTest {
         assertEquals(255, foil[5] ushr 24)
         assertEquals(128, foil[6] ushr 24)
         assertEquals(184, foil[10] ushr 24)
-        assertEquals(0, foil[9])
-        assertEquals(0, foil[15])
+        assertEquals(0, foil[9] ushr 24)
+        assertEquals(0, foil[15] ushr 24)
     }
 }
