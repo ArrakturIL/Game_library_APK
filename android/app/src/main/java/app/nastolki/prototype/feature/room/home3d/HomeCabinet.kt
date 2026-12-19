@@ -15,6 +15,19 @@ import app.nastolki.prototype.ui.RoomRect
 internal const val SHELF_ROW_UNIT = 91.93f
 internal const val SHELF_BOX_BOTTOM_MARGIN = 10.5f
 private const val WINDOW_TOP_IN_CABINET = 41.65f
+internal const val HOME_SPINE_HEIGHT = 76f
+internal const val HOME_CUBBY_WIDTH = 112f
+internal const val HOME_CUBBY_GUTTER = 6f
+internal const val HOME_SIDE_WIDTH = 54f
+
+internal fun homeCubbyLeft(column: Int) = when (column) {
+    0 -> 18f
+    1 -> 80f
+    2 -> 198f
+    else -> 318f
+}
+internal fun homeSpineStart(column: Int) =
+    homeCubbyLeft(column + 1) + HOME_CUBBY_GUTTER - 79.7f
 
 internal fun homeRailTop(row: Int) = WINDOW_TOP_IN_CABINET + SHELF_ROW_UNIT * (row + 1) - SHELF_BOX_BOTTOM_MARGIN
 
@@ -39,7 +52,7 @@ internal fun HomeCabinet(layout: RoomLayout) {
         fun rect(x: Float, y: Float, w: Float, h: Float) = RoomRect(
             (at.left + x * u) * px + offset.x, (at.top + y * u) * px + offset.y, w * u * px, h * u * px,
         )
-        val columns = listOf(18f to 54f, 80f to 112f, 199f to 112f, 318f to 54f)
+        val columns = (0..3).map { homeCubbyLeft(it) to if (it in 1..2) HOME_CUBBY_WIDTH else HOME_SIDE_WIDTH }
         val count = layout.shelfRowsVisible
         val last = homeRailTop(count - 1) + 1f
         world.put(key, buildList {
@@ -50,7 +63,7 @@ internal fun HomeCabinet(layout: RoomLayout) {
                 }
                 add(HomeDraw("Beam_${row + 8}", rect(16f, ledge, 360f, 7f), .150f, .072f, lit = true))
             }
-            val uprights = listOf(8f to 10f, 72f to 8f, 192f to 8f, 311f to 8f, 372f to 10f)
+            val uprights = listOf(8f to 10f, 72f to 8f, 192f to 6f, 310f to 8f, 372f to 10f)
             uprights.forEachIndexed { i, (x, w) ->
                 add(HomeDraw("Beam_$i", rect(x, 27f, w, last - 23f), .17f, .12f, lit = true))
             }
