@@ -50,6 +50,9 @@ import app.nastolki.prototype.R
 import app.nastolki.prototype.data.catalog.GameDocument
 import app.nastolki.prototype.feature.shelves.Spine
 import app.nastolki.prototype.feature.shelves.spineWidth
+import app.nastolki.prototype.feature.shelves.chest.LocalShelfEye
+import app.nastolki.prototype.feature.shelves.chest.ShelfEye
+import androidx.compose.runtime.CompositionLocalProvider
 
 @Composable
 internal fun BookcaseWindow(
@@ -77,7 +80,23 @@ internal fun BookcaseWindow(
             glow.animateTo(.35f, androidx.compose.animation.core.tween(380))
         }
     }
-    BoxWithConstraints(modifier.clipToBounds()) {
+    // The viewer, for the boxes' perspective: in front of the middle of the window, far away (a long lens, as in
+    // the 3D sketch), drifting with the phone's tilt. Pitch is read against a slow average of how the phone is held.
+    val eyeAnchor = remember { FloatArray(2) }
+    val pitch = remember { FloatArray(1) }
+    val unitPx = with(LocalDensity.current) { sceneUnit.dp.toPx() }
+    val eye = remember(unitPx) {
+        val distance = 64f * unitPx * 16f
+        ShelfEye({
+            val t = tilt.value
+            pitch[0] += (t.y - pitch[0]) * .02f
+            Offset(eyeAnchor[0] + t.x * distance * .2f, eyeAnchor[1] + (t.y - pitch[0]) * distance * .12f)
+        }, distance)
+    }
+    CompositionLocalProvider(LocalShelfEye provides eye) {
+    BoxWithConstraints(modifier.clipToBounds().onGloballyPositioned {
+        val r = it.boundsInRoot(); eyeAnchor[0] = r.center.x; eyeAnchor[1] = r.center.y
+    }) {
         val rowHeight = (91.93f * sceneUnit).dp
         val unity = sceneUnit.dp
         val rowPx = with(LocalDensity.current) { rowHeight.roundToPx() }
@@ -116,13 +135,18 @@ internal fun BookcaseWindow(
                             ).width(unity * 95f),
                             horizontalArrangement = Arrangement.spacedBy(unity),
                         ) {
-                            row.getOrNull(n).orEmpty().forEach { id ->
+                            val cell = row.getOrNull(n).orEmpty()
+                            // Where each box stands in its cubby, for the lamp hanging over the cubby's middle.
+                            val starts = cell.runningFold(0f) { x, id -> x + spineWidth(id) + 1f }
+                            cell.forEachIndexed { index, id ->
                                 games[id]?.let { game ->
                                     val isVisible = hiddenId != id
                                     val isHit = hits == null || id in hits
                                     val press = remember(id) { MutableInteractionSource() }
-                                    Spine(game,
-                                        Modifier.width(unity * spineWidth(id)).height(unity * 64f)
+                                    Spine(game, unit = sceneUnit,
+                                        lampDx = 47.5f - (starts[index] + spineWidth(id) / 2f),
+                                        openLeft = index == 0, openRight = index == cell.lastIndex,
+                                        modifier = Modifier.width(unity * spineWidth(id)).height(unity * 64f)
                                             .onGloballyPositioned { bounds[id] = it.boundsInRoot() }
                                             .alpha(if (!isVisible) 0f else if (isHit) 1f else .28f)
                                             .then(if (highlightedId == id) Modifier.drawBehind {
@@ -162,5 +186,6 @@ internal fun BookcaseWindow(
                     .width(2.dp).height(29.dp).background(Color(0xFFEAC581)),
             )
         }
+    }
     }
 }
