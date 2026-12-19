@@ -74,17 +74,16 @@ internal fun Modifier.homeChest(game: GameDocument, slot: Int, unit: Float, visi
         }
     }
     DisposableEffect(room, key) { onDispose { room.parts.remove(key) } }
-    SideEffect {
-        val r = rect
-        val f = finish
-        val z = if (side) HOME_SIDE_Z else HOME_SPINE_Z
-        room.put(key, if (!visible || r == null || f == null) emptyList() else buildList {
-            add(HomeDraw(if (side) "Side_$slot" else "Spine_$slot", r, z, if (side) .102f else .142f,
-                light, image = f.front, normal = f.normal, metal = f.metal, lit = true))
-            if (f.label != null) add(HomeDraw("Label_${if (side) 52 + slot else slot}", r, z + .0018f, .01f,
-                light, image = f.label))
-        })
+    val r = rect
+    val f = finish
+    val z = if (side) HOME_SIDE_Z else HOME_SPINE_Z
+    val draws = if (!visible || r == null || f == null) emptyList() else buildList {
+        add(HomeDraw(if (side) "Side_$slot" else "Spine_$slot", r, z, if (side) .102f else .142f,
+            light, image = f.front, normal = f.normal, metal = f.metal, lit = true))
+        if (f.label != null) add(HomeDraw("Label_${if (side) 52 + slot else slot}", r, z + .0018f, .01f,
+            light, image = f.label))
     }
+    SideEffect { room.put(key, draws) }
     return onGloballyPositioned { coords ->
         val at = coords.positionInRoot() - room.origin
         pixels = coords.size.width to coords.size.height

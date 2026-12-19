@@ -27,8 +27,13 @@ internal object HomeFilm {
         }.getOrDefault(emptyList())
     }
 
-    suspend fun run(readRendered: () -> Long, setTilt: (Offset) -> Unit) {
+    val referenceObjects = setOf("Table", "Plaque", "Medal_0", "Drawer", "FindButton",
+        "CaseEdge", "Meeple", "Hourglass", "Weight", "Age", "Cards", "Played", "Die")
+
+    suspend fun run(readRendered: () -> Long, ready: () -> Boolean, setTilt: (Offset) -> Unit) {
         if (!on) return
+        withTimeout(45_000) { while (!ready()) withFrameNanos { } }
+        Log.i("HomeFilm", "fixture visible")
         val image = marks.getOrNull(still)
         if (image != null) {
             if (image != Offset.Zero) shown(image, readRendered, setTilt)

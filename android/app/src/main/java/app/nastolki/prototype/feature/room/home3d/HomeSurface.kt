@@ -102,7 +102,7 @@ internal fun HomeRoomSurface(tilt: State<Offset>, enabled: Boolean, content: @Co
     }
     LaunchedEffect(engine, room.shown) {
         val s = engine
-        if (s != null && room.shown && HomeFilm.on) HomeFilm.run({ s.rendered }) { sequence = it }
+        if (s != null && room.shown && HomeFilm.on) HomeFilm.run({ s.rendered }, s::filmReady) { sequence = it }
     }
     Box(Modifier.fillMaxSize().then(if (enabled) Modifier.homePicking(room) else Modifier)) {
         engine?.let { s ->
@@ -132,9 +132,10 @@ internal fun Modifier.homeObject(node: String, z: Float, depth: Float, light: Fl
     val key = remember(node) { Any() }
     var rect by remember(node) { mutableStateOf<RoomRect?>(null) }
     DisposableEffect(room, key) { onDispose { room.parts.remove(key) } }
-    androidx.compose.runtime.SideEffect {
-        room.put(key, rect?.let { listOf(HomeDraw(node, homeArtBounds(node, it), z, depth, light, angle = angle, lit = lit)) }.orEmpty())
-    }
+    // Observe measured bounds during composition. Reading them only in SideEffect
+    // leaves stationary art unregistered until something else causes recomposition.
+    val draws = rect?.let { listOf(HomeDraw(node, homeArtBounds(node, it), z, depth, light, angle = angle, lit = lit)) }.orEmpty()
+    androidx.compose.runtime.SideEffect { room.put(key, draws) }
     return onGloballyPositioned { coords ->
         val at = coords.positionInRoot() - room.origin
         rect = RoomRect(at.x, at.y, coords.size.width.toFloat(), coords.size.height.toFloat())

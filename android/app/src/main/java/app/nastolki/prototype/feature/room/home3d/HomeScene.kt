@@ -60,6 +60,7 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
     private var meshesDirty = true
     private var draws = emptyList<HomeDraw>()
     private var tilt = HomeTilt()
+    private var filmedDraws = emptyList<HomeDraw>()
     var rendered = 0L
         private set
 
@@ -168,9 +169,17 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
         renderer.endFrame()
         if (warming) { warmed++; request(); return }
         dirty = false
-        if (HomeFilm.on) engine.flushAndWait()
+        if (HomeFilm.on) {
+            engine.flushAndWait()
+            filmedDraws = draws
+        }
         rendered++
         if (first) { first = false; shown() }
+    }
+
+    fun filmReady(): Boolean {
+        val nodes = filmedDraws.mapTo(mutableSetOf(), HomeDraw::node)
+        return nodes.containsAll(HomeFilm.referenceObjects) && nodes.count { it.startsWith("Spine_") } >= 24
     }
 
     fun destroy() {
