@@ -22,8 +22,9 @@ import androidx.compose.ui.unit.dp
 import app.nastolki.prototype.data.catalog.GameDocument
 import app.nastolki.prototype.ui.boxColors
 
+/** Before its chest has grown (a few frames on first sight), and in tests without a shelf eye: the flat box. */
 @Composable
-internal fun Spine(game: GameDocument, modifier: Modifier) {
+internal fun FlatSpine(game: GameDocument, modifier: Modifier) {
     val measurer = rememberTextMeasurer()
     val (face, ink) = boxColors(game)
     val copies = LocalShelfMarks.current.copies[game.id]
