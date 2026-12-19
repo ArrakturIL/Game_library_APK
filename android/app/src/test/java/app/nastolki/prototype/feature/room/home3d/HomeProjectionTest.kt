@@ -68,6 +68,18 @@ class HomeProjectionTest {
         assertTrue(89f - HOME_SPINE_HEIGHT >= 10f)
     }
 
+    @Test fun fourSpinesFillTheirCubbyWithoutRoundingTheLastOneDown() {
+        val weights = listOf(21, 24, 21, 24)
+        for (row in listOf(137, 185, 257, 353)) {
+            val gap = (row + 50) / 100
+            val widths = homeFullRowWidths(weights, row, gap)
+            assertEquals(row, widths.sum() + 3 * gap)
+            assertEquals(widths[0].toFloat(), widths[2].toFloat(), 1f)
+            assertEquals(widths[1].toFloat(), widths[3].toFloat(), 1f)
+            assertTrue(widths.last() > widths.first())
+        }
+    }
+
     @Test fun tinySensorChangesDoNotScheduleFramesIndefinitely() {
         val previous = HomeTilt(.3f, -.6f)
         assertTrue(!HomeTilt(.301f, -.599f).significantFrom(previous))
