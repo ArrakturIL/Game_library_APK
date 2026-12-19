@@ -65,7 +65,10 @@ internal fun RoomHeader(layout: RoomLayout, count: Int, shelfName: String, enabl
     val plaqueTap = roomTap(Sfx.CLICK, .22f, .85f)
     val medalTap = roomTap(Sfx.TOKEN, .28f)
     val u = layout.unit
-    for (x in listOf(119f, 260f, 352f)) Canvas(Modifier.roomPlace(layout.rect(x, 0f, 10f, if (x == 352f) 27f else 18f)).chrome()) {
+    for ((i, x) in listOf(119f, 260f, 352f).withIndex()) Canvas(
+        Modifier.roomPlace(layout.rect(x, 0f, 10f, if (i == 2) 27f else 18f)).chrome()
+            .homeObject("Chain_$i", .24f, .055f, lit = true),
+    ) {
         val pen = size.width * .18f
         drawRoundRect(Color(0xFFC2914C), Offset(size.width * .21f, size.height * .25f),
             androidx.compose.ui.geometry.Size(size.width * .61f, size.width * 1.03f),

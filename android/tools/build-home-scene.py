@@ -158,11 +158,31 @@ def edge(im):
 
 
 def object_(name, art, side, inset=.93):
-    im = image(art, cap=200, trim=True)
+    # The largest controls display at over 400 physical pixels on Android.
+    cap = {'Plaque': 640, 'FindButton': 480, 'Drawer': 360}.get(name, 240)
+    im = image(art, cap=cap, trim=True)
     front = edge(im)
     back = [(x*inset, y*inset, -1) for x, y, _ in front]
     f = material(name+'Face', tex=texture(im), flat=True, cutout=True)
     node(name, patch([quad(SQUARE)], f), patch(walls(front, back), side))
+
+
+def chain(name, material_id, ratio):
+    # Match the previous Canvas outline; use an actual brass tube and hanger.
+    angles = [i * math.tau / 24 for i in range(24)]
+    center = .25 - .515 / ratio
+    rings = []
+    for a in angles:
+        cx, cy = .01 + .275 * math.cos(a), center + .47 / ratio * math.sin(a)
+        rings.append([(cx + .075 * math.cos(a) * math.cos(t), cy + .075 / ratio * math.sin(a) * math.cos(t),
+                       -.33 + .28 * math.sin(t)) for t in [i * math.tau / 8 for i in range(8)]])
+    faces = []
+    for i in range(len(rings)):
+        nums = rings[i], rings[(i + 1) % len(rings)]
+        faces.extend(quad([nums[0][j], nums[1][j], nums[1][(j + 1) % 8], nums[0][(j + 1) % 8]]) for j in range(8))
+    hanger = [(-.045, .14, 0), (.065, .14, 0), (.065, .49, 0), (-.045, .49, 0)]
+    back = [(x, y, -.64) for x, y, _ in hanger]
+    node(name, patch(faces + [quad(hanger)] + walls(hanger, back), material_id))
 
 
 def main():
@@ -172,7 +192,13 @@ def main():
     cream = material('Ivory', (.81, .63, .41, 1), rough=.42)
     pad = material('Green felt', (.04, .13, .077, 1), rough=1)
     wall = material('Painted wall', tex=texture(image('room', 896, opaque=True)), flat=True)
-    node('Wall', patch([quad(SQUARE)], wall))
+    # Extend only the edge UVs beyond 0..1 (clamp), without shifting the
+    # neutral room texture. An angled camera otherwise exposes a bare strip.
+    wall_quad = [(-.5, -.60, 0), (.5, -.60, 0), (.5, .60, 0), (-.5, .60, 0)]
+    wall_uv = [(0, 1.10), (1, 1.10), (1, -.10), (0, -.10)]
+    node('Wall', patch([quad(wall_quad, wall_uv)], wall))
+    for i, ratio in enumerate((1.8, 1.8, 2.7)):
+        chain(f'Chain_{i}', gold, ratio)
 
     # Use the actual cabinet fascia in the same direction the wood runs.
     # A cab_row shelf crop included the middle upright and the lamp spill.
@@ -209,17 +235,17 @@ def main():
 
     # y=-.22 at the player-facing edge, +.5 at the rear. Four independent
     # modeled edge strips keep their depth and do not cover the playing area.
-    near_y, far_y = -.23, .5
-    outer = [(-.50, near_y, 0), (.50, near_y, 0), (.425, far_y, -1), (-.425, far_y, -1)]
+    near_y, far_y, apron_y = -.175, .455, -.42
+    outer = [(-.50, near_y, 0), (.50, near_y, 0), (.365, far_y, -1), (-.365, far_y, -1)]
     inner = [(-.469, near_y+.055, -.075), (.469, near_y+.055, -.075),
-             (.405, far_y-.036, -.951), (-.405, far_y-.036, -.951)]
+             (.345, far_y-.036, -.951), (-.345, far_y-.036, -.951)]
     border = [quad([outer[i], outer[(i+1)%4], inner[(i+1)%4], inner[i]])
               for i in range(4)]
-    front = [(-.50, -.50, 0), (.50, -.50, 0), outer[1], outer[0]]
+    front = [(-.50, apron_y, 0), (.50, apron_y, 0), outer[1], outer[0]]
     node('Table', patch([quad(inner)], felt_mat), patch(border, edge_mat),
          patch([quad(front)], apron_mat),
-         patch([quad([front[0], outer[0], outer[3], (-.425, far_y-.15, -1)]),
-                quad([outer[1], front[1], (.425, far_y-.15, -1), outer[2]])], wood))
+         patch([quad([front[0], outer[0], outer[3], (-.365, far_y-.15, -1)]),
+                quad([outer[1], front[1], (.365, far_y-.15, -1), outer[2]])], wood))
 
     for name, art, side in [
         ('Plaque','plaque',wood), ('Medal','medal',gold),
