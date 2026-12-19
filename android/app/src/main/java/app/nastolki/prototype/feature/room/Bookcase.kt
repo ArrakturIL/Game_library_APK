@@ -158,7 +158,8 @@ internal fun BookcaseWindow(
                                             .alpha(if (!isVisible) 0f else if (isHit) 1f else .28f)
                                             .homeHit(.075f, interactive && isVisible) { spineTap(); onGame(game) }
                                             .homeChest(game, (rowIndex % 5) * 8 + n * 4 + index, sceneUnit, isVisible,
-                                                if (highlightedId == id) 1.65f else if (isHit) 1f else .28f)
+                                                if (highlightedId == id) 1.65f else if (isHit) 1f else .28f,
+                                                lampDx = 47.5f - (starts[index] + spineWidth(id) / 2f))
                                             .then(if (highlightedId == id) Modifier.drawBehind {
                                                 val g = glow.value
                                                 drawRect(Brush.radialGradient(listOf(Color(0xFFFFD47A).copy(alpha = .55f * g), Color.Transparent),

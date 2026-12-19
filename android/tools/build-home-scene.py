@@ -276,10 +276,10 @@ def main():
     node('CaseEdge', patch([quad(SQUARE)], case_face), patch(walls(outline, edge_back), gold))
 
     base = texture(Image.new('RGB',(4,4),(103,62,29)))
-    normal = texture(Image.new('RGB',(4,4),(128,128,255)))
-    metal_mask = texture(Image.new('RGB', (4, 4), (255, 205, 0)))
+    # The chest front carries the reference lamp response from #112; a
+    # second light pass altered its colours. The other faces are lit meshes.
     for name in ('SpinePrototype', 'SidePrototype'):
-        front = material(name+'Front', tex=base, normal=normal, metal=1, rough=1, metal_map=metal_mask)
+        front = material(name+'Front', tex=base, flat=True)
         block(name, front, wood, .99)
     label = material('Crisp text decal', tex=texture(Image.new('RGBA',(4,4),(0,0,0,0))),
                      flat=True, blend=True)
