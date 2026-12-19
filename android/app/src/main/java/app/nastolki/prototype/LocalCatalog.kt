@@ -1,5 +1,6 @@
 package app.nastolki.prototype
 
+import app.nastolki.prototype.feature.room.home3d.HomeFilm
 import app.nastolki.prototype.ui.BoxColorProvider
 import app.nastolki.prototype.ui.PaperToast
 import app.nastolki.prototype.feature.card.CatalogForm
@@ -147,7 +148,8 @@ internal fun LocalCatalog(store: CatalogStore, invite: String? = null, onInviteS
     }
     val enrichment = rememberCatalogEnrichment(store, life, profile.accountId, viewId, editorOpen,
         ownGames, ownIds, local) { writeSequence++ }
-    val pool = enrichment.pool
+    val filmGames = remember(context) { HomeFilm.fixture(context) }
+    val pool = filmGames.ifEmpty { enrichment.pool }
     val owners = remember(pool, circle?.id, profile.accountId) { if (circle == null) emptyList() else roomOwners(pool, profile.accountId) }
     val selected = pool.firstOrNull { it.id == selectedId }
     val pendingDelete = ownGames.firstOrNull { it.id == pendingDeleteId }
@@ -257,7 +259,7 @@ internal fun LocalCatalog(store: CatalogStore, invite: String? = null, onInviteS
                     val marks = remember(pool, circle?.id, profile.accountId, ownIds) { shelfMarks(pool, circle != null, profile.accountId, ownIds) }
                     CompositionLocalProvider(LocalShelfMarks provides marks) { BoxColorProvider(pool) {
                         LivingRoom(
-                            shelfPool, matching, filters, local == null && !readError, readError, false,
+                            shelfPool, matching, filters, local == null && !readError && filmGames.isEmpty(), readError && filmGames.isEmpty(), filmGames.isNotEmpty(),
                             selectedId, rollId, searchOpen, query, sound, shelf,
                             onQuery = { query = it }, onSearch = { if (searchOpen) closeSearch() else searchOpen = true },
                             onSelect = ::open, onClose = { selectedId = null }, onIndex = { showIndex = true },

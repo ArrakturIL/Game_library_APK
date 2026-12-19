@@ -1,5 +1,9 @@
 package app.nastolki.prototype.feature.filters
 
+import app.nastolki.prototype.feature.room.home3d.homeHit
+import app.nastolki.prototype.feature.room.home3d.homeTouch
+import app.nastolki.prototype.feature.room.home3d.homeObject
+import app.nastolki.prototype.feature.room.home3d.LocalHomeRoom
 import app.nastolki.prototype.ui.paperPress
 import androidx.compose.runtime.LaunchedEffect
 
@@ -128,6 +132,7 @@ internal fun TableObjects(
 ) {
     val itemTap = roomTap(Sfx.CLOTH, .3f)
     val dieTap = roomTap(Sfx.FELT, .4f, 1.1f)
+    val home = LocalHomeRoom.current
     val hasOwners = owners.size > 1
     val itemWidth = if (hasOwners) 42f else 50f
     val artHeight = if (hasOwners) 34f else 40f
@@ -149,20 +154,23 @@ internal fun TableObjects(
             val press = remember(kind) { MutableInteractionSource() }
             Column(Modifier.width((itemWidth * unit).dp).height((58 * unit).dp)
                 .alpha(if (value == null && !filters.isEmpty) .55f else 1f)
+                .homeHit(.60f, enabled) { itemTap(); onFilter(kind) }
                 .liftOnPress(press, 4.dp, .06f)
                 .semantics { contentDescription = label }
                 .clickable(press, null, role = Role.Button, enabled = enabled) { itemTap(); onFilter(kind) },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
                 Box(Modifier.height((artHeight * unit).dp).width(((itemWidth - 3) * unit).dp), contentAlignment = Alignment.Center) {
-                    RoomArt(kind.art, Modifier.matchParentSize())
+                    val mesh = listOf("Meeple", "Hourglass", "Weight", "Age", "Cards", "Played", "Owner")[index]
+                    RoomArt(kind.art, Modifier.matchParentSize().homeObject(mesh, .60f, .125f,
+                        light = if (value == null && !filters.isEmpty) .55f else 1f, lit = true))
                     if (kind == FilterKind.PLAYED || kind == FilterKind.OWNER) {
-                        Text(if (kind == FilterKind.OWNER) "☺" else "✓", Modifier.offset(y = (-1).dp),
+                        Text(if (kind == FilterKind.OWNER) "☺" else "✓", Modifier.homeTouch(.60f).offset(y = (-1).dp),
                             style = roomCaption.copy(fontSize = (15 * unit).sp, shadow = null, color = medalInk))
                     }
                 }
                 val showValue = value != null
                 val shape = RoundedCornerShape(10.dp)
-                Text(value ?: label, Modifier.padding(top = (2 * unit).dp)
+                Text(value ?: label, Modifier.homeTouch(.60f).padding(top = (2 * unit).dp)
                     .then(if (showValue) Modifier.background(
                         Brush.verticalGradient(listOf(Color(0xFFF6D894), Color(0xFFC9973F))), shape).padding(horizontal = 4.dp) else Modifier),
                     style = roomCaption.copy(fontSize = ((if (showValue) 9.5f else 11.5f) * unit).sp,
@@ -173,15 +181,18 @@ internal fun TableObjects(
         }
         Column(Modifier.width((itemWidth * unit).dp).height((56 * unit).dp)
             .semantics { contentDescription = "случайно" }
+            .homeHit(.60f, enabled) { dieTap(); onRoll() }
             .paperPress(enabled, label = "Случайная игра") { dieTap(); onRoll() },
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-            RoomArt(R.drawable.room_die, Modifier.size((34 * unit).dp).graphicsLayer {
+            val spin = if (home == null) 0f else diceProgress.value
+            RoomArt(R.drawable.room_die, Modifier.size((34 * unit).dp)
+                .homeObject("Die", .60f, .15f, lit = true, angle = -(6f * Math.PI.toFloat()) * spin).graphicsLayer {
                 val t = diceProgress.value
-                rotationZ = 1080f * t
+                rotationZ = if (home?.shown == true) 0f else 1080f * t
                 scaleX = 1f + .35f * (1f - kotlin.math.abs(2f * t - 1f))
                 scaleY = scaleX
             })
-            Text("случайно", Modifier.padding(top = (2 * unit).dp),
+            Text("случайно", Modifier.homeTouch(.60f).padding(top = (2 * unit).dp),
                 style = roomCaption.copy(fontFamily = roomHand, fontSize = (11.5f * unit).sp), maxLines = 1)
         }
     }

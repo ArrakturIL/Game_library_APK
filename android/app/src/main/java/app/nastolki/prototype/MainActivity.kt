@@ -1,5 +1,6 @@
 package app.nastolki.prototype
 
+import app.nastolki.prototype.feature.room.home3d.HomeFilm
 import androidx.compose.runtime.CompositionLocalProvider
 import app.nastolki.prototype.ui.LocalRoomSfx
 import app.nastolki.prototype.ui.rememberRoomSfx
@@ -34,7 +35,10 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
-        CaseFilm.on = intent.getBooleanExtra("case_film", false) && applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        val debug = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        CaseFilm.on = debug && intent.getBooleanExtra("case_film", false)
+        HomeFilm.on = debug && intent.getBooleanExtra("home_film", false)
+        HomeFilm.still = if (HomeFilm.on) intent.getIntExtra("home_pose", -1) else -1
         if (savedInstanceState == null) invite = inviteOf(intent)
         val catalog = CatalogStore.open(applicationContext)
         setContent {

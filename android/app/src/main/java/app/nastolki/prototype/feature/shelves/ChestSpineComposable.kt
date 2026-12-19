@@ -41,9 +41,9 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 internal fun Spine(game: GameDocument, modifier: Modifier, unit: Float = 0f, lampDx: Float = 0f,
-    openLeft: Boolean = false, openRight: Boolean = false) {
+    openLeft: Boolean = false, openRight: Boolean = false, filament: Boolean = false) {
     val shelfEye = LocalShelfEye.current
-    if (shelfEye == null || unit <= 0f) { FlatSpine(game, modifier); return }
+    if (filament || shelfEye == null || unit <= 0f) { FlatSpine(game, modifier); return }
     val (faceColor, _) = boxColors(game)
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current

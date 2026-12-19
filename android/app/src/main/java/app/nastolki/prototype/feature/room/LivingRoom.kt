@@ -1,5 +1,9 @@
 package app.nastolki.prototype.feature.room
 
+import app.nastolki.prototype.feature.room.home3d.HomeCabinet
+import app.nastolki.prototype.feature.room.home3d.LocalHomeRoom
+import app.nastolki.prototype.feature.room.home3d.homeFallback
+import app.nastolki.prototype.feature.room.home3d.homeObject
 import app.nastolki.prototype.ui.paperPress
 import app.nastolki.prototype.ui.PaperButton
 import app.nastolki.prototype.feature.shelves.LocalShelfMarks
@@ -160,7 +164,8 @@ internal fun LivingRoom(
                 }
             }
         }
-        .onGloballyPositioned { sceneOrigin = it.positionInRoot() }) {
+        .onGloballyPositioned { sceneOrigin = it.positionInRoot() }, homeEnabled = flight == null && selectedId == null) {
+        val home = LocalHomeRoom.current
         val width = maxWidth.value
         val height = maxHeight.value
         val layout = remember(width, height) { RoomLayout(width, height) }
@@ -257,11 +262,12 @@ internal fun LivingRoom(
 
         Box(Modifier.fillMaxSize().graphicsLayer {
             val p = progress()
-            translationY = p * layout.selectionShift.dp.toPx() + tilt.value.y * 1.5.dp.toPx()
-            translationX = tilt.value.x * 4.dp.toPx()
+            translationY = p * layout.selectionShift.dp.toPx() + if (home?.shown == true) 0f else tilt.value.y * 1.5.dp.toPx()
+            translationX = if (home?.shown == true) 0f else tilt.value.x * 4.dp.toPx()
             scaleX = 1f + p; scaleY = scaleX; transformOrigin = TransformOrigin(.5f, layout.worldOriginY / height)
         }) {
-            RoomArt(R.drawable.room_cab_frame, Modifier.roomPlace(layout.cabinet), ContentScale.FillBounds)
+            HomeCabinet(layout)
+            RoomArt(R.drawable.room_cab_frame, Modifier.roomPlace(layout.cabinet).homeFallback(), ContentScale.FillBounds)
             BookcaseWindow(byId, rows, ids, flight?.id, highlightedId, layout.shelfRowsVisible, layout.unit, inputReady, tilt, shelf, bounds, { game ->
                 clickedFrom = bounds[game.id]?.let { game.id to it }
                 onSelect(game)
@@ -276,7 +282,7 @@ internal fun LivingRoom(
             }
             if (lifted) Box(Modifier.roomPlace(layout.cabinet).graphicsLayer { alpha = progress() }.background(Color(0xFF0A0502).copy(alpha = .62f)))
         }
-        RoomArt(R.drawable.catalog_table, Modifier.roomPlace(layout.table).graphicsLayer {
+        RoomArt(R.drawable.catalog_table, Modifier.roomPlace(layout.table).homeObject("Table", .48f, .42f, lit = true).graphicsLayer {
             // Sub-pixel move from the resting table to the focused one.
             val at = layout.table.to(layout.focusedTable, progress())
             transformOrigin = TransformOrigin(0f, 0f)
@@ -284,7 +290,7 @@ internal fun LivingRoom(
             translationX = (at.left - layout.table.left).dp.toPx() - tilt.value.x * 2.dp.toPx()
             translationY = (at.top - layout.table.top).dp.toPx() - tilt.value.y * 1.dp.toPx()
         }, ContentScale.FillBounds)
-        RoomLight(tilt, focusProgress, Modifier.fillMaxSize())
+        if (home?.shown != true) RoomLight(tilt, focusProgress, Modifier.fillMaxSize())
 
         if (interactive) {
             if (searchOpen) {

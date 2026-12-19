@@ -1,0 +1,164 @@
+package app.nastolki.prototype.feature.room.home3d
+
+import android.os.Build
+import android.view.TextureView
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.nastolki.prototype.feature.shelves.chest.ChestCache
+import app.nastolki.prototype.ui.RoomRect
+import android.util.Log
+
+internal val LocalHomeRoom = compositionLocalOf<HomeRoomState?> { null }
+
+internal class HomeRoomState {
+    val parts = mutableStateMapOf<Any, List<HomeDraw>>()
+    val hits = mutableStateMapOf<Any, HomeHit>()
+    var origin by mutableStateOf(Offset.Zero)
+    var surface by mutableStateOf(RoomRect(0f, 0f, 0f, 0f))
+    var tilt by mutableStateOf(HomeTilt())
+    var shown by mutableStateOf(false)
+
+    fun put(key: Any, next: List<HomeDraw>) {
+        if (parts[key] != next) parts[key] = next
+    }
+
+    fun frame(): List<HomeDraw> {
+        if (surface.width < 1f || surface.height < 1f) return emptyList()
+        return listOf(HomeDraw("Wall", surface.copy(left = -surface.width * .11f, top = -8f,
+            width = surface.width * 1.22f, height = surface.height + 16f), -.70f, .03f)) + parts.values.flatten()
+    }
+
+    fun projectedDelta(rect: RoomRect, z: Float): HomePoint {
+        if (!shown || surface.width < 1f || surface.height < 1f) return HomePoint(0f, 0f)
+        val p = HomeProjection(surface.width, surface.height)
+        val at = p.project(p.unproject(rect.centerX, rect.centerY, z), tilt)
+        return HomePoint(at.x - rect.centerX, at.y - rect.centerY)
+    }
+}
+
+@Composable
+internal fun HomeRoomSurface(tilt: State<Offset>, enabled: Boolean, content: @Composable BoxScope.() -> Unit) {
+    // Robolectric cannot open Filament; the same modifier/layout tree supplies the reference screens.
+    val supported = !Build.FINGERPRINT.contains("robolectric", ignoreCase = true) && !ChestCache.inline
+    val room = remember { HomeRoomState() }
+    var engine by remember { mutableStateOf<HomeScene?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    var sequence by remember { mutableStateOf(Offset.Zero) }
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(supported, context, lifecycle) {
+        val s = if (supported && !failed) runCatching { HomeScene(context) {
+            room.shown = true
+            if (HomeFilm.on) Log.i("HomeFilm", "ready")
+        } }.onFailure { failed = true; Log.w("HomeScene", "Доступен резервный рисунок комнаты", it) }.getOrNull() else null
+        engine = s
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) s?.setActive(true)
+            if (event == Lifecycle.Event.ON_PAUSE) s?.setActive(false)
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            room.shown = false
+            engine = null
+            s?.destroy()
+        }
+    }
+    LaunchedEffect(engine, enabled) {
+        engine?.setActive(enabled && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+        if (!enabled) return@LaunchedEffect
+        val s = engine ?: return@LaunchedEffect
+        snapshotFlow {
+            val raw = if (HomeFilm.on) sequence else tilt.value
+            Triple(room.frame(), HomeTilt(raw.x, -raw.y), room.shown)
+        }.collect { (nodes, pose) ->
+            if (HomeFilm.on || pose.significantFrom(room.tilt)) room.tilt = pose
+            s.update(nodes, room.tilt, force = HomeFilm.on)
+        }
+    }
+    LaunchedEffect(engine, room.shown) {
+        val s = engine
+        if (s != null && room.shown && HomeFilm.on) HomeFilm.run({ s.rendered }) { sequence = it }
+    }
+    Box(Modifier.fillMaxSize().then(if (enabled) Modifier.homePicking(room) else Modifier)) {
+        engine?.let { s ->
+            AndroidView(
+                factory = { ctx -> TextureView(ctx).apply {
+                    isClickable = false
+                    importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    s.attach(this)
+                } },
+                modifier = Modifier.matchParentSize().onGloballyPositioned {
+                    room.origin = it.positionInRoot()
+                    room.surface = RoomRect(0f, 0f, it.size.width.toFloat(), it.size.height.toFloat())
+                }.graphicsLayer { alpha = if (room.shown && enabled) 1f else 0f },
+            )
+        }
+        CompositionLocalProvider(LocalHomeRoom provides room.takeIf { enabled && supported && !failed }) {
+            content()
+        }
+    }
+}
+
+/** Registers the measured artwork, leaving Compose clicks/semantics and a 2D fallback in the same place. */
+@Composable
+internal fun Modifier.homeObject(node: String, z: Float, depth: Float, light: Float = 1f,
+    lit: Boolean = false, angle: Float = 0f, showFallback: Boolean = false): Modifier {
+    val room = LocalHomeRoom.current ?: return this
+    val key = remember(node) { Any() }
+    var rect by remember(node) { mutableStateOf<RoomRect?>(null) }
+    DisposableEffect(room, key) { onDispose { room.parts.remove(key) } }
+    androidx.compose.runtime.SideEffect {
+        room.put(key, rect?.let { listOf(HomeDraw(node, homeArtBounds(node, it), z, depth, light, angle = angle, lit = lit)) }.orEmpty())
+    }
+    return onGloballyPositioned { coords ->
+        val at = coords.positionInRoot() - room.origin
+        rect = RoomRect(at.x, at.y, coords.size.width.toFloat(), coords.size.height.toFloat())
+    }.drawWithContent { if (!room.shown || showFallback) drawContent() }
+}
+
+@Composable
+internal fun Modifier.homeFallback(): Modifier {
+    val room = LocalHomeRoom.current ?: return this
+    return drawWithContent { if (!room.shown) drawContent() }
+}
+
+/** Keep touch targets, focus and glyphs attached to the projected center, not to a stationary screen grid. */
+@Composable
+internal fun Modifier.homeTouch(z: Float): Modifier {
+    val room = LocalHomeRoom.current ?: return this
+    var rect = remember { RoomRect(0f, 0f, 0f, 0f) }
+    return onGloballyPositioned { coords ->
+        val at = coords.positionInRoot() - room.origin
+        val before = room.projectedDelta(rect, z)
+        rect = RoomRect(at.x - before.x, at.y - before.y, coords.size.width.toFloat(), coords.size.height.toFloat())
+    }.graphicsLayer {
+        val shift = room.projectedDelta(rect, z)
+        translationX = shift.x
+        translationY = shift.y
+    }
+}

@@ -1,5 +1,9 @@
 package app.nastolki.prototype.feature.room
 
+import app.nastolki.prototype.feature.room.home3d.homeHit
+import app.nastolki.prototype.feature.room.home3d.LocalHomeRoom
+import app.nastolki.prototype.feature.room.home3d.homeChest
+import app.nastolki.prototype.feature.room.home3d.homeFallback
 import androidx.compose.ui.draw.drawBehind
 
 import androidx.compose.runtime.LaunchedEffect
@@ -70,6 +74,7 @@ internal fun BookcaseWindow(
     onGame: (GameDocument) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val filament = LocalHomeRoom.current?.shown == true
     val spineTap = roomTap(Sfx.SPINE, .36f)
     // The die's pick glows: three warm pulses, then a steady gold edge (finite, so tests can go idle).
     val glow = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -112,12 +117,12 @@ internal fun BookcaseWindow(
             flingBehavior = rememberSnapFlingBehavior(state, snapPosition = SnapPosition.Start),
             userScrollEnabled = interactive,
         ) {
-            items(rows.size) { index ->
-                val row = rows[index]
+            items(rows.size) { rowIndex ->
+                val row = rows[rowIndex]
                 Box(Modifier.fillMaxWidth().height(rowHeight)) {
-                    RoomArt(R.drawable.catalog_shelf, Modifier.matchParentSize(), ContentScale.FillBounds)
+                    RoomArt(R.drawable.catalog_shelf, Modifier.matchParentSize().homeFallback(), ContentScale.FillBounds)
                     // Own layer: the tilt redraws only this glow, not the spines beside it.
-                    Canvas(Modifier.matchParentSize().graphicsLayer()) {
+                    Canvas(Modifier.matchParentSize().homeFallback().graphicsLayer()) {
                         val ambient = tilt.value
                         val y = size.height * .10f
                         drawRect(Brush.radialGradient(
@@ -143,12 +148,15 @@ internal fun BookcaseWindow(
                                     val isVisible = hiddenId != id
                                     val isHit = hits == null || id in hits
                                     val press = remember(id) { MutableInteractionSource() }
-                                    Spine(game, unit = sceneUnit,
+                                    Spine(game, unit = sceneUnit, filament = filament,
                                         lampDx = 47.5f - (starts[index] + spineWidth(id) / 2f),
                                         openLeft = index == 0, openRight = index == cell.lastIndex,
                                         modifier = Modifier.width(unity * spineWidth(id)).height(unity * 64f)
                                             .onGloballyPositioned { bounds[id] = it.boundsInRoot() }
                                             .alpha(if (!isVisible) 0f else if (isHit) 1f else .28f)
+                                            .homeHit(.075f, interactive && isVisible) { spineTap(); onGame(game) }
+                                            .homeChest(game, (rowIndex % 5) * 8 + n * 4 + index, sceneUnit, isVisible,
+                                                if (highlightedId == id) 1.65f else if (isHit) 1f else .28f)
                                             .then(if (highlightedId == id) Modifier.drawBehind {
                                                 val g = glow.value
                                                 drawRect(Brush.radialGradient(listOf(Color(0xFFFFD47A).copy(alpha = .55f * g), Color.Transparent),

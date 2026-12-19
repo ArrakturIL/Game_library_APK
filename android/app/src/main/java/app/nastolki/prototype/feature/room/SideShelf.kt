@@ -1,5 +1,9 @@
 package app.nastolki.prototype.feature.room
 
+import app.nastolki.prototype.feature.room.home3d.homeHit
+import app.nastolki.prototype.feature.room.home3d.LocalHomeRoom
+import app.nastolki.prototype.feature.room.home3d.homeChest
+import app.nastolki.prototype.feature.room.home3d.homeFallback
 import app.nastolki.prototype.ui.roomTap
 
 import app.nastolki.prototype.ui.Sfx
@@ -78,19 +82,19 @@ internal fun SideShelf(
         if (game.id == hidden) return@forEachIndexed
         // Nearly the cubby's width (owner, 19.12: at 42 the boxes filled less than half the shelf); 3 more for the side.
         val size = 50f * u
-        FaceBox(game, RoomRect(column + .5f * u, cabinet.top + (floors[i] - 1) * u - size, size, size), u, interactive, right, choose)
+        FaceBox(game, RoomRect(column + .5f * u, cabinet.top + (floors[i] - 1) * u - size, size, size), u, interactive, right, i + if (right) 4 else 0, choose)
     }
 }
 
 @Composable
-private fun FaceBox(game: GameDocument, at: RoomRect, u: Float, interactive: Boolean, right: Boolean, choose: (GameDocument, Rect?) -> Unit) {
+private fun FaceBox(game: GameDocument, at: RoomRect, u: Float, interactive: Boolean, right: Boolean, slot: Int, choose: (GameDocument, Rect?) -> Unit) {
     val tap = roomTap(Sfx.SPINE, .36f, .9f)
     var origin by remember(game.id) { mutableStateOf<Rect?>(null) }
     val (face, ink) = boxColors(game)
     val cover = game.fields().coverUrl
     val depth = 3f * u
     // Lid edge above and the side to the right, drawn around the face.
-    Canvas(Modifier.roomPlace(RoomRect(at.left, at.top - depth, at.width + depth, at.height + depth))) {
+    Canvas(Modifier.roomPlace(RoomRect(at.left, at.top - depth, at.width + depth, at.height + depth)).homeFallback()) {
         val d = depth.dp.toPx()
         val top = if (cover.isBlank()) lerp(face, Color.White, .2f) else Color(0xFF2A1A0E)
         drawPath(Path().apply {
@@ -102,14 +106,15 @@ private fun FaceBox(game: GameDocument, at: RoomRect, u: Float, interactive: Boo
     }
     val shape = RoundedCornerShape(1.5.dp)
     Box(
-        Modifier.roomPlace(at).shadow(3.dp, shape).clip(shape).background(face)
+        Modifier.roomPlace(at).homeHit(.085f, interactive) { tap(); choose(game, origin) }.homeChest(game, slot, u, visible = true, light = 1f, side = true)
+            .shadow(3.dp, shape).clip(shape).background(face)
             .onGloballyPositioned { origin = it.boundsInRoot() }
             .then(if (interactive) Modifier.semantics { contentDescription = game.title }
                 .clickable(role = Role.Button, onClickLabel = if (right) "Открыть часто играемую" else "Открыть любимую") { tap(); choose(game, origin) }
                 else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        LocalCover(cover, Modifier.matchParentSize(), scale = ContentScale.Crop) {
+        if (LocalHomeRoom.current?.shown != true) LocalCover(cover, Modifier.matchParentSize(), scale = ContentScale.Crop) {
             // No photo: the lid of the same brass-bound chest as the boxes on the shelves (owner, 19.12).
             ChestCover(game, u, Modifier.matchParentSize()) {
                 FittedSceneText(game.title,

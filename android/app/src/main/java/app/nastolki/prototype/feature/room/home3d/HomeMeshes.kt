@@ -1,0 +1,106 @@
+package app.nastolki.prototype.feature.room.home3d
+
+import android.graphics.Bitmap
+import com.google.android.filament.Engine
+import com.google.android.filament.Scene
+import com.google.android.filament.Texture
+import com.google.android.filament.TextureSampler
+import com.google.android.filament.android.TextureHelper
+import com.google.android.filament.gltfio.FilamentAsset
+import app.nastolki.prototype.ui.RoomRect
+import kotlin.math.cos
+import kotlin.math.sin
+
+internal data class HomeDraw(
+    val node: String,
+    val rect: RoomRect,
+    val z: Float,
+    val depth: Float,
+    val light: Float = 1f,
+    val angle: Float = 0f,
+    val image: Bitmap? = null,
+    val normal: Bitmap? = null,
+    val metal: Bitmap? = null,
+    val lit: Boolean = false,
+)
+
+/** Move and reuse a bounded pool; neither layer creation nor texture decoding runs in the render loop. */
+internal class HomeMeshes(private val engine: Engine, private val scene: Scene, private val asset: FilamentAsset) {
+    private val transform = engine.transformManager
+    private val renderable = engine.renderableManager
+    private val seen = mutableMapOf<String, Int>()
+    private val active = mutableMapOf<String, HomeDraw>()
+    private val bound = mutableMapOf<Pair<String, String>, Pair<Bitmap, Texture>>()
+    private val sampler = TextureSampler(TextureSampler.MinFilter.LINEAR, TextureSampler.MagFilter.LINEAR,
+        TextureSampler.WrapMode.CLAMP_TO_EDGE).apply { anisotropy = 4f }
+
+    fun update(draws: List<HomeDraw>, p: HomeProjection) {
+        val names = draws.mapTo(mutableSetOf(), HomeDraw::node)
+        for (previous in (active.keys - names)) {
+            scene.removeEntity(seen.getValue(previous))
+            active.remove(previous)
+        }
+        for (d in draws) {
+            val id = seen.getOrPut(d.node) { asset.getFirstEntityByName(d.node) }
+            if (id == 0) continue
+            val handle = renderable.getInstance(id)
+            if (handle == 0) continue
+            val model = matrix(p, d)
+            transform.setTransform(transform.getInstance(id), model)
+            val prev = active[d.node]
+            if (prev == null) {
+                scene.addEntity(id)
+                renderable.setCastShadows(handle, d.lit)
+                renderable.setReceiveShadows(handle, d.lit)
+            }
+            if (prev != d) {
+                val mat = renderable.getMaterialInstanceAt(handle, 0)
+                d.image?.let { bitmap -> bind(d.node, "baseColorMap", bitmap, true) { mat.setParameter("baseColorMap", it, sampler) } }
+                d.normal?.let { bitmap -> bind(d.node, "normalMap", bitmap, false) { mat.setParameter("normalMap", it, sampler) } }
+                d.metal?.let { bitmap -> bind(d.node, "metallicRoughnessMap", bitmap, false) {
+                    mat.setParameter("metallicRoughnessMap", it, sampler)
+                } }
+                if (d.node.startsWith("Spine_") || d.node.startsWith("Side_") ||
+                    d.node.startsWith("Label_") || d.node in DIMMABLE)
+                    mat.setParameter("baseColorFactor", d.light, d.light, d.light, 1f)
+            }
+            active[d.node] = d
+        }
+    }
+
+    private fun matrix(p: HomeProjection, d: HomeDraw): FloatArray {
+        val b = d.rect
+        val l = p.unproject(b.left, b.top, d.z)
+        val r = p.unproject(b.right, b.bottom, d.z)
+        val x = r.x - l.x
+        val y = l.y - r.y
+        val c = cos(d.angle)
+        val s = sin(d.angle)
+        return floatArrayOf(c * x, s * x, 0f, 0f, -s * y, c * y, 0f, 0f,
+            0f, 0f, d.depth, 0f, (l.x + r.x) * .5f, (l.y + r.y) * .5f, d.z, 1f)
+    }
+
+    private fun bind(node: String, name: String, bitmap: Bitmap, srgb: Boolean, set: (Texture) -> Unit) {
+        val key = node to name
+        val current = bound[key]
+        if (current?.first === bitmap) return
+        val next = Texture.Builder().width(bitmap.width).height(bitmap.height).levels(1)
+            .sampler(Texture.Sampler.SAMPLER_2D)
+            .format(if (srgb) Texture.InternalFormat.SRGB8_A8 else Texture.InternalFormat.RGBA8).build(engine)
+        TextureHelper.setBitmap(engine, next, 0, bitmap)
+        set(next)
+        bound[key] = bitmap to next
+        current?.second?.let(engine::destroyTexture)
+    }
+
+    fun clear() {
+        active.keys.forEach { scene.removeEntity(seen.getValue(it)) }
+        bound.values.forEach { engine.destroyTexture(it.second) }
+        active.clear()
+        bound.clear()
+    }
+
+    private companion object {
+        val DIMMABLE = setOf("Meeple", "Hourglass", "Weight", "Age", "Cards", "Played", "Owner", "Die")
+    }
+}
