@@ -42,6 +42,7 @@ class ReferenceScreensTest {
     fun captureReferenceScreens() {
         assumeTrue("Reference screens run only with -Pnastolki.shots", dir.isNotBlank())
         File(dir).mkdirs()
+        app.nastolki.prototype.feature.shelves.chest.ChestCache.inline = true
         val app = ApplicationProvider.getApplicationContext<android.app.Application>()
         // Still frame: the room's light, dust and glints stop as with "remove animations".
         Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
@@ -104,6 +105,10 @@ class ReferenceScreensTest {
             firstInstallTime = 1L; lastUpdateTime = 2L
         }
         screen("16-что-нового") {}
+        // Side shelves filled: favourites and most-played boxes standing face out (last, so other frames stay as before).
+        app.getSharedPreferences("room_side_shelves", 0).edit().putString("favorites", "ref-0|ref-5|ref-9")
+            .putInt("seen:ref-3", 5).putInt("seen:ref-12", 3).commit()
+        screen("01b-любимые-и-частые") {}
         flight(app)
     }
 
