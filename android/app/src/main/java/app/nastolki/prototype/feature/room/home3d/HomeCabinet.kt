@@ -20,6 +20,8 @@ internal const val HOME_SPINE_HEIGHT = 76f
 internal const val HOME_CUBBY_WIDTH = 112f
 internal const val HOME_CUBBY_GUTTER = 6f
 internal const val HOME_SIDE_WIDTH = 54f
+internal const val HOME_SIDE_BOX_WIDTH = 51f
+internal const val HOME_SIDE_BOX_HEIGHT = 62f
 
 internal fun homeCubbyLeft(column: Int) = when (column) {
     0 -> 18f

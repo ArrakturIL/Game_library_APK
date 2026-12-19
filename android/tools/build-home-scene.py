@@ -278,9 +278,22 @@ def main():
     base = texture(Image.new('RGB',(4,4),(103,62,29)))
     # The chest front carries the reference lamp response from #112; a
     # second light pass altered its colours. The other faces are lit meshes.
-    for name in ('SpinePrototype', 'SidePrototype'):
-        front = material(name+'Front', tex=base, flat=True)
-        block(name, front, wood, .99)
+    spine = material('SpinePrototypeFront', tex=base, flat=True)
+    block('SpinePrototype', spine, wood, .99)
+    side_front = material('SidePrototypeFront', tex=base, flat=True)
+    card_side = material('Matte cardboard sides', (.15, .085, .045, 1), rough=.82)
+    seam = material('Shadow between lid and box', (.044, .022, .011, 1), rough=.9)
+
+    def side_ring(scale, depth):
+        return [(x * scale, y * scale, depth) for x, y, _ in SQUARE]
+
+    rim = side_ring(1, -.24)
+    mouth = side_ring(.982, -.255)
+    body = side_ring(.982, -.30)
+    back = side_ring(.977, -1)
+    node('SidePrototype', patch([quad(SQUARE)], side_front),
+         patch(walls(SQUARE, rim) + walls(rim, mouth) + walls(body, back) + [quad(back[::-1])], card_side),
+         patch(walls(mouth, body), seam))
     label = material('Crisp text decal', tex=texture(Image.new('RGBA',(4,4),(0,0,0,0))),
                      flat=True, blend=True)
     node('LabelPrototype', patch([quad(SQUARE)], label))

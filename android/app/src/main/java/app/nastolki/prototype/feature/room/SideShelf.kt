@@ -1,6 +1,8 @@
 package app.nastolki.prototype.feature.room
 
 import app.nastolki.prototype.feature.room.home3d.HOME_SIDE_Z
+import app.nastolki.prototype.feature.room.home3d.HOME_SIDE_BOX_HEIGHT
+import app.nastolki.prototype.feature.room.home3d.HOME_SIDE_BOX_WIDTH
 import app.nastolki.prototype.feature.room.home3d.HOME_SIDE_WIDTH
 import app.nastolki.prototype.feature.room.home3d.homeCubbyLeft
 import app.nastolki.prototype.feature.room.home3d.homeRailTop
@@ -90,9 +92,10 @@ internal fun SideShelf(
     items.take(floors.size).forEachIndexed { i, game ->
         if (game.id == hidden) return@forEachIndexed
         // Nearly the cubby's width (owner, 19.12: at 42 the boxes filled less than half the shelf); 3 more for the side.
-        val size = 50f * u
-        val inset = if (useSceneLayout) (HOME_SIDE_WIDTH - 50f) * .5f else .5f
-        val at = RoomRect(column + inset * u, cabinet.top + floors[i] * u - size, size, size)
+        val width = if (useSceneLayout) HOME_SIDE_BOX_WIDTH else 50f
+        val height = if (useSceneLayout) HOME_SIDE_BOX_HEIGHT else 50f
+        val inset = if (useSceneLayout) (HOME_SIDE_WIDTH - width) * .5f else .5f
+        val at = RoomRect(column + inset * u, cabinet.top + (floors[i] - height) * u, width * u, height * u)
         FaceBox(game, at, u, interactive, right, i + if (right) 4 else 0, matches == null || game.id in matches, choose)
     }
 }

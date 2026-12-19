@@ -78,7 +78,7 @@ internal fun Modifier.homeChest(game: GameDocument, slot: Int, unit: Float, visi
     val f = finish
     val z = if (side) HOME_SIDE_Z else HOME_SPINE_Z
     val draws = if (!visible || r == null || f == null) emptyList() else buildList {
-        add(HomeDraw(if (side) "Side_$slot" else "Spine_$slot", r, z, if (side) .102f else .142f,
+        add(HomeDraw(if (side) "Side_$slot" else "Spine_$slot", r, z, if (side) .205f else .142f,
             light, image = f.front, lit = true))
         if (f.label != null) add(HomeDraw("Label_${if (side) 52 + slot else slot}", r, z + .0018f, .01f,
             light, image = f.label))
@@ -97,9 +97,7 @@ internal fun Modifier.homeChest(game: GameDocument, slot: Int, unit: Float, visi
 private fun boxFinish(title: String, color: Int, w: Int, h: Int, unit: Float, lampDx: Float,
     photo: Bitmap?, mask: Plane?): ChestFinish {
     if (photo != null) {
-        val edge = minOf(photo.width, photo.height)
-        val crop = Bitmap.createBitmap(photo, (photo.width - edge) / 2, (photo.height - edge) / 2, edge, edge)
-        return ChestFinish(Bitmap.createScaledBitmap(crop, w, h, true), null)
+        return ChestFinish(sideCoverFinish(photo, color, w, h), null)
     }
     val seed = pwaHash(title)
     val lamp = ChestLight.lamp(w, h, lampDx * unit)
