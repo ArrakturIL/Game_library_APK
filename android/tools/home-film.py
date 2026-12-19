@@ -26,7 +26,7 @@ def await_done(seconds):
         if re.search(r"HomeFilm\s*:\s*done\s*$", marks(), re.MULTILINE):
             return
         time.sleep(2)
-    raise RuntimeError("Filament did not complete the requested pose; see home-film-log.txt")
+    raise RuntimeError("Filament did not complete the requested pose; see motion-film-log.txt or home-film-log.txt")
 
 
 def launch(pose):
@@ -46,7 +46,10 @@ def capture_still(name):
 
 
 def capture_motion():
-    launch_args = ["adb", "shell", "screenrecord", "--time-limit", "170", "--size", "720x1560", "/sdcard/home-film.mp4"]
+    # Four stills remain full resolution. Avoid competing with Filament for
+    # the same software-rendering resources at full resolution during motion.
+    launch_args = ["adb", "shell", "screenrecord", "--time-limit", "170",
+                   "--size", "432x936", "--bit-rate", "1500000", "/sdcard/home-film.mp4"]
     record = subprocess.Popen(launch_args)
     try:
         time.sleep(1)
@@ -72,6 +75,15 @@ def main():
     adb("shell", "wm", "size", "720x1560")
     adb("shell", "wm", "density", "320")
     try:
+        # Record on a freshly booted emulator before four extra scene startups
+        # and PNG captures. Always save the end markers for the motion run.
+        motion_error = None
+        try:
+            capture_motion()
+        except (RuntimeError, subprocess.SubprocessError) as exc:
+            motion_error = exc
+        finally:
+            (DIR / "motion-film-log.txt").write_text(marks(), encoding="utf-8")
         for number, name in enumerate(("neutral", "left", "right", "down")):
             launch(number)
             await_done(110)
@@ -82,7 +94,8 @@ def main():
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(ref), "-i", str(DIR / "neutral.png"),
                             "-filter_complex", "[0:v]scale=-2:1560[left];[left][1:v]hstack",
                             str(DIR / "pwa-apk-neutral.png")], check=True)
-        capture_motion()
+        if motion_error is not None:
+            raise motion_error
     finally:
         (DIR / "home-film-log.txt").write_text(marks(), encoding="utf-8")
         adb("shell", "wm", "size", "reset")
