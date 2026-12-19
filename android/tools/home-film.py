@@ -9,6 +9,7 @@ import time
 PACKAGE = "app.nastolki.prototype.compose"
 ACTIVITY = PACKAGE + "/app.nastolki.prototype.MainActivity"
 DIR = Path(sys.argv[1])
+STILLS_ONLY = "--stills-only" in sys.argv[2:]
 DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -78,12 +79,13 @@ def main():
         # Record on a freshly booted emulator before four extra scene startups
         # and PNG captures. Always save the end markers for the motion run.
         motion_error = None
-        try:
-            capture_motion()
-        except (RuntimeError, subprocess.SubprocessError) as exc:
-            motion_error = exc
-        finally:
-            (DIR / "motion-film-log.txt").write_text(marks(), encoding="utf-8")
+        if not STILLS_ONLY:
+            try:
+                capture_motion()
+            except (RuntimeError, subprocess.SubprocessError) as exc:
+                motion_error = exc
+            finally:
+                (DIR / "motion-film-log.txt").write_text(marks(), encoding="utf-8")
         for number, name in enumerate(("neutral", "left", "right", "down")):
             launch(number)
             await_done(110)
