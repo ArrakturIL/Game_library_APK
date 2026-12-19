@@ -27,3 +27,12 @@ for group, count in (("Spine", 52), ("Side", 8)):
 for slot in range(60):
     assert material(f"Label_{slot}")["alphaMode"] == "BLEND"
 print("60 chests retain independently lit geometry and a separate lettering layer")
+
+for slot in range(8):
+    name = f"Side_{slot}"
+    parts = meshes[name]["primitives"]
+    assert len(parts) == 3, f"{name}: must show face, cardboard and a lid seam"
+    assert not unlit(material(name, 2)), f"{name}: the lid seam receives room light"
+    rear = scene["accessors"][parts[1]["attributes"]["POSITION"]]["min"][2]
+    assert rear == -1.0, f"{name}: cardboard side has no depth"
+print("8 side boxes have a physical lid seam")
