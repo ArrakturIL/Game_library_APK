@@ -278,8 +278,8 @@ internal fun LivingRoom(
                 onSelect(game)
             }
             if (games.isNotEmpty()) {
-                SideShelf(left, false, layout.cabinet, flight?.id, inputReady, openSide)
-                SideShelf(frequent, true, layout.cabinet, flight?.id, inputReady, openSide)
+                SideShelf(left, false, layout.cabinet, flight?.id, inputReady, ids, openSide)
+                SideShelf(frequent, true, layout.cabinet, flight?.id, inputReady, ids, openSide)
             }
             if (lifted) Box(Modifier.roomPlace(layout.cabinet).graphicsLayer { alpha = progress() }.background(Color(0xFF0A0502).copy(alpha = .62f)))
         }
