@@ -58,6 +58,16 @@ class HomeProjectionTest {
         }
     }
 
+    @Test fun bothCentralCubbiesHaveTheSameInsetAndHeadroom() {
+        val windowLeft = RoomLayout(390f, 915f).window.left
+        for (column in 0..1) {
+            assertEquals(HOME_CUBBY_GUTTER, windowLeft + homeSpineStart(column) - homeCubbyLeft(column + 1), .001f)
+        }
+        assertEquals(390f - (homeCubbyLeft(1) + HOME_CUBBY_WIDTH), homeCubbyLeft(2), .001f)
+        assertTrue(HOME_SPINE_HEIGHT > 64f)
+        assertTrue(89f - HOME_SPINE_HEIGHT >= 10f)
+    }
+
     @Test fun tinySensorChangesDoNotScheduleFramesIndefinitely() {
         val previous = HomeTilt(.3f, -.6f)
         assertTrue(!HomeTilt(.301f, -.599f).significantFrom(previous))
