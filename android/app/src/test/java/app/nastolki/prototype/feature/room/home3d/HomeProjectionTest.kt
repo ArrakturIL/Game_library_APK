@@ -1,0 +1,53 @@
+package app.nastolki.prototype.feature.room.home3d
+
+import app.nastolki.prototype.ui.RoomRect
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HomeProjectionTest {
+    private val stage = HomeProjection(412f, 915f)
+    private val box = RoomRect(102f, 168f, 31f, 67f)
+
+    @Test fun neutralCameraAgreesWithTheLayoutAtAnyDepth() {
+        for (depth in listOf(-.4f, 0f, .18f, .8f)) {
+            val top = stage.project(stage.unproject(box.left, box.top, depth), HomeTilt())
+            val end = stage.project(stage.unproject(box.right, box.bottom, depth), HomeTilt())
+            assertEquals(box.left, top.x, .002f)
+            assertEquals(box.top, top.y, .002f)
+            assertEquals(box.right, end.x, .002f)
+            assertEquals(box.bottom, end.y, .002f)
+        }
+    }
+
+    @Test fun movingCameraChangesTheApparentGapBetweenDepths() {
+        val near = stage.unproject(112f, 155f, .8f)
+        val far = stage.unproject(112f, 155f, -.6f)
+        val left = HomeTilt(-.9f, 0f)
+        val right = HomeTilt(.9f, 0f)
+        val leftGap = stage.project(near, left).x - stage.project(far, left).x
+        val rightGap = stage.project(near, right).x - stage.project(far, right).x
+        assertTrue(leftGap * rightGap < 0f)
+    }
+
+    @Test fun tapBoundsFollowTheCameraAtTheBoxFront() {
+        val tilt = HomeTilt(.62f, -.41f)
+        val front = stage.unproject(box.centerX, box.centerY, .2f)
+        val center = stage.project(front, tilt)
+        assertTrue(stage.pickable(box, .2f, tilt, center))
+        assertTrue(!stage.pickable(box, .2f, tilt, HomePoint(center.x + 50f, center.y)))
+    }
+
+    @Test fun aTrimmedModelDoesNotStretchTheHourglassToItsHitArea() {
+        val asset = homeArtBounds("Hourglass", RoomRect(25f, 10f, 47f, 40f))
+        assertTrue(asset.width < 20f)
+        assertTrue(asset.height in 36f..40f)
+        assertEquals(48.5f, asset.centerX, 1f)
+    }
+
+    @Test fun tinySensorChangesDoNotScheduleFramesIndefinitely() {
+        val previous = HomeTilt(.3f, -.6f)
+        assertTrue(!HomeTilt(.301f, -.599f).significantFrom(previous))
+        assertTrue(HomeTilt(.36f, -.6f).significantFrom(previous))
+    }
+}
