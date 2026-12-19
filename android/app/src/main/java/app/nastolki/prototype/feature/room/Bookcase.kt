@@ -3,6 +3,7 @@ package app.nastolki.prototype.feature.room
 import app.nastolki.prototype.feature.room.home3d.HOME_SPINE_HEIGHT
 import app.nastolki.prototype.feature.room.home3d.HOME_CUBBY_GUTTER
 import app.nastolki.prototype.feature.room.home3d.HOME_CUBBY_WIDTH
+import app.nastolki.prototype.feature.room.home3d.homeFullRowWidths
 import app.nastolki.prototype.feature.room.home3d.homeSpineStart
 import app.nastolki.prototype.feature.room.home3d.homeHit
 import app.nastolki.prototype.feature.room.home3d.LocalHomeRoom
@@ -140,16 +141,24 @@ internal fun BookcaseWindow(
                         ))
                     }
                     repeat(2) { n ->
+                        val cell = row.getOrNull(n).orEmpty()
+                        val fill = filament && cell.size == 4
+                        val runWidth = if (fill) HOME_CUBBY_WIDTH - 2f * HOME_CUBBY_GUTTER else 95f
+                        val widths = with(LocalDensity.current) {
+                            val natural = cell.map(::spineWidth)
+                            if (fill) homeFullRowWidths(natural, (unity * runWidth).roundToPx(), unity.roundToPx())
+                                .map { it.toDp() }
+                            else natural.map { unity * it }
+                        }
                         Row(
                             Modifier.align(Alignment.BottomStart).offset(
                                 x = unity * if (filament) homeSpineStart(n) else (if (n == 0) 12f else 123.5f),
                                 y = -unity * SHELF_BOX_BOTTOM_MARGIN,
-                            ).width(unity * 95f),
+                            ).width(unity * runWidth),
                             horizontalArrangement = Arrangement.spacedBy(unity),
                         ) {
-                            val cell = row.getOrNull(n).orEmpty()
-                            // Where each box stands in its cubby, for the lamp hanging over the cubby's middle.
-                            val starts = cell.runningFold(0f) { x, id -> x + spineWidth(id) + 1f }
+                            // Use the same widths for placement, picking and the lamp's position over each box.
+                            val starts = widths.runningFold(0f) { x, width -> x + width.value / sceneUnit + 1f }
                             val lampCenter = if (filament) HOME_CUBBY_WIDTH / 2f -
                                 HOME_CUBBY_GUTTER else 47.5f
                             cell.forEachIndexed { index, id ->
@@ -158,15 +167,15 @@ internal fun BookcaseWindow(
                                     val isHit = hits == null || id in hits
                                     val press = remember(id) { MutableInteractionSource() }
                                     Spine(game, unit = sceneUnit, filament = filament,
-                                        lampDx = lampCenter - (starts[index] + spineWidth(id) / 2f),
+                                        lampDx = lampCenter - (starts[index] + widths[index].value / sceneUnit / 2f),
                                         openLeft = index == 0, openRight = index == cell.lastIndex,
-                                        modifier = Modifier.width(unity * spineWidth(id)).height(unity * spineHeight)
+                                        modifier = Modifier.width(widths[index]).height(unity * spineHeight)
                                             .onGloballyPositioned { bounds[id] = it.boundsInRoot() }
                                             .alpha(if (!isVisible) 0f else if (isHit) 1f else .28f)
                                             .homeHit(.075f, interactive && isVisible) { spineTap(); onGame(game) }
                                             .homeChest(game, (rowIndex % 5) * 8 + n * 4 + index, sceneUnit, isVisible,
                                                 if (highlightedId == id) 1.65f else if (isHit) 1f else .28f,
-                                                lampDx = lampCenter - (starts[index] + spineWidth(id) / 2f))
+                                                lampDx = lampCenter - (starts[index] + widths[index].value / sceneUnit / 2f))
                                             .then(if (highlightedId == id) Modifier.drawBehind {
                                                 val g = glow.value
                                                 drawRect(Brush.radialGradient(listOf(Color(0xFFFFD47A).copy(alpha = .55f * g), Color.Transparent),

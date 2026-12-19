@@ -11,6 +11,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import app.nastolki.prototype.ui.RoomLayout
 import app.nastolki.prototype.ui.RoomRect
+import kotlin.math.roundToInt
 
 internal const val SHELF_ROW_UNIT = 91.93f
 internal const val SHELF_BOX_BOTTOM_MARGIN = 10.5f
@@ -28,6 +29,20 @@ internal fun homeCubbyLeft(column: Int) = when (column) {
 }
 internal fun homeSpineStart(column: Int) =
     homeCubbyLeft(column + 1) + HOME_CUBBY_GUTTER - 79.7f
+
+/** Convert cumulative edges to pixels so four rounded child widths never steal space from the last one. */
+internal fun homeFullRowWidths(weights: List<Int>, rowPx: Int, gapPx: Int): List<Int> {
+    if (weights.isEmpty()) return emptyList()
+    val available = (rowPx - gapPx * (weights.size - 1)).coerceAtLeast(0)
+    val total = weights.sum()
+    var cumulative = 0f
+    var edge = 0
+    return weights.mapIndexed { index, weight ->
+        cumulative += weight
+        val next = if (index == weights.lastIndex) available else (cumulative / total * available).roundToInt()
+        (next - edge).also { edge = next }
+    }
+}
 
 internal fun homeRailTop(row: Int) = WINDOW_TOP_IN_CABINET + SHELF_ROW_UNIT * (row + 1) - SHELF_BOX_BOTTOM_MARGIN
 
