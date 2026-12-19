@@ -73,13 +73,13 @@ internal fun SideShelf(
     interactive: Boolean, matches: Set<String>?, choose: (GameDocument, Rect?) -> Unit,
 ) {
     val u = cabinet.width / 390f
-    val filament = LocalHomeRoom.current?.shown == true
-    val column = cabinet.left + (if (filament) homeCubbyLeft(if (right) 3 else 0) else if (right) 318.5f else 17.5f) * u
+    val useSceneLayout = LocalHomeRoom.current != null
+    val column = cabinet.left + (if (useSceneLayout) homeCubbyLeft(if (right) 3 else 0) else if (right) 318.5f else 17.5f) * u
     Box(Modifier.roomPlace(RoomRect(column - 6 * u, cabinet.top + 17 * u, 66 * u, 20 * u)).homeTouch(.191f), contentAlignment = Alignment.Center) {
         Text(if (right) "Частые" else "Любимые", style = roomCaption.copy(fontFamily = roomHand, color = goldText, fontSize = (11 * u).sp))
     }
     val floors = sideFloors.filter { it * u <= cabinet.height }.mapIndexed { row, floor ->
-        if (filament) homeRailTop(row) else floor - 1f
+        if (useSceneLayout) homeRailTop(row) else floor - 1f
     }
     if (items.isEmpty()) Box(Modifier.roomPlace(RoomRect(column, cabinet.top + (floors[0] - 52) * u, 54 * u, 52 * u)).homeTouch(.12f),
         contentAlignment = Alignment.BottomCenter) {
@@ -91,7 +91,7 @@ internal fun SideShelf(
         if (game.id == hidden) return@forEachIndexed
         // Nearly the cubby's width (owner, 19.12: at 42 the boxes filled less than half the shelf); 3 more for the side.
         val size = 50f * u
-        val inset = if (filament) (HOME_SIDE_WIDTH - 50f) * .5f else .5f
+        val inset = if (useSceneLayout) (HOME_SIDE_WIDTH - 50f) * .5f else .5f
         val at = RoomRect(column + inset * u, cabinet.top + floors[i] * u - size, size, size)
         FaceBox(game, at, u, interactive, right, i + if (right) 4 else 0, matches == null || game.id in matches, choose)
     }

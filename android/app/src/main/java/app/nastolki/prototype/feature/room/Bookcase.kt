@@ -81,8 +81,12 @@ internal fun BookcaseWindow(
     onGame: (GameDocument) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val filament = LocalHomeRoom.current?.shown == true
-    val spineHeight = if (filament) HOME_SPINE_HEIGHT else 64f
+    val home = LocalHomeRoom.current
+    val useSceneLayout = home != null
+    val filament = home?.shown == true
+    // Textures are keyed by measured size. Do not invalidate all the loaded
+    // chest finishes by changing layout on the first rendered frame.
+    val spineHeight = if (useSceneLayout) HOME_SPINE_HEIGHT else 64f
     val spineTap = roomTap(Sfx.SPINE, .36f)
     // The die's pick glows: three warm pulses, then a steady gold edge (finite, so tests can go idle).
     val glow = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -142,7 +146,7 @@ internal fun BookcaseWindow(
                     }
                     repeat(2) { n ->
                         val cell = row.getOrNull(n).orEmpty()
-                        val fill = filament && cell.size == 4
+                        val fill = useSceneLayout && cell.size == 4
                         val runWidth = if (fill) HOME_CUBBY_WIDTH - 2f * HOME_CUBBY_GUTTER else 95f
                         val widths = with(LocalDensity.current) {
                             val natural = cell.map(::spineWidth)
@@ -152,14 +156,14 @@ internal fun BookcaseWindow(
                         }
                         Row(
                             Modifier.align(Alignment.BottomStart).offset(
-                                x = unity * if (filament) homeSpineStart(n) else (if (n == 0) 12f else 123.5f),
+                                x = unity * if (useSceneLayout) homeSpineStart(n) else (if (n == 0) 12f else 123.5f),
                                 y = -unity * SHELF_BOX_BOTTOM_MARGIN,
                             ).width(unity * runWidth),
                             horizontalArrangement = Arrangement.spacedBy(unity),
                         ) {
                             // Use the same widths for placement, picking and the lamp's position over each box.
                             val starts = widths.runningFold(0f) { x, width -> x + width.value / sceneUnit + 1f }
-                            val lampCenter = if (filament) HOME_CUBBY_WIDTH / 2f -
+                            val lampCenter = if (useSceneLayout) HOME_CUBBY_WIDTH / 2f -
                                 HOME_CUBBY_GUTTER else 47.5f
                             cell.forEachIndexed { index, id ->
                                 games[id]?.let { game ->
