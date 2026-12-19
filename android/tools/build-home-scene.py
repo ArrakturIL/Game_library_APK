@@ -128,10 +128,13 @@ def walls(front, back):
             for i in range(len(front))]
 
 
-def block(name, face, side, backscale=1):
+def block(name, face, side, backscale=1, mesh_only=False):
     back = [(x*backscale, y*backscale, -1) for x, y, _ in SQUARE]
-    node(name, patch([quad(SQUARE)], face),
-         patch(walls(SQUARE, back)+[quad(back[::-1])], side))
+    parts = [patch([quad(SQUARE)], face), patch(walls(SQUARE, back)+[quad(back[::-1])], side)]
+    if mesh_only:
+        add('meshes', name=name, primitives=parts)
+    else:
+        node(name, *parts)
 
 
 def edge(im):
@@ -171,23 +174,52 @@ def main():
     wall = material('Painted wall', tex=texture(image('room', 896, opaque=True)), flat=True)
     node('Wall', patch([quad(SQUARE)], wall))
 
-    row = Image.open(ART / 'cab_row.webp').convert('RGBA')
-    w, h = row.size
-    source = row.crop((round(.08*w), round(.18*h), round(.44*w), round(.75*h))).convert('RGB')
-    panel = material('Cabinet back', tex=texture(source), flat=True)
-    rail = material('Carved beam', tex=texture(image('cab_row', 300,
-                    crop=(35, 221, 610, 240), opaque=True)), flat=True)
+    # Use the actual cabinet fascia in the same direction the wood runs.
+    # A cab_row shelf crop included the middle upright and the lamp spill.
+    def cabinet_face(name, crop, cap=704):
+        return material(name, tex=texture(image('cab_frame', cap, crop=crop, opaque=True)), flat=True)
+
+    post = cabinet_face('Cabinet upright — walnut', (202, 114, 218, 1101))
+    cornice = cabinet_face('Cabinet crown — walnut', (26, 40, 1064, 99))
+    plinth = cabinet_face('Cabinet plinth — walnut', (23, 1117, 1062, 1157))
+    rail = cabinet_face('Cabinet shelf front — walnut', (240, 352, 522, 369), 320)
+    panel = material('Cabinet back', tex=texture(image('cab_row', 320,
+                     crop=(28, 46, 288, 208), opaque=True)), flat=True)
     back = [(x*.94, y*.90, -1) for x, y, _ in SQUARE]
     node('Cubby', patch([quad(back)], panel), patch(walls(SQUARE, back), wood))
     block('Beam', rail, wood)
+    block('PostPrototype', post, wood, mesh_only=True)
+    block('CornicePrototype', cornice, wood, mesh_only=True)
+    block('PlinthPrototype', plinth, wood, mesh_only=True)
 
-    # Working surface slopes towards the viewer, with a separate wooden apron.
-    front = [(-.5, -.5, 0), (.5, -.5, 0), (.5, -.25, 0), (-.5, -.25, 0)]
-    top = [front[3], front[2], (.44, .5, -1), (-.44, .5, -1)]
-    ta = material('Felt face', (.38, .38, .38, 1), tex=texture(image('felt', 384, opaque=True)), rough=.94, lit_texture=True)
-    node('Table', patch([quad(top)], ta), patch([quad(front)], rail),
-         patch([quad([front[0], front[3], top[3], (-.44, .26, -1)]),
-                quad([front[2], front[1], (.44, .26, -1), top[2]])], wood))
+    # Rectify the source trapezoid so the board's perspective is provided
+    # by the mesh, not doubled by a baked perspective on the felt.
+    source = Image.open(ART / 'table_cut.webp').convert('RGB')
+
+    def table_crop(name, crop, cap=600):
+        return material(name, tex=texture(image('table_cut', cap, crop=crop, opaque=True)), flat=True)
+
+    felt = source.transform((576, 180), Image.Transform.QUAD,
+                           (284,40, 69,348, 1602,348, 1391,40), Image.Resampling.BICUBIC)
+    # Preserve the warm pool from the supplied PWA felt. The geometry still
+    # receives live light in the trim and sides; avoid neutralizing baked art.
+    felt_mat = material('PWA table felt', tex=texture(felt), flat=True)
+    edge_mat = table_crop('PWA table edge', (103, 352, 1569, 393), 640)
+    apron_mat = table_crop('PWA table apron', (103, 393, 1569, 521), 640)
+
+    # y=-.22 at the player-facing edge, +.5 at the rear. Four independent
+    # modeled edge strips keep their depth and do not cover the playing area.
+    near_y, far_y = -.23, .5
+    outer = [(-.50, near_y, 0), (.50, near_y, 0), (.425, far_y, -1), (-.425, far_y, -1)]
+    inner = [(-.469, near_y+.055, -.075), (.469, near_y+.055, -.075),
+             (.405, far_y-.036, -.951), (-.405, far_y-.036, -.951)]
+    border = [quad([outer[i], outer[(i+1)%4], inner[(i+1)%4], inner[i]])
+              for i in range(4)]
+    front = [(-.50, -.50, 0), (.50, -.50, 0), outer[1], outer[0]]
+    node('Table', patch([quad(inner)], felt_mat), patch(border, edge_mat),
+         patch([quad(front)], apron_mat),
+         patch([quad([front[0], outer[0], outer[3], (-.425, far_y-.15, -1)]),
+                quad([outer[1], front[1], (.425, far_y-.15, -1), outer[2]])], wood))
 
     for name, art, side in [
         ('Plaque','plaque',wood), ('Medal','medal',gold),
@@ -237,6 +269,10 @@ def main():
         for i in range(count):
             name = f'{prefix}_{i}'
             mid = proto['mesh']
+            if prefix == 'Beam':
+                variant = ('PostPrototype' if i < 5 else 'CornicePrototype' if i == 5
+                           else 'PlinthPrototype' if i == 6 else 'Beam')
+                mid = next(index for index, mesh in enumerate(G['meshes']) if mesh['name'] == variant)
             if unique:
                 source = G['meshes'][mid]['primitives']
                 mat = dict(G['materials'][source[0]['material']])
