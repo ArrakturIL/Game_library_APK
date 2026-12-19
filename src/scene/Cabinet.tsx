@@ -57,7 +57,7 @@ function SideColumn({ side, label, games, empty, matches, hiddenId, onOpen, floo
       {floors.map((floor, i) => {
         const g = games[i]
         return (
-          <div className="slot" key={i} style={{ top: floor - 52 }}>
+          <div className="slot" key={i} style={{ top: floor - 60 }}>
             {g ? (
               <FaceBox game={g} dim={matches !== undefined && !matches.has(g.id)} hidden={g.id === hiddenId} onOpen={onOpen} />
             ) : i === 0 && games.length === 0 ? (

@@ -48,6 +48,7 @@ import app.nastolki.prototype.ui.roomCaption
 import app.nastolki.prototype.ui.roomHand
 import app.nastolki.prototype.ui.roomPlace
 import app.nastolki.prototype.ui.roomTitle
+import app.nastolki.prototype.feature.shelves.chest.ChestCover
 
 /** Floors of the side cubbies, from the cabinet top, in 390-wide scene units (PWA SIDE_FLOORS). */
 private val sideFloors = floatArrayOf(121f, 213f, 304f, 395f)
@@ -75,8 +76,9 @@ internal fun SideShelf(
     }
     items.take(floors.size).forEachIndexed { i, game ->
         if (game.id == hidden) return@forEachIndexed
-        val size = 42f * u
-        FaceBox(game, RoomRect(column + 6 * u, cabinet.top + (floors[i] - 1) * u - size, size, size), u, interactive, right, choose)
+        // Nearly the cubby's width (owner, 19.12: at 42 the boxes filled less than half the shelf); 3 more for the side.
+        val size = 50f * u
+        FaceBox(game, RoomRect(column + .5f * u, cabinet.top + (floors[i] - 1) * u - size, size, size), u, interactive, right, choose)
     }
 }
 
@@ -108,9 +110,12 @@ private fun FaceBox(game: GameDocument, at: RoomRect, u: Float, interactive: Boo
         contentAlignment = Alignment.Center,
     ) {
         LocalCover(cover, Modifier.matchParentSize(), scale = ContentScale.Crop) {
-            FittedSceneText(game.title,
-                roomTitle.copy(color = ink, fontFamily = roomSerif, fontWeight = FontWeight.Bold, shadow = null),
-                7.5f, 5.5f, u, Modifier.padding((3 * u).dp), wrap = true, lineHeight = 1.05f)
+            // No photo: the lid of the same brass-bound chest as the boxes on the shelves (owner, 19.12).
+            ChestCover(game, u, Modifier.matchParentSize()) {
+                FittedSceneText(game.title,
+                    roomTitle.copy(color = ink, fontFamily = roomSerif, fontWeight = FontWeight.Bold, shadow = null),
+                    7.5f, 5.5f, u, Modifier.padding((3 * u).dp), wrap = true, lineHeight = 1.05f)
+            }
         }
         Box(Modifier.fillMaxSize().background(Brush.linearGradient(
             listOf(Color(0x2EFFF0D2), Color.Transparent, Color(0x40000000)), Offset.Zero, Offset.Infinite)))
