@@ -3,6 +3,7 @@ package app.nastolki.prototype.feature.room
 import app.nastolki.prototype.feature.room.home3d.HomeCabinet
 import app.nastolki.prototype.feature.room.home3d.LocalHomeRoom
 import app.nastolki.prototype.feature.room.home3d.homeFallback
+import app.nastolki.prototype.feature.room.home3d.homeShelfWindow
 import app.nastolki.prototype.feature.room.home3d.homeObject
 import app.nastolki.prototype.ui.paperPress
 import app.nastolki.prototype.ui.PaperButton
@@ -271,7 +272,7 @@ internal fun LivingRoom(
             BookcaseWindow(byId, rows, ids, flight?.id, highlightedId, layout.shelfRowsVisible, layout.unit, inputReady, tilt, shelf, bounds, { game ->
                 clickedFrom = bounds[game.id]?.let { game.id to it }
                 onSelect(game)
-            }, Modifier.roomPlace(layout.window))
+            }, Modifier.roomPlace(if (home != null) homeShelfWindow(layout) else layout.window))
             val openSide: (GameDocument, Rect?) -> Unit = { game, rect ->
                 clickedFrom = rect?.let { game.id to it }
                 onSelect(game)

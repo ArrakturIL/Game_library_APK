@@ -2,6 +2,8 @@ package app.nastolki.prototype.feature.room
 
 import app.nastolki.prototype.feature.room.home3d.homeHit
 import app.nastolki.prototype.feature.room.home3d.LocalHomeRoom
+import app.nastolki.prototype.feature.room.home3d.SHELF_BOX_BOTTOM_MARGIN
+import app.nastolki.prototype.feature.room.home3d.SHELF_ROW_UNIT
 import app.nastolki.prototype.feature.room.home3d.homeChest
 import app.nastolki.prototype.feature.room.home3d.homeFallback
 import androidx.compose.ui.draw.drawBehind
@@ -102,7 +104,7 @@ internal fun BookcaseWindow(
     BoxWithConstraints(modifier.clipToBounds().onGloballyPositioned {
         val r = it.boundsInRoot(); eyeAnchor[0] = r.center.x; eyeAnchor[1] = r.center.y
     }) {
-        val rowHeight = (91.93f * sceneUnit).dp
+        val rowHeight = (SHELF_ROW_UNIT * sceneUnit).dp
         val unity = sceneUnit.dp
         val rowPx = with(LocalDensity.current) { rowHeight.roundToPx() }
         // The wooden window clips part of the last row. Keep enough scroll range to align the last group at the top.
@@ -136,7 +138,7 @@ internal fun BookcaseWindow(
                         Row(
                             Modifier.align(Alignment.BottomStart).offset(
                                 x = unity * (if (n == 0) 12f else 123.5f),
-                                y = -unity * 10.5f,
+                                y = -unity * SHELF_BOX_BOTTOM_MARGIN,
                             ).width(unity * 95f),
                             horizontalArrangement = Arrangement.spacedBy(unity),
                         ) {

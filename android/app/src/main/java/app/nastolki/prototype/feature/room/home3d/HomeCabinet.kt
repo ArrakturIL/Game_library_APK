@@ -12,6 +12,19 @@ import androidx.compose.ui.platform.LocalDensity
 import app.nastolki.prototype.ui.RoomLayout
 import app.nastolki.prototype.ui.RoomRect
 
+internal const val SHELF_ROW_UNIT = 91.93f
+internal const val SHELF_BOX_BOTTOM_MARGIN = 10.5f
+private const val WINDOW_TOP_IN_CABINET = 41.65f
+
+internal fun homeRailTop(row: Int) = WINDOW_TOP_IN_CABINET + SHELF_ROW_UNIT * (row + 1) - SHELF_BOX_BOTTOM_MARGIN
+
+internal fun homeShelfWindow(layout: RoomLayout): RoomRect {
+    // The PWA bitmap hides the last few pixels at the wooden edge. A clipped
+    // Compose child, however, would remove its entire Filament chest.
+    val minimum = (SHELF_ROW_UNIT * layout.shelfRowsVisible - SHELF_BOX_BOTTOM_MARGIN + 1f) * layout.unit
+    return layout.window.copy(height = maxOf(layout.window.height, minimum))
+}
+
 /** The façade, dividers and the free space in each recess are separate solids. */
 @Composable
 internal fun HomeCabinet(layout: RoomLayout) {
@@ -28,21 +41,21 @@ internal fun HomeCabinet(layout: RoomLayout) {
         )
         val columns = listOf(18f to 54f, 80f to 112f, 199f to 112f, 318f to 54f)
         val count = layout.shelfRowsVisible
-        val last = 24f + count * 91.93f
+        val last = homeRailTop(count - 1) + 1f
         world.put(key, buildList {
             for (row in 0 until count) {
-                val y = 24f + row * 91.93f
+                val ledge = homeRailTop(row)
                 columns.forEachIndexed { col, (x, w) ->
-                    add(HomeDraw("Cubby_${row * 4 + col}", rect(x, y, w, 91.93f), .12f, .26f, lit = true))
+                    add(HomeDraw("Cubby_${row * 4 + col}", rect(x, ledge - 89f, w, SHELF_ROW_UNIT), .12f, .26f, lit = true))
                 }
-                add(HomeDraw("Beam_${row + 8}", rect(16f, y + 86.93f, 360f, 7f), .150f, .072f, lit = true))
+                add(HomeDraw("Beam_${row + 8}", rect(16f, ledge, 360f, 7f), .150f, .072f, lit = true))
             }
             val uprights = listOf(8f to 10f, 72f to 8f, 192f to 8f, 311f to 8f, 372f to 10f)
             uprights.forEachIndexed { i, (x, w) ->
-                add(HomeDraw("Beam_$i", rect(x, 18f, w, last - 12f), .17f, .12f, lit = true))
+                add(HomeDraw("Beam_$i", rect(x, 27f, w, last - 23f), .17f, .12f, lit = true))
             }
-            add(HomeDraw("Beam_5", rect(4f, 0f, 382f, 24f), .19f, .16f, lit = true))
-            add(HomeDraw("Beam_6", rect(6f, last - 7f, 378f, 17f), .19f, .16f, lit = true))
+            add(HomeDraw("Beam_5", rect(4f, 14f, 382f, 22f), .19f, .16f, lit = true))
+            add(HomeDraw("Beam_6", rect(6f, last, 378f, 17f), .19f, .16f, lit = true))
         })
     })
 }
