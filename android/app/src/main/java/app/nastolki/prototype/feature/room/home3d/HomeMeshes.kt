@@ -70,6 +70,13 @@ internal class HomeMeshes(private val engine: Engine, private val scene: Scene, 
                     paint(mat, .48f * d.light, .18f * d.light)
                 }
                 if (d.node == "Die") paint(mat, .78f * d.light, .25f * d.light)
+                if (d.node == "Age") {
+                    paint(mat, .55f * d.light, .28f * d.light)
+                    val side = renderable.getMaterialInstanceAt(handle, 1)
+                    side.setParameter("baseColorFactor", .17f * d.light, .062f * d.light, .029f * d.light, 1f)
+                    val rim = renderable.getMaterialInstanceAt(handle, 2)
+                    rim.setParameter("baseColorFactor", .72f * d.light, .40f * d.light, .098f * d.light, 1f)
+                }
                 if (d.node == "Weight") {
                     val rim = renderable.getMaterialInstanceAt(handle, 1)
                     paint(mat, d.light, .53f * d.light)

@@ -90,6 +90,30 @@ internal fun seatHomeDie(p: HomeProjection, table: HomeDraw, die: HomeDraw): Hom
     }
 }
 
+// Centroid of the flat underside in home_age_mesh.py, before and after its
+// vertical thickness. Set both z and depth so the whole base follows the felt.
+internal fun seatHomeAge(p: HomeProjection, table: HomeDraw, tile: HomeDraw): HomeDraw {
+    val felt = FeltPlane(p, table)
+    val rect = tile.rect
+    val topY = (125.75f - 1f) / 310f
+    val yFoot = rect.top + (topY + 53f / 310f) * rect.height
+    val zUnit = -.995f + .96f * topY
+    fun depthAt(z: Float): Float {
+        val top = p.unproject(rect.centerX, rect.top, z).y
+        val bottom = p.unproject(rect.centerX, rect.top + rect.height, z).y
+        return (top - bottom) / (.96f * felt.rise)
+    }
+    fun gapAt(z: Float): Float {
+        val foot = p.unproject(rect.centerX, yFoot, z).y
+        return foot - felt.yAt(z + zUnit * depthAt(z))
+    }
+    val gap = gapAt(0f)
+    val slope = gapAt(1f) - gap
+    if (!slope.isFinite() || slope <= .001f) return tile
+    val z = (.0005f - gap) / slope
+    return tile.copy(z = z, depth = depthAt(z))
+}
+
 private fun seatHomeProp(
     p: HomeProjection,
     table: HomeDraw,

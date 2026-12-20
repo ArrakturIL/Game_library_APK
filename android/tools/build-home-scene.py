@@ -16,6 +16,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+import home_age_mesh
 import home_die_mesh
 import home_hourglass_mesh
 import home_meeple_mesh
@@ -265,6 +266,15 @@ def die():
     node('Die', patch(home_die_mesh.surface(), ivory))
 
 
+def age(wood):
+    paint = opaque_paint(image('tile', cap=400, crop=(44, 1, 365, 311)))
+    walnut = material('Painted age tile', color=(.55, .55, .55, 1),
+                      tex=texture(paint), lit_texture=True, rough=.68, paint_light=.28)
+    visible, hidden, rim = home_age_mesh.surface()
+    brass = material('Age tile brass inset', (.72, .40, .098, 1), metal=.18, rough=.54)
+    node('Age', patch(visible, walnut), patch(hidden, wood), patch(rim, brass))
+
+
 def chain(name, material_id, ratio):
     # Match the previous Canvas outline; use an actual brass tube and hanger.
     angles = [i * math.tau / 24 for i in range(24)]
@@ -348,10 +358,11 @@ def main():
         ('Plaque','plaque',wood), ('Medal','medal',gold),
         ('Drawer','drawer',wood),
         ('RoundButton','roundbtn',gold), ('FindButton','redbtn',red),
-        ('Age','tile',wood), ('Cards','cards',gold),
+        ('Cards','cards',gold),
         ('Played','medal',gold), ('Owner','medal',gold),
     ]:
         object_(name, art, side)
+    age(wood)
     weight()
     hourglass()
     die()
