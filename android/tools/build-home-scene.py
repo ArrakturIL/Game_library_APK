@@ -484,15 +484,15 @@ def main():
     spine = material('SpinePrototypeFront', tex=base, flat=True)
     block('SpinePrototype', spine, wood, .99)
     side_front = material('SidePrototypeFront', tex=base, flat=True)
-    card_side = material('Matte cardboard sides', (.15, .085, .045, 1), rough=.82)
+    card_side = material('Matte cardboard sides', (.23, .125, .061, 1), rough=.82)
     seam = material('Shadow between lid and box', (.044, .022, .011, 1), rough=.9)
 
     def side_ring(scale, depth):
         return [(x * scale, y * scale, depth) for x, y, _ in SQUARE]
 
-    rim = side_ring(1, -.24)
-    mouth = side_ring(.982, -.255)
-    body = side_ring(.982, -.30)
+    rim = side_ring(1, -.29)
+    mouth = side_ring(.982, -.305)
+    body = side_ring(.982, -.35)
     back = side_ring(.977, -1)
     node('SidePrototype', patch([quad(SQUARE)], side_front),
          patch(walls(SQUARE, rim) + walls(rim, mouth) + walls(body, back) + [quad(back[::-1])], card_side),

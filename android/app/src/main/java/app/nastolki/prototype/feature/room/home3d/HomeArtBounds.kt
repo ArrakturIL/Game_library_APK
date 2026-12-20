@@ -20,6 +20,7 @@ internal fun homeArtBounds(name: String, box: RoomRect): RoomRect {
     val scale = minOf(box.width / source[0], box.height / source[1])
     val x = box.centerX - source[0] * scale / 2f
     val y = box.centerY - source[1] * scale / 2f
-    return RoomRect(x + source[2] * scale, y + source[3] * scale,
+    val seat = if (name == "Age") box.height * .095f else 0f
+    return RoomRect(x + source[2] * scale, y + source[3] * scale + seat,
         (source[4] - source[2]) * scale, (source[5] - source[3]) * scale)
 }

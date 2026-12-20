@@ -82,7 +82,7 @@ def contact_field():
             projected.append(tuple((value-lo)/(hi-lo)*(size-1)
                                for value, (lo, hi) in zip((u, v), (CONTACT_X, CONTACT_Z))))
         pen.polygon(projected, fill=255)
-    alpha = alpha.filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.GaussianBlur(2.2))
+    alpha = alpha.filter(ImageFilter.MaxFilter(13)).filter(ImageFilter.GaussianBlur(4))
     result = Image.new('RGBA', alpha.size)
-    result.putalpha(alpha.point(lambda v: round(v * 78/255)))
+    result.putalpha(alpha.point(lambda v: round(v * 154/255)))
     return result

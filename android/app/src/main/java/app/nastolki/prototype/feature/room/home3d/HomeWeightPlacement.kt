@@ -108,10 +108,16 @@ internal fun seatHomeAge(p: HomeProjection, table: HomeDraw, tile: HomeDraw): Ho
 internal fun seatHomeCards(p: HomeProjection, table: HomeDraw, cards: HomeDraw): HomeDraw =
     seatHomeSheet(p, table, cards, (184.5f - 34f) / 324f, 7f / 324f, -.97f, .87f)
 
+// Keep pads distinctly above the felt and its separate VSM receiver.
+internal const val HOME_CONTACT_LIFT = .0022f
+
 private data class ContactFootprint(val width: Float, val span: Float, val centerZ: Float)
 
 private val lowContacts = mapOf(
-    "Cards" to ContactFootprint(1.32f, 1.21f, -.525f),
+    "Meeple" to ContactFootprint(1.10f, 1.01f, -.46f),
+    "Hourglass" to ContactFootprint(1.22f, 1.13f, -.56f),
+    "Weight" to ContactFootprint(1.10f, 1.14f, -.54f),
+    "Cards" to ContactFootprint(1.34f, 1.29f, -.545f),
     "Age" to ContactFootprint(1.20f, 1f, -.60f),
     "Played" to ContactFootprint(.84f, .32f, -.24f),
     "Owner" to ContactFootprint(.84f, .32f, -.24f),
@@ -129,7 +135,7 @@ internal fun homeContactMatrix(p: HomeProjection, table: HomeDraw, prop: HomeDra
     val width = (right - left) * footprint.width
     val span = prop.depth * footprint.span
     val centerZ = prop.z + prop.depth * footprint.centerZ
-    val centerY = felt.yAt(centerZ) + .0003f
+    val centerY = felt.yAt(centerZ) + HOME_CONTACT_LIFT
     return floatArrayOf(width, 0f, 0f, 0f, 0f, felt.rise * span, -span, 0f,
         0f, 1f, 0f, 0f, (left + right) * .5f, centerY, centerZ, 1f)
 }

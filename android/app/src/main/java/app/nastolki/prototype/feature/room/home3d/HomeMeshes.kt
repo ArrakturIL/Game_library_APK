@@ -32,7 +32,7 @@ internal class HomeMeshes(
     private val feltShadow: MaterialInstance?,
 ) {
     private val transform = engine.transformManager
-    private val contacts by lazy { listOf("Cards", "Age", "Played", "Owner", "Die")
+    private val contacts by lazy { listOf("Meeple", "Hourglass", "Weight", "Cards", "Age", "Played", "Owner", "Die")
         .associateWith { asset.getFirstEntityByName(it + "Contact") } }
     private val visibleContacts = mutableSetOf<Int>()
     private val renderable = engine.renderableManager
@@ -157,8 +157,9 @@ internal class HomeMeshes(
         val y = l.y - r.y
         val c = cos(d.angle)
         val s = sin(d.angle)
+        val side = homeSideReveal(d.node, x, y)
         return floatArrayOf(c * x, s * x, 0f, 0f, -s * y, c * y, 0f, 0f,
-            0f, 0f, d.depth, 0f, (l.x + r.x) * .5f, (l.y + r.y) * .5f, d.z, 1f)
+            -side.first, -side.second, d.depth, 0f, (l.x + r.x) * .5f, (l.y + r.y) * .5f, d.z, 1f)
     }
 
     private fun bind(node: String, name: String, bitmap: Bitmap, srgb: Boolean, set: (Texture) -> Unit) {
