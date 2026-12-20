@@ -21,6 +21,10 @@ on:
         description: 'Снять наклоны 3D-комнаты для черновика (без релиза)'
         type: boolean
         default: false
+      home_probe:
+        description: 'Снять один диагностический Filament-кадр на заполненном экране'
+        type: boolean
+        default: false
       home_stills:
         description: 'Снять четыре контрольных кадра 3D-комнаты без записи видео'
         type: boolean
@@ -128,7 +132,7 @@ jobs:
           ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}" bash android/tools/verify-preview.sh out 9999 0.0.1-preview "$cert"
 
   launcher-screenshot:
-    if: github.event_name == 'workflow_dispatch' && inputs.launcher
+    if: github.event_name == 'workflow_dispatch' && (inputs.launcher || inputs.home_probe)
     needs: check
     continue-on-error: true
     runs-on: ubuntu-22.04
@@ -160,7 +164,7 @@ jobs:
           target: default
           disable-animations: true
           emulator-options: -no-window -gpu lavapipe -feature -Vulkan -memory 2048 -cores 2 -no-snapshot -noaudio -no-boot-anim
-          script: python3 android/tools/room-preview-smoke.py qa-launcher && python3 android/tools/filter-tap-check.py qa-launcher/filters && python3 android/tools/case-move-check.py qa-launcher/case
+          script: ${{ inputs.home_probe && 'python3 android/tools/room-frame-probe.py qa-launcher' || 'python3 android/tools/room-preview-smoke.py qa-launcher && python3 android/tools/filter-tap-check.py qa-launcher/filters && python3 android/tools/case-move-check.py qa-launcher/case' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
