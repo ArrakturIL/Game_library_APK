@@ -90,18 +90,25 @@ internal fun seatHomeDie(p: HomeProjection, table: HomeDraw, die: HomeDraw): Hom
     }
 }
 
-// Centroid of the flat underside in home_age_mesh.py, before and after its
-// vertical thickness. Set both z and depth so the whole base follows the felt.
-internal fun seatHomeAge(p: HomeProjection, table: HomeDraw, tile: HomeDraw): HomeDraw {
+// The two painted solids lie flat: pivot their foot at the felt, then
+// align the model depth with the same table plane used as its shadow receiver.
+internal fun seatHomeAge(p: HomeProjection, table: HomeDraw, tile: HomeDraw): HomeDraw =
+    seatHomeSheet(p, table, tile, (125.75f - 1f) / 310f, 53f / 310f, -.995f, .96f)
+
+internal fun seatHomeCards(p: HomeProjection, table: HomeDraw, cards: HomeDraw): HomeDraw =
+    seatHomeSheet(p, table, cards, (184.5f - 34f) / 324f, 3f / 324f, -.97f, .87f)
+
+private fun seatHomeSheet(
+    p: HomeProjection, table: HomeDraw, sheet: HomeDraw, pivotY: Float, thickness: Float, backZ: Float, slopeZ: Float,
+): HomeDraw {
     val felt = FeltPlane(p, table)
-    val rect = tile.rect
-    val topY = (125.75f - 1f) / 310f
-    val yFoot = rect.top + (topY + 53f / 310f) * rect.height
-    val zUnit = -.995f + .96f * topY
+    val rect = sheet.rect
+    val yFoot = rect.top + (pivotY + thickness) * rect.height
+    val zUnit = backZ + slopeZ * pivotY
     fun depthAt(z: Float): Float {
         val top = p.unproject(rect.centerX, rect.top, z).y
         val bottom = p.unproject(rect.centerX, rect.top + rect.height, z).y
-        return (top - bottom) / (.96f * felt.rise)
+        return (top - bottom) / (slopeZ * felt.rise)
     }
     fun gapAt(z: Float): Float {
         val foot = p.unproject(rect.centerX, yFoot, z).y
@@ -109,9 +116,9 @@ internal fun seatHomeAge(p: HomeProjection, table: HomeDraw, tile: HomeDraw): Ho
     }
     val gap = gapAt(0f)
     val slope = gapAt(1f) - gap
-    if (!slope.isFinite() || slope <= .001f) return tile
+    if (!slope.isFinite() || slope <= .001f) return sheet
     val z = (.0005f - gap) / slope
-    return tile.copy(z = z, depth = depthAt(z))
+    return sheet.copy(z = z, depth = depthAt(z))
 }
 
 private fun seatHomeProp(

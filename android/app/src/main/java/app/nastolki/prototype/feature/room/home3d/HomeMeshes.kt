@@ -77,6 +77,14 @@ internal class HomeMeshes(private val engine: Engine, private val scene: Scene, 
                     val rim = renderable.getMaterialInstanceAt(handle, 2)
                     rim.setParameter("baseColorFactor", .72f * d.light, .40f * d.light, .098f * d.light, 1f)
                 }
+                if (d.node == "Cards") {
+                    // Each card has its own printed face and a narrow stock edge.
+                    for (part in 0 until 6 step 2) {
+                        paint(renderable.getMaterialInstanceAt(handle, part), .53f * d.light, .27f * d.light)
+                        renderable.getMaterialInstanceAt(handle, part + 1)
+                            .setParameter("baseColorFactor", .39f * d.light, .22f * d.light, .085f * d.light, 1f)
+                    }
+                }
                 if (d.node == "Weight") {
                     val rim = renderable.getMaterialInstanceAt(handle, 1)
                     paint(mat, d.light, .53f * d.light)

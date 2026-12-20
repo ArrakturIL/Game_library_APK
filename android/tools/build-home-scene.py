@@ -17,6 +17,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 import home_age_mesh
+import home_cards_mesh
 import home_die_mesh
 import home_hourglass_mesh
 import home_meeple_mesh
@@ -275,6 +276,21 @@ def age(wood):
     node('Age', patch(visible, walnut), patch(hidden, wood), patch(rim, brass))
 
 
+def cards():
+    source = Image.open(ART / 'cards.webp').convert('RGBA')
+    edge_ink = material('Card stock', (.39, .22, .085, 1), rough=.75)
+    primitives = []
+    for i, layer in enumerate(home_cards_mesh.paint_layers(source)):
+        # Outside the visible print, repeat adjacent color from this same
+        # card, never the gold face from the card covering it.
+        paint = texture(opaque_paint(layer))
+        face_ink = material(f'Painted card {i}', color=(.53, .53, .53, 1),
+                            tex=paint, lit_texture=True, rough=.72, paint_light=.27)
+        faces, sides = home_cards_mesh.surface(i)
+        primitives.extend((patch(faces, face_ink), patch(sides, edge_ink)))
+    node('Cards', *primitives)
+
+
 def chain(name, material_id, ratio):
     # Match the previous Canvas outline; use an actual brass tube and hanger.
     angles = [i * math.tau / 24 for i in range(24)]
@@ -358,11 +374,11 @@ def main():
         ('Plaque','plaque',wood), ('Medal','medal',gold),
         ('Drawer','drawer',wood),
         ('RoundButton','roundbtn',gold), ('FindButton','redbtn',red),
-        ('Cards','cards',gold),
         ('Played','medal',gold), ('Owner','medal',gold),
     ]:
         object_(name, art, side)
     age(wood)
+    cards()
     weight()
     hourglass()
     die()
