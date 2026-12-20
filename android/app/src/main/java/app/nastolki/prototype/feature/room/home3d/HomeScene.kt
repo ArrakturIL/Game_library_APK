@@ -1,6 +1,7 @@
 package app.nastolki.prototype.feature.room.home3d
 
 import android.content.Context
+import android.util.Log
 import android.view.Choreographer
 import android.view.Surface
 import android.view.TextureView
@@ -46,12 +47,20 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
         val buffer = ByteBuffer.allocateDirect(bytes.size).put(bytes).apply { rewind() }
         checkNotNull(loader.createAsset(buffer)) { "Не удалось загрузить сцену комнаты" }
     }
-    private val feltShadow = context.assets.open("scene/home_felt_shadow.filamat").use { source ->
-        val bytes = source.readBytes()
-        val payload = ByteBuffer.allocateDirect(bytes.size).put(bytes).apply { rewind() }
-        Material.Builder().payload(payload, bytes.size).build(engine)
+    private val feltShadow = optionalFeltShadow({ Log.w(HOME_RENDERER_TAG, "Felt shadow material unavailable", it) }) {
+        context.assets.open("scene/home_felt_shadow.filamat").use { source ->
+            val bytes = source.readBytes()
+            val payload = ByteBuffer.allocateDirect(bytes.size).put(bytes).apply { rewind() }
+            val material = Material.Builder().payload(payload, bytes.size).build(engine)
+            try {
+                material to material.defaultInstance
+            } catch (error: Exception) {
+                engine.destroyMaterial(material)
+                throw error
+            }
+        }
     }
-    private val meshes = HomeMeshes(engine, scene, asset, feltShadow.defaultInstance)
+    private val meshes = HomeMeshes(engine, scene, asset, feltShadow?.second)
     private val lamps = HomeLamps(engine, scene)
     private val choreographer = Choreographer.getInstance()
     private val grading = ColorGrading.Builder().toneMapper(ToneMapper.Linear()).build(engine)
@@ -67,6 +76,7 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
     private var loading = true
     private var warmed = 0
     private var first = true
+    private var startupWaitLogged = false
     private var requiredStartupSpines: Set<String>? = null
     private var dirty = true
     private var meshesDirty = true
@@ -199,10 +209,17 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
         rendered++
         // Do not hide the complete Compose cabinet behind a partially baked Filament shelf.
         // This is a startup-only fence; normal frames and idle scheduling are unchanged.
-        if (first && homeFrameReady(requiredStartupSpines, draws.mapTo(mutableSetOf(), HomeDraw::node))) {
-            if (!HomeFilm.on) engine.flushAndWait()
-            first = false
-            shown()
+        if (first) {
+            val nodes = draws.mapTo(mutableSetOf(), HomeDraw::node)
+            if (homeFrameReady(requiredStartupSpines, nodes)) {
+                if (!HomeFilm.on) engine.flushAndWait()
+                first = false
+                Log.i(HOME_RENDERER_TAG, "First Filament frame shown; felt material=" + (feltShadow != null))
+                shown()
+            } else if (!startupWaitLogged) {
+                startupWaitLogged = true
+                Log.i(HOME_RENDERER_TAG, "First frame waiting for shelf layout; Compose still visible")
+            }
         }
     }
 
@@ -224,7 +241,7 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
         meshes.clear()
         lamps.destroy()
         loader.destroyAsset(asset)
-        engine.destroyMaterial(feltShadow)
+        feltShadow?.first?.let(engine::destroyMaterial)
         resources.destroy()
         loader.destroy()
         materials.destroyMaterials()

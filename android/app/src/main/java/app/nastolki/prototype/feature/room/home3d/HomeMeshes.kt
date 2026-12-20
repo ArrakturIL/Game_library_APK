@@ -1,6 +1,7 @@
 package app.nastolki.prototype.feature.room.home3d
 
 import android.graphics.Bitmap
+import android.util.Log
 import com.google.android.filament.Engine
 import com.google.android.filament.MaterialInstance
 import com.google.android.filament.Scene
@@ -28,7 +29,7 @@ internal data class HomeDraw(
 /** Move and reuse a bounded pool; neither layer creation nor texture decoding runs in the render loop. */
 internal class HomeMeshes(
     private val engine: Engine, private val scene: Scene, private val asset: FilamentAsset,
-    private val feltShadow: MaterialInstance,
+    private val feltShadow: MaterialInstance?,
 ) {
     private val transform = engine.transformManager
     private val contacts by lazy { listOf("Cards", "Age", "Played", "Owner", "Die")
@@ -56,7 +57,13 @@ internal class HomeMeshes(
             transform.setTransform(transform.getInstance(id), model)
             val prev = active[d.node]
             if (prev == null) {
-                if (d.node == "Table") renderable.setMaterialInstanceAt(handle, 4, feltShadow)
+                if (d.node == "Table" && feltShadow != null) {
+                    val slot = homeFeltShadowSlot(renderable.getPrimitiveCount(handle))
+                    if (slot == null) Log.w(HOME_RENDERER_TAG, "Table has no felt-shadow primitive")
+                    else optionalFeltShadow({ Log.w(HOME_RENDERER_TAG, "Felt shadow bind failed", it) }) {
+                        renderable.setMaterialInstanceAt(handle, slot, feltShadow)
+                    }
+                }
                 scene.addEntity(id)
                 renderable.setCastShadows(handle, d.lit)
                 renderable.setReceiveShadows(handle, d.lit)

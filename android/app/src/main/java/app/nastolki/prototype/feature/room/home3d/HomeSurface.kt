@@ -104,7 +104,7 @@ internal fun HomeRoomSurface(tilt: State<Offset>, enabled: Boolean, content: @Co
         val s = if (supported && !failed) runCatching { HomeScene(context) {
             room.shown = true
             if (HomeFilm.on) Log.i("HomeFilm", "ready")
-        } }.onFailure { failed = true; Log.w("HomeScene", "Доступен резервный рисунок комнаты", it) }.getOrNull() else null
+        } }.onFailure { failed = true; Log.w(HOME_RENDERER_TAG, "Filament constructor failed; using Compose artwork", it) }.getOrNull() else null
         engine = s
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) s?.setActive(true)
