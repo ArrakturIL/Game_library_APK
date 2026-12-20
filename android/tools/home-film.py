@@ -32,9 +32,38 @@ def await_done(seconds):
 
 def launch(pose):
     adb("shell", "am", "force-stop", PACKAGE)
-    adb("logcat", "-c")
-    adb("shell", "am", "start", "-W", "-n", ACTIVITY, "--ez", "home_film", "true",
-        "--ei", "home_pose", str(pose), timeout=65)
+    adb("logcat", "-b", "all", "-c")
+    report = adb("shell", "am", "start", "-W", "-n", ACTIVITY, "--ez", "home_film", "true",
+                 "--ei", "home_pose", str(pose), timeout=65)
+    (DIR / f"launch-{pose}.txt").write_bytes(report)
+
+
+def app_not_responding(events, activity):
+    for line in events.splitlines() + activity.splitlines():
+        if PACKAGE in line and ("am_anr" in line or "ANR in " in line
+                                or "Application Not Responding:" in line):
+            return True
+    return False
+
+
+def diagnostics(name):
+    # Filament can finish after Android raised an ANR, so "done" alone
+    # does not certify that this PNG depicts a usable screen.
+    events = adb("logcat", "-d", "-b", "events", "-s", "am_anr:I", "am_proc_died:I").decode(errors="replace")
+    activity = adb("logcat", "-d", "-b", "system", "-v", "threadtime", "-s",
+                   "ActivityManager:I", "ActivityTaskManager:I", "InputDispatcher:I").decode(errors="replace")
+    (DIR / f"{name}-android-events.txt").write_text(events, encoding="utf-8")
+    (DIR / f"{name}-android-system.txt").write_text(activity, encoding="utf-8")
+    detected = app_not_responding(events, activity)
+    if detected:
+        for suffix, args in (("last-anr", ("activity", "lastanr")),
+                             ("anr-stack", ("dropbox", "--print", "data_app_anr"))):
+            try:
+                (DIR / f"{name}-{suffix}.txt").write_bytes(adb("shell", "dumpsys", *args, timeout=25))
+            except subprocess.SubprocessError as exc:
+                (DIR / f"{name}-{suffix}.txt").write_text(str(exc), encoding="utf-8")
+        print(f"{name}: Android reported an ANR; screenshot is diagnostic only.", flush=True)
+    return detected
 
 
 def capture_still(name):
@@ -86,16 +115,23 @@ def main():
                 motion_error = exc
             finally:
                 (DIR / "motion-film-log.txt").write_text(marks(), encoding="utf-8")
+        anrs = []
         for number, name in enumerate(("neutral", "left", "right", "down")):
-            launch(number)
-            await_done(110)
-            time.sleep(.6)
-            capture_still(name)
-            if number == 0:
-                (DIR / "neutral-first-log.txt").write_text(marks(), encoding="utf-8")
-                time.sleep(3)
-                capture_still("neutral-settled")
-                (DIR / "neutral-settled-log.txt").write_text(marks(), encoding="utf-8")
+            try:
+                launch(number)
+                await_done(110)
+                time.sleep(.6)
+                capture_still(name)
+                if number == 0:
+                    (DIR / "neutral-first-log.txt").write_text(marks(), encoding="utf-8")
+                    time.sleep(3)
+                    capture_still("neutral-settled")
+                    (DIR / "neutral-settled-log.txt").write_text(marks(), encoding="utf-8")
+            finally:
+                if diagnostics(name):
+                    anrs.append(name)
+        if anrs:
+            raise RuntimeError("Android ANR on control poses: " + ", ".join(anrs))
         ref = Path("design/reference/pwa/412x915/01-главный-экран.webp")
         if ref.is_file():
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(ref), "-i", str(DIR / "neutral.png"),
