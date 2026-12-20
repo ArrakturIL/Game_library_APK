@@ -64,6 +64,7 @@ internal class HomeMeshes(private val engine: Engine, private val scene: Scene, 
                 if (d.node.startsWith("Spine_") || d.node.startsWith("Side_") ||
                     d.node.startsWith("Label_") || d.node in DIMMABLE)
                     mat.setParameter("baseColorFactor", d.light, d.light, d.light, 1f)
+                if (d.node == "Meeple") paint(mat, d.light, .53f * d.light)
                 if (d.node == "Weight") {
                     val rim = renderable.getMaterialInstanceAt(handle, 1)
                     paint(mat, d.light, .53f * d.light)

@@ -32,6 +32,8 @@ import app.nastolki.prototype.feature.shelves.chest.ChestCache
 import app.nastolki.prototype.ui.RoomRect
 import android.util.Log
 
+private val CONTACT_PROPS = setOf("Weight", "Hourglass", "Meeple")
+
 internal val LocalHomeRoom = compositionLocalOf<HomeRoomState?> { null }
 
 internal class HomeRoomState {
@@ -52,12 +54,13 @@ internal class HomeRoomState {
         return when (prop.node) {
             "Weight" -> seatHomeWeight(p, table, prop)
             "Hourglass" -> seatHomeHourglass(p, table, prop)
+            "Meeple" -> seatHomeMeeple(p, table, prop)
             else -> prop
         }
     }
 
     fun depth(z: Float, tabletop: String?): Float {
-        if (tabletop != "Weight" && tabletop != "Hourglass") return z
+        if (tabletop !in CONTACT_PROPS) return z
         val table = parts.values.asSequence().flatten().firstOrNull { it.node == "Table" }
         val prop = parts.values.asSequence().flatten().firstOrNull { it.node == tabletop }
         return seated(table, prop)?.z ?: z
@@ -70,7 +73,7 @@ internal class HomeRoomState {
         return listOf(HomeDraw("Wall", surface.copy(left = -surface.width * .11f, top = -8f,
             width = surface.width * 1.22f, height = surface.height + 16f), -.70f, .03f)) +
             nodes.map { node ->
-                if (node.node == "Weight" || node.node == "Hourglass") seated(table, node) ?: node else node
+                if (node.node in CONTACT_PROPS) seated(table, node) ?: node else node
             }
     }
 

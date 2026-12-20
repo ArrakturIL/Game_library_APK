@@ -59,6 +59,21 @@ private val hourglassFoot = arrayOf(
     floatArrayOf(347f, 4f, 10f, -.26f), floatArrayOf(340f, 4f, 12f, -.26f),
 )
 
+private val meepleFeet = listOf(349f, 334f, 324f)
+private val meepleRings = listOf(.975f to 0f, 1f to .065f, 1f to .935f, .975f to 1f)
+
+internal fun seatHomeMeeple(p: HomeProjection, table: HomeDraw, meeple: HomeDraw): HomeDraw {
+    return seatHomeProp(p, table, meeple) { visit ->
+        // Heel and toe heights across the four bevel rings, from home_meeple_mesh.py.
+        for ((inset, t) in meepleRings) {
+            for (y in meepleFeet) {
+                val sy = meeple.rect.top + (195f + (y - 195f) * inset - 39f * t - 47f) / 306f * meeple.rect.height
+                visit(sy, -.83f * t * meeple.depth)
+            }
+        }
+    }
+}
+
 private fun seatHomeProp(
     p: HomeProjection,
     table: HomeDraw,
