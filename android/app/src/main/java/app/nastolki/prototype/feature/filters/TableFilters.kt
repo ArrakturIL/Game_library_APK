@@ -181,7 +181,7 @@ internal fun TableObjects(
         }
         Column(Modifier.width((itemWidth * unit).dp).height((56 * unit).dp)
             .semantics { contentDescription = "случайно" }
-            .homeHit(.60f, enabled) { dieTap(); onRoll() }
+            .homeHit(.60f, enabled, "Die") { dieTap(); onRoll() }
             .paperPress(enabled, label = "Случайная игра") { dieTap(); onRoll() },
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
             val spin = if (home == null) 0f else diceProgress.value
@@ -192,7 +192,7 @@ internal fun TableObjects(
                 scaleX = 1f + .35f * (1f - kotlin.math.abs(2f * t - 1f))
                 scaleY = scaleX
             })
-            Text("случайно", Modifier.homeTouch(.60f).padding(top = (2 * unit).dp),
+            Text("случайно", Modifier.homeTouch(.60f, "Die").padding(top = (2 * unit).dp),
                 style = roomCaption.copy(fontFamily = roomHand, fontSize = (11.5f * unit).sp), maxLines = 1)
         }
     }

@@ -74,6 +74,22 @@ internal fun seatHomeMeeple(p: HomeProjection, table: HomeDraw, meeple: HomeDraw
     }
 }
 
+// The bottom hull in depth/height from home_die_mesh.py. These are the
+// only vertices that can touch felt; testing the whole rounded mesh is redundant.
+private val dieFoot = listOf(
+    -.972695f to .014016f, -.972579f to .003810f, -.970957f to -.007559f,
+    -.962759f to -.030211f, -.940800f to -.056827f, -.379200f to -.498933f,
+    -.349935f to -.512641f, -.329051f to -.512883f, -.319526f to -.510289f,
+    -.311489f to -.506501f, -.300179f to -.497849f, -.290197f to -.484720f,
+    -.056197f to -.071323f, -.049744f to -.055416f, -.047305f to -.039780f,
+)
+
+internal fun seatHomeDie(p: HomeProjection, table: HomeDraw, die: HomeDraw): HomeDraw {
+    return seatHomeProp(p, table, die) { visit ->
+        for ((z, y) in dieFoot) visit(die.rect.centerY - y * die.rect.height, z * die.depth)
+    }
+}
+
 private fun seatHomeProp(
     p: HomeProjection,
     table: HomeDraw,

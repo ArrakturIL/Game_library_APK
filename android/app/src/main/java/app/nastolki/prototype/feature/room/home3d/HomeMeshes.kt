@@ -69,6 +69,7 @@ internal class HomeMeshes(private val engine: Engine, private val scene: Scene, 
                     // Avoid clipping its red grain under both sources of light.
                     paint(mat, .48f * d.light, .18f * d.light)
                 }
+                if (d.node == "Die") paint(mat, .78f * d.light, .25f * d.light)
                 if (d.node == "Weight") {
                     val rim = renderable.getMaterialInstanceAt(handle, 1)
                     paint(mat, d.light, .53f * d.light)

@@ -16,6 +16,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+import home_die_mesh
 import home_hourglass_mesh
 import home_meeple_mesh
 import home_weight_mesh
@@ -256,6 +257,14 @@ def meeple():
     node('Meeple', weight_mesh(home_meeple_mesh.solid(), maple, project))
 
 
+def die():
+    # Retain the three visible painted faces, including red one on top.
+    paint = home_die_mesh.atlas(opaque_paint(image('die', cap=400)))
+    ivory = material('Painted ivory die', color=(.78, .78, .78, 1),
+                    tex=texture(paint), lit_texture=True, rough=.66, paint_light=.25)
+    node('Die', patch(home_die_mesh.surface(), ivory))
+
+
 def chain(name, material_id, ratio):
     # Match the previous Canvas outline; use an actual brass tube and hanger.
     angles = [i * math.tau / 24 for i in range(24)]
@@ -278,7 +287,6 @@ def main():
     wood = material('Walnut', (.17, .062, .029, 1))
     gold = material('Brass', (.64, .31, .09, 1), metal=.65, rough=.31)
     red = material('Red wood', (.45, .029, .013, 1), rough=.39)
-    cream = material('Ivory', (.81, .63, .41, 1), rough=.42)
     pad = material('Green felt', (.04, .13, .077, 1), rough=1)
     wall = material('Painted wall', tex=texture(image('room', 896, opaque=True)), flat=True)
     # Extend only the edge UVs beyond 0..1 (clamp), without shifting the
@@ -341,11 +349,12 @@ def main():
         ('Drawer','drawer',wood),
         ('RoundButton','roundbtn',gold), ('FindButton','redbtn',red),
         ('Age','tile',wood), ('Cards','cards',gold),
-        ('Played','medal',gold), ('Owner','medal',gold), ('Die','die',cream),
+        ('Played','medal',gold), ('Owner','medal',gold),
     ]:
         object_(name, art, side)
     weight()
     hourglass()
+    die()
     meeple()
 
     # The visible handle is the existing PWA rounded brass edge, not a new button or nameplate.
