@@ -177,10 +177,18 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
         if (HomeFilm.on) {
             engine.flushAndWait()
             filmedDraws = draws
+            val spines = draws.asSequence().map(HomeDraw::node)
+                .filter { it.startsWith("Spine_") }.sorted().toList()
+            if (spines != lastFilmedSpines) {
+                lastFilmedSpines = spines
+                android.util.Log.i("HomeFilm", "spines: " + spines.joinToString(","))
+            }
         }
         rendered++
         if (first) { first = false; shown() }
     }
+
+    private var lastFilmedSpines = emptyList<String>()
 
     fun filmReady(): Boolean {
         val nodes = filmedDraws.mapTo(mutableSetOf(), HomeDraw::node)

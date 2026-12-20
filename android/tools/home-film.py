@@ -91,6 +91,11 @@ def main():
             await_done(110)
             time.sleep(.6)
             capture_still(name)
+            if number == 0:
+                (DIR / "neutral-first-log.txt").write_text(marks(), encoding="utf-8")
+                time.sleep(3)
+                capture_still("neutral-settled")
+                (DIR / "neutral-settled-log.txt").write_text(marks(), encoding="utf-8")
         ref = Path("design/reference/pwa/412x915/01-главный-экран.webp")
         if ref.is_file():
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(ref), "-i", str(DIR / "neutral.png"),
