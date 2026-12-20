@@ -63,12 +63,16 @@ internal class HomeMeshes(private val engine: Engine, private val scene: Scene, 
                 if (d.node.startsWith("Spine_") || d.node.startsWith("Side_") ||
                     d.node.startsWith("Label_") || d.node in DIMMABLE)
                     mat.setParameter("baseColorFactor", d.light, d.light, d.light, 1f)
-                if (d.node == "Weight") {
+                if (d.node == "Weight" || d.node == "Hourglass") {
                     val rim = renderable.getMaterialInstanceAt(handle, 1)
                     rim.setParameter("baseColorFactor", d.light, d.light, d.light, 1f)
                     val paintLight = .53f * d.light
                     mat.setParameter("emissiveFactor", paintLight, paintLight, paintLight)
                     rim.setParameter("emissiveFactor", paintLight, paintLight, paintLight)
+                    if (d.node == "Hourglass") {
+                        val glass = renderable.getMaterialInstanceAt(handle, 2)
+                        glass.setParameter("baseColorFactor", .74f * d.light, .80f * d.light, .75f * d.light, .19f)
+                    }
                 }
             }
             active[d.node] = d

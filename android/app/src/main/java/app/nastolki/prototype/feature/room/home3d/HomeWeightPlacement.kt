@@ -38,13 +38,40 @@ internal fun homeWeightClearance(p: HomeProjection, table: HomeDraw, weight: Hom
 
 /** Slide along the neutral camera rays; maximum intersection depth keeps the full foot above the felt. */
 internal fun seatHomeWeight(p: HomeProjection, table: HomeDraw, weight: HomeDraw): HomeDraw {
+    return seatHomeProp(p, table, weight) { visit -> forWeightFoot(weight, visit) }
+}
+
+internal fun seatHomeHourglass(p: HomeProjection, table: HomeDraw, hourglass: HomeDraw): HomeDraw {
+    return seatHomeProp(p, table, hourglass) { visit ->
+        // The lower brass rings and feet of home_hourglass_mesh.py.
+        for ((y, rise, radius, center) in hourglassFoot) {
+            for (sign in polarities) {
+                val screenY = hourglass.rect.top + (y + rise * sign - 4f) / 367f * hourglass.rect.height
+                visit(screenY, (center + radius / 181f * sign) * hourglass.depth)
+            }
+        }
+    }
+}
+
+private val hourglassFoot = arrayOf(
+    floatArrayOf(329f, 22f, 73f, -.51f), floatArrayOf(325f, 30f, 88f, -.51f),
+    floatArrayOf(314f, 31f, 90f, -.51f), floatArrayOf(351f, 4f, 8f, -.26f),
+    floatArrayOf(347f, 4f, 10f, -.26f), floatArrayOf(340f, 4f, 12f, -.26f),
+)
+
+private fun seatHomeProp(
+    p: HomeProjection,
+    table: HomeDraw,
+    prop: HomeDraw,
+    forFoot: ((Float, Float) -> Unit) -> Unit,
+): HomeDraw {
     val felt = FeltPlane(p, table)
     var depth = felt.farZ
-    forWeightFoot(weight) { sy, dz ->
-        val y0 = p.unproject(weight.rect.centerX, sy, 0f).y
-        val y1 = p.unproject(weight.rect.centerX, sy, 1f).y
+    forFoot { sy, dz ->
+        val y0 = p.unproject(prop.rect.centerX, sy, 0f).y
+        val y1 = p.unproject(prop.rect.centerX, sy, 1f).y
         val slope = y1 - y0 + felt.rise
         if (slope > .001f) depth = maxOf(depth, (felt.yAt(dz) - y0) / slope)
     }
-    return weight.copy(z = minOf(depth, weight.z))
+    return prop.copy(z = minOf(depth, prop.z))
 }

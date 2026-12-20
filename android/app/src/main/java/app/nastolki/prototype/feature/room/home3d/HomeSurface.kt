@@ -46,24 +46,32 @@ internal class HomeRoomState {
         if (parts[key] != next) parts[key] = next
     }
 
-    private fun projectedWeight(table: HomeDraw?, weight: HomeDraw?): HomeDraw? {
-        if (table == null || weight == null || surface.width < 1f || surface.height < 1f) return weight
-        return seatHomeWeight(HomeProjection(surface.width, surface.height), table, weight)
+    private fun seated(table: HomeDraw?, prop: HomeDraw?): HomeDraw? {
+        if (table == null || prop == null || surface.width < 1f || surface.height < 1f) return prop
+        val p = HomeProjection(surface.width, surface.height)
+        return when (prop.node) {
+            "Weight" -> seatHomeWeight(p, table, prop)
+            "Hourglass" -> seatHomeHourglass(p, table, prop)
+            else -> prop
+        }
     }
 
     fun depth(z: Float, tabletop: String?): Float {
-        if (tabletop != "Weight") return z
+        if (tabletop != "Weight" && tabletop != "Hourglass") return z
         val table = parts.values.asSequence().flatten().firstOrNull { it.node == "Table" }
-        val weight = parts.values.asSequence().flatten().firstOrNull { it.node == tabletop }
-        return projectedWeight(table, weight)?.z ?: z
+        val prop = parts.values.asSequence().flatten().firstOrNull { it.node == tabletop }
+        return seated(table, prop)?.z ?: z
     }
 
     fun frame(): List<HomeDraw> {
         if (surface.width < 1f || surface.height < 1f) return emptyList()
         val nodes = parts.values.flatten()
-        val weight = projectedWeight(nodes.firstOrNull { it.node == "Table" }, nodes.firstOrNull { it.node == "Weight" })
+        val table = nodes.firstOrNull { it.node == "Table" }
         return listOf(HomeDraw("Wall", surface.copy(left = -surface.width * .11f, top = -8f,
-            width = surface.width * 1.22f, height = surface.height + 16f), -.70f, .03f)) + nodes.map { if (it.node == "Weight") weight ?: it else it }
+            width = surface.width * 1.22f, height = surface.height + 16f), -.70f, .03f)) +
+            nodes.map { node ->
+                if (node.node == "Weight" || node.node == "Hourglass") seated(table, node) ?: node else node
+            }
     }
 
     fun projectedDelta(rect: RoomRect, z: Float): HomePoint {

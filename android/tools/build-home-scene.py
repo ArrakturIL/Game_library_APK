@@ -16,6 +16,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+import home_hourglass_mesh
 import home_weight_mesh
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -226,6 +227,21 @@ def weight():
          weight_mesh(home_weight_mesh.handle(), brass, project))
 
 
+def hourglass():
+    paint = texture(opaque_paint(image('hourglass', cap=256, trim=True)))
+    brass = material('Painted hourglass brass', tex=paint, lit_texture=True, metal=.35, rough=.4)
+    glass = material('Hourglass clear glass', color=(.74, .80, .75, .19), blend=True, rough=.22)
+    sand = material('Painted hourglass sand', tex=paint, lit_texture=True, rough=.88)
+
+    def project(v):
+        x, y, _ = v
+        return (x + .5, .5 - y)
+
+    node('Hourglass', weight_mesh(home_hourglass_mesh.brass(), brass, project),
+         weight_mesh(home_hourglass_mesh.sand(), sand, project),
+         weight_mesh(home_hourglass_mesh.glass(), glass, project))
+
+
 def chain(name, material_id, ratio):
     # Match the previous Canvas outline; use an actual brass tube and hanger.
     angles = [i * math.tau / 24 for i in range(24)]
@@ -310,12 +326,13 @@ def main():
         ('Plaque','plaque',wood), ('Medal','medal',gold),
         ('Drawer','drawer',wood),
         ('RoundButton','roundbtn',gold), ('FindButton','redbtn',red),
-        ('Meeple','meeple',red), ('Hourglass','hourglass',gold),
+        ('Meeple','meeple',red),
         ('Age','tile',wood), ('Cards','cards',gold),
         ('Played','medal',gold), ('Owner','medal',gold), ('Die','die',cream),
     ]:
         object_(name, art, side)
     weight()
+    hourglass()
 
     # The visible handle is the existing PWA rounded brass edge, not a new button or nameplate.
     mask = Image.new('L', (64, 192))
