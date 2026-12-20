@@ -19,10 +19,8 @@ import app.nastolki.prototype.ui.Sfx
 import app.nastolki.prototype.ui.RoomArt
 import app.nastolki.prototype.ui.RoomLayout
 import app.nastolki.prototype.ui.RoomTool
-import app.nastolki.prototype.ui.calmIvory
 import app.nastolki.prototype.ui.medalInk
 import app.nastolki.prototype.ui.roomCaption
-import app.nastolki.prototype.ui.roomHand
 import app.nastolki.prototype.ui.roomKurale
 import app.nastolki.prototype.ui.roomTitle
 import androidx.activity.compose.BackHandler
@@ -164,19 +162,22 @@ internal fun TableObjects(
                     RoomArt(kind.art, Modifier.matchParentSize().homeObject(mesh, .60f, .125f,
                         light = if (value == null && !filters.isEmpty) .55f else 1f, lit = true))
                     if (kind == FilterKind.PLAYED || kind == FilterKind.OWNER) {
-                        Text(if (kind == FilterKind.OWNER) "☺" else "✓", Modifier.homeTouch(.60f).offset(y = (-1).dp),
+                        Text(if (kind == FilterKind.OWNER) "☺" else "✓", Modifier.homeTouch(.60f, mesh).offset(y = (-1).dp),
                             style = roomCaption.copy(fontSize = (15 * unit).sp, shadow = null, color = medalInk))
                     }
                 }
-                val showValue = value != null
-                val shape = RoundedCornerShape(10.dp)
-                Text(value ?: label, Modifier.homeTouch(.60f, mesh).padding(top = (2 * unit).dp)
-                    .then(if (showValue) Modifier.background(
-                        Brush.verticalGradient(listOf(Color(0xFFF6D894), Color(0xFFC9973F))), shape).padding(horizontal = 4.dp) else Modifier),
-                    style = roomCaption.copy(fontSize = ((if (showValue) 9.5f else 11.5f) * unit).sp,
-                        fontFamily = if (showValue) roomKurale else roomHand,
-                        shadow = if (showValue) null else roomCaption.shadow,
-                        color = if (showValue) medalInk else calmIvory), maxLines = 1)
+                val caption = Modifier.homeTouch(.60f, mesh).padding(top = (2 * unit).dp)
+                if (value == null) {
+                    PwaTableCaption(label, hasOwners, unit, caption)
+                } else {
+                    Text(value, caption.background(
+                        Brush.verticalGradient(listOf(Color(0xFFF6D894), Color(0xFFC9973F))),
+                        RoundedCornerShape(10.dp),
+                    ).padding(horizontal = 4.dp), style = roomCaption.copy(
+                        fontSize = (9.5f * unit).sp, fontFamily = roomKurale,
+                        shadow = null, color = medalInk,
+                    ), maxLines = 1)
+                }
             }
         }
         Column(Modifier.width((itemWidth * unit).dp).height((56 * unit).dp)
@@ -192,8 +193,8 @@ internal fun TableObjects(
                 scaleX = 1f + .35f * (1f - kotlin.math.abs(2f * t - 1f))
                 scaleY = scaleX
             })
-            Text("случайно", Modifier.homeTouch(.60f, "Die").padding(top = (2 * unit).dp),
-                style = roomCaption.copy(fontFamily = roomHand, fontSize = (11.5f * unit).sp), maxLines = 1)
+            PwaTableCaption("случайно", hasOwners, unit,
+                Modifier.homeTouch(.60f, "Die").padding(top = (2 * unit).dp))
         }
     }
 }

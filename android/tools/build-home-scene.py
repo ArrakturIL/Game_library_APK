@@ -18,9 +18,15 @@ from PIL import Image, ImageDraw
 
 import home_age_mesh
 import home_cards_mesh
+import home_cubby_lamp
 import home_die_mesh
+import home_drawer_relief
+import home_find_relief
 import home_hourglass_mesh
+import home_low_contact
+import home_medal_mesh
 import home_meeple_mesh
+import home_round_control
 import home_weight_mesh
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -172,7 +178,24 @@ def object_(name, art, side, inset=.93):
     front = edge(im)
     back = [(x*inset, y*inset, -1) for x, y, _ in front]
     f = material(name+'Face', tex=texture(im), flat=True, cutout=True)
-    node(name, patch([quad(SQUARE)], f), patch(walls(front, back), side))
+    if name in ('FindButton', 'Plaque'):
+        # The flat centre retains the shared label and touch plane. Only
+        # the existing picture's brass frame and outer bevel have relief.
+        profile = home_find_relief.plaque_height if name == 'Plaque' else home_find_relief.height
+        front = [(x, y, profile(x, y)) for x, y, _ in front]
+        face = weight_mesh(home_find_relief.triangles(profile=profile), f, lambda b: (b[0]+.5, .5-b[1]))
+    elif name == 'Drawer':
+        pos, norm, uv, indices = home_drawer_relief.grid(im)
+        face = dict(attributes=dict(POSITION=stream(pos, 3, True),
+                                    NORMAL=stream(norm, 3), TEXCOORD_0=stream(uv, 2)),
+                    indices=add('accessors', bufferView=view(
+                        struct.pack('<'+'H'*len(indices), *indices), 34963),
+                        componentType=5123, count=len(indices), type='SCALAR'), material=f)
+    elif name == 'RoundButton':
+        face = patch(home_round_control.bands(), f)
+    else:
+        face = patch([quad(SQUARE)], f)
+    node(name, face, patch(walls(front, back), side))
 
 
 def weight_mesh(triangles, mat, uv):
@@ -289,6 +312,23 @@ def cards():
         faces, sides = home_cards_mesh.surface(i)
         primitives.extend((patch(faces, face_ink), patch(sides, edge_ink)))
     node('Cards', *primitives)
+    contact = material('Cards contact occlusion', tex=texture(home_cards_mesh.contact_field()),
+                       flat=True, blend=True)
+    node('CardsContact', patch([quad(SQUARE)], contact))
+
+
+def medals():
+    paint = texture(opaque_paint(image('medal', cap=256, trim=True)))
+    brass = material('Painted medal front', color=(.55, .55, .55, 1),
+                     tex=paint, lit_texture=True, metal=.24, rough=.48, paint_light=.29)
+    back = material('Brass medal back and edge', (.45, .23, .063, 1), metal=.44, rough=.49)
+    face, rim = home_medal_mesh.surface()
+    def project(v):
+        x, y, _ = v
+        return (x + .5, .5 - y)
+    parts = [weight_mesh(face, brass, project), weight_mesh(rim, back, project)]
+    for name in ('Played', 'Owner'):
+        node(name, *parts)
 
 
 def chain(name, material_id, ratio):
@@ -332,8 +372,8 @@ def main():
     cornice = cabinet_face('Cabinet crown — walnut', (26, 40, 1064, 99))
     plinth = cabinet_face('Cabinet plinth — walnut', (23, 1117, 1062, 1157))
     rail = cabinet_face('Cabinet shelf front — walnut', (240, 352, 522, 369), 320)
-    panel = material('Cabinet back', tex=texture(image('cab_row', 320,
-                     crop=(28, 46, 288, 208), opaque=True)), flat=True)
+    with Image.open(ART / 'cab_row.webp') as source:
+        panel = material('Cabinet back', tex=texture(home_cubby_lamp.painted_cubby_panel(source)), flat=True)
     back = [(x*.94, y*.90, -1) for x, y, _ in SQUARE]
     node('Cubby', patch([quad(back)], panel), patch(walls(SQUARE, back), wood))
     block('Beam', rail, wood)
@@ -365,20 +405,31 @@ def main():
     border = [quad([outer[i], outer[(i+1)%4], inner[(i+1)%4], inner[i]])
               for i in range(4)]
     front = [(-.50, apron_y, 0), (.50, apron_y, 0), outer[1], outer[0]]
+    # A small, inset receiver on the same plane; no color shown by glTF before the
+    # runtime assigns the directional shadow material. Same transform as the felt.
+    shadow_overlay = material('Felt shadow receiver', (0, 0, 0, 0), flat=True, blend=True)
+    center_y, center_z = (inner[0][1] + inner[2][1]) / 2, (inner[0][2] + inner[2][2]) / 2
+    overlay = [(x * .99, center_y + (y - center_y) * .99 + .0009,
+                center_z + (z - center_z) * .99 + .0005) for x, y, z in inner]
     node('Table', patch([quad(inner)], felt_mat), patch(border, edge_mat),
          patch([quad(front)], apron_mat),
          patch([quad([front[0], outer[0], outer[3], (-.365, far_y-.15, -1)]),
-                quad([outer[1], front[1], (.365, far_y-.15, -1), outer[2]])], wood))
+                quad([outer[1], front[1], (.365, far_y-.15, -1), outer[2]])], wood),
+         patch([quad(overlay)], shadow_overlay))
 
     for name, art, side in [
         ('Plaque','plaque',wood), ('Medal','medal',gold),
         ('Drawer','drawer',wood),
         ('RoundButton','roundbtn',gold), ('FindButton','redbtn',red),
-        ('Played','medal',gold), ('Owner','medal',gold),
     ]:
         object_(name, art, side)
     age(wood)
     cards()
+    medals()
+    for names, field in home_low_contact.each_field():
+        trace = material(names[0]+' contact occlusion', tex=texture(field), flat=True, blend=True)
+        for name in names:
+            node(name+'Contact', patch([quad(SQUARE)], trace))
     weight()
     hourglass()
     die()
@@ -401,6 +452,31 @@ def main():
     edge_back = [(x*.95, y*.99, -1) for x, y, _ in outline]
     case_face = material('Brass case edge', tex=texture(face), flat=True, cutout=True)
     node('CaseEdge', patch([quad(SQUARE)], case_face), patch(walls(outline, edge_back), gold))
+
+    # Retain both original positions from RoomChrome. These two heads are
+    # meshes instead of stationary Compose gradients when Filament is visible.
+    rivet = Image.new('RGB', (48, 48))
+    shades = [(255,241,196), (184,134,58), (92,58,16)]
+    for y in range(48):
+        for x in range(48):
+            t = min(1, math.hypot(x - 23.5, y - 23.5) / 23.5) * 2
+            j = min(1, int(t))
+            f = t - j
+            rivet.putpixel((x, y), tuple(round(a + (b - a)*f) for a,b in zip(shades[j],shades[j+1])))
+    rivet_face = material('Painted brass rivet', tex=texture(rivet), flat=True)
+    segments = 24
+    rings = [[(.5*r*math.cos(i*math.tau/segments), .5*r*math.sin(i*math.tau/segments), z)
+              for i in range(segments)] for r, z in ((.4,.185),(.70,.13),(1,0))]
+    triangles = []
+    for i in range(segments):
+        j = (i+1) % segments
+        triangles.append(((0,0,.2), rings[0][i], rings[0][j]))
+        for inner, outer in zip(rings, rings[1:]):
+            triangles.extend(((inner[i], outer[i], outer[j]), (inner[i], outer[j], inner[j])))
+        triangles.append(((0,0,0), rings[-1][j], rings[-1][i]))
+    rivet_mesh = weight_mesh(triangles, rivet_face, lambda v: (v[0]+.5, .5-v[1]))
+    for i in range(2):
+        node(f'CaseRivet_{i}', rivet_mesh)
 
     base = texture(Image.new('RGB',(4,4),(103,62,29)))
     # The chest front carries the reference lamp response from #112; a

@@ -172,8 +172,11 @@ internal fun RoomCaseEdge(layout: RoomLayout, enabled: Boolean, open: () -> Unit
             .background(Brush.horizontalGradient(
                 .0f to Color(0xFF6E4414), .18f to Color(0xFFB9852F), .42f to Color(0xFFF3D58A),
                 .62f to Color(0xFFD7A646), 1f to Color(0xFF8E5E1C))))
-        for (edge in listOf(Alignment.TopCenter, Alignment.BottomCenter)) Canvas(Modifier.align(edge).padding(6.dp).size(5.dp)) {
-            drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF1C4), Color(0xFFB8863A), Color(0xFF5C3A10))))
+        listOf(Alignment.TopCenter, Alignment.BottomCenter).forEachIndexed { index, edge ->
+            Canvas(Modifier.align(edge).padding(6.dp).size(5.dp)
+                .homeObject("CaseRivet_$index", .352f, .035f, lit = true)) {
+                drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF1C4), Color(0xFFB8863A), Color(0xFF5C3A10))))
+            }
         }
         // App.tsx #casedge svg: 12x16, nudged left by 5% of its width, with a light stroke under the dark one.
         RoomIcon(RoomIcon.CASE, Color(0xFF4A2C0A), Modifier.homeTouch(.35f).offset(x = (-0.6).dp).size(12.dp, 16.dp),

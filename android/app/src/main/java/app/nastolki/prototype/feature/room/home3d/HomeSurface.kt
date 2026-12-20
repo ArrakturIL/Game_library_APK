@@ -32,7 +32,7 @@ import app.nastolki.prototype.feature.shelves.chest.ChestCache
 import app.nastolki.prototype.ui.RoomRect
 import android.util.Log
 
-private val CONTACT_PROPS = setOf("Weight", "Hourglass", "Meeple", "Die", "Age", "Cards")
+private val CONTACT_PROPS = setOf("Weight", "Hourglass", "Meeple", "Die", "Age", "Cards", "Played", "Owner")
 
 internal val LocalHomeRoom = compositionLocalOf<HomeRoomState?> { null }
 
@@ -59,6 +59,7 @@ internal class HomeRoomState {
             "Die" -> seatHomeDie(p, table, prop)
             "Age" -> seatHomeAge(p, table, prop)
             "Cards" -> seatHomeCards(p, table, prop)
+            "Played", "Owner" -> seatHomeMedal(p, table, prop)
             else -> prop
         }
     }

@@ -26,8 +26,14 @@ internal data class HomeDraw(
 )
 
 /** Move and reuse a bounded pool; neither layer creation nor texture decoding runs in the render loop. */
-internal class HomeMeshes(private val engine: Engine, private val scene: Scene, private val asset: FilamentAsset) {
+internal class HomeMeshes(
+    private val engine: Engine, private val scene: Scene, private val asset: FilamentAsset,
+    private val feltShadow: MaterialInstance,
+) {
     private val transform = engine.transformManager
+    private val contacts by lazy { listOf("Cards", "Age", "Played", "Owner", "Die")
+        .associateWith { asset.getFirstEntityByName(it + "Contact") } }
+    private val visibleContacts = mutableSetOf<Int>()
     private val renderable = engine.renderableManager
     private val seen = mutableMapOf<String, Int>()
     private val active = mutableMapOf<String, HomeDraw>()
@@ -50,6 +56,7 @@ internal class HomeMeshes(private val engine: Engine, private val scene: Scene, 
             transform.setTransform(transform.getInstance(id), model)
             val prev = active[d.node]
             if (prev == null) {
+                if (d.node == "Table") renderable.setMaterialInstanceAt(handle, 4, feltShadow)
                 scene.addEntity(id)
                 renderable.setCastShadows(handle, d.lit)
                 renderable.setReceiveShadows(handle, d.lit)
@@ -77,6 +84,11 @@ internal class HomeMeshes(private val engine: Engine, private val scene: Scene, 
                     val rim = renderable.getMaterialInstanceAt(handle, 2)
                     rim.setParameter("baseColorFactor", .72f * d.light, .40f * d.light, .098f * d.light, 1f)
                 }
+                if (d.node == "Played" || d.node == "Owner") {
+                    paint(mat, .55f * d.light, .29f * d.light)
+                    val rim = renderable.getMaterialInstanceAt(handle, 1)
+                    rim.setParameter("baseColorFactor", .45f * d.light, .23f * d.light, .063f * d.light, 1f)
+                }
                 if (d.node == "Cards") {
                     // Each card has its own printed face and a narrow stock edge.
                     for (part in 0 until 6 step 2) {
@@ -101,6 +113,27 @@ internal class HomeMeshes(private val engine: Engine, private val scene: Scene, 
                 }
             }
             active[d.node] = d
+        }
+        updateContacts(p, active["Table"])
+    }
+
+    private fun updateContacts(p: HomeProjection, table: HomeDraw?) {
+        for ((name, id) in contacts) {
+            if (id == 0) continue
+            val matrix = table?.let { felt -> active[name]?.let { homeContactMatrix(p, felt, it) } }
+            if (matrix == null) {
+                if (visibleContacts.remove(id)) scene.removeEntity(id)
+                continue
+            }
+            transform.setTransform(transform.getInstance(id), matrix)
+            if (id !in visibleContacts) {
+                val handle = renderable.getInstance(id)
+                if (handle == 0) continue
+                renderable.setCastShadows(handle, false)
+                renderable.setReceiveShadows(handle, false)
+                scene.addEntity(id)
+                visibleContacts.add(id)
+            }
         }
     }
 
@@ -135,6 +168,8 @@ internal class HomeMeshes(private val engine: Engine, private val scene: Scene, 
     }
 
     fun clear() {
+        visibleContacts.forEach { scene.removeEntity(it) }
+        visibleContacts.clear()
         active.keys.forEach { scene.removeEntity(seen.getValue(it)) }
         bound.values.forEach { engine.destroyTexture(it.second) }
         active.clear()

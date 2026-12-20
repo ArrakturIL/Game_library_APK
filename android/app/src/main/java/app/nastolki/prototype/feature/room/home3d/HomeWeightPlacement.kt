@@ -90,13 +90,49 @@ internal fun seatHomeDie(p: HomeProjection, table: HomeDraw, die: HomeDraw): Hom
     }
 }
 
+internal fun seatHomeMedal(p: HomeProjection, table: HomeDraw, medal: HomeDraw): HomeDraw {
+    return seatHomeProp(p, table, medal) { visit ->
+        // Lowest point for each section of the brass edge and bevel.
+        // The ring widths are from home_medal_mesh.PROFILE.
+        for ((radius, z) in listOf(.478f to -.043f, .5f to -.104f, .5f to -.187f, .483f to -.246f)) {
+            visit(medal.rect.centerY + radius * medal.rect.height, z * medal.depth)
+        }
+    }
+}
+
 // The two painted solids lie flat: pivot their foot at the felt, then
 // align the model depth with the same table plane used as its shadow receiver.
 internal fun seatHomeAge(p: HomeProjection, table: HomeDraw, tile: HomeDraw): HomeDraw =
     seatHomeSheet(p, table, tile, (125.75f - 1f) / 310f, 53f / 310f, -.995f, .96f)
 
 internal fun seatHomeCards(p: HomeProjection, table: HomeDraw, cards: HomeDraw): HomeDraw =
-    seatHomeSheet(p, table, cards, (184.5f - 34f) / 324f, 3f / 324f, -.97f, .87f)
+    seatHomeSheet(p, table, cards, (184.5f - 34f) / 324f, 7f / 324f, -.97f, .87f)
+
+private data class ContactFootprint(val width: Float, val span: Float, val centerZ: Float)
+
+private val lowContacts = mapOf(
+    "Cards" to ContactFootprint(1.32f, 1.21f, -.525f),
+    "Age" to ContactFootprint(1.20f, 1f, -.60f),
+    "Played" to ContactFootprint(.84f, .32f, -.24f),
+    "Owner" to ContactFootprint(.84f, .32f, -.24f),
+    "Die" to ContactFootprint(1.06f, 1.03f, -.835f),
+)
+
+/** The mesh sits on the felt and does not modify the object's paint or its touch geometry. */
+internal fun homeContactMatrix(p: HomeProjection, table: HomeDraw, prop: HomeDraw): FloatArray? {
+    val footprint = lowContacts[prop.node] ?: return null
+    // During a throw use the real dynamic shadow; the short footprint is only for the resting die.
+    if (prop.node == "Die" && kotlin.math.cos(prop.angle) < .997f) return null
+    val felt = FeltPlane(p, table)
+    val left = p.unproject(prop.rect.left, prop.rect.top, prop.z).x
+    val right = p.unproject(prop.rect.right, prop.rect.top, prop.z).x
+    val width = (right - left) * footprint.width
+    val span = prop.depth * footprint.span
+    val centerZ = prop.z + prop.depth * footprint.centerZ
+    val centerY = felt.yAt(centerZ) + .0003f
+    return floatArrayOf(width, 0f, 0f, 0f, 0f, felt.rise * span, -span, 0f,
+        0f, 1f, 0f, 0f, (left + right) * .5f, centerY, centerZ, 1f)
+}
 
 private fun seatHomeSheet(
     p: HomeProjection, table: HomeDraw, sheet: HomeDraw, pivotY: Float, thickness: Float, backZ: Float, slopeZ: Float,

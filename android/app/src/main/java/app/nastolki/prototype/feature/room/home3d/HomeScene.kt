@@ -11,6 +11,7 @@ import com.google.android.filament.EntityManager
 import com.google.android.filament.Filament
 import com.google.android.filament.IndirectLight
 import com.google.android.filament.LightManager
+import com.google.android.filament.Material
 import com.google.android.filament.SwapChain
 import com.google.android.filament.ToneMapper
 import com.google.android.filament.View
@@ -45,7 +46,12 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
         val buffer = ByteBuffer.allocateDirect(bytes.size).put(bytes).apply { rewind() }
         checkNotNull(loader.createAsset(buffer)) { "Не удалось загрузить сцену комнаты" }
     }
-    private val meshes = HomeMeshes(engine, scene, asset)
+    private val feltShadow = context.assets.open("scene/home_felt_shadow.filamat").use { source ->
+        val bytes = source.readBytes()
+        val payload = ByteBuffer.allocateDirect(bytes.size).put(bytes).apply { rewind() }
+        Material.Builder().payload(payload, bytes.size).build(engine)
+    }
+    private val meshes = HomeMeshes(engine, scene, asset, feltShadow.defaultInstance)
     private val lamps = HomeLamps(engine, scene)
     private val choreographer = Choreographer.getInstance()
     private val grading = ColorGrading.Builder().toneMapper(ToneMapper.Linear()).build(engine)
@@ -218,6 +224,7 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
         meshes.clear()
         lamps.destroy()
         loader.destroyAsset(asset)
+        engine.destroyMaterial(feltShadow)
         resources.destroy()
         loader.destroy()
         materials.destroyMaterials()

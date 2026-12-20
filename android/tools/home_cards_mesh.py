@@ -1,5 +1,5 @@
 """Three shallow physical cards from the existing 'Категории' illustration."""
-from PIL import Image, ImageChops, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 BORDERS = (
     ((21, 84), (197, 33), (267, 283), (92, 338)),
@@ -7,7 +7,8 @@ BORDERS = (
     ((207, 67), (390, 99), (336, 356), (154, 325)),
 )
 BOUNDS = (21, 34, 390, 358)
-THICKNESS = 3.0
+# A 3 px edge in the source becomes less than one phone pixel at icon size.
+THICKNESS = 7.0
 
 
 def outline(corners):
@@ -60,3 +61,28 @@ def surface(i):
         faces.append(q(ct, top[b], top[a], ct))
         sides.extend((q(top[a], top[b], base[b], base[a]), q(cb, base[a], base[b], cb)))
     return faces, sides
+
+
+# Bounds in the solid's local X/Z, imported by the felt projection in Kotlin.
+CONTACT_X = (-.66, .66)
+CONTACT_Z = (-1.13, .08)
+
+
+def contact_field():
+    """Soft occlusion in the felt plane, from the three physical footprints."""
+    size = 96
+    alpha = Image.new('L', (size, size))
+    pen = ImageDraw.Draw(alpha)
+    left, top, right, bottom = BOUNDS
+    for i, corners in enumerate(BORDERS):
+        projected = []
+        for x, y in outline(corners):
+            u = (x-left)/(right-left)-.5
+            v = -.97+.87*(y-top)/(bottom-top)+i*.025
+            projected.append(tuple((value-lo)/(hi-lo)*(size-1)
+                               for value, (lo, hi) in zip((u, v), (CONTACT_X, CONTACT_Z))))
+        pen.polygon(projected, fill=255)
+    alpha = alpha.filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.GaussianBlur(2.2))
+    result = Image.new('RGBA', alpha.size)
+    result.putalpha(alpha.point(lambda v: round(v * 78/255)))
+    return result
