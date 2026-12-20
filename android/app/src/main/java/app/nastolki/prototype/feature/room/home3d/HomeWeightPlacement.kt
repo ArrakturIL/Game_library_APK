@@ -1,0 +1,50 @@
+package app.nastolki.prototype.feature.room.home3d
+
+// The lower profiles of home_weight_mesh.py. Each has two extremes along the depth axis.
+private val weightFoot = arrayOf(
+    floatArrayOf(347f, 19f, .39f), floatArrayOf(343f, 26f, .42f),
+    floatArrayOf(329f, 31f, .44f), floatArrayOf(318f, 29f, .43f),
+    floatArrayOf(310f, 25f, .41f),
+)
+private val polarities = floatArrayOf(-1f, 1f)
+
+private class FeltPlane(p: HomeProjection, table: HomeDraw) {
+    private val rect = table.rect
+    // Actual inner felt edge from build-home-scene.py, not the art rectangle.
+    val nearY = p.unproject(rect.centerX, rect.centerY + .120f * rect.height, table.z).y
+    val nearZ = table.z - .075f * table.depth
+    val farZ = table.z - .951f * table.depth
+    val rise = (p.unproject(rect.centerX, rect.centerY - .419f * rect.height, table.z).y - nearY) / (nearZ - farZ)
+    fun yAt(z: Float) = nearY + rise * (nearZ - z)
+}
+
+private inline fun forWeightFoot(weight: HomeDraw, vertex: (screenY: Float, localDepth: Float) -> Unit) {
+    for ((y, ry, rz) in weightFoot) {
+        for (sign in polarities) {
+            val sy = weight.rect.top + ((y + ry * sign - 27f) / 346f) * weight.rect.height
+            vertex(sy, (-.51f + rz * sign) * weight.depth)
+        }
+    }
+}
+
+internal fun homeWeightClearance(p: HomeProjection, table: HomeDraw, weight: HomeDraw): Float {
+    val felt = FeltPlane(p, table)
+    var gap = Float.POSITIVE_INFINITY
+    forWeightFoot(weight) { sy, dz ->
+        gap = minOf(gap, p.unproject(weight.rect.centerX, sy, weight.z).y - felt.yAt(weight.z + dz))
+    }
+    return gap
+}
+
+/** Slide along the neutral camera rays; maximum intersection depth keeps the full foot above the felt. */
+internal fun seatHomeWeight(p: HomeProjection, table: HomeDraw, weight: HomeDraw): HomeDraw {
+    val felt = FeltPlane(p, table)
+    var depth = felt.farZ
+    forWeightFoot(weight) { sy, dz ->
+        val y0 = p.unproject(weight.rect.centerX, sy, 0f).y
+        val y1 = p.unproject(weight.rect.centerX, sy, 1f).y
+        val slope = y1 - y0 + felt.rise
+        if (slope > .001f) depth = maxOf(depth, (felt.yAt(dz) - y0) / slope)
+    }
+    return weight.copy(z = minOf(depth, weight.z))
+}

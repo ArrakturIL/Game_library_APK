@@ -46,10 +46,24 @@ internal class HomeRoomState {
         if (parts[key] != next) parts[key] = next
     }
 
+    private fun projectedWeight(table: HomeDraw?, weight: HomeDraw?): HomeDraw? {
+        if (table == null || weight == null || surface.width < 1f || surface.height < 1f) return weight
+        return seatHomeWeight(HomeProjection(surface.width, surface.height), table, weight)
+    }
+
+    fun depth(z: Float, tabletop: String?): Float {
+        if (tabletop != "Weight") return z
+        val table = parts.values.asSequence().flatten().firstOrNull { it.node == "Table" }
+        val weight = parts.values.asSequence().flatten().firstOrNull { it.node == tabletop }
+        return projectedWeight(table, weight)?.z ?: z
+    }
+
     fun frame(): List<HomeDraw> {
         if (surface.width < 1f || surface.height < 1f) return emptyList()
+        val nodes = parts.values.flatten()
+        val weight = projectedWeight(nodes.firstOrNull { it.node == "Table" }, nodes.firstOrNull { it.node == "Weight" })
         return listOf(HomeDraw("Wall", surface.copy(left = -surface.width * .11f, top = -8f,
-            width = surface.width * 1.22f, height = surface.height + 16f), -.70f, .03f)) + parts.values.flatten()
+            width = surface.width * 1.22f, height = surface.height + 16f), -.70f, .03f)) + nodes.map { if (it.node == "Weight") weight ?: it else it }
     }
 
     fun projectedDelta(rect: RoomRect, z: Float): HomePoint {
@@ -150,15 +164,15 @@ internal fun Modifier.homeFallback(): Modifier {
 
 /** Keep touch targets, focus and glyphs attached to the projected center, not to a stationary screen grid. */
 @Composable
-internal fun Modifier.homeTouch(z: Float): Modifier {
+internal fun Modifier.homeTouch(z: Float, tabletop: String? = null): Modifier {
     val room = LocalHomeRoom.current ?: return this
     var rect = remember { RoomRect(0f, 0f, 0f, 0f) }
     return onGloballyPositioned { coords ->
         val at = coords.positionInRoot() - room.origin
-        val before = room.projectedDelta(rect, z)
+        val before = room.projectedDelta(rect, room.depth(z, tabletop))
         rect = RoomRect(at.x - before.x, at.y - before.y, coords.size.width.toFloat(), coords.size.height.toFloat())
     }.graphicsLayer {
-        val shift = room.projectedDelta(rect, z)
+        val shift = room.projectedDelta(rect, room.depth(z, tabletop))
         translationX = shift.x
         translationY = shift.y
     }

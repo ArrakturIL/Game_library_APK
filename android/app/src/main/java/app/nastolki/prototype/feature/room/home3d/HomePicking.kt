@@ -14,7 +14,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import app.nastolki.prototype.ui.RoomRect
 
-internal data class HomeHit(val rect: RoomRect, val z: Float, val enabled: () -> Boolean, val action: () -> Unit)
+internal data class HomeHit(
+    val rect: RoomRect, val z: Float, val tabletop: String?, val enabled: () -> Boolean, val action: () -> Unit,
+)
 
 internal fun Modifier.homePicking(room: HomeRoomState) = pointerInput(room) {
     awaitEachGesture {
@@ -22,8 +24,8 @@ internal fun Modifier.homePicking(room: HomeRoomState) = pointerInput(room) {
         if (!room.shown || room.surface.width < 1f || room.surface.height < 1f) return@awaitEachGesture
         val project = HomeProjection(room.surface.width, room.surface.height)
         val start = HomePoint(down.position.x, down.position.y)
-        val hit = room.hits.values.asSequence().filter { it.enabled() && project.pickable(it.rect, it.z, room.tilt, start) }
-            .maxByOrNull(HomeHit::z) ?: return@awaitEachGesture
+        val hit = room.hits.values.asSequence().filter { it.enabled() && project.pickable(it.rect, room.depth(it.z, it.tabletop), room.tilt, start) }
+            .maxByOrNull { room.depth(it.z, it.tabletop) } ?: return@awaitEachGesture
         // Don't consume the down or movement: the LazyColumn, edge swipe and Android accessibility stay native.
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -32,7 +34,7 @@ internal fun Modifier.homePicking(room: HomeRoomState) = pointerInput(room) {
                 (change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
             if (change.changedToUpIgnoreConsumed()) {
                 val end = HomePoint(change.position.x, change.position.y)
-                if (room.shown && hit.enabled() && hit in room.hits.values && project.pickable(hit.rect, hit.z, room.tilt, end)) {
+                if (room.shown && hit.enabled() && hit in room.hits.values && project.pickable(hit.rect, room.depth(hit.z, hit.tabletop), room.tilt, end)) {
                     change.consume()
                     hit.action()
                 }
@@ -44,7 +46,7 @@ internal fun Modifier.homePicking(room: HomeRoomState) = pointerInput(room) {
 }
 
 @Composable
-internal fun Modifier.homeHit(z: Float, enabled: Boolean, action: () -> Unit): Modifier {
+internal fun Modifier.homeHit(z: Float, enabled: Boolean, tabletop: String? = null, action: () -> Unit): Modifier {
     val room = LocalHomeRoom.current ?: return this
     val key = remember { Any() }
     val latestAction = rememberUpdatedState(action)
@@ -55,6 +57,6 @@ internal fun Modifier.homeHit(z: Float, enabled: Boolean, action: () -> Unit): M
     return onGloballyPositioned { coords ->
         val origin = coords.positionInRoot() - room.origin
         room.hits[key] = HomeHit(RoomRect(origin.x, origin.y, coords.size.width.toFloat(), coords.size.height.toFloat()),
-            z, hitEnabled, hitAction)
+            z, tabletop, hitEnabled, hitAction)
     }
 }

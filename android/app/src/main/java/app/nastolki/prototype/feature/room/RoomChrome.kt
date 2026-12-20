@@ -166,7 +166,7 @@ internal fun RoomGlyph(glyph: String, modifier: Modifier = Modifier, ink: Color 
 internal fun RoomCaseEdge(layout: RoomLayout, enabled: Boolean, open: () -> Unit) {
     val shape = RoundedCornerShape(topStart = 11.dp, bottomStart = 11.dp)
     Box(Modifier.roomPlace(layout.caseEdge).chrome().clip(shape)
-        .semantics { contentDescription = "Инструментарий" }.homeHit(.35f, enabled, open).paperPress(enabled, onClick = open),
+        .semantics { contentDescription = "Инструментарий" }.homeHit(.35f, enabled, action = open).paperPress(enabled, onClick = open),
         contentAlignment = Alignment.Center) {
         Box(Modifier.matchParentSize().homeObject("CaseEdge", .35f, .065f, lit = true)
             .background(Brush.horizontalGradient(

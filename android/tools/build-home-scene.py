@@ -7,6 +7,7 @@ layout, labels or game-specific data are baked into this file.
 
 Run: python3 android/tools/build-home-scene.py  (Pillow)
 """
+from collections import deque
 import io
 import json
 import math
@@ -14,6 +15,8 @@ import struct
 from pathlib import Path
 
 from PIL import Image, ImageDraw
+
+import home_weight_mesh
 
 ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / 'src/assets/scene'
@@ -167,6 +170,62 @@ def object_(name, art, side, inset=.93):
     node(name, patch([quad(SQUARE)], f), patch(walls(front, back), side))
 
 
+def weight_mesh(triangles, mat, uv):
+    """Weld vertices and average adjacent normals for the round profiles."""
+    verts, indices, normals, lookup = [], [], [], {}
+    for tri in triangles:
+        a, b, c = tri
+        ab, ac = [[other[i] - a[i] for i in range(3)] for other in (b, c)]
+        n = (ab[1]*ac[2]-ab[2]*ac[1], ab[2]*ac[0]-ab[0]*ac[2], ab[0]*ac[1]-ab[1]*ac[0])
+        for v in tri:
+            if v not in lookup:
+                lookup[v] = len(verts)
+                verts.append(v)
+                normals.append([0., 0., 0.])
+            i = lookup[v]
+            indices.append(i)
+            for axis in range(3):
+                normals[i][axis] += n[axis]
+    unit = [tuple(x / math.sqrt(sum(y*y for y in n)) for x in n) for n in normals]
+    return dict(attributes=dict(POSITION=stream(verts, 3, True),
+                                NORMAL=stream(unit, 3), TEXCOORD_0=stream([uv(v) for v in verts], 2)),
+                indices=add('accessors', componentType=5123,
+                            bufferView=view(struct.pack('<'+'H'*len(indices), *indices), 34963),
+                            count=len(indices), type='SCALAR'), material=mat)
+
+
+def opaque_paint(im):
+    """Extend the nearest painted edge underneath the opaque 3D silhouette."""
+    rgb = im.convert('RGB')
+    w, h = im.size
+    pixels = rgb.load()
+    alpha = im.getchannel('A').load()
+    known = {(x, y) for y in range(h) for x in range(w) if alpha[x, y] >= 150}
+    queue = deque(sorted(known))
+    while queue:
+        x, y = queue.popleft()
+        for nx, ny in ((x+1, y), (x-1, y), (x, y+1), (x, y-1)):
+            if 0 <= nx < w and 0 <= ny < h and (nx, ny) not in known:
+                pixels[nx, ny] = pixels[x, y]
+                known.add((nx, ny))
+                queue.append((nx, ny))
+    return rgb
+
+
+def weight():
+    # Keep the source paint; actual iron and brass surfaces catch room light.
+    paint = texture(opaque_paint(image('weight', cap=256, trim=True)))
+    iron = material('Painted weight iron', tex=paint, lit_texture=True, metal=.12, rough=.76)
+    brass = material('Painted weight brass', tex=paint, lit_texture=True, metal=.32, rough=.38)
+
+    def project(v):
+        x, y, _ = v
+        return (x + .5, .5 - y)
+
+    node('Weight', weight_mesh(home_weight_mesh.body(), iron, project),
+         weight_mesh(home_weight_mesh.handle(), brass, project))
+
+
 def chain(name, material_id, ratio):
     # Match the previous Canvas outline; use an actual brass tube and hanger.
     angles = [i * math.tau / 24 for i in range(24)]
@@ -252,10 +311,11 @@ def main():
         ('Drawer','drawer',wood),
         ('RoundButton','roundbtn',gold), ('FindButton','redbtn',red),
         ('Meeple','meeple',red), ('Hourglass','hourglass',gold),
-        ('Weight','weight',wood), ('Age','tile',wood), ('Cards','cards',gold),
+        ('Age','tile',wood), ('Cards','cards',gold),
         ('Played','medal',gold), ('Owner','medal',gold), ('Die','die',cream),
     ]:
         object_(name, art, side)
+    weight()
 
     # The visible handle is the existing PWA rounded brass edge, not a new button or nameplate.
     mask = Image.new('L', (64, 192))

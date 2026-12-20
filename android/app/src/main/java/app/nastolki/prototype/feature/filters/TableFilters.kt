@@ -151,16 +151,16 @@ internal fun TableObjects(
         kinds.forEachIndexed { index, kind ->
             val value = values[index]
             val label = listOf("игроки", "время", "сложность", "возраст", "категории", "играли", "чьи")[index]
+            val mesh = listOf("Meeple", "Hourglass", "Weight", "Age", "Cards", "Played", "Owner")[index]
             val press = remember(kind) { MutableInteractionSource() }
             Column(Modifier.width((itemWidth * unit).dp).height((58 * unit).dp)
                 .alpha(if (value == null && !filters.isEmpty) .55f else 1f)
-                .homeHit(.60f, enabled) { itemTap(); onFilter(kind) }
+                .homeHit(.60f, enabled, mesh) { itemTap(); onFilter(kind) }
                 .liftOnPress(press, 4.dp, .06f)
                 .semantics { contentDescription = label }
                 .clickable(press, null, role = Role.Button, enabled = enabled) { itemTap(); onFilter(kind) },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
                 Box(Modifier.height((artHeight * unit).dp).width(((itemWidth - 3) * unit).dp), contentAlignment = Alignment.Center) {
-                    val mesh = listOf("Meeple", "Hourglass", "Weight", "Age", "Cards", "Played", "Owner")[index]
                     RoomArt(kind.art, Modifier.matchParentSize().homeObject(mesh, .60f, .125f,
                         light = if (value == null && !filters.isEmpty) .55f else 1f, lit = true))
                     if (kind == FilterKind.PLAYED || kind == FilterKind.OWNER) {
@@ -170,7 +170,7 @@ internal fun TableObjects(
                 }
                 val showValue = value != null
                 val shape = RoundedCornerShape(10.dp)
-                Text(value ?: label, Modifier.homeTouch(.60f).padding(top = (2 * unit).dp)
+                Text(value ?: label, Modifier.homeTouch(.60f, mesh).padding(top = (2 * unit).dp)
                     .then(if (showValue) Modifier.background(
                         Brush.verticalGradient(listOf(Color(0xFFF6D894), Color(0xFFC9973F))), shape).padding(horizontal = 4.dp) else Modifier),
                     style = roomCaption.copy(fontSize = ((if (showValue) 9.5f else 11.5f) * unit).sp,
