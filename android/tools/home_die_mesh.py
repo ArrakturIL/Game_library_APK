@@ -82,6 +82,12 @@ def atlas(approved):
                 x,y,_ = raw(qvertex((axis,sign),u,v))
                 quad.extend((201+x,206+y))
             face = approved.transform((CELL,CELL),Image.Transform.QUAD,quad,Image.Resampling.BICUBIC)
+            if axis == 1:
+                # The light points down onto the top, on top of the
+                # painted highlight. Keep the red pip, but return the
+                # cream of the original ivory rather than clipping it.
+                top_gain = (.91, .86, .91)
+                face = face.point([round(level * gain) for gain in top_gain for level in range(256)])
         else:
             face = unpainted(((0,3),(0,1,2,3,5,6),(0,1,2,3,4))[axis])
         stride=CELL+2*GUTTER
