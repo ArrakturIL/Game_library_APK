@@ -248,7 +248,7 @@ jobs:
           arch: x86_64
           target: default
           disable-animations: true
-          emulator-options: -no-window -gpu lavapipe -feature -Vulkan -memory 2048 -cores 2 -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -memory 2048 -cores 2 -no-snapshot -noaudio -no-boot-anim
           script: python3 android/tools/home-film.py qa-home-film ${{ inputs.home_stills && '--stills-only' || '' }}
       - uses: actions/upload-artifact@v4
         if: always()
