@@ -14,6 +14,7 @@ import app.nastolki.prototype.feature.room.home3d.homeFallback
 import androidx.compose.ui.draw.drawBehind
 
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 
 import androidx.compose.foundation.LocalIndication
 
@@ -84,6 +85,26 @@ internal fun BookcaseWindow(
     val home = LocalHomeRoom.current
     val useSceneLayout = home != null
     val filament = home?.shown == true
+    LaunchedEffect(home, filament, rows, hiddenId) {
+        if (home == null || filament) return@LaunchedEffect
+        snapshotFlow<Set<String>?> {
+            val info = state.layoutInfo
+            if (info.viewportSize.height == 0 || info.visibleItemsInfo.isEmpty()) return@snapshotFlow null
+            buildSet<String> {
+                for (item in info.visibleItemsInfo) {
+                    if (item.offset < info.viewportStartOffset ||
+                        item.offset + item.size > info.viewportEndOffset) continue
+                    val row = rows.getOrNull(item.index) ?: continue
+                    for ((column, cell) in row.withIndex()) {
+                        for ((i, game) in cell.withIndex()) {
+                            if (game != hiddenId) add("Spine_${(item.index % 5) * 8 + column * 4 + i}")
+                        }
+                    }
+                }
+            }
+        }.collect { home.startupSpines = it }
+    }
+
     // Textures are keyed by measured size. Do not invalidate all the loaded
     // chest finishes by changing layout on the first rendered frame.
     val spineHeight = if (useSceneLayout) HOME_SPINE_HEIGHT else 64f

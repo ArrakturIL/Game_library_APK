@@ -61,6 +61,7 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
     private var loading = true
     private var warmed = 0
     private var first = true
+    private var requiredStartupSpines: Set<String>? = null
     private var dirty = true
     private var meshesDirty = true
     private var draws = emptyList<HomeDraw>()
@@ -122,7 +123,12 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
         }
     }
 
-    fun update(parts: List<HomeDraw>, nextTilt: HomeTilt, force: Boolean = false) {
+    fun update(parts: List<HomeDraw>, nextTilt: HomeTilt, force: Boolean = false,
+        startupSpines: Set<String>? = null) {
+        if (requiredStartupSpines != startupSpines) {
+            requiredStartupSpines = startupSpines
+            if (first) dirty = true
+        }
         if (parts != draws) {
             draws = parts
             meshesDirty = true
@@ -185,7 +191,13 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
             }
         }
         rendered++
-        if (first) { first = false; shown() }
+        // Do not hide the complete Compose cabinet behind a partially baked Filament shelf.
+        // This is a startup-only fence; normal frames and idle scheduling are unchanged.
+        if (first && homeFrameReady(requiredStartupSpines, draws.mapTo(mutableSetOf(), HomeDraw::node))) {
+            if (!HomeFilm.on) engine.flushAndWait()
+            first = false
+            shown()
+        }
     }
 
     private var lastFilmedSpines = emptyList<String>()

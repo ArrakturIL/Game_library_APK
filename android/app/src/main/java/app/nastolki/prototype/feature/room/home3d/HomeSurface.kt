@@ -43,6 +43,7 @@ internal class HomeRoomState {
     var surface by mutableStateOf(RoomRect(0f, 0f, 0f, 0f))
     var tilt by mutableStateOf(HomeTilt())
     var shown by mutableStateOf(false)
+    var startupSpines by mutableStateOf<Set<String>?>(null)
 
     fun put(key: Any, next: List<HomeDraw>) {
         if (parts[key] != next) parts[key] = next
@@ -109,6 +110,7 @@ internal fun HomeRoomSurface(tilt: State<Offset>, enabled: Boolean, content: @Co
         onDispose {
             lifecycle.removeObserver(observer)
             room.shown = false
+            room.startupSpines = null
             engine = null
             s?.destroy()
         }
@@ -119,10 +121,10 @@ internal fun HomeRoomSurface(tilt: State<Offset>, enabled: Boolean, content: @Co
         val s = engine ?: return@LaunchedEffect
         snapshotFlow {
             val raw = if (HomeFilm.on) sequence else tilt.value
-            Triple(room.frame(), HomeTilt(raw.x, -raw.y), room.shown)
-        }.collect { (nodes, pose) ->
+            Triple(room.frame(), HomeTilt(raw.x, -raw.y), room.startupSpines)
+        }.collect { (nodes, pose, startupSpines) ->
             if (HomeFilm.on || pose.significantFrom(room.tilt)) room.tilt = pose
-            s.update(nodes, room.tilt, force = HomeFilm.on)
+            s.update(nodes, room.tilt, force = HomeFilm.on, startupSpines = startupSpines)
         }
     }
     LaunchedEffect(engine, room.shown) {
