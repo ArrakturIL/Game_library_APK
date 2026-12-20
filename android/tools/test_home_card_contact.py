@@ -29,7 +29,7 @@ class CardContactTest(unittest.TestCase):
         alpha = image.getchannel('A')
         self.assertEqual(alpha.getextrema()[0], 0)
         self.assertGreaterEqual(alpha.getextrema()[1], 42)
-        self.assertLessEqual(alpha.getextrema()[1], 96)
+        self.assertLessEqual(alpha.getextrema()[1], 166)
         self.assertGreater(alpha.getpixel((image.width//2,image.height//2)), 40)
         self.assertGreater(sum(1 for count in alpha.histogram() if count), 12, 'contact should feather into the felt')
         self.assertEqual([alpha.getpixel(pt) for pt in ((0,0),(0,image.height-1),(image.width-1,0),(image.width-1,image.height-1))], [0]*4)

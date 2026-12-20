@@ -22,7 +22,7 @@ class HomeCardContactTest {
         for (side in listOf(-.5f, .5f)) {
             val y = model[13] + side * model[5]
             val z = model[14] + side * model[6]
-            assertEquals(nearY + rise * (nearZ - z) + .0003f, y, .0001f)
+            assertEquals(nearY + rise * (nearZ - z) + HOME_CONTACT_LIFT, y, .0001f)
         }
         val left = p.unproject(cards.rect.left, cards.rect.top, cards.z).x
         val right = p.unproject(cards.rect.right, cards.rect.top, cards.z).x
@@ -31,11 +31,11 @@ class HomeCardContactTest {
         assertTrue(model[6] < 0f && model[5] > 0f)
     }
     @Test
-    fun contactPatchesOnLowPropsUseOneBoundedFeltPlane() {
+    fun contactsOnAllPropsUseOneBoundedFeltPlane() {
         val p = HomeProjection(390f, 844f)
         val table = HomeDraw("Table", RoomRect(-85f, 536f, 560f, 191.2f), .48f, .42f)
         val draw = HomeDraw("Die", RoomRect(300f, 584f, 28f, 29f), .42f, .15f)
-        for (node in listOf("Age", "Played", "Owner", "Die")) {
+        for (node in listOf("Age", "Played", "Owner", "Die", "Meeple", "Hourglass", "Weight", "Cards")) {
             val matrix = checkNotNull(homeContactMatrix(p, table, draw.copy(node = node)))
             assertTrue(matrix.all { it.isFinite() })
             assertTrue(matrix[5] > 0f && matrix[6] < 0f)
@@ -43,6 +43,6 @@ class HomeCardContactTest {
         }
         assertNull(homeContactMatrix(p, table, draw.copy(angle = .8f)))
         assertNotNull(homeContactMatrix(p, table, draw.copy(angle = -(6f * Math.PI.toFloat()))))
-        assertNull(homeContactMatrix(p, table, draw.copy(node = "Weight")))
+        assertNull(homeContactMatrix(p, table, draw.copy(node = "Plaque")))
     }
 }
