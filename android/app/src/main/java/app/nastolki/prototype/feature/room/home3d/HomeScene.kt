@@ -24,7 +24,12 @@ import java.nio.ByteBuffer
 
 /** One Filament view for the home room. Texture/geometry changes and meaningful sensor events request a frame. */
 internal class HomeScene(context: Context, private val shown: () -> Unit) : Choreographer.FrameCallback {
-    private val engine = Engine.create()
+    private val engine = run {
+        // Compose reads the generated HomeScene.$stable field even on the 2D fallback.
+        // Load the Android native libraries only when actually creating the renderer.
+        HomeFilament.ensureLoaded()
+        Engine.create()
+    }
     private val renderer = engine.createRenderer()
     private val view = engine.createView()
     private val scene = engine.createScene()
@@ -209,7 +214,9 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
         engine.destroy()
     }
 
-    companion object {
-        init { Filament.init(); Gltfio.init() }
-    }
+}
+
+private object HomeFilament {
+    init { Filament.init(); Gltfio.init() }
+    fun ensureLoaded() = Unit
 }
