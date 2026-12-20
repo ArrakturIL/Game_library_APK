@@ -64,7 +64,7 @@ def texture(im):
 
 
 def material(name, color=(1, 1, 1, 1), tex=None, normal=None, flat=False,
-             cutout=False, blend=False, metal=0, rough=.72, lit_texture=False, metal_map=None):
+             cutout=False, blend=False, metal=0, rough=.72, lit_texture=False, metal_map=None, paint_light=.53):
     pbr = dict(baseColorFactor=color, metallicFactor=metal, roughnessFactor=rough)
     if tex is not None:
         pbr['baseColorTexture'] = {'index': tex}
@@ -74,7 +74,7 @@ def material(name, color=(1, 1, 1, 1), tex=None, normal=None, flat=False,
     if normal is not None:
         kw['normalTexture'] = {'index': normal}
     if lit_texture and tex is not None:
-        kw.update(emissiveTexture={'index': tex}, emissiveFactor=[.53, .53, .53])
+        kw.update(emissiveTexture={'index': tex}, emissiveFactor=[paint_light] * 3)
     if flat:
         kw['extensions'] = {'KHR_materials_unlit': {}}
     if cutout:
@@ -229,9 +229,11 @@ def weight():
 
 def hourglass():
     paint = texture(opaque_paint(image('hourglass', cap=256, trim=True)))
-    brass = material('Painted hourglass brass', tex=paint, lit_texture=True, metal=.35, rough=.4)
+    brass = material('Painted hourglass brass', color=(.70, .70, .70, 1),
+                     tex=paint, lit_texture=True, metal=.35, rough=.4, paint_light=.30)
     glass = material('Hourglass clear glass', color=(.74, .80, .75, .19), blend=True, rough=.22)
-    sand = material('Painted hourglass sand', tex=paint, lit_texture=True, rough=.88)
+    sand = material('Painted hourglass sand', color=(.62, .62, .62, 1),
+                    tex=paint, lit_texture=True, rough=.88, paint_light=.29)
 
     def project(v):
         x, y, _ = v

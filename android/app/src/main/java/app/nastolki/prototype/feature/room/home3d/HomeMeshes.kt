@@ -2,6 +2,7 @@ package app.nastolki.prototype.feature.room.home3d
 
 import android.graphics.Bitmap
 import com.google.android.filament.Engine
+import com.google.android.filament.MaterialInstance
 import com.google.android.filament.Scene
 import com.google.android.filament.Texture
 import com.google.android.filament.TextureSampler
@@ -63,20 +64,28 @@ internal class HomeMeshes(private val engine: Engine, private val scene: Scene, 
                 if (d.node.startsWith("Spine_") || d.node.startsWith("Side_") ||
                     d.node.startsWith("Label_") || d.node in DIMMABLE)
                     mat.setParameter("baseColorFactor", d.light, d.light, d.light, 1f)
-                if (d.node == "Weight" || d.node == "Hourglass") {
+                if (d.node == "Weight") {
                     val rim = renderable.getMaterialInstanceAt(handle, 1)
-                    rim.setParameter("baseColorFactor", d.light, d.light, d.light, 1f)
-                    val paintLight = .53f * d.light
-                    mat.setParameter("emissiveFactor", paintLight, paintLight, paintLight)
-                    rim.setParameter("emissiveFactor", paintLight, paintLight, paintLight)
-                    if (d.node == "Hourglass") {
-                        val glass = renderable.getMaterialInstanceAt(handle, 2)
-                        glass.setParameter("baseColorFactor", .74f * d.light, .80f * d.light, .75f * d.light, .19f)
-                    }
+                    paint(mat, d.light, .53f * d.light)
+                    paint(rim, d.light, .53f * d.light)
+                }
+                if (d.node == "Hourglass") {
+                    // The painted RGB already includes highlight; full-strength
+                    // live light washed out brass and sand in the neutral APK frame.
+                    val sand = renderable.getMaterialInstanceAt(handle, 1)
+                    val glass = renderable.getMaterialInstanceAt(handle, 2)
+                    paint(mat, .70f * d.light, .30f * d.light)
+                    paint(sand, .62f * d.light, .29f * d.light)
+                    glass.setParameter("baseColorFactor", .74f * d.light, .80f * d.light, .75f * d.light, .19f)
                 }
             }
             active[d.node] = d
         }
+    }
+
+    private fun paint(material: MaterialInstance, light: Float, emission: Float) {
+        material.setParameter("baseColorFactor", light, light, light, 1f)
+        material.setParameter("emissiveFactor", emission, emission, emission)
     }
 
     private fun matrix(p: HomeProjection, d: HomeDraw): FloatArray {
