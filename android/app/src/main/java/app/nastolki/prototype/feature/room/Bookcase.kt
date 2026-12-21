@@ -210,7 +210,7 @@ internal fun BookcaseWindow(
             }
         }
         Box(
-            Modifier.matchParentSize().background(
+            Modifier.matchParentSize().homeFallback().background(
                 Brush.verticalGradient(0f to Color(0x550E0602), .075f to Color.Transparent,
                     .93f to Color.Transparent, 1f to Color(0x660E0602)),
             ),

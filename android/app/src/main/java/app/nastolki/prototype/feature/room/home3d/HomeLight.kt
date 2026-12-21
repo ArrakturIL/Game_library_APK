@@ -48,6 +48,32 @@ internal class HomeLampSway {
     }
 }
 
+/** Counts slow frames while the picture moves; [late] turns true once, when the phone clearly cannot keep up. */
+internal class HomePace {
+    private var last = 0L
+    private var slow = 0
+    private var seen = 0
+    private var done = false
+
+    fun late(nanos: Long, moving: Boolean): Boolean {
+        val gap = if (last == 0L) 0f else (nanos - last) / 1e6f
+        last = if (moving) nanos else 0L
+        if (done || gap <= 0f) return false
+        seen++
+        if (gap > SLOW_MS) slow++
+        if (seen < WINDOW) return false
+        done = slow > WINDOW / 2
+        seen = 0
+        slow = 0
+        return done
+    }
+
+    private companion object {
+        const val SLOW_MS = 24f
+        const val WINDOW = 60
+    }
+}
+
 /** The two lamps whose real shadows fall on the shelves, the boxes and the felt. */
 internal class HomeLight(private val engine: Engine, private val scene: Scene) {
     private val entities = EntityManager.get()
@@ -61,18 +87,21 @@ internal class HomeLight(private val engine: Engine, private val scene: Scene) {
         // Over the cabinet: the crown, the shelves and the uprights shade the boxes standing behind them.
         LightManager.Builder(LightManager.Type.SPOT).color(1f, .86f, .66f).intensityCandela(230f / PI.toFloat())
             .direction(-.13f, -.82f, -.55f).falloff(16f).spotLightCone(.5f, 1f).castShadows(true)
-            .shadowOptions(shadows(12f)).build(engine, overhead)
+            .shadowOptions(shadows(6f)).build(engine, overhead)
         // From the left and low: the objects on the table throw long shadows over the felt.
-        LightManager.Builder(LightManager.Type.SPOT).color(1f, .84f, .62f).intensityCandela(900f / PI.toFloat())
-            .direction(.805f, -.315f, -.50f).falloff(40f).spotLightCone(.2f, .36f).castShadows(true)
-            .shadowOptions(shadows(9f)).build(engine, low)
+        LightManager.Builder(LightManager.Type.SPOT).color(1f, .84f, .62f).intensityCandela(1000f / PI.toFloat())
+            // A longer falloff also stretches the shadow map's depth, and thin things lose their shadow to its bias.
+            .direction(.856f, -.310f, -.413f).falloff(19f).spotLightCone(.23f, .34f).castShadows(true)
+            .shadowOptions(shadows(4f)).build(engine, low)
         place()
         scene.addEntity(overhead)
         scene.addEntity(low)
     }
 
     private fun shadows(blur: Float) = LightManager.ShadowOptions().apply {
-        mapSize = 2048
+        mapSize = 1024
+        constantBias = .0005f
+        normalBias = .5f
         blurWidth = blur
         // The blurred map starts a hair away from the object; the last millimetres are traced on screen.
         screenSpaceContactShadows = true
@@ -96,7 +125,7 @@ internal class HomeLight(private val engine: Engine, private val scene: Scene) {
 
     private fun place() {
         manager.setPosition(manager.getInstance(overhead), .7f - 1.3f * sway.x, 4.1f, 2.6f + .5f * sway.y)
-        manager.setPosition(manager.getInstance(low), -7f, 1.1f + 1.4f * sway.y, 5f + 2f * sway.x)
+        manager.setPosition(manager.getInstance(low), -7f, .9f + 1.2f * sway.y, 4f + 1.4f * sway.x)
     }
 
     fun destroy() {
@@ -104,10 +133,15 @@ internal class HomeLight(private val engine: Engine, private val scene: Scene) {
     }
 
     companion object {
+        /** For a phone that cannot keep up: the lamps and their shadows stay, the darkened corners go. */
+        fun lighten(view: View) {
+            view.ambientOcclusionOptions = view.ambientOcclusionOptions.apply { enabled = false }
+        }
+
         /** Soft shadow edges and darker corners where the light does not reach. */
         fun prepare(view: View) {
             view.setShadowType(View.ShadowType.VSM)
-            view.vsmShadowOptions = View.VsmShadowOptions().apply { lightBleedReduction = .3f }
+            view.vsmShadowOptions = View.VsmShadowOptions().apply { lightBleedReduction = .15f }
             view.ambientOcclusionOptions = View.AmbientOcclusionOptions().apply {
                 enabled = true
                 radius = .3f

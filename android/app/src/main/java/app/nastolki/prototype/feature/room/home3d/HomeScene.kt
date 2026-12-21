@@ -54,6 +54,7 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
     private val indirect = IndirectLight.Builder().irradiance(1, floatArrayOf(1f, .92f, .82f))
         .intensity(.40f).build(engine)
     private val light = HomeLight(engine, scene)
+    private val pace = HomePace()
     private var ui: UiHelper? = null
     private var chain: SwapChain? = null
     private var viewport = Viewport(0, 0, 1, 1)
@@ -168,6 +169,10 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
         camera.setProjection(HomeProjection.FOV, viewport.width.toDouble() / viewport.height, .02, 40.0, Camera.Fov.VERTICAL)
         camera.lookAt(eye.x.toDouble(), eye.y.toDouble(), eye.z.toDouble(), 0.0, 0.0, 0.0, 0.0, 1.0, 0.0)
         val swinging = if (HomeFilm.on) { light.settle(tilt); false } else light.swing(tilt, frameTimeNanos)
+        if (!HomeFilm.on && !warming && !first && pace.late(frameTimeNanos, swinging)) {
+            HomeLight.lighten(view)
+            Log.i(HOME_RENDERER_TAG, "Slow frames: corners are no longer darkened")
+        }
         view.viewport = if (warming) Viewport(0, 0, 90, 200) else viewport
         if (!renderer.beginFrame(target, frameTimeNanos)) { request(); return }
         renderer.render(view)
