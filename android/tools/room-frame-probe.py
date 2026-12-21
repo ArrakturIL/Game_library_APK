@@ -9,6 +9,7 @@ import time
 PACKAGE = "app.nastolki.prototype.compose"
 ACTIVITY = PACKAGE + "/app.nastolki.prototype.MainActivity"
 SIZE = (412, 915)
+POSES = {"neutral": 0, "left": 1, "right": 2, "down": 3}
 PNG = b"\x89PNG\r\n\x1a\n"
 
 
@@ -17,24 +18,31 @@ def adb(*args, timeout=12, data=None):
                           timeout=timeout).stdout
 
 
-def capture(out, log_path):
-    deadline = time.monotonic() + 55
+def capture(out, log_path, pose="neutral"):
+    deadline = time.monotonic() + 65
     while time.monotonic() < deadline:
         log = log_path.read_text(errors="replace")
-        if "HomeFilm" in log and "fixture visible" in log and "First Filament frame shown" in log:
+        if frame_ready(log, pose):
             time.sleep(.6)
             frame = adb("exec-out", "screencap", "-p")
             if len(frame) < 24 or not frame.startswith(PNG) or frame[12:16] != b"IHDR":
                 raise RuntimeError("No PNG from Android")
             if struct.unpack_from(">II", frame, 16) != SIZE:
                 raise RuntimeError("Unexpected Android screenshot resolution")
-            (out / "room-neutral.png").write_bytes(frame)
+            (out / f"room-{pose}.png").write_bytes(frame)
             return
         time.sleep(.4)
-    raise RuntimeError("No first Filament frame with the fixture; see renderer.log")
+    raise RuntimeError(f"No verified Filament {pose} frame; see renderer.log")
 
 
-def main(out):
+def frame_ready(log, pose):
+    if not all(mark in log for mark in ("HomeFilm", "fixture visible", "First Filament frame shown")):
+        return False
+    return pose == "neutral" or any("HomeFilm" in line and line.rstrip().endswith(": done")
+                                    for line in log.splitlines())
+
+
+def main(out, pose):
     out.mkdir(parents=True, exist_ok=True)
     assert adb("shell", "getprop", "ro.kernel.qemu").strip() == b"1", "Emulator only"
     apk = Path("android/app/build/outputs/apk/debug/app-debug.apk")
@@ -45,6 +53,8 @@ def main(out):
     adb("shell", "run-as", PACKAGE, "mkdir", "-p", "files")
     adb("shell", "run-as", PACKAGE, "tee", "files/home-film-games.json", data=fixture.read_bytes())
     adb("shell", "input", "keyevent", "82")
+    adb("shell", "am", "force-stop", PACKAGE)
+    adb("logcat", "-b", "main", "-c")
     log_path = out / "renderer.log"
     with log_path.open("wb") as log:
         with subprocess.Popen(["adb", "logcat", "-T", "1", "-v", "brief", "-s",
@@ -52,8 +62,8 @@ def main(out):
                               stdout=log, stderr=subprocess.STDOUT) as stream:
             try:
                 (out / "launch.txt").write_bytes(adb("shell", "am", "start", "-n", ACTIVITY,
-                                                     "--ez", "home_film", "true", "--ei", "home_pose", "0"))
-                capture(out, log_path)
+                                                     "--ez", "home_film", "true", "--ei", "home_pose", str(POSES[pose])))
+                capture(out, log_path, pose)
             finally:
                 stream.terminate()
                 try:
@@ -65,4 +75,7 @@ def main(out):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    main(parser.parse_args().output)
+    parser.add_argument("--pose", choices=POSES, default="neutral")
+    args = parser.parse_args()
+    main(args.output, args.pose)
+

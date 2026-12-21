@@ -25,6 +25,11 @@ on:
         description: 'Снять один диагностический Filament-кадр на заполненном экране'
         type: boolean
         default: false
+      home_probe_pose:
+        description: 'Ракурс диагностического кадра Filament'
+        type: choice
+        options: [neutral, left, right, down]
+        default: neutral
       home_stills:
         description: 'Снять четыре контрольных кадра 3D-комнаты без записи видео'
         type: boolean
@@ -56,6 +61,8 @@ jobs:
         run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
       - name: Room migration contract
         run: python3 android/tools/room-cloud-migration-check.py
+      - name: Filament frame probe protocol
+        run: python3 -m unittest discover -s android/tools -p test_room_frame_probe.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -157,6 +164,8 @@ jobs:
           test -e /dev/kvm
           sudo chmod a+rw /dev/kvm
       - name: Launch and capture the main screen
+        env:
+          HOME_PROBE_POSE: ${{ inputs.home_probe_pose || 'neutral' }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 34
@@ -164,7 +173,7 @@ jobs:
           target: default
           disable-animations: true
           emulator-options: -no-window -gpu lavapipe -feature -Vulkan -memory 2048 -cores 2 -no-snapshot -noaudio -no-boot-anim
-          script: ${{ inputs.home_probe && 'python3 android/tools/room-frame-probe.py qa-launcher' || 'python3 android/tools/room-preview-smoke.py qa-launcher && python3 android/tools/filter-tap-check.py qa-launcher/filters && python3 android/tools/case-move-check.py qa-launcher/case' }}
+          script: ${{ inputs.home_probe && 'python3 android/tools/room-frame-probe.py qa-launcher --pose "$HOME_PROBE_POSE"' || 'python3 android/tools/room-preview-smoke.py qa-launcher && python3 android/tools/filter-tap-check.py qa-launcher/filters && python3 android/tools/case-move-check.py qa-launcher/case' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -260,3 +269,4 @@ jobs:
           name: android-home-film
           path: qa-home-film/
           retention-days: 7
+
