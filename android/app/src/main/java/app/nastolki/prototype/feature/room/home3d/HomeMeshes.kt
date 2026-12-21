@@ -100,7 +100,7 @@ internal class HomeMeshes(
                     for (part in 0 until 6 step 2) {
                         paint(renderable.getMaterialInstanceAt(handle, part), .53f * d.light, .27f * d.light)
                         renderable.getMaterialInstanceAt(handle, part + 1)
-                            .setParameter("baseColorFactor", .39f * d.light, .22f * d.light, .085f * d.light, 1f)
+                            .setParameter("baseColorFactor", .55f * d.light, .47f * d.light, .35f * d.light, 1f)
                     }
                 }
                 if (d.node == "Weight") {
