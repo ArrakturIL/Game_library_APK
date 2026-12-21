@@ -15,7 +15,7 @@ POSES = {"neutral": 0, "left": 1, "right": 2, "down": 3, "scroll": 5, "open": 6}
 PNG = b"\x89PNG\r\n\x1a\n"
 
 
-def adb(*args, timeout=12, data=None):
+def adb(*args, timeout=40, data=None):
     return subprocess.run(["adb", *args], input=data, capture_output=True, check=True,
                           timeout=timeout).stdout
 

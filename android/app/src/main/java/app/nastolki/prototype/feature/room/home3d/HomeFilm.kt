@@ -43,7 +43,7 @@ internal object HomeFilm {
         val image = marks.getOrNull(still)
         if (still in SCROLL..OPEN) {
             // [HomeFilmScenes] acts once the room is shown; the software renderer needs seconds to settle.
-            delay(9_000)
+            delay(25_000)
         } else if (image != null) {
             if (image != Offset.Zero) shown(image, readRendered, setTilt)
         } else {
