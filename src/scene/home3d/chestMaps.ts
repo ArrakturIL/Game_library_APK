@@ -14,6 +14,8 @@ export interface ChestSpec {
   r: number
   /** где лампа ячейки относительно середины коробки, в единицах сцены */
   lampDx: number
+  /** бок и торец: доска с латунными уголками, без полос и таблички */
+  bare?: boolean
 }
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v)
@@ -89,7 +91,7 @@ function blur(src: Float32Array, w: number, h: number, radius: number): Float32A
 }
 
 /** Готовое лицо, уже освещённое лампой ячейки: RGBA. */
-export function bakeChest({ seed, color, w, h, r, lampDx }: ChestSpec): Uint8ClampedArray<ArrayBuffer> {
+export function bakeChest({ seed, color, w, h, r, lampDx, bare }: Omit<ChestSpec, 'key'>): Uint8ClampedArray<ArrayBuffer> {
   const base = [((color >> 16) & 255) * 0.75, ((color >> 8) & 255) * 0.75, (color & 255) * 0.75]
   const board = fbm(seed, w, h, [2.2 * r, 0.9 * r, 0.33 * r, 0.11 * r], [0.4, 0.3, 0.2, 0.1])
   const tex = fbm(seed ^ 0x5eed, w, h, [1.3 * r, 0.45 * r, 0.22 * r, 0.11 * r], [0.3, 0.3, 0.2, 0.2])
@@ -106,14 +108,14 @@ export function bakeChest({ seed, color, w, h, r, lampDx }: ChestSpec): Uint8Cla
   for (let y = 0, i = 0; y < h; y++) {
     const fy = y + 0.5
     const ay = Math.min(fy, h - fy)
-    const band = Math.abs(fy - h * 0.12) < r * 0.9 || Math.abs(fy - h * 0.88) < r * 0.9 ? 1 : 0
+    const band = bare ? 0 : Math.abs(fy - h * 0.12) < r * 0.9 || Math.abs(fy - h * 0.88) < r * 0.9 ? 1 : 0
     for (let x = 0; x < w; x++, i++) {
       const fx = x + 0.5
       const ax = Math.min(fx, w - fx)
       const corner = ax + ay < cs * 1.45 ? clamp(((cs - Math.max(ax, ay)) / r) * 1.5, 0, 1) : 0
       const d = Math.hypot(ax - rv, ay - rv) / (r * 1.1)
       const rivet = d < 1 ? Math.sqrt(1 - d) : 0
-      const pd = Math.min(fx - px0, px1 - fx, fy - py0, py1 - fy)
+      const pd = bare ? -99 : Math.min(fx - px0, px1 - fx, fy - py0, py1 - fy)
       const plaque = clamp(pd / (r * 0.8), 0, 1)
       const rim = Math.pow(clamp(1 - Math.abs(pd - r * 0.7) / (r * 0.7), 0, 1), 1.5)
       const brass = clamp(corner + band + rim, 0, 1)
