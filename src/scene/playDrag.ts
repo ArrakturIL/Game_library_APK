@@ -6,6 +6,9 @@ import { animate, motionValue } from 'motion/react'
  */
 export const playX = motionValue(1)
 
+/** 3D-кейс: ready — сцена готова (экран не выезжает сбоку, к столу поворачивает камера), on — сейчас открыт в 3D. */
+export const caseMode = { ready: false, on: false }
+
 const spring = { type: 'spring', stiffness: 260, damping: 30, mass: 0.9 } as const
 
 export const slideTo = (to: 0 | 1, velocity = 0) => animate(playX, to, { ...spring, velocity })
@@ -13,7 +16,7 @@ export const slideTo = (to: 0 | 1, velocity = 0) => animate(playX, to, { ...spri
 /** Подсказка при первом запуске: экран чуть выглядывает и прячется обратно. */
 export function peek() {
   // экран уже открыт или его тянут — не мешаем
-  if (playX.get() !== 1 || playX.isAnimating()) return
+  if (caseMode.ready || playX.get() !== 1 || playX.isAnimating()) return
   return animate(playX, [1, 0.86, 1], { duration: 1.4, times: [0, 0.45, 1], ease: ['easeOut', 'easeInOut'] })
 }
 

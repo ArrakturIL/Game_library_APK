@@ -1,5 +1,6 @@
 import type { Library } from '../data/types'
 import { plural } from '../plural'
+import { ArtChoice } from './ArtChoice'
 
 interface Props {
   view: string
@@ -19,23 +20,19 @@ export function ViewsSheet({ view, mineCount, circles, signedIn, onPick, onProfi
       <h2>Полки</h2>
       <div className="scroll">
         <div className="choices">
-          <button type="button" className={'choice' + (view === 'mine' ? ' on' : '')} aria-pressed={view === 'mine'} onClick={() => onPick('mine')}>
-            <b>Мои игры</b>
-            <span>{mineCount} {plural(mineCount, ['игра', 'игры', 'игр'])}, только твои</span>
-          </button>
+          <ArtChoice icon="library" title="Мои игры" hint={`${mineCount} ${plural(mineCount, ['игра', 'игры', 'игр'])}, только твои`} selected={view === 'mine'} onClick={() => onPick('mine')} />
           {circles.map((c) => (
-            <button type="button" key={c.id} className={'choice' + (view === c.id ? ' on' : '')} aria-pressed={view === c.id} onClick={() => onPick(c.id)}>
-              <b>{c.name}</b>
-              <span>{c.gone ? 'код больше не действует' : c.members?.length ? c.members.map((m) => m.name).join(', ') : 'общая библиотека'}</span>
-            </button>
+            <ArtChoice key={c.id} icon="circle" title={c.name} hint={c.gone ? 'код больше не действует' : c.members?.length ? c.members.map((m) => m.name).join(', ') : 'общая библиотека'} selected={view === c.id} onClick={() => onPick(c.id)} />
           ))}
         </div>
         <p className="group">Общие библиотеки</p>
         <div className="choices">
-          <button type="button" className="choice" onClick={onProfile}>
-            <b>{circles.length ? 'Создать или войти по коду' : 'Семья, друзья, клуб'}</b>
-            <span>{signedIn ? 'В профиле: новая общая библиотека или вход по коду' : 'Сначала войди в профиль — потом общая библиотека по коду'}</span>
-          </button>
+          <ArtChoice
+            icon="circle"
+            title={circles.length ? 'Создать или войти по коду' : 'Семья, друзья, клуб'}
+            hint={signedIn ? 'В профиле: новая общая библиотека или вход по коду' : 'Сначала войди в профиль — потом общая библиотека по коду'}
+            onClick={onProfile}
+          />
         </div>
       </div>
     </div>

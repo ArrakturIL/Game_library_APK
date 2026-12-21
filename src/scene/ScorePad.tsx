@@ -1,3 +1,4 @@
+import { play as playSound } from '../sound'
 import { useEffect, useState } from 'react'
 import { db } from '../data/db'
 import { addPlay, winnersByScore, type Play } from '../data/plays'
@@ -97,6 +98,7 @@ export function ScorePad({ games, preset, onClose, onSaved }: { games: Game[]; p
     // лист чистим сразу: экран блокнота сейчас закроется, и эффект сохранения может не успеть
     localStorage.removeItem(KEY)
     setPad(fresh())
+    playSound('CLOSE', 0.5)
     onSaved(play)
   }
 
@@ -146,7 +148,7 @@ export function ScorePad({ games, preset, onClose, onSaved }: { games: Game[]; p
         </div>
       </div>
       <div className="tbar">
-        <button type="button" className="rb" onClick={() => { setPad(fresh()); setWarn('') }}>
+        <button type="button" className="rb" data-quiet onClick={() => { playSound('PAGE', 0.4); setPad(fresh()); setWarn('') }}>
           <span className="i">↺</span>
           <em>Новый лист</em>
         </button>

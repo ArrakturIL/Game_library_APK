@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './data/db'
-import { addGame, addGames, deleteGame, ensureLibrary, listGames, saveAutoCover, updateGame } from './data/library'
+import { addGame, addGames, deleteGame, ensureLibrary, listGames, saveAutoCover, setExpansionOf, setSeries, updateGame } from './data/library'
+import { dlcByBase, suggestGroups, withoutDlc, type Suggestion } from './data/groups'
+import { dismiss, loadDismissed, loadLinks, refreshLinks } from './data/groupHints'
 import { isMine, normTitle, type Game, type NewGame } from './data/types'
 import { listCircles } from './data/sync'
 import { ViewsSheet } from './scene/ViewsSheet'
@@ -9,10 +11,20 @@ import { applyFilters, isEmpty, pickRandom, type Filters } from './data/filters'
 import { plural } from './plural'
 import { ROW_H, useStageScale } from './useStageScale'
 import { Cabinet } from './scene/Cabinet'
+import { boxColors, layoutCubbies, rowsOf } from './scene/layout'
+import { lampOffsets, runWidths } from './scene/home3d/cabinet'
+import type { ShelfBox, SideBox } from './scene/home3d/room'
+import { type Rect, shelfRect } from './scene/boxFlight'
+import { closeMove, openMove, openP, spinDie } from './scene/openMove'
+import { supports3d } from './scene/webgl'
+import { startTilt } from './scene/tilt'
+import { coverColorVersion, subscribeCoverColors } from './data/coverColor'
+import { coverSrc, subscribeThumbs, thumbVersion } from './data/coverThumb'
 import { GameForm } from './scene/GameForm'
+import { FlyingBox } from './scene/FlyingBox'
 import { GameOnTable } from './scene/GameOnTable'
 import { PlayRoom, type Tool } from './scene/PlayRoom'
-import { horizontalDrag, peek, playX, slideTo } from './scene/playDrag'
+import { caseMode, horizontalDrag, peek, playX, slideTo } from './scene/playDrag'
 import { dustyIds, listPlays } from './data/plays'
 import { FilterTable } from './scene/FilterTable'
 import { AddChooser } from './scene/AddChooser'
@@ -33,10 +45,12 @@ import { SimilarSheet } from './scene/SimilarSheet'
 import { TypoSheet } from './scene/TypoSheet'
 import { useSync } from './useSync'
 import { findCode } from './server/api'
-import { CatalogSheet } from './scene/CatalogSheet'
+import { CatalogSheet, type GroupAction } from './scene/CatalogSheet'
 import { WhatsNew } from './scene/WhatsNew'
 import { markNewsSeen, unseenNews, type NewsEntry } from './data/whatsNew'
 import { frequent, loadShelves, noteOpen, saveShelves, toggleFav, type ShelfState } from './data/shelves'
+
+const Home3D = lazy(() => import('./scene/home3d/Home3D'))
 
 type Form =
   | { mode: 'new'; draft?: Partial<NewGame> }
@@ -71,7 +85,7 @@ export default function App() {
     () =>
       horizontalDrag({
         dir: -1,
-        onMove: (dx) => playX.set(Math.min(1, Math.max(0, 1 + dx / window.innerWidth))),
+        onMove: (dx) => !caseMode.ready && playX.set(Math.min(1, Math.max(0, 1 + dx / window.innerWidth))),
         onEnd: (dx, v) => {
           if (dx < -window.innerWidth * 0.25 || v < -0.45) setPlay(true)
           else void slideTo(1, v * 1000 / window.innerWidth)
@@ -142,25 +156,35 @@ export default function App() {
     return [...mine, ...withSeenCovers(theirs ?? [], seenCovers)].sort((a, b) => a.title.localeCompare(b.title, 'ru', { numeric: true, sensitivity: 'base' }))
   }, [games, theirs, circle, seenCovers])
   const mineList = games ?? []
+  // Дополнения своей коробки не имеют: на полках, в фильтрах и в «во что сыграть» — только игры со своей коробкой.
+  const shelf = useMemo(() => withoutDlc(list), [list])
+  const win = useRef<HTMLDivElement>(null)
+  const rows = useMemo(() => rowsOf(layoutCubbies(shelf)), [shelf])
+  // Объёмная комната: off — телефон не тянет, wait — грузится (видна рисованная), on — на экране.
+  const [room3d, setRoom3d] = useState<'off' | 'wait' | 'on'>(() => (supports3d() ? 'wait' : 'off'))
+  useEffect(startTilt, [])
+  const dlcMap = useMemo(() => dlcByBase(list), [list])
   const plays = useLiveQuery(() => listPlays(db), [])
   const dusty = useMemo(() => dustyIds(list, plays ?? []), [list, plays])
   const count = list.length
   useEffect(() => {
     // подсказка один раз на телефоне: кейс выглядывает, когда на полках уже что-то есть
-    if (!count || localStorage.getItem('nastolki:peek')) return
+    if (!count || room3d !== 'off' || localStorage.getItem('nastolki:peek')) return
     const t = window.setTimeout(() => {
       localStorage.setItem('nastolki:peek', '1')
       void peek()
     }, 1800)
     return () => window.clearTimeout(t)
-  }, [count])
+  }, [count, room3d])
   const selected = list.find((g) => g.id === selId)
 
   const q = query.trim().toLowerCase()
   const filtered = useMemo(() => {
-    const byFilters = applyFilters(list, filters)
-    return q ? byFilters.filter((g) => g.title.toLowerCase().includes(q)) : byFilters
-  }, [list, filters, q])
+    const byFilters = applyFilters(shelf, filters)
+    // Поиск по названию дополнения находит его основную игру.
+    const hit = (g: Game) => g.title.toLowerCase().includes(q) || !!dlcMap.get(g.id)?.some((d) => d.title.toLowerCase().includes(q))
+    return q ? byFilters.filter(hit) : byFilters
+  }, [shelf, dlcMap, filters, q])
   const active = !!q || !isEmpty(filters)
   const matches = useMemo(() => (active ? new Set(filtered.map((g) => g.id)) : undefined), [active, filtered])
   // Общая библиотека: чьи копии и сколько одинаковых игр.
@@ -182,15 +206,60 @@ export default function App() {
     return `владелец: ${g.ownerName ?? '?'}`
   }
   // Боковые полки: любимые (сердце на столе) и частые (что открывают чаще) — свои на каждом телефоне.
-  const byId = useMemo(() => new Map(list.map((g) => [g.id, g])), [list])
+  const byId = useMemo(() => new Map(shelf.map((g) => [g.id, g])), [shelf])
   const favGames = useMemo(() => shelves.fav.map((id) => byId.get(id)).filter((g): g is Game => !!g), [shelves.fav, byId])
   const freqGames = useMemo(() => frequent(shelves, new Set(byId.keys())).map((id) => byId.get(id)!), [shelves, byId])
+  const colorTick = useSyncExternalStore(subscribeCoverColors, coverColorVersion)
+  const thumbTick = useSyncExternalStore(subscribeThumbs, thumbVersion)
+  const boxes3d = useMemo<ShelfBox[][][]>(() => {
+    void colorTick
+    return rows.map((row) => row.map(({ boxes }) => {
+      const widths = runWidths(boxes.map((b) => b.w))
+      const lamps = lampOffsets(widths)
+      return boxes.map(({ game }, i) => ({ id: game.id, title: game.title, color: boxColors(game)[0], w: widths[i], lampDx: lamps[i] }))
+    }))
+  }, [rows, colorTick])
+  const sides3d = useMemo<[SideBox[], SideBox[]]>(() => {
+    void colorTick
+    void thumbTick
+    const side = (games: Game[]) => games.map((g) => ({ id: g.id, title: g.title, color: boxColors(g)[0], cover: coverSrc(g.coverUrl) }))
+    return [side(favGames), side(freqGames)]
+  }, [favGames, freqGames, colorTick, thumbTick])
   const favSet = useMemo(() => new Set(shelves.fav), [shelves.fav])
   const flipFav = (g: Game) => {
     const r = toggleFav(shelves, g.id)
     setShelves(r.state)
     const dropped = r.dropped && byId.get(r.dropped)
     say(r.state.fav.includes(g.id) ? (dropped ? `В любимых. «${dropped.title}» уступила место` : 'В любимых — слева на полке') : 'Убрана из любимых')
+  }
+  // Серии и дополнения: подсказки по BGG («похоже, одна серия»), когда открыта картотека.
+  const [links, setLinks] = useState(() => loadLinks())
+  const [groupNo, setGroupNo] = useState(() => loadDismissed())
+  const catalogOpen = form?.mode === 'catalog'
+  useEffect(() => {
+    if (!catalogOpen || !games?.length) return
+    let alive = true
+    void refreshLinks(games.flatMap((g) => (g.bggId ? [g.bggId] : []))).then((changed) => alive && changed && setLinks(loadLinks()))
+    return () => { alive = false }
+  }, [catalogOpen, games])
+  const suggestion = useMemo<Suggestion | undefined>(() => suggestGroups(games ?? [], links, groupNo)[0], [games, links, groupNo])
+  const mineIds = useMemo(() => new Set(list.filter((g) => isMine(g, library)).map((g) => g.id)), [list, library])
+  const group = async (a: GroupAction) => {
+    const ids = a.ids.filter((id) => mineIds.has(id))
+    if (a.kind === 'series') {
+      await setSeries(db, ids, a.name)
+      say(`Серия «${a.name.trim()}» собрана в одну стопку`)
+    } else if (a.kind === 'dlc') {
+      await setExpansionOf(db, ids, a.base)
+      const n = ids.filter((id) => id !== a.base).length
+      say(`${n} ${plural(n, ['дополнение', 'дополнения', 'дополнений'])} — в коробке «${list.find((g) => g.id === a.base)?.title ?? ''}»`)
+    } else {
+      // Разгруппировать основную игру — значит вернуть коробки и её дополнениям.
+      const all = [...ids, ...list.filter((g) => g.expansionOf && ids.includes(g.expansionOf) && mineIds.has(g.id)).map((g) => g.id)]
+      await setSeries(db, all, undefined)
+      await setExpansionOf(db, all, undefined)
+      say("Каждая игра снова сама по себе")
+    }
   }
   // Проверка опечаток в названиях: раз в сутки, в фоне, только предложения.
   const [storedOffers, setStoredOffers] = useState(() => loadOffers())
@@ -256,6 +325,7 @@ export default function App() {
       return
     }
     setRolling(true)
+    void spinDie()
     window.setTimeout(() => {
       setRolling(false)
       setFocusId(g.id)
@@ -299,21 +369,25 @@ export default function App() {
     return () => window.clearTimeout(t)
   }, [library, games, others])
 
+  const [source, setSource] = useState<Rect>()
   const openGame = (g: Game) => {
+    setSource(shelfRect(g.id, fit))
     setShelves(noteOpen(loadShelves(), g.id))
     setSelId(g.id)
     setPhase('sel')
     history.pushState({ table: 1 }, '')
-    window.setTimeout(() => setPhase('open'), 600)
+    void openMove()
   }
+  // Коробка почти легла на сукно — появляются табличка и медали.
+  useEffect(() => openP.on('change', (v) => { if (v >= 0.93) setPhase((p) => (p === 'sel' ? 'open' : p)) }), [])
 
   const putBack = useCallback((fromHistory = false) => {
     if (!fromHistory && history.state?.table) history.back()
     setPhase('leaving')
-    window.setTimeout(() => {
+    void closeMove().then(() => {
       setPhase('idle')
       setSelId(undefined)
-    }, 450)
+    })
   }, [])
 
   // Системная кнопка «назад»: сначала закрывает открытую панель, потом возвращает коробку на полку.
@@ -406,7 +480,7 @@ export default function App() {
     say('Игра убрана')
   }
 
-  const stageClass = [phase !== 'idle' && 'sel', phase === 'open' && 'open'].filter(Boolean).join(' ')
+  const stageClass = [phase !== 'idle' && phase !== 'leaving' && 'sel', phase !== 'idle' && 'busy', phase === 'open' && 'open', room3d === 'on' && 'room3d'].filter(Boolean).join(' ')
   const editing = form?.mode === 'edit' ? list.find((g) => g.id === form.id) : undefined
 
   return (
@@ -431,19 +505,38 @@ export default function App() {
       onPointerUp={(e) => toPlay.up(e)}
       onPointerCancel={(e) => toPlay.up(e)}
     >
+      {room3d !== 'off' && library && games && (
+        <Suspense fallback={null}>
+          <Home3D
+            stage={fit}
+            scale={fit.scale}
+            rows={boxes3d}
+            sides={sides3d}
+            matches={matches}
+            focusId={focusId}
+            hiddenId={phase !== 'idle' ? selId : undefined}
+            busy={phase === 'sel' || phase === 'open'}
+            win={win}
+            paused={play}
+            onShown={(on) => setRoom3d((s) => (s === 'off' ? s : on ? 'on' : 'wait'))}
+            onFail={() => setRoom3d('off')}
+          />
+        </Suspense>
+      )}
       <header>
-        <button type="button" id="plaque" style={{ opacity: searching ? 0 : undefined }} aria-label={`Полки: ${circle ? circle.name : 'Мои игры'}. Нажми, чтобы сменить`} onClick={() => {
+        <button type="button" id="plaque" data-h3d="Plaque" style={{ opacity: searching ? 0 : undefined }} aria-label={`Полки: ${circle ? circle.name : 'Мои игры'}. Нажми, чтобы сменить`} onClick={() => {
             setForm({ mode: 'views' })
             if (library?.token) sync.run()
           }}>
-          <span className="pq-name" style={{ '--pq': `${plaqueSize(circle ? circle.name : 'Мои игры')}px` } as React.CSSProperties}>{circle ? circle.name : 'Мои игры'}</span>
-          <span className="pq-knob" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
+          <span className="pq-name" data-z=".27" style={{ '--pq': `${plaqueSize(circle ? circle.name : 'Мои игры')}px` } as React.CSSProperties}>{circle ? circle.name : 'Мои игры'}</span>
+          <span className="pq-knob" data-h3d="RoundButton_0" aria-hidden="true">
+            <svg data-z=".316" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
           </span>
         </button>
         <button
           type="button"
           id="medal"
+          data-h3d="Medal_0"
           className={sync.busy ? 'busy' : undefined}
           aria-label={`Игр в библиотеке: ${count}. Нажми, чтобы обновить`}
           onClick={() => {
@@ -452,9 +545,9 @@ export default function App() {
             say('Обновляю полки…')
           }}
         >
-          {count}
+          <span data-z=".3">{count}</span>
         </button>
-        <div id="medalcap">{plural(count, ['игра', 'игры', 'игр'])}</div>
+        <div id="medalcap" data-z=".3">{plural(count, ['игра', 'игры', 'игр'])}</div>
         <div id="search" className={searching ? 'on' : ''}>
           <input
             value={query}
@@ -471,9 +564,9 @@ export default function App() {
       </header>
 
       <div id="world">
-        <Cabinet cutRows={fit.cutRows} games={list} dusty={dusty} emptyText={circle ? [`В «${circle.name}» пока пусто.`, 'Здесь встанут игры всех участников. Свои добавляй через «Добавить» — они появятся и тут.'] : undefined} matches={matches} highlight={!!q} focusId={focusId} hiddenId={phase !== 'idle' ? selId : undefined} copies={copies} favs={favGames} freq={freqGames} onOpen={(g) => openGame(g)} />
+        <Cabinet cutRows={fit.cutRows} games={shelf} rows={rows} win={win} dusty={dusty} emptyText={circle ? [`В «${circle.name}» пока пусто.`, 'Здесь встанут игры всех участников. Свои добавляй через «Добавить» — они появятся и тут.'] : undefined} matches={matches} focusId={focusId} hiddenId={phase !== 'idle' ? selId : undefined} copies={copies} favs={favGames} freq={freqGames} onOpen={(g) => openGame(g)} />
         <section id="table" aria-label="Стол" />
-        <FilterTable filters={filters} categories={categories} owners={owners} meId={library?.accountId} onChange={setFilters} onRoll={() => roll()} rolling={rolling} games={list} />
+        <FilterTable filters={filters} categories={categories} owners={owners} meId={library?.accountId} onChange={setFilters} onRoll={() => roll()} rolling={rolling} games={shelf} />
         {/* «На полках N» не пишем: число игр и так на монете. Строка — только при поиске/фильтрах и для подсказок. */}
         <div id="hits">
           {matches ? (
@@ -487,14 +580,18 @@ export default function App() {
         </div>
       </div>
 
+      <div id="roomlight" />
+      {selected && source && phase !== 'idle' && <FlyingBox game={selected} source={source} h={fit.h} mid={fit.midSel} resting={phase === 'open'} onFlick={() => putBack()} />}
       {selected && phase !== 'idle' && (
         <GameOnTable
           owner={ownerLabel(selected)}
           fav={favSet.has(selected.id)}
           onToggleFav={() => flipFav(selected)}
           game={selected}
+          dlc={dlcMap.get(selected.id)}
+          base={selected.expansionOf ? list.find((g) => g.id === selected.expansionOf) : undefined}
+          onSwitch={(g) => setSelId(g.id)}
           open={phase === 'open'}
-          leaving={phase === 'leaving'}
           onBack={() => putBack()}
           onTogglePlayed={isMine(selected, library) ? () => updateGame(db, selected.id, { played: !selected.played }) : undefined}
           onEdit={isMine(selected, library) ? () => setForm({ mode: 'edit', id: selected.id }) : undefined}
@@ -505,47 +602,47 @@ export default function App() {
             window.setTimeout(() => {
               setPlayStart({ tool: 'score', game: g })
               setPlay(true)
-            }, 480)
+            }, 940)
           }}
           onAgain={() => {
             putBack()
-            window.setTimeout(() => roll(selected), 500)
+            window.setTimeout(() => roll(selected), 960)
           }}
         />
       )}
 
-      <button type="button" id="casedge" aria-label="Инструментарий" onClick={() => setPlay(true)}>
-        <i />
-        <i />
+      <button type="button" id="casedge" data-h3d="CaseEdge" aria-label="Инструментарий" onClick={() => setPlay(true)}>
+        <i data-h3d="CaseRivet_0" />
+        <i data-h3d="CaseRivet_1" />
         {/* гравировка: двойная стрелка влево */}
-        <svg width="12" height="16" viewBox="0 0 12 16" aria-hidden="true">
+        <svg data-z=".35" width="12" height="16" viewBox="0 0 12 16" aria-hidden="true">
           <path d="M6.5 2.5 1.8 8l4.7 5.5M10.6 2.5 5.9 8l4.7 5.5" fill="none" stroke="rgba(255,236,180,.75)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" transform="translate(.5 1)" />
           <path d="M6.5 2.5 1.8 8l4.7 5.5M10.6 2.5 5.9 8l4.7 5.5" fill="none" stroke="#4A2C0A" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
-      <PlayRoom open={play} onClose={closePlay} games={list} circle={circle} start={playStart} />
+      <PlayRoom open={play} onClose={closePlay} games={shelf} circle={circle} start={playStart} room3d={room3d === 'on'} />
 
       <nav id="bar">
-        <button className="rb" type="button" onClick={() => setForm({ mode: 'catalog' })}>
-          <span className="dr" />
-          <em>Картотека</em>
+        <button className="rb" type="button" data-tap="catalog" onClick={() => setForm({ mode: 'catalog' })}>
+          <span className="dr" data-h3d="Drawer" />
+          <em data-z=".39" data-on="Drawer">Картотека</em>
         </button>
         <button className="rb" type="button" onClick={() => setForm({ mode: 'choose' })}>
-          <span className="i">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          <span className="i" data-h3d="RoundButton_1">
+            <svg data-z=".39" data-on="RoundButton_1" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           </span>
-          <em>Добавить</em>
+          <em data-z=".39" data-on="RoundButton_1">Добавить</em>
         </button>
-        <button id="find" type="button" onClick={() => setSearching(true)}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFF1CF" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4-4" /></svg>
-          Найти
+        <button id="find" data-h3d="FindButton" type="button" onClick={() => setSearching(true)}>
+          <svg data-z=".4" data-on="FindButton" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFF1CF" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4-4" /></svg>
+          <span data-z=".4" data-on="FindButton">Найти</span>
         </button>
-        <button className="rb" type="button" aria-label={meName ? `Профиль: ${meName}` : 'Профиль'} onClick={() => setForm({ mode: 'profile' })}>
-          <span className="i">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4.5 20c1.5-4 4.5-5 7.5-5s6 1 7.5 5" /></svg>
+        <button className="rb" type="button" data-tap="profile" aria-label={meName ? `Профиль: ${meName}` : 'Профиль'} onClick={() => setForm({ mode: 'profile' })}>
+          <span className="i" data-h3d="RoundButton_2">
+            <svg data-z=".39" data-on="RoundButton_2" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4.5 20c1.5-4 4.5-5 7.5-5s6 1 7.5 5" /></svg>
           </span>
           {/* Вошёл — вместо «Профиль» имя (длинное — мельче и с «…») */}
-          <em className="me" style={meName && meName.length > 9 ? { fontSize: 10.5 } : undefined}>{meName ?? 'Профиль'}</em>
+          <em className="me" data-z=".39" data-on="RoundButton_2" style={meName && meName.length > 9 ? { fontSize: 10.5 } : undefined}>{meName ?? 'Профиль'}</em>
         </button>
       </nav>
 
@@ -673,6 +770,10 @@ export default function App() {
               games={list}
               matches={matches}
               favs={favSet}
+              mine={mineIds}
+              suggestion={suggestion}
+              onDismiss={(s) => setGroupNo(dismiss(s.key))}
+              onGroup={(a) => void group(a)}
               onResetFilters={() => {
                 setFilters({})
                 setQuery('')

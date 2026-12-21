@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.nastolki.prototype.compose.preview",
+      "sha256_cert_fingerprints": ["A6:14:1F:20:82:15:F8:5B:75:4F:30:35:A0:A6:B1:87:A3:17:9B:46:4B:A9:BF:03:06:56:8F:07:FC:79:09:57"]
+    }
+  }
+]

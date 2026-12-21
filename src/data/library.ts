@@ -144,3 +144,19 @@ export async function listGames(db: NastolkiDB, libraryId: string): Promise<Game
     .filter((g) => g.deletedAt === undefined)
     .sort((a, b) => a.title.localeCompare(b.title, 'ru', { numeric: true, sensitivity: 'base' }))
 }
+
+/** Собрать игры в одну серию (стопка в картотеке) или убрать из серии (name пустое). Дополнениями они перестают быть. */
+export async function setSeries(db: NastolkiDB, ids: string[], name?: string): Promise<void> {
+  const series = name?.trim() || undefined
+  await db.transaction('rw', db.games, async () => {
+    for (const id of ids) await updateGame(db, id, { series, ...(series ? { expansionOf: undefined } : {}) })
+  })
+}
+
+/** Сделать игры дополнениями к base (своей коробки нет) или вернуть им коробки (base не задан). */
+export async function setExpansionOf(db: NastolkiDB, ids: string[], base?: string): Promise<void> {
+  await db.transaction('rw', db.games, async () => {
+    if (base) await updateGame(db, base, { expansionOf: undefined })
+    for (const id of ids) if (id !== base) await updateGame(db, id, { expansionOf: base, ...(base ? { series: undefined } : {}) })
+  })
+}

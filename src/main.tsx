@@ -15,9 +15,11 @@ import App from './App.tsx'
 import { setupPwaUpdate } from './pwaUpdate'
 import { db } from './data/db'
 import { watchDb } from './data/dbWatch'
+import { startSounds } from './sound'
 
 setupPwaUpdate()
 watchDb(db)
+startSounds()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

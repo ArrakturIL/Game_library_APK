@@ -1,3 +1,4 @@
+import { play } from '../sound'
 import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { AnimatePresence, motion } from 'motion/react'
@@ -20,6 +21,7 @@ export function Journal({ games, onClose, focus, circle }: { games: Game[]; circ
   const [dir, setDir] = useState(1)
   const idx = (t: Tab) => TABS.findIndex(([x]) => x === t)
   const setTab = (t: Tab) => {
+    if (t !== tab) play('PAGE', 0.32, 0.95 + idx(t) * 0.05)
     setDir(idx(t) >= idx(tab) ? 1 : -1)
     setTabRaw(t)
   }
@@ -33,7 +35,7 @@ export function Journal({ games, onClose, focus, circle }: { games: Game[]; circ
     <ToolShell title="Журнал партий" onClose={onClose} className="t-journal">
       <div className="ribbons" role="tablist">
         {TABS.map(([t, label]) => (
-          <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{label}</button>
+          <button key={t} type="button" role="tab" data-quiet aria-selected={tab === t} onClick={() => setTab(t)}>{label}</button>
         ))}
       </div>
       <div className="jbook">
@@ -62,7 +64,7 @@ export function Journal({ games, onClose, focus, circle }: { games: Game[]; circ
         <img src={quill} alt="" />
         <em>Записать партию</em>
       </button>
-      {writing && <WriteForm games={games} onClose={() => setWriting(false)} onSaved={(p) => { setWriting(false); setTab('plays'); setOpen(p.id) }} />}
+      {writing && <WriteForm games={games} onClose={() => setWriting(false)} onSaved={(p) => { play('CLOSE', 0.5); setWriting(false); setTab('plays'); setOpen(p.id) }} />}
     </ToolShell>
   )
 }
