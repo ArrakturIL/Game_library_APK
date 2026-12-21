@@ -199,8 +199,9 @@ internal fun TableObjects(
                 scaleX = 1f + .35f * (1f - kotlin.math.abs(2f * t - 1f))
                 scaleY = scaleX
             })
+            // The caption gets the height its neighbours have left; with more, the die and its word stood above the line.
             PwaTableCaption("случайно", hasOwners, unit,
-                Modifier.homeTouch(.60f, "Die").padding(top = (2 * unit).dp))
+                Modifier.homeTouch(.60f, "Die").padding(top = (2 * unit).dp).height(((56 - art.imageHeight) * unit).dp))
         }
     }
 }
