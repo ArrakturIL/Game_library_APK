@@ -15,7 +15,7 @@ DONE='I/HomeFilm( 1): done\n'
 class ProbeTests(unittest.TestCase):
     def test_waits_for_actual_tilt_ready(self):
         self.assertTrue(probe.frame_ready(READY,'neutral'))
-        for k,n in [('left',1),('right',2),('down',3),('scroll',5),('open',6)]:
+        for k,n in [('left',1),('right',2),('held',3),('tremor',4),('scroll',5),('open',6)]:
             self.assertEqual(probe.POSES[k],n)
             self.assertFalse(probe.frame_ready(READY,k))
             self.assertFalse(probe.frame_ready(READY+'I/Other(99): done\n',k))
