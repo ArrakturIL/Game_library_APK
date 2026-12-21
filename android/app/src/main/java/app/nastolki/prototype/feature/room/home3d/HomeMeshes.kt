@@ -24,15 +24,6 @@ internal data class HomeDraw(
     val lit: Boolean = false,
 )
 
-/**
- * A row sliding out sticks up over the cabinet unseen, behind the upper [mask]: the lamp above would throw its shadow
- * on the table from nowhere. The crown itself stands in front of the mask and keeps its shadow.
- */
-internal fun castsHomeShadow(d: HomeDraw, mask: HomeDraw?) = d.lit &&
-    (mask == null || d.z > mask.z || d.rect.top >= mask.rect.bottom || SLIDING.none(d.node::startsWith))
-
-private val SLIDING = listOf("Spine_", "Cubby_", "Beam_")
-
 /** Move and reuse a bounded pool; neither layer creation nor texture decoding runs in the render loop. */
 internal class HomeMeshes(
     private val engine: Engine, private val scene: Scene, private val asset: FilamentAsset,
@@ -46,7 +37,6 @@ internal class HomeMeshes(
         TextureSampler.WrapMode.CLAMP_TO_EDGE).apply { anisotropy = 4f }
 
     fun update(draws: List<HomeDraw>, p: HomeProjection) {
-        val mask = draws.firstOrNull { it.node == "Mask_0" }
         val names = draws.mapTo(mutableSetOf(), HomeDraw::node)
         for (previous in (active.keys - names)) {
             scene.removeEntity(seen.getValue(previous))
@@ -70,9 +60,9 @@ internal class HomeMeshes(
                     renderable.getMaterialInstanceAt(handle, 0).setColorWrite(false)
                 }
                 scene.addEntity(id)
+                renderable.setCastShadows(handle, d.lit)
                 renderable.setReceiveShadows(handle, !d.node.startsWith("Mask_"))
             }
-            renderable.setCastShadows(handle, castsHomeShadow(d, mask))
             if (prev != d) {
                 val mat = renderable.getMaterialInstanceAt(handle, 0)
                 d.image?.let { bitmap -> bind(d.node, "baseColorMap", bitmap, true) { mat.setParameter("baseColorMap", it, sampler) } }

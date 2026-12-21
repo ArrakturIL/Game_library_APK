@@ -61,6 +61,8 @@ internal fun homeShelfWindow(layout: RoomLayout): RoomRect {
 internal const val HOME_CUBBIES = 18
 private const val CENTER_LEFT = 72f
 private const val CENTER_RIGHT = 318f
+/** From the last shelf down to a line safely behind the plinth, which ends 18 units below it. */
+private const val PLINTH_HIDES = 14f
 
 /** A rectangle of the cabinet in its own units (390 wide, from the cabinet's top left corner). */
 internal typealias CabinetRect = (x: Float, y: Float, w: Float, h: Float) -> RoomRect
@@ -87,14 +89,19 @@ internal fun homeCabinetFrame(rows: Int, rect: CabinetRect): List<HomeDraw> = bu
     add(HomeDraw("Mask_1", rect(CENTER_LEFT, last + 9f, width, SHELF_ROW_UNIT + 12f), .172f, .01f))
 }
 
-/** The central shelves [slide] units into the next row: like the drawn shelf, they travel with their boxes. */
+/**
+ * The central shelves [slide] units into the next row: like the drawn shelf, they travel with their boxes. The row
+ * coming in from below ends behind the plinth: further down it is masked out, but it still darkened the table.
+ */
 internal fun homeSlidingShelves(rows: Int, slide: Float, rect: CabinetRect): List<HomeDraw> = buildList {
     val count = if (slide > .01f) rows + 1 else rows
+    val foot = homeRailTop(rows - 1) + PLINTH_HIDES
     for (row in 0 until count) {
         val ledge = homeRailTop(row) - slide
         for (column in 0..1) add(HomeDraw("Cubby_${8 + row * 2 + column}",
-            rect(homeCubbyLeft(column + 1), ledge - 89f, HOME_CUBBY_WIDTH, SHELF_ROW_UNIT), .12f, HOME_CUBBY_DEPTH, lit = true))
-        add(HomeDraw("Beam_${15 + row}", rect(CENTER_LEFT, ledge, CENTER_RIGHT - CENTER_LEFT, 7f), .150f, .072f, lit = true))
+            rect(homeCubbyLeft(column + 1), ledge - 89f, HOME_CUBBY_WIDTH, minOf(SHELF_ROW_UNIT, foot - ledge + 89f)),
+            .12f, HOME_CUBBY_DEPTH, lit = true))
+        if (ledge + 7f <= foot) add(HomeDraw("Beam_${15 + row}", rect(CENTER_LEFT, ledge, CENTER_RIGHT - CENTER_LEFT, 7f), .150f, .072f, lit = true))
     }
 }
 
