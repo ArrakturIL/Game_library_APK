@@ -11,7 +11,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import app.nastolki.prototype.ui.RoomRect
 
 internal data class HomeHit(
@@ -48,6 +47,7 @@ internal fun Modifier.homePicking(room: HomeRoomState) = pointerInput(room) {
 @Composable
 internal fun Modifier.homeHit(z: Float, enabled: Boolean, tabletop: String? = null, action: () -> Unit): Modifier {
     val room = LocalHomeRoom.current ?: return this
+    val stage = LocalHomeStage.current
     val key = remember { Any() }
     val latestAction = rememberUpdatedState(action)
     val latestEnabled = rememberUpdatedState(enabled)
@@ -55,7 +55,7 @@ internal fun Modifier.homeHit(z: Float, enabled: Boolean, tabletop: String? = nu
     val hitAction = remember { { latestAction.value() } }
     DisposableEffect(room, key) { onDispose { room.hits.remove(key) } }
     return onGloballyPositioned { coords ->
-        val origin = coords.positionInRoot() - room.origin
+        val origin = room.placeOf(coords, stage)
         room.hits[key] = HomeHit(RoomRect(origin.x, origin.y, coords.size.width.toFloat(), coords.size.height.toFloat()),
             z, tabletop, hitEnabled, hitAction)
     }

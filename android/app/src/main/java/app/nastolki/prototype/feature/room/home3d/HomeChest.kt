@@ -15,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextMeasurer
@@ -89,6 +88,7 @@ private class ChestPlace { var rect: RoomRect? = null; var push: () -> Unit = {}
 internal fun Modifier.homeChest(game: GameDocument, slot: Int, unit: Float, visible: Boolean,
     light: Float, side: Boolean = false, lampDx: Float = 0f): Modifier {
     val room = LocalHomeRoom.current ?: return this
+    val stage = LocalHomeStage.current
     val baker = rememberHomeChestBaker()
     val (body, _) = boxColors(game)
     val u = unit * LocalDensity.current.density
@@ -110,7 +110,7 @@ internal fun Modifier.homeChest(game: GameDocument, slot: Int, unit: Float, visi
     }
     SideEffect { place.push() }
     return onGloballyPositioned { coords ->
-        val at = coords.positionInRoot() - room.origin
+        val at = room.placeOf(coords, stage)
         pixels = coords.size.width to coords.size.height
         // Straight from the layout, the whole box even in a half-visible row: it must slide with the shelf under it
         // in the same frame, and the scene's masks cut what is past the crown and the plinth.

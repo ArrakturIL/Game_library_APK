@@ -8,7 +8,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import app.nastolki.prototype.ui.RoomLayout
 import app.nastolki.prototype.ui.RoomRect
@@ -102,10 +101,11 @@ internal fun homeSlidingShelves(rows: Int, slide: Float, rect: CabinetRect): Lis
 internal fun HomeCabinet(layout: RoomLayout, shelf: LazyListState) {
     val world = LocalHomeRoom.current ?: return
     val key = remember { Any() }
+    val stage = LocalHomeStage.current
     val px = LocalDensity.current.density
     DisposableEffect(world, key) { onDispose { world.parts.remove(key); world.sliding = null } }
     Spacer(Modifier.fillMaxSize().onGloballyPositioned {
-        val offset = it.positionInRoot() - world.origin
+        val offset = world.placeOf(it, stage)
         val at = layout.cabinet
         val u = at.width / 390f
         val rect: CabinetRect = { x, y, w, h -> RoomRect(

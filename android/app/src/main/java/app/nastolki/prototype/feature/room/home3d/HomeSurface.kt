@@ -166,6 +166,7 @@ internal fun HomeRoomSurface(tilt: State<Offset>, enabled: Boolean, content: @Co
 internal fun Modifier.homeObject(node: String, z: Float, depth: Float, light: Float = 1f,
     lit: Boolean = false, angle: Float = 0f, showFallback: Boolean = false): Modifier {
     val room = LocalHomeRoom.current ?: return this
+    val stage = LocalHomeStage.current
     val key = remember(node) { Any() }
     var rect by remember(node) { mutableStateOf<RoomRect?>(null) }
     DisposableEffect(room, key) { onDispose { room.parts.remove(key) } }
@@ -174,7 +175,7 @@ internal fun Modifier.homeObject(node: String, z: Float, depth: Float, light: Fl
     val draws = rect?.let { listOf(HomeDraw(node, homeArtBounds(node, it), z, depth, light, angle = angle, lit = lit)) }.orEmpty()
     androidx.compose.runtime.SideEffect { room.put(key, draws) }
     return onGloballyPositioned { coords ->
-        val at = coords.positionInRoot() - room.origin
+        val at = room.placeOf(coords, stage)
         rect = RoomRect(at.x, at.y, coords.size.width.toFloat(), coords.size.height.toFloat())
     }.drawWithContent { if (!room.shown || showFallback) drawContent() }
 }
@@ -189,9 +190,10 @@ internal fun Modifier.homeFallback(): Modifier {
 @Composable
 internal fun Modifier.homeTouch(z: Float, tabletop: String? = null): Modifier {
     val room = LocalHomeRoom.current ?: return this
+    val stage = LocalHomeStage.current
     var rect = remember { RoomRect(0f, 0f, 0f, 0f) }
     return onGloballyPositioned { coords ->
-        val at = coords.positionInRoot() - room.origin
+        val at = room.placeOf(coords, stage)
         val before = room.projectedDelta(rect, room.depth(z, tabletop))
         rect = RoomRect(at.x - before.x, at.y - before.y, coords.size.width.toFloat(), coords.size.height.toFloat())
     }.graphicsLayer {

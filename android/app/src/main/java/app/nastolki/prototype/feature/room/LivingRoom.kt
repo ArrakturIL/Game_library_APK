@@ -3,6 +3,8 @@ package app.nastolki.prototype.feature.room
 import app.nastolki.prototype.feature.room.home3d.HomeCabinet
 import app.nastolki.prototype.feature.room.home3d.HomeFilmScenes
 import app.nastolki.prototype.feature.room.home3d.HomeOpening
+import app.nastolki.prototype.feature.room.home3d.HomeStageBox
+import app.nastolki.prototype.feature.room.home3d.homeWholeSurface
 import app.nastolki.prototype.feature.room.home3d.LocalHomeRoom
 import app.nastolki.prototype.feature.room.home3d.homeFallback
 import app.nastolki.prototype.feature.room.home3d.homeShelfWindow
@@ -48,7 +50,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -152,7 +153,7 @@ internal fun LivingRoom(
 
     val latestTools by rememberUpdatedState(onTools)
     RoomBackdrop(contentPadding, flightProgress.asState(), tilt,
-        Modifier.fillMaxSize().clipToBounds().pointerInput(selectedId, rollId, searchOpen) {
+        Modifier.fillMaxSize().pointerInput(selectedId, rollId, searchOpen) {
             if (selectedId == null && rollId == null && !searchOpen) {
                 var delta = 0f
                 detectHorizontalDragGestures(onDragStart = { delta = 0f }, onDragEnd = {
@@ -262,7 +263,7 @@ internal fun LivingRoom(
 
         LaunchedEffect(searchOpen) { if (searchOpen) focusRequester.requestFocus() }
 
-        Box(Modifier.fillMaxSize().graphicsLayer {
+        HomeStageBox({
             val p = progress()
             translationY = p * layout.selectionShift.dp.toPx() + if (home?.shown == true) 0f else tilt.value.y * 1.5.dp.toPx()
             translationX = if (home?.shown == true) 0f else tilt.value.x * 4.dp.toPx()
@@ -293,7 +294,7 @@ internal fun LivingRoom(
             translationY = (at.top - layout.table.top).dp.toPx() - tilt.value.y * 1.dp.toPx()
         }, ContentScale.FillBounds)
         // The 3D room has its own lamps; over an opened game the drawn one still darkens the room around the table.
-        if (home?.shown != true || lifted) RoomLight(tilt, focusProgress, Modifier.fillMaxSize()
+        if (home?.shown != true || lifted) RoomLight(tilt, focusProgress, Modifier.fillMaxSize().homeWholeSurface(home, sceneOrigin)
             .graphicsLayer { alpha = if (home?.shown == true) progress() else 1f })
 
         if (interactive) {
