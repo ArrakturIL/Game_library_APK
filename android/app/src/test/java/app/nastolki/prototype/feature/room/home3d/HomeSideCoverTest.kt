@@ -20,7 +20,8 @@ class HomeSideCoverTest {
     }
 
     @Test fun boxFitsInTheRecessWithoutHittingThePostsOrUpperBeam() {
-        assertTrue(HOME_SIDE_BOX_WIDTH > 50f)
+        // Not the small boxes of 42 the owner rejected, but with the lit walls of the cubby visible on both sides.
+        assertTrue(HOME_SIDE_BOX_WIDTH > 46f)
         assertTrue(HOME_SIDE_WIDTH - HOME_SIDE_BOX_WIDTH >= 3f)
         assertTrue(HOME_SIDE_BOX_HEIGHT > 50f)
         assertTrue(HOME_SIDE_BOX_HEIGHT + 15f < SHELF_ROW_UNIT)

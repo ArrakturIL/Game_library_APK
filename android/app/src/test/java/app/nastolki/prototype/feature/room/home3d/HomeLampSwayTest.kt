@@ -1,0 +1,32 @@
+package app.nastolki.prototype.feature.room.home3d
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HomeLampSwayTest {
+    private fun HomeLampSway.run(at: HomeTilt, seconds: Float, fps: Int): Int {
+        var frames = 0
+        while (frames < seconds * fps && step(at, 1f / fps)) frames++
+        return frames
+    }
+
+    @Test fun theLampSwingsPastTheHandAndThenStopsAskingForFrames() {
+        val lamp = HomeLampSway()
+        val tilt = HomeTilt(.5f, 0f)
+        var peak = 0f
+        repeat(120) { lamp.step(tilt, 1f / 60f); peak = maxOf(peak, lamp.x) }
+        assertTrue("it hangs on a chain, not on a rail: $peak", peak > .6f)
+        assertTrue(lamp.run(tilt, 10f, 60) < 480)
+        assertEquals(.5f, lamp.x, 0f)
+        assertFalse(lamp.step(tilt, 1f / 60f))
+    }
+
+    @Test fun slowFramesDoNotBlowTheSwingUp() {
+        val lamp = HomeLampSway()
+        lamp.push(1.1f)
+        repeat(40) { lamp.step(HomeTilt(-1f, 1f), 2f); assertTrue(lamp.x in -2f..1f && lamp.y in -1f..2f) }
+        assertEquals(-1f, lamp.x, 0f)
+    }
+}
