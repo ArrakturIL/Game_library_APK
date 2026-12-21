@@ -132,8 +132,7 @@ internal fun TableObjects(
     val dieTap = roomTap(Sfx.FELT, .4f, 1.1f)
     val home = LocalHomeRoom.current
     val hasOwners = owners.size > 1
-    val itemWidth = if (hasOwners) 42f else 50f
-    val artHeight = if (hasOwners) 34f else 40f
+    val art = pwaTableArt(hasOwners)
     val kinds = listOf(FilterKind.PLAYERS, FilterKind.MINUTES, FilterKind.LEVEL, FilterKind.AGE, FilterKind.CATEGORY, FilterKind.PLAYED) +
         (if (hasOwners) listOf(FilterKind.OWNER) else emptyList())
     val values = listOf(
@@ -151,19 +150,26 @@ internal fun TableObjects(
             val label = listOf("игроки", "время", "сложность", "возраст", "категории", "играли", "чьи")[index]
             val mesh = listOf("Meeple", "Hourglass", "Weight", "Age", "Cards", "Played", "Owner")[index]
             val press = remember(kind) { MutableInteractionSource() }
-            Column(Modifier.width((itemWidth * unit).dp).height((58 * unit).dp)
+            Column(Modifier.width((art.slotWidth * unit).dp).height((58 * unit).dp)
                 .alpha(if (value == null && !filters.isEmpty) .55f else 1f)
                 .homeHit(.60f, enabled, mesh) { itemTap(); onFilter(kind) }
                 .liftOnPress(press, 4.dp, .06f)
                 .semantics { contentDescription = label }
                 .clickable(press, null, role = Role.Button, enabled = enabled) { itemTap(); onFilter(kind) },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-                Box(Modifier.height((artHeight * unit).dp).width(((itemWidth - 3) * unit).dp), contentAlignment = Alignment.Center) {
+                val isMedal = kind == FilterKind.PLAYED || kind == FilterKind.OWNER
+                val imageBox = if (isMedal) {
+                    Modifier.padding(vertical = (art.medalMargin * unit).dp).size((art.medalSize * unit).dp)
+                } else {
+                    Modifier.width((art.slotWidth * unit).dp).height((art.imageHeight * unit).dp)
+                }
+                Box(imageBox, contentAlignment = Alignment.Center) {
                     RoomArt(kind.art, Modifier.matchParentSize().homeObject(mesh, .60f, .125f,
                         light = if (value == null && !filters.isEmpty) .55f else 1f, lit = true))
-                    if (kind == FilterKind.PLAYED || kind == FilterKind.OWNER) {
-                        Text(if (kind == FilterKind.OWNER) "☺" else "✓", Modifier.homeTouch(.60f, mesh).offset(y = (-1).dp),
-                            style = roomCaption.copy(fontSize = (15 * unit).sp, shadow = null, color = medalInk))
+                    if (isMedal) {
+                        Text(if (kind == FilterKind.OWNER) "☺" else "✓", Modifier.homeTouch(.60f, mesh),
+                            style = roomCaption.copy(fontSize = (art.medalGlyphSize * unit).sp,
+                                shadow = null, color = medalInk, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
                     }
                 }
                 val caption = Modifier.homeTouch(.60f, mesh).padding(top = (2 * unit).dp)
@@ -180,13 +186,13 @@ internal fun TableObjects(
                 }
             }
         }
-        Column(Modifier.width((itemWidth * unit).dp).height((56 * unit).dp)
+        Column(Modifier.width((art.slotWidth * unit).dp).height((56 * unit).dp)
             .semantics { contentDescription = "случайно" }
             .homeHit(.60f, enabled, "Die") { dieTap(); onRoll() }
             .paperPress(enabled, label = "Случайная игра") { dieTap(); onRoll() },
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
             val spin = if (home == null) 0f else diceProgress.value
-            RoomArt(R.drawable.room_die, Modifier.size((34 * unit).dp)
+            RoomArt(R.drawable.room_die, Modifier.size((art.dieSize * unit).dp)
                 .homeObject("Die", .60f, .15f, lit = true, angle = -(6f * Math.PI.toFloat()) * spin).graphicsLayer {
                 val t = diceProgress.value
                 rotationZ = if (home?.shown == true) 0f else 1080f * t
