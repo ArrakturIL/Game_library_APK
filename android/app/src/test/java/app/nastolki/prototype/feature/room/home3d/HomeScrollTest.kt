@@ -46,4 +46,13 @@ class HomeScrollTest {
         assertEquals(nodes.size, nodes.toSet().size)
         assertEquals(HOME_CUBBIES, nodes.count { it.startsWith("Cubby_") })
     }
+
+    @Test fun onlyTheRowBelowTheCabinetLosesItsShadow() {
+        val frame = homeCabinetFrame(4, units)
+        val mask = frame.first { it.node == "Mask_1" }
+        assertTrue(frame.filter { it.lit }.all { castsHomeShadow(it, mask) })
+        assertTrue(homeSlidingShelves(4, 0f, units).all { castsHomeShadow(it, mask) })
+        val dark = homeSlidingShelves(4, 40f, units).filterNot { castsHomeShadow(it, mask) }.map { it.node }
+        assertEquals(listOf("Cubby_16", "Cubby_17", "Beam_19"), dark)
+    }
 }
