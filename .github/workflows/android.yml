@@ -30,6 +30,10 @@ on:
         type: choice
         options: [neutral, left, right, down]
         default: neutral
+      home_probe_cards_ab:
+        description: 'Сравнить контактную тень карт в выбранном ракурсе (только с home_probe)'
+        type: boolean
+        default: false
       home_stills:
         description: 'Снять четыре контрольных кадра 3D-комнаты без записи видео'
         type: boolean
@@ -166,6 +170,7 @@ jobs:
       - name: Launch and capture the main screen
         env:
           HOME_PROBE_POSE: ${{ inputs.home_probe_pose || 'neutral' }}
+          HOME_PROBE_CARDS_AB: ${{ inputs.home_probe_cards_ab && 'true' || 'false' }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 34
@@ -173,7 +178,7 @@ jobs:
           target: default
           disable-animations: true
           emulator-options: -no-window -gpu lavapipe -feature -Vulkan -memory 2048 -cores 2 -no-snapshot -noaudio -no-boot-anim
-          script: ${{ inputs.home_probe && 'python3 android/tools/room-frame-probe.py qa-launcher --pose "$HOME_PROBE_POSE"' || 'python3 android/tools/room-preview-smoke.py qa-launcher && python3 android/tools/filter-tap-check.py qa-launcher/filters && python3 android/tools/case-move-check.py qa-launcher/case' }}
+          script: ${{ inputs.home_probe && 'python3 android/tools/room-frame-probe.py qa-launcher --pose "$HOME_PROBE_POSE" --cards-ab "$HOME_PROBE_CARDS_AB"' || 'python3 android/tools/room-preview-smoke.py qa-launcher && python3 android/tools/filter-tap-check.py qa-launcher/filters && python3 android/tools/case-move-check.py qa-launcher/case' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

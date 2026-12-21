@@ -22,6 +22,30 @@ class ProbeTests(unittest.TestCase):
             self.assertTrue(probe.frame_ready(READY+DONE,k))
         self.assertFalse(probe.frame_ready(DONE,'left'))
 
+    def test_contact_ab_requires_the_correct_renderer_marker(self):
+        on = 'I/HomeFilm( 1): cards-contact=on\n'
+        off = 'I/HomeFilm( 2): cards-contact=off\n'
+        self.assertFalse(probe.frame_ready(READY + DONE, 'down', 'on'))
+        self.assertFalse(probe.frame_ready(READY + DONE + off, 'down', 'on'))
+        self.assertFalse(probe.frame_ready(READY + DONE + on + off, 'down', 'off'))
+        self.assertTrue(probe.frame_ready(READY + DONE + on, 'down', 'on'))
+        self.assertTrue(probe.frame_ready(READY + DONE + off, 'down', 'off'))
+
+    def test_pair_keeps_first_capture_if_second_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d)
+            def shot(out, pose, contact):
+                if contact == 'off':
+                    raise RuntimeError('second screenshot failed')
+                out.mkdir(parents=True)
+                (out / f'room-{pose}.png').write_text(contact)
+            with patch.object(probe, 'setup') as setup, patch.object(probe, 'launch', side_effect=shot) as launch:
+                with self.assertRaisesRegex(RuntimeError, 'second screenshot'):
+                    probe.main(path, 'down', cards_ab=True)
+                setup.assert_called_once()
+                self.assertEqual([call.args[1:] for call in launch.call_args_list], [('down','on'), ('down','off')])
+            self.assertEqual((path / 'cards-on' / 'room-down.png').read_text(), 'on')
+
     def test_never_capture_before_done(self):
         with tempfile.TemporaryDirectory() as d:
             path=Path(d)

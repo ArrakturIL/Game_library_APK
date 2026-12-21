@@ -39,6 +39,9 @@ class MainActivity : ComponentActivity() {
         CaseFilm.on = debug && intent.getBooleanExtra("case_film", false)
         HomeFilm.on = debug && intent.getBooleanExtra("home_film", false)
         HomeFilm.still = if (HomeFilm.on) intent.getIntExtra("home_pose", -1) else -1
+        val emulator = Build.HARDWARE == "ranchu" || Build.HARDWARE == "goldfish"
+        HomeFilm.cardsContactProbe = if (HomeFilm.on && emulator && HomeFilm.still in 0..3 &&
+            intent.hasExtra("home_cards_contact")) intent.getBooleanExtra("home_cards_contact", true) else null
         if (savedInstanceState == null) invite = inviteOf(intent)
         val catalog = CatalogStore.open(applicationContext)
         setContent {

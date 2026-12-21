@@ -123,11 +123,18 @@ internal class HomeMeshes(
         updateContacts(p, active["Table"])
     }
 
+    private var cardsContactLogged = false
+
     private fun updateContacts(p: HomeProjection, table: HomeDraw?) {
         for ((name, id) in contacts) {
             if (id == 0) continue
             val matrix = table?.let { felt -> active[name]?.let { homeContactMatrix(p, felt, it) } }
-            if (matrix == null) {
+            val contactProbe = if (name == "Cards") HomeFilm.cardsContactProbe else null
+            if (matrix != null && contactProbe != null && !cardsContactLogged) {
+                Log.i("HomeFilm", "cards-contact=" + if (contactProbe) "on" else "off")
+                cardsContactLogged = true
+            }
+            if (matrix == null || contactProbe == false) {
                 if (visibleContacts.remove(id)) scene.removeEntity(id)
                 continue
             }

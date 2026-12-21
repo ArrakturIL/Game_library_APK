@@ -18,11 +18,11 @@ def adb(*args, timeout=12, data=None):
                           timeout=timeout).stdout
 
 
-def capture(out, log_path, pose="neutral"):
+def capture(out, log_path, pose="neutral", contact=None):
     deadline = time.monotonic() + 65
     while time.monotonic() < deadline:
         log = log_path.read_text(errors="replace")
-        if frame_ready(log, pose):
+        if frame_ready(log, pose, contact):
             time.sleep(.6)
             frame = adb("exec-out", "screencap", "-p")
             if len(frame) < 24 or not frame.startswith(PNG) or frame[12:16] != b"IHDR":
@@ -35,15 +35,19 @@ def capture(out, log_path, pose="neutral"):
     raise RuntimeError(f"No verified Filament {pose} frame; see renderer.log")
 
 
-def frame_ready(log, pose):
+def frame_ready(log, pose, contact=None):
     if not all(mark in log for mark in ("HomeFilm", "fixture visible", "First Filament frame shown")):
         return False
-    return pose == "neutral" or any("HomeFilm" in line and line.rstrip().endswith(": done")
+    if contact is not None:
+        markers = [line.rsplit("=", 1)[-1].strip() for line in log.splitlines()
+                   if "HomeFilm" in line and "cards-contact=" in line]
+        if not markers or set(markers) != {contact}:
+            return False
+    return (pose == "neutral" and contact is None) or any("HomeFilm" in line and line.rstrip().endswith(": done")
                                     for line in log.splitlines())
 
 
-def main(out, pose):
-    out.mkdir(parents=True, exist_ok=True)
+def setup():
     assert adb("shell", "getprop", "ro.kernel.qemu").strip() == b"1", "Emulator only"
     apk = Path("android/app/build/outputs/apk/debug/app-debug.apk")
     fixture = Path("android/tools/room-reference-games.json")
@@ -53,6 +57,10 @@ def main(out, pose):
     adb("shell", "run-as", PACKAGE, "mkdir", "-p", "files")
     adb("shell", "run-as", PACKAGE, "tee", "files/home-film-games.json", data=fixture.read_bytes())
     adb("shell", "input", "keyevent", "82")
+
+
+def launch(out, pose, contact=None):
+    out.mkdir(parents=True, exist_ok=True)
     adb("shell", "am", "force-stop", PACKAGE)
     adb("logcat", "-b", "main", "-c")
     log_path = out / "renderer.log"
@@ -61,9 +69,11 @@ def main(out, pose):
                                "HomeRenderer:I", "HomeFilm:I", "AndroidRuntime:E"],
                               stdout=log, stderr=subprocess.STDOUT) as stream:
             try:
-                (out / "launch.txt").write_bytes(adb("shell", "am", "start", "-n", ACTIVITY,
-                                                     "--ez", "home_film", "true", "--ei", "home_pose", str(POSES[pose])))
-                capture(out, log_path, pose)
+                options = ["--ez", "home_film", "true", "--ei", "home_pose", str(POSES[pose])]
+                if contact is not None:
+                    options.extend(("--ez", "home_cards_contact", "true" if contact == "on" else "false"))
+                (out / "launch.txt").write_bytes(adb("shell", "am", "start", "-n", ACTIVITY, *options))
+                capture(out, log_path, pose, contact)
             finally:
                 stream.terminate()
                 try:
@@ -72,10 +82,20 @@ def main(out, pose):
                     stream.kill()
 
 
+def main(out, pose, cards_ab=False):
+    setup()
+    if not cards_ab:
+        launch(out, pose)
+        return
+    for contact in ("on", "off"):
+        launch(out / f"cards-{contact}", pose, contact)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--pose", choices=POSES, default="neutral")
+    parser.add_argument("--cards-ab", choices=("true", "false"), default="false")
     args = parser.parse_args()
-    main(args.output, args.pose)
+    main(args.output, args.pose, cards_ab=args.cards_ab == "true")
 

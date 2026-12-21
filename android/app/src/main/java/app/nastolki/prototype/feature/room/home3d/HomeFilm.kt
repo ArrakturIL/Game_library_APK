@@ -15,6 +15,7 @@ import kotlin.math.cos
 internal object HomeFilm {
     @Volatile var on = false
     @Volatile var still = -1
+    @Volatile var cardsContactProbe: Boolean? = null
 
     private val marks = listOf(Offset.Zero, Offset(-.9f, 0f), Offset(.9f, 0f), Offset(0f, .9f), Offset.Zero)
 
