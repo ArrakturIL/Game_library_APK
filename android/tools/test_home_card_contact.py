@@ -7,10 +7,27 @@ import unittest
 
 from PIL import Image
 
+import home_cards_mesh as cards
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class CardContactTest(unittest.TestCase):
+    def test_card_stock_matches_the_seating_and_stacks_without_air(self):
+        kotlin = (ROOT / 'app/src/main/java/app/nastolki/prototype/feature/room/home3d/HomeWeightPlacement.kt').read_text()
+        self.assertIn(f"HOME_CARD_STOCK = {cards.THICKNESS:g}f / 324f", kotlin)
+        self.assertGreaterEqual(cards.THICKNESS / 324 * 32, 1.5)
+        self.assertAlmostEqual(cards.DEPTH_STEP / .87, cards.THICKNESS / 324)
+        for i in range(3):
+            fronts, sides = cards.surface(i)
+            self.assertTrue(fronts and sides)
+            # Paint stays on the same X/Y outline; only stock and layered Z may change.
+            x, y = cards.outline(cards.BORDERS[i])[0]
+            (xx, yy, z), *rest = fronts[0][0][2:]
+            self.assertAlmostEqual(xx, (x - 21) / 369 - .5)
+            self.assertAlmostEqual(yy, .5 - (y - 34) / 324)
+            self.assertAlmostEqual(z, -.97 + .87 * (y - 34) / 324 + i * cards.DEPTH_STEP)
+
     def test_card_patch_contains_only_soft_occlusion(self):
         glb = (ROOT / 'app/src/main/assets/scene/home_room.glb').read_bytes()
         n = struct.unpack_from('<I', glb, 12)[0]

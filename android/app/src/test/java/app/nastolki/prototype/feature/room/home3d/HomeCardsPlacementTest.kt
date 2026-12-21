@@ -28,7 +28,7 @@ class HomeCardsPlacementTest {
                 for (sourceY in listOf(50f, 184.5f, 313f)) {
                     val fraction = (sourceY - 34f) / 324f
                     val z = cards.z + (-.97f + .87f * fraction) * cards.depth
-                    val sy = cards.rect.top + (fraction + 7f / 324f) * cards.rect.height
+                    val sy = cards.rect.top + (fraction + HOME_CARD_STOCK) * cards.rect.height
                     val y = p.unproject(cards.rect.centerX, sy, cards.z).y
                     assertTrue(z in farZ..nearZ)
                     assertEquals(nearY + (farY - nearY) * (nearZ - z) / (nearZ - farZ) + .0005f, y, .0001f)
