@@ -63,9 +63,10 @@ internal class HomeMeshes(
                         renderable.setMaterialInstanceAt(handle, slot, feltShadow)
                     }
                 }
-                // The wall is painted first, then the mask claims the depth over it: whatever of a sliding row is
-                // behind the mask is never drawn, and the wall stays. Everything else keeps the default priority (4).
-                if (d.node == "Wall") renderable.setPriority(handle, 0)
+                // The wall and the table, with the shadows on its felt, are painted in a channel of their own, before
+                // everything. Then the mask claims the depth over them: whatever of a sliding row is behind the mask
+                // is never drawn, and the wall and the felt stay. The rest keeps the defaults (channel 2, priority 4).
+                if (d.node == "Wall" || d.node == "Table") renderable.setChannel(handle, BACKGROUND)
                 if (d.node.startsWith("Mask_")) {
                     renderable.setPriority(handle, 1)
                     renderable.getMaterialInstanceAt(handle, 0).setColorWrite(false)
@@ -142,6 +143,7 @@ internal class HomeMeshes(
             if (id !in visibleContacts) {
                 val handle = renderable.getInstance(id)
                 if (handle == 0) continue
+                renderable.setChannel(handle, BACKGROUND)
                 renderable.setCastShadows(handle, false)
                 renderable.setReceiveShadows(handle, false)
                 scene.addEntity(id)
@@ -191,6 +193,7 @@ internal class HomeMeshes(
     }
 
     private companion object {
+        const val BACKGROUND = 1
         val DIMMABLE = setOf("Meeple", "Hourglass", "Weight", "Age", "Cards", "Played", "Owner", "Die")
     }
 }
