@@ -7,8 +7,9 @@ BORDERS = (
     ((207, 67), (390, 99), (336, 356), (154, 325)),
 )
 BOUNDS = (21, 34, 390, 358)
-# A 3 px edge in the source becomes less than one phone pixel at icon size.
-THICKNESS = 7.0
+# Source-space thickness. 7 px gave only ~0.7 screen pixels at the 412px fixture.
+THICKNESS = 16.0
+DEPTH_STEP = .87 * THICKNESS / (BOUNDS[3] - BOUNDS[1])
 
 
 def outline(corners):
@@ -47,7 +48,7 @@ def surface(i):
     def v(x, y, unit, drop):
         x = center[0] + (x - center[0]) * unit
         y = center[1] + (y - center[1]) * unit
-        return ((x-l)/(r-l)-.5, .5-(y+drop-t)/(b-t), -.97+.87*(y-t)/(b-t)+i*.025)
+        return ((x-l)/(r-l)-.5, .5-(y+drop-t)/(b-t), -.97+.87*(y-t)/(b-t)+i*DEPTH_STEP)
 
     def q(*vertices):
         return (vertices, tuple((x+.5,.5-y) for x,y,_ in vertices))
@@ -76,7 +77,7 @@ def footprints(size):
         projected = []
         for x, y in outline(corners):
             u = (x-left)/(right-left)-.5
-            v = -.97+.87*(y-top)/(bottom-top)+i*.025
+            v = -.97+.87*(y-top)/(bottom-top)+i*DEPTH_STEP
             projected.append(tuple((value-lo)/(hi-lo)*(size-1)
                                for value, (lo, hi) in zip((u, v), (CONTACT_X, CONTACT_Z))))
         pen.polygon(projected, fill=255)

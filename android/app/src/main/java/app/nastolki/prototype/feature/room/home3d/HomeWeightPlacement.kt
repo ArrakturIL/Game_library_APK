@@ -105,8 +105,11 @@ internal fun seatHomeMedal(p: HomeProjection, table: HomeDraw, medal: HomeDraw):
 internal fun seatHomeAge(p: HomeProjection, table: HomeDraw, tile: HomeDraw): HomeDraw =
     seatHomeSheet(p, table, tile, (125.75f - 1f) / 310f, 53f / 310f, -.995f, .96f)
 
+// Source-space thickness from home_cards_mesh.py. Seat the bottom card, not the graphic silhouette.
+internal const val HOME_CARD_STOCK = 16f / 324f
+
 internal fun seatHomeCards(p: HomeProjection, table: HomeDraw, cards: HomeDraw): HomeDraw =
-    seatHomeSheet(p, table, cards, (184.5f - 34f) / 324f, 7f / 324f, -.97f, .87f)
+    seatHomeSheet(p, table, cards, (184.5f - 34f) / 324f, HOME_CARD_STOCK, -.97f, .87f)
 
 // Keep pads distinctly above the felt and its separate VSM receiver.
 internal const val HOME_CONTACT_LIFT = .0022f
