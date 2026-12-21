@@ -22,7 +22,8 @@ class HomeScrollTest {
         val slide = 40f
         val moving = homeSlidingShelves(4, slide, units)
         val boards = moving.filter { it.node.startsWith("Beam_") }.map { it.rect.top }
-        assertEquals(5, boards.size)
+        assertEquals(4, boards.size)
+        assertTrue("the next row", moving.any { it.node == "Cubby_16" })
         // Row r of the list has its box floor at the row's bottom less the margin, moved by the same scroll.
         boards.forEachIndexed { row, top -> assertEquals(homeRailTop(row) - slide, top, .001f) }
     }
@@ -45,5 +46,14 @@ class HomeScrollTest {
         val nodes = (homeCabinetFrame(4, units) + homeSlidingShelves(4, 30f, units)).map(HomeDraw::node)
         assertEquals(nodes.size, nodes.toSet().size)
         assertEquals(HOME_CUBBIES, nodes.count { it.startsWith("Cubby_") })
+    }
+
+    @Test fun theRowComingInEndsBehindThePlinth() {
+        val plinth = homeCabinetFrame(4, units).first { it.node == "Beam_6" }.rect
+        for (slide in listOf(0f, .5f, 20f, 45f, 80f, SHELF_ROW_UNIT - .1f)) for (part in homeSlidingShelves(4, slide, units)) {
+            assertTrue("${part.node} at $slide", part.rect.bottom < plinth.bottom && part.rect.height > 0f)
+        }
+        val last = homeSlidingShelves(4, SHELF_ROW_UNIT - .1f, units)
+        assertTrue("its board is there before it stops", last.any { it.node == "Beam_19" })
     }
 }
