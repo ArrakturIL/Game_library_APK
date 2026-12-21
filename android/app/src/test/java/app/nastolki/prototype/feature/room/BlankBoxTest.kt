@@ -4,6 +4,11 @@ import android.content.Context
 import android.graphics.Color
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.font.createFontFamilyResolver
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import app.nastolki.prototype.feature.room.home3d.homeSpineStrip
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,10 +40,15 @@ class BlankBoxTest {
         assertEquals(Color.green(white) * .6f, Color.green(red).toFloat(), 3f)
     }
 
-    @Test fun aBoxWithoutACoverKeepsItsEdgeFreeOfTheTitle() {
-        fun box(title: String) = BoxSkin.build(context, title, Color.RED, Color.WHITE, null, true, .3f)
-        val short = box("Уно"); val long = box("Ужас Аркхэма. Карточная игра")
-        assertTrue(short.spine.sameAs(long.spine))
-        assertTrue(!short.cover.sameAs(long.cover))
+    @Test fun onTheTableTheBoxShowsTheSpineItHadOnTheShelf() {
+        val density = Density(2f)
+        val measurer = TextMeasurer(createFontFamilyResolver(context), density, LayoutDirection.Ltr)
+        fun strip(color: Int) = homeSpineStrip("Агрикола", color, BoxSkin.LONG, .3f, measurer, density)
+        val red = strip(Color.RED)
+        assertEquals(BoxSkin.LONG to 154, red.width to red.height)
+        assertTrue("the game's colour", !red.sameAs(strip(Color.BLUE)))
+        for (blank in listOf(true, false)) {
+            assertTrue(BoxSkin.build(context, "Агрикола", Color.RED, Color.WHITE, null, blank, red).spine.sameAs(red))
+        }
     }
 }
