@@ -9,7 +9,7 @@ import com.google.android.filament.Scene
 internal class HomeLamps(private val engine: Engine, private val scene: Scene) {
     private val entities = EntityManager.get()
     private val manager = engine.lightManager
-    private val ids = IntArray(16) { entities.create() }
+    private val ids = IntArray(HOME_CUBBIES) { entities.create() }
     private val inScene = BooleanArray(ids.size)
 
     init {

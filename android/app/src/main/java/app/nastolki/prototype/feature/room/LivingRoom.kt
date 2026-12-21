@@ -1,6 +1,8 @@
 package app.nastolki.prototype.feature.room
 
 import app.nastolki.prototype.feature.room.home3d.HomeCabinet
+import app.nastolki.prototype.feature.room.home3d.HomeFilmScenes
+import app.nastolki.prototype.feature.room.home3d.HomeOpening
 import app.nastolki.prototype.feature.room.home3d.LocalHomeRoom
 import app.nastolki.prototype.feature.room.home3d.homeFallback
 import app.nastolki.prototype.feature.room.home3d.homeShelfWindow
@@ -35,13 +37,11 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -49,7 +49,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -70,7 +69,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -179,6 +177,9 @@ internal fun LivingRoom(
         val inputReady = interactive && rollId == null
         val activeGame = flight?.let { byId[it.id] ?: it.game }
 
+        HomeOpening(layout, sceneOrigin, progress)
+        HomeFilmScenes(games, shelf, onSelect)
+
         fun rectOf(rect: Rect?): RoomRect? {
             if (rect == null) return null
             if (rect.width < 3 || rect.height < 6) return null
@@ -267,7 +268,7 @@ internal fun LivingRoom(
             translationX = if (home?.shown == true) 0f else tilt.value.x * 4.dp.toPx()
             scaleX = 1f + p; scaleY = scaleX; transformOrigin = TransformOrigin(.5f, layout.worldOriginY / height)
         }) {
-            HomeCabinet(layout)
+            HomeCabinet(layout, shelf)
             RoomArt(R.drawable.room_cab_frame, Modifier.roomPlace(layout.cabinet).homeFallback(), ContentScale.FillBounds)
             BookcaseWindow(byId, rows, ids, flight?.id, highlightedId, layout.shelfRowsVisible, layout.unit, inputReady, tilt, shelf, bounds, { game ->
                 clickedFrom = bounds[game.id]?.let { game.id to it }
@@ -291,7 +292,9 @@ internal fun LivingRoom(
             translationX = (at.left - layout.table.left).dp.toPx() - tilt.value.x * 2.dp.toPx()
             translationY = (at.top - layout.table.top).dp.toPx() - tilt.value.y * 1.dp.toPx()
         }, ContentScale.FillBounds)
-        if (home?.shown != true) RoomLight(tilt, focusProgress, Modifier.fillMaxSize())
+        // The 3D room has its own lamps; over an opened game the drawn one still darkens the room around the table.
+        if (home?.shown != true || lifted) RoomLight(tilt, focusProgress, Modifier.fillMaxSize()
+            .graphicsLayer { alpha = if (home?.shown == true) progress() else 1f })
 
         if (interactive) {
             if (searchOpen) {
@@ -327,23 +330,7 @@ internal fun LivingRoom(
                     Text(if (loading) "Открываю библиотеку…" else "Не удалось открыть каталог", style = roomCaption)
                     if (loadError) RoomLeather { PaperButton("Повторить", onRetry, Modifier.padding(top = 8.dp), link = true) }
                 } else {
-                    val radius = RoundedCornerShape((10 * layout.unit).dp)
-                    val emptyText = roomCaption.copy(
-                        color = Color(0xFFF2E3C2), fontSize = (14 * layout.unit).sp,
-                        lineHeight = (18.2f * layout.unit).sp, textAlign = TextAlign.Center,
-                    )
-                    Column(
-                        Modifier.widthIn(max = (195 * layout.unit).dp)
-                            .shadow((6 * layout.unit).dp, radius)
-                            .background(Color(0xBF140A04), radius)
-                            .border(layout.unit.dp, Color(0x73E8BE6E), radius)
-                            .padding(horizontal = (14 * layout.unit).dp, vertical = (13 * layout.unit).dp),
-                        verticalArrangement = Arrangement.spacedBy((3 * layout.unit).dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text("Полки пока пусты.", style = emptyText)
-                        Text("Нажми «Добавить», чтобы поставить первую игру.", style = emptyText)
-                    }
+                    EmptyShelves(layout.unit)
                 }
             }
             TableObjects(filters, onFilter, onRoll, diceProgress.asState(), inputReady, layout.unit,

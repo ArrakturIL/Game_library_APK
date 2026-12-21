@@ -43,6 +43,9 @@ internal class HomeRoomState {
     var surface by mutableStateOf(RoomRect(0f, 0f, 0f, 0f))
     var tilt by mutableStateOf(HomeTilt())
     var shown by mutableStateOf(false)
+    /** The central shelves at the current scroll position, and the way the room moves when a box is opened. */
+    var sliding by mutableStateOf<(() -> List<HomeDraw>)?>(null)
+    var move by mutableStateOf<HomeMove?>(null)
     var startupSpines by mutableStateOf<Set<String>?>(null)
 
     fun put(key: Any, next: List<HomeDraw>) {
@@ -73,13 +76,16 @@ internal class HomeRoomState {
 
     fun frame(): List<HomeDraw> {
         if (surface.width < 1f || surface.height < 1f) return emptyList()
-        val nodes = parts.values.flatten()
+        val nodes = parts.values.flatten() + sliding?.invoke().orEmpty()
         val table = nodes.firstOrNull { it.node == "Table" }
-        return listOf(HomeDraw("Wall", surface.copy(left = -surface.width * .11f, top = -8f,
+        val still = listOf(HomeDraw("Wall", surface.copy(left = -surface.width * .11f, top = -8f,
             width = surface.width * 1.22f, height = surface.height + 16f), -.70f, .03f)) +
             nodes.map { node ->
                 if (node.node in CONTACT_PROPS) seated(table, node) ?: node else node
             }
+        val opening = move ?: return still
+        val p = opening.progress()
+        return if (p <= 0f) still else still.map { opening.at(it, p, surface) }
     }
 
     fun projectedDelta(rect: RoomRect, z: Float): HomePoint {
@@ -90,6 +96,7 @@ internal class HomeRoomState {
     }
 }
 
+/** [enabled]: the shelves answer to taps. The room itself is drawn either way, also behind an opened game. */
 @Composable
 internal fun HomeRoomSurface(tilt: State<Offset>, enabled: Boolean, content: @Composable BoxScope.() -> Unit) {
     // Robolectric cannot open Filament; the same modifier/layout tree supplies the reference screens.
@@ -119,9 +126,8 @@ internal fun HomeRoomSurface(tilt: State<Offset>, enabled: Boolean, content: @Co
             s?.destroy()
         }
     }
-    LaunchedEffect(engine, enabled) {
-        engine?.setActive(enabled && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
-        if (!enabled) return@LaunchedEffect
+    LaunchedEffect(engine) {
+        engine?.setActive(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
         val s = engine ?: return@LaunchedEffect
         snapshotFlow {
             val raw = if (HomeFilm.on) sequence else tilt.value
@@ -146,10 +152,10 @@ internal fun HomeRoomSurface(tilt: State<Offset>, enabled: Boolean, content: @Co
                 modifier = Modifier.matchParentSize().onGloballyPositioned {
                     room.origin = it.positionInRoot()
                     room.surface = RoomRect(0f, 0f, it.size.width.toFloat(), it.size.height.toFloat())
-                }.graphicsLayer { alpha = if (room.shown && enabled) 1f else 0f },
+                }.graphicsLayer { alpha = if (room.shown) 1f else 0f },
             )
         }
-        CompositionLocalProvider(LocalHomeRoom provides room.takeIf { enabled && supported && !failed }) {
+        CompositionLocalProvider(LocalHomeRoom provides room.takeIf { supported && !failed }) {
             content()
         }
     }

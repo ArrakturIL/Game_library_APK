@@ -7,8 +7,8 @@ BORDERS = (
     ((207, 67), (390, 99), (336, 356), (154, 325)),
 )
 BOUNDS = (21, 34, 390, 358)
-# Source-space thickness. 7 px gave only ~0.7 screen pixels at the 412px fixture.
-THICKNESS = 16.0
+# Source-space thickness: three cards, not three boards. 16 px with a pale edge read as a torn white rim.
+THICKNESS = 11.0
 DEPTH_STEP = .87 * THICKNESS / (BOUNDS[3] - BOUNDS[1])
 
 

@@ -17,14 +17,15 @@ class ShelfShadowTest(unittest.TestCase):
     def test_every_cubby_keeps_its_texture_and_has_a_transparent_inset_receiver(self):
         scene = self.scene
         nodes = [n for n in scene['nodes'] if n['name'].startswith('Cubby_')]
-        self.assertEqual(16, len(nodes))
+        self.assertEqual(18, len(nodes))
         for node in nodes:
             with self.subTest(node=node['name']):
                 parts = scene['meshes'][node['mesh']]['primitives']
                 self.assertEqual(3, len(parts))
                 back, _, shadow = parts
                 backdrop = scene['materials'][back['material']]
-                self.assertEqual('Cabinet back', backdrop['name'])
+                side = int(node['name'].split('_')[1]) < 8
+                self.assertEqual('Side cubby back' if side else 'Cabinet back', backdrop['name'])
                 self.assertIn('baseColorTexture', backdrop['pbrMetallicRoughness'])
                 self.assertIn('KHR_materials_unlit', backdrop['extensions'])
                 placeholder = scene['materials'][shadow['material']]

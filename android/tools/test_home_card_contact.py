@@ -16,7 +16,7 @@ class CardContactTest(unittest.TestCase):
     def test_card_stock_matches_the_seating_and_stacks_without_air(self):
         kotlin = (ROOT / 'app/src/main/java/app/nastolki/prototype/feature/room/home3d/HomeWeightPlacement.kt').read_text()
         self.assertIn(f"HOME_CARD_STOCK = {cards.THICKNESS:g}f / 324f", kotlin)
-        self.assertGreaterEqual(cards.THICKNESS / 324 * 32, 1.5)
+        self.assertGreaterEqual(cards.THICKNESS / 324 * 32, 1.0)
         self.assertAlmostEqual(cards.DEPTH_STEP / .87, cards.THICKNESS / 324)
         for i in range(3):
             fronts, sides = cards.surface(i)

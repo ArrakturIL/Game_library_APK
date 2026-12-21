@@ -63,6 +63,13 @@ internal class HomeMeshes(
                         renderable.setMaterialInstanceAt(handle, slot, feltShadow)
                     }
                 }
+                // The wall is painted first, then the mask claims the depth over it: whatever of a sliding row is
+                // behind the mask is never drawn, and the wall stays. Everything else keeps the default priority (4).
+                if (d.node == "Wall") renderable.setPriority(handle, 0)
+                if (d.node.startsWith("Mask_")) {
+                    renderable.setPriority(handle, 1)
+                    renderable.getMaterialInstanceAt(handle, 0).setColorWrite(false)
+                }
                 scene.addEntity(id)
                 renderable.setCastShadows(handle, d.lit)
                 renderable.setReceiveShadows(handle, d.lit)
@@ -100,7 +107,7 @@ internal class HomeMeshes(
                     for (part in 0 until 6 step 2) {
                         paint(renderable.getMaterialInstanceAt(handle, part), .53f * d.light, .27f * d.light)
                         renderable.getMaterialInstanceAt(handle, part + 1)
-                            .setParameter("baseColorFactor", .55f * d.light, .47f * d.light, .35f * d.light, 1f)
+                            .setParameter("baseColorFactor", .34f * d.light, .29f * d.light, .22f * d.light, 1f)
                     }
                 }
                 if (d.node == "Weight") {

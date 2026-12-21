@@ -1,9 +1,10 @@
 package app.nastolki.prototype.feature.room
 
 import app.nastolki.prototype.feature.room.home3d.HOME_SPINE_HEIGHT
-import app.nastolki.prototype.feature.room.home3d.HOME_CUBBY_GUTTER
-import app.nastolki.prototype.feature.room.home3d.HOME_CUBBY_WIDTH
-import app.nastolki.prototype.feature.room.home3d.homeFullRowWidths
+import app.nastolki.prototype.feature.room.home3d.homeCell
+import app.nastolki.prototype.feature.room.home3d.homeTouch
+import app.nastolki.prototype.feature.room.home3d.HomeShelfAhead
+import app.nastolki.prototype.feature.room.home3d.HOME_SPINE_Z
 import app.nastolki.prototype.feature.room.home3d.homeSpineStart
 import app.nastolki.prototype.feature.room.home3d.homeHit
 import app.nastolki.prototype.feature.room.home3d.LocalHomeRoom
@@ -11,7 +12,9 @@ import app.nastolki.prototype.feature.room.home3d.SHELF_BOX_BOTTOM_MARGIN
 import app.nastolki.prototype.feature.room.home3d.SHELF_ROW_UNIT
 import app.nastolki.prototype.feature.room.home3d.homeChest
 import app.nastolki.prototype.feature.room.home3d.homeFallback
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
@@ -61,7 +64,6 @@ import kotlin.math.roundToInt
 import app.nastolki.prototype.R
 import app.nastolki.prototype.data.catalog.GameDocument
 import app.nastolki.prototype.feature.shelves.Spine
-import app.nastolki.prototype.feature.shelves.spineWidth
 import app.nastolki.prototype.feature.shelves.chest.LocalShelfEye
 import app.nastolki.prototype.feature.shelves.chest.ShelfEye
 import androidx.compose.runtime.CompositionLocalProvider
@@ -131,6 +133,7 @@ internal fun BookcaseWindow(
             Offset(eyeAnchor[0] + t.x * distance * .2f, eyeAnchor[1] + (t.y - pitch[0]) * distance * .12f)
         }, distance)
     }
+    HomeShelfAhead(games, rows, state, visibleRows, sceneUnit)
     CompositionLocalProvider(LocalShelfEye provides eye) {
     BoxWithConstraints(modifier.clipToBounds().onGloballyPositioned {
         val r = it.boundsInRoot(); eyeAnchor[0] = r.center.x; eyeAnchor[1] = r.center.y
@@ -167,46 +170,31 @@ internal fun BookcaseWindow(
                     }
                     repeat(2) { n ->
                         val cell = row.getOrNull(n).orEmpty()
-                        val fill = useSceneLayout && cell.size == 4
-                        val runWidth = if (fill) HOME_CUBBY_WIDTH - 2f * HOME_CUBBY_GUTTER else 95f
-                        val widths = with(LocalDensity.current) {
-                            val natural = cell.map(::spineWidth)
-                            if (fill) homeFullRowWidths(natural, (unity * runWidth).roundToPx(), unity.roundToPx())
-                                .map { it.toDp() }
-                            else natural.map { unity * it }
-                        }
+                        val stand = homeCell(cell, sceneUnit, useSceneLayout, LocalDensity.current)
                         Row(
                             Modifier.align(Alignment.BottomStart).offset(
                                 x = unity * if (useSceneLayout) homeSpineStart(n) else (if (n == 0) 12f else 123.5f),
                                 y = -unity * SHELF_BOX_BOTTOM_MARGIN,
-                            ).width(unity * runWidth),
+                            ).width(unity * stand.runWidth),
                             horizontalArrangement = Arrangement.spacedBy(unity),
                         ) {
-                            // Use the same widths for placement, picking and the lamp's position over each box.
-                            val starts = widths.runningFold(0f) { x, width -> x + width.value / sceneUnit + 1f }
-                            val lampCenter = if (useSceneLayout) HOME_CUBBY_WIDTH / 2f -
-                                HOME_CUBBY_GUTTER else 47.5f
                             cell.forEachIndexed { index, id ->
                                 games[id]?.let { game ->
                                     val isVisible = hiddenId != id
                                     val isHit = hits == null || id in hits
                                     val press = remember(id) { MutableInteractionSource() }
                                     Spine(game, unit = sceneUnit, filament = filament,
-                                        lampDx = lampCenter - (starts[index] + widths[index].value / sceneUnit / 2f),
+                                        lampDx = stand.lamps[index],
                                         openLeft = index == 0, openRight = index == cell.lastIndex,
-                                        modifier = Modifier.width(widths[index]).height(unity * spineHeight)
+                                        modifier = Modifier.width(stand.widths[index]).height(unity * spineHeight)
                                             .onGloballyPositioned { bounds[id] = it.boundsInRoot() }
+                                            .then(if (highlightedId == id && filament) Modifier.homeTouch(HOME_SPINE_Z).pickGlow(hollow = true) { glow.value } else Modifier)
                                             .alpha(if (!isVisible) 0f else if (isHit) 1f else .28f)
-                                            .homeHit(.075f, interactive && isVisible) { spineTap(); onGame(game) }
+                                            .homeHit(HOME_SPINE_Z, interactive && isVisible) { spineTap(); onGame(game) }
                                             .homeChest(game, (rowIndex % 5) * 8 + n * 4 + index, sceneUnit, isVisible,
                                                 if (highlightedId == id) 1.65f else if (isHit) 1f else .28f,
-                                                lampDx = lampCenter - (starts[index] + widths[index].value / sceneUnit / 2f))
-                                            .then(if (highlightedId == id) Modifier.drawBehind {
-                                                val g = glow.value
-                                                drawRect(Brush.radialGradient(listOf(Color(0xFFFFD47A).copy(alpha = .55f * g), Color.Transparent),
-                                                    center, size.maxDimension * .9f), Offset(-size.width, -size.height * .3f),
-                                                    androidx.compose.ui.geometry.Size(size.width * 3f, size.height * 1.6f))
-                                            }.border(2.dp, Color(0xFFFFD47A)) else Modifier)
+                                                lampDx = stand.lamps[index])
+                                            .then(if (highlightedId == id && !filament) Modifier.pickGlow { glow.value } else Modifier)
                                             .then(
                                                 if (interactive && isVisible)
                                                     Modifier.liftOnPress(press, 2.dp, .05f).semantics { contentDescription = game.title }
@@ -240,4 +228,16 @@ internal fun BookcaseWindow(
         }
     }
     }
+}
+
+/** The die's pick: a warm halo and a gold edge. [hollow] leaves the box itself alone when it is drawn under this layer. */
+private fun Modifier.pickGlow(hollow: Boolean = false, glow: () -> Float): Modifier = drawWithContent {
+    fun halo() = drawRect(Brush.radialGradient(listOf(Color(0xFFFFD47A).copy(alpha = .55f * glow()), Color.Transparent),
+        center, size.maxDimension * .9f), Offset(-size.width, -size.height * .3f),
+        androidx.compose.ui.geometry.Size(size.width * 3f, size.height * 1.6f))
+    if (hollow) clipRect(clipOp = androidx.compose.ui.graphics.ClipOp.Difference) { halo() } else halo()
+    drawContent()
+    val edge = 2.dp.toPx()
+    drawRect(Color(0xFFFFD47A), Offset(edge / 2f, edge / 2f),
+        androidx.compose.ui.geometry.Size(size.width - edge, size.height - edge), style = Stroke(edge))
 }

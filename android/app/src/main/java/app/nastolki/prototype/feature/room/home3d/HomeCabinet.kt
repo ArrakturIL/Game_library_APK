@@ -2,6 +2,7 @@ package app.nastolki.prototype.feature.room.home3d
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
@@ -55,37 +56,63 @@ internal fun homeShelfWindow(layout: RoomLayout): RoomRect {
     return layout.window.copy(height = maxOf(layout.window.height, minimum))
 }
 
+/** 0–7: the side cubbies, which stand still. 8–17: two central columns of five rows, sliding with the boxes. */
+internal const val HOME_CUBBIES = 18
+private const val CENTER_LEFT = 72f
+private const val CENTER_RIGHT = 318f
+
+/** A rectangle of the cabinet in its own units (390 wide, from the cabinet's top left corner). */
+internal typealias CabinetRect = (x: Float, y: Float, w: Float, h: Float) -> RoomRect
+
+/** The façade, uprights, side cubbies and masks: everything of the cabinet that never moves. */
+internal fun homeCabinetFrame(rows: Int, rect: CabinetRect): List<HomeDraw> = buildList {
+    val last = homeRailTop(rows - 1) + 1f
+    for (row in 0 until rows) {
+        val ledge = homeRailTop(row)
+        for (side in 0..1) {
+            add(HomeDraw("Cubby_${row * 2 + side}", rect(homeCubbyLeft(side * 3), ledge - 89f, HOME_SIDE_WIDTH, SHELF_ROW_UNIT), .12f, .26f, lit = true))
+            add(HomeDraw("Beam_${7 + row * 2 + side}", rect(if (side == 0) 16f else 314f, ledge, 60f, 7f), .150f, .072f, lit = true))
+        }
+    }
+    val uprights = listOf(8f to 10f, 72f to 8f, 192f to 6f, 310f to 8f, 372f to 10f)
+    uprights.forEachIndexed { i, (x, w) ->
+        add(HomeDraw("Beam_$i", rect(x, 27f, w, last - 23f), .17f, .12f, lit = true))
+    }
+    add(HomeDraw("Beam_5", rect(4f, 14f, 382f, 22f), .19f, .16f, lit = true))
+    add(HomeDraw("Beam_6", rect(6f, last, 378f, 17f), .19f, .16f, lit = true))
+    // Inside the thickness of the crown and the plinth, so their edges hide the masks' own at any tilt.
+    val width = CENTER_RIGHT - CENTER_LEFT
+    add(HomeDraw("Mask_0", rect(CENTER_LEFT, 25f - SHELF_ROW_UNIT - 12f, width, SHELF_ROW_UNIT + 12f), .172f, .01f))
+    add(HomeDraw("Mask_1", rect(CENTER_LEFT, last + 9f, width, SHELF_ROW_UNIT + 12f), .172f, .01f))
+}
+
+/** The central shelves [slide] units into the next row: like the drawn shelf, they travel with their boxes. */
+internal fun homeSlidingShelves(rows: Int, slide: Float, rect: CabinetRect): List<HomeDraw> = buildList {
+    val count = if (slide > .01f) rows + 1 else rows
+    for (row in 0 until count) {
+        val ledge = homeRailTop(row) - slide
+        for (column in 0..1) add(HomeDraw("Cubby_${8 + row * 2 + column}",
+            rect(homeCubbyLeft(column + 1), ledge - 89f, HOME_CUBBY_WIDTH, SHELF_ROW_UNIT), .12f, .26f, lit = true))
+        add(HomeDraw("Beam_${15 + row}", rect(CENTER_LEFT, ledge, CENTER_RIGHT - CENTER_LEFT, 7f), .150f, .072f, lit = true))
+    }
+}
+
 /** The façade, dividers and the free space in each recess are separate solids. */
 @Composable
-internal fun HomeCabinet(layout: RoomLayout) {
+internal fun HomeCabinet(layout: RoomLayout, shelf: LazyListState) {
     val world = LocalHomeRoom.current ?: return
     val key = remember { Any() }
     val px = LocalDensity.current.density
-    DisposableEffect(world, key) { onDispose { world.parts.remove(key) } }
+    DisposableEffect(world, key) { onDispose { world.parts.remove(key); world.sliding = null } }
     Spacer(Modifier.fillMaxSize().onGloballyPositioned {
         val offset = it.positionInRoot() - world.origin
         val at = layout.cabinet
         val u = at.width / 390f
-        fun rect(x: Float, y: Float, w: Float, h: Float) = RoomRect(
+        val rect: CabinetRect = { x, y, w, h -> RoomRect(
             (at.left + x * u) * px + offset.x, (at.top + y * u) * px + offset.y, w * u * px, h * u * px,
-        )
-        val columns = (0..3).map { homeCubbyLeft(it) to if (it in 1..2) HOME_CUBBY_WIDTH else HOME_SIDE_WIDTH }
-        val count = layout.shelfRowsVisible
-        val last = homeRailTop(count - 1) + 1f
-        world.put(key, buildList {
-            for (row in 0 until count) {
-                val ledge = homeRailTop(row)
-                columns.forEachIndexed { col, (x, w) ->
-                    add(HomeDraw("Cubby_${row * 4 + col}", rect(x, ledge - 89f, w, SHELF_ROW_UNIT), .12f, .26f, lit = true))
-                }
-                add(HomeDraw("Beam_${row + 8}", rect(16f, ledge, 360f, 7f), .150f, .072f, lit = true))
-            }
-            val uprights = listOf(8f to 10f, 72f to 8f, 192f to 6f, 310f to 8f, 372f to 10f)
-            uprights.forEachIndexed { i, (x, w) ->
-                add(HomeDraw("Beam_$i", rect(x, 27f, w, last - 23f), .17f, .12f, lit = true))
-            }
-            add(HomeDraw("Beam_5", rect(4f, 14f, 382f, 22f), .19f, .16f, lit = true))
-            add(HomeDraw("Beam_6", rect(6f, last, 378f, 17f), .19f, .16f, lit = true))
-        })
+        ) }
+        world.put(key, homeCabinetFrame(layout.shelfRowsVisible, rect))
+        // Read with the frame, not here: scrolling must not wait for a recomposition of the cabinet.
+        world.sliding = { homeSlidingShelves(layout.shelfRowsVisible, shelf.firstVisibleItemScrollOffset / (u * px), rect) }
     })
 }

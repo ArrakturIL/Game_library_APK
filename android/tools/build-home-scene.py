@@ -302,7 +302,7 @@ def age(wood):
 def cards():
     source = Image.open(ART / 'cards.webp').convert('RGBA')
     # The cut edge is matte paper; the gold is printed only on the faces.
-    edge_ink = material('Card stock', (.55, .47, .35, 1), rough=.90)
+    edge_ink = material('Card stock', (.34, .29, .22, 1), rough=.90)
     primitives = []
     for i, layer in enumerate(home_cards_mesh.paint_layers(source)):
         # Outside the visible print, repeat adjacent color from this same
@@ -375,6 +375,10 @@ def main():
     rail = cabinet_face('Cabinet shelf front — walnut', (240, 352, 522, 369), 320)
     with Image.open(ART / 'cab_row.webp') as source:
         panel = material('Cabinet back', tex=texture(home_cubby_lamp.painted_cubby_panel(source)), flat=True)
+    # The narrow side cubbies have their own painting: the middle panel squeezed to half its width turned the
+    # thin lamp into an orange slab over "Любимые" and "Частые".
+    side_panel = material('Side cubby back', tex=texture(image('cab_frame', 384, crop=(80, 100, 199, 330), opaque=True)),
+                          flat=True)
     back = [(x*.94, y*.90, -1) for x, y, _ in SQUARE]
     # Draw the original wood/lamp art unchanged, then receive the real room light's
     # shadow on a transparent coplanar inset. It contributes no pixels in glTF alone.
@@ -382,7 +386,11 @@ def main():
     shelf_overlay = [(x * .992, y * .992, z + .003) for x, y, z in back]
     node('Cubby', patch([quad(back)], panel), patch(walls(SQUARE, back), wood),
          patch([quad(shelf_overlay)], shelf_shadow))
+    node('SideCubbyPrototype', patch([quad(back)], side_panel), patch(walls(SQUARE, back), wood),
+         patch([quad(shelf_overlay)], shelf_shadow))
     block('Beam', rail, wood)
+    # Depth only (HomeMeshes turns its colour off): rows sliding past the crown or the plinth end there.
+    node('Mask', patch([quad(SQUARE)], material('Shelf window mask', (0, 0, 0, 1), flat=True)))
     block('PostPrototype', post, wood, mesh_only=True)
     block('CornicePrototype', cornice, wood, mesh_only=True)
     block('PlinthPrototype', plinth, wood, mesh_only=True)
@@ -508,7 +516,7 @@ def main():
     node('LabelPrototype', patch([quad(SQUARE)], label))
 
     for prototype, prefix, count, unique in [
-        ('Cubby', 'Cubby', 16, False), ('Beam', 'Beam', 16, False),
+        ('Cubby', 'Cubby', 18, False), ('Beam', 'Beam', 20, False), ('Mask', 'Mask', 2, False),
         ('Medal', 'Medal', 3, False), ('RoundButton', 'RoundButton', 3, False),
         ('SpinePrototype', 'Spine', 52, True), ('SidePrototype', 'Side', 8, True),
         ('LabelPrototype', 'Label', 60, True),
@@ -521,6 +529,8 @@ def main():
                 variant = ('PostPrototype' if i < 5 else 'CornicePrototype' if i == 5
                            else 'PlinthPrototype' if i == 6 else 'Beam')
                 mid = next(index for index, mesh in enumerate(G['meshes']) if mesh['name'] == variant)
+            if prefix == 'Cubby' and i < 8:
+                mid = next(index for index, mesh in enumerate(G['meshes']) if mesh['name'] == 'SideCubbyPrototype')
             if unique:
                 source = G['meshes'][mid]['primitives']
                 mat = dict(G['materials'][source[0]['material']])
