@@ -14,7 +14,7 @@ internal class HomeLamps(private val engine: Engine, private val scene: Scene) {
 
     init {
         for (id in ids) LightManager.Builder(LightManager.Type.POINT).color(1f, .63f, .31f)
-            .intensityCandela(.70f).falloff(.9f).build(engine, id)
+            .intensityCandela(.16f).falloff(.8f).build(engine, id)
     }
 
     fun update(parts: List<HomeDraw>, projection: HomeProjection) {
@@ -23,7 +23,7 @@ internal class HomeLamps(private val engine: Engine, private val scene: Scene) {
             if (!part.node.startsWith("Cubby_")) continue
             val i = part.node.substringAfter('_').toIntOrNull()?.takeIf { it in ids.indices } ?: continue
             val rect = part.rect
-            val p = projection.unproject(rect.centerX, rect.top + rect.height * .12f, part.z - .025f)
+            val p = projection.unproject(rect.centerX, rect.top + rect.height * .06f, part.z + .02f)
             manager.setPosition(manager.getInstance(ids[i]), p.x, p.y, p.z)
             if (!inScene[i]) scene.addEntity(ids[i])
             use[i] = true

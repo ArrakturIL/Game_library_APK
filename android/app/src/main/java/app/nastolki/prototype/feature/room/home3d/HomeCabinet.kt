@@ -20,7 +20,9 @@ internal const val HOME_SPINE_HEIGHT = 76f
 internal const val HOME_CUBBY_WIDTH = 112f
 internal const val HOME_CUBBY_GUTTER = 6f
 internal const val HOME_SIDE_WIDTH = 54f
-internal const val HOME_SIDE_BOX_WIDTH = 51f
+internal const val HOME_SIDE_BOX_WIDTH = 47f
+/** Deep enough for the uprights to shade the boxes, still in front of the wall when the cabinet steps back. */
+internal const val HOME_CUBBY_DEPTH = .50f
 internal const val HOME_SIDE_BOX_HEIGHT = 62f
 
 internal fun homeCubbyLeft(column: Int) = when (column) {
@@ -69,7 +71,7 @@ internal fun homeCabinetFrame(rows: Int, rect: CabinetRect): List<HomeDraw> = bu
     for (row in 0 until rows) {
         val ledge = homeRailTop(row)
         for (side in 0..1) {
-            add(HomeDraw("Cubby_${row * 2 + side}", rect(homeCubbyLeft(side * 3), ledge - 89f, HOME_SIDE_WIDTH, SHELF_ROW_UNIT), .12f, .26f, lit = true))
+            add(HomeDraw("Cubby_${row * 2 + side}", rect(homeCubbyLeft(side * 3), ledge - 89f, HOME_SIDE_WIDTH, SHELF_ROW_UNIT), .12f, HOME_CUBBY_DEPTH, lit = true))
             add(HomeDraw("Beam_${7 + row * 2 + side}", rect(if (side == 0) 16f else 314f, ledge, 60f, 7f), .150f, .072f, lit = true))
         }
     }
@@ -91,7 +93,7 @@ internal fun homeSlidingShelves(rows: Int, slide: Float, rect: CabinetRect): Lis
     for (row in 0 until count) {
         val ledge = homeRailTop(row) - slide
         for (column in 0..1) add(HomeDraw("Cubby_${8 + row * 2 + column}",
-            rect(homeCubbyLeft(column + 1), ledge - 89f, HOME_CUBBY_WIDTH, SHELF_ROW_UNIT), .12f, .26f, lit = true))
+            rect(homeCubbyLeft(column + 1), ledge - 89f, HOME_CUBBY_WIDTH, SHELF_ROW_UNIT), .12f, HOME_CUBBY_DEPTH, lit = true))
         add(HomeDraw("Beam_${15 + row}", rect(CENTER_LEFT, ledge, CENTER_RIGHT - CENTER_LEFT, 7f), .150f, .072f, lit = true))
     }
 }

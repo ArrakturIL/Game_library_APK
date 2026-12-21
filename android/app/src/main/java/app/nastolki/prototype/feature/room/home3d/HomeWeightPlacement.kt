@@ -103,45 +103,17 @@ internal fun seatHomeMedal(p: HomeProjection, table: HomeDraw, medal: HomeDraw):
 // The two painted solids lie flat: pivot their foot at the felt, then
 // align the model depth with the same table plane used as its shadow receiver.
 internal fun seatHomeAge(p: HomeProjection, table: HomeDraw, tile: HomeDraw): HomeDraw =
-    seatHomeSheet(p, table, tile, (125.75f - 1f) / 310f, 53f / 310f, -.995f, .96f)
+    seatHomeSheet(p, table, tile, (125.75f - 1f) / 310f, 53f / 310f, -.995f - HOME_TILE_LIFT, .96f)
 
 // Source-space thickness from home_cards_mesh.py. Seat the bottom card, not the graphic silhouette.
-internal const val HOME_CARD_STOCK = 11f / 324f
+internal const val HOME_CARD_STOCK = 16f / 324f
+
+// HEIGHT_ABOVE_FELT of both meshes: how far their feet lie behind their faces.
+internal const val HOME_TILE_LIFT = .55f
+internal const val HOME_CARD_LIFT = .42f
 
 internal fun seatHomeCards(p: HomeProjection, table: HomeDraw, cards: HomeDraw): HomeDraw =
-    seatHomeSheet(p, table, cards, (184.5f - 34f) / 324f, HOME_CARD_STOCK, -.97f, .87f)
-
-// Keep pads distinctly above the felt and its separate VSM receiver.
-internal const val HOME_CONTACT_LIFT = .0022f
-
-private data class ContactFootprint(val width: Float, val span: Float, val centerZ: Float)
-
-private val lowContacts = mapOf(
-    "Meeple" to ContactFootprint(1.10f, 1.01f, -.46f),
-    "Hourglass" to ContactFootprint(1.22f, 1.13f, -.56f),
-    "Weight" to ContactFootprint(1.10f, 1.14f, -.54f),
-    "Cards" to ContactFootprint(1.34f, 1.29f, -.545f),
-    "Age" to ContactFootprint(1.20f, 1f, -.60f),
-    "Played" to ContactFootprint(.84f, .32f, -.24f),
-    "Owner" to ContactFootprint(.84f, .32f, -.24f),
-    "Die" to ContactFootprint(1.06f, 1.03f, -.835f),
-)
-
-/** The mesh sits on the felt and does not modify the object's paint or its touch geometry. */
-internal fun homeContactMatrix(p: HomeProjection, table: HomeDraw, prop: HomeDraw): FloatArray? {
-    val footprint = lowContacts[prop.node] ?: return null
-    // During a throw use the real dynamic shadow; the short footprint is only for the resting die.
-    if (prop.node == "Die" && kotlin.math.cos(prop.angle) < .997f) return null
-    val felt = FeltPlane(p, table)
-    val left = p.unproject(prop.rect.left, prop.rect.top, prop.z).x
-    val right = p.unproject(prop.rect.right, prop.rect.top, prop.z).x
-    val width = (right - left) * footprint.width
-    val span = prop.depth * footprint.span
-    val centerZ = prop.z + prop.depth * footprint.centerZ
-    val centerY = felt.yAt(centerZ) + HOME_CONTACT_LIFT
-    return floatArrayOf(width, 0f, 0f, 0f, 0f, felt.rise * span, -span, 0f,
-        0f, 1f, 0f, 0f, (left + right) * .5f, centerY, centerZ, 1f)
-}
+    seatHomeSheet(p, table, cards, (184.5f - 34f) / 324f, HOME_CARD_STOCK, -.97f - HOME_CARD_LIFT, .87f)
 
 private fun seatHomeSheet(
     p: HomeProjection, table: HomeDraw, sheet: HomeDraw, pivotY: Float, thickness: Float, backZ: Float, slopeZ: Float,

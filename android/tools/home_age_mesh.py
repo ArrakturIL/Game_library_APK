@@ -7,13 +7,15 @@ CORNERS = ((175, 2), (362, 89), (237, 257), (46, 155))
 LEFT, TOP, WIDTH, HEIGHT = 44, 1, 321, 310
 CENTER = tuple(sum(pt[i] for pt in CORNERS) / 4 for i in range(2))
 THICKNESS = 53
+# The felt faces the camera, so the slab also needs depth towards it. Without it the tile has no height to cast a shadow.
+HEIGHT_ABOVE_FELT = .55
 
 
 def _point(x, y, inset, drop):
     x = CENTER[0] + (x - CENTER[0]) * inset
     y = CENTER[1] + (y - CENTER[1]) * inset
     return ((x - LEFT)/WIDTH - .5, .5 - (y + drop - TOP)/HEIGHT,
-            -.995 + .96 * (y - TOP)/HEIGHT)
+            -.995 + .96 * (y - TOP)/HEIGHT - HEIGHT_ABOVE_FELT * drop/THICKNESS)
 
 
 def _corner(p, q, r, t):

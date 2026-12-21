@@ -34,8 +34,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-internal const val HOME_SPINE_Z = .075f
-internal const val HOME_SIDE_Z = .085f
+internal const val HOME_SPINE_Z = 0f
+/** Well behind the uprights (.17): their shadow crosses the box, and the cubby's walls show around it. */
+internal const val HOME_SIDE_Z = -.06f
 
 /** Everything the look of one box depends on: the same spec asked for twice is baked once. */
 internal data class HomeChestSpec(val title: String, val color: Int, val cover: String, val side: Boolean,
@@ -121,9 +122,9 @@ internal fun Modifier.homeChest(game: GameDocument, slot: Int, unit: Float, visi
 
 private fun chestDraws(slot: Int, side: Boolean, rect: RoomRect, light: Float, finish: ChestFinish) = buildList {
     val z = if (side) HOME_SIDE_Z else HOME_SPINE_Z
-    add(HomeDraw(if (side) "Side_$slot" else "Spine_$slot", rect, z, if (side) .205f else .142f,
+    add(HomeDraw(if (side) "Side_$slot" else "Spine_$slot", rect, z, if (side) .24f else .20f,
         light, image = finish.front, lit = true))
-    if (finish.label != null) add(HomeDraw("Label_${if (side) 52 + slot else slot}", rect, z + .0018f, .01f,
+    if (finish.label != null) add(HomeDraw("Label_${if (side) 52 + slot else slot}", rect, z + .002f, .01f,
         light, image = finish.label))
 }
 

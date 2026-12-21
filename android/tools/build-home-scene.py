@@ -11,6 +11,7 @@ from collections import deque
 import io
 import json
 import math
+import os
 import struct
 from pathlib import Path
 
@@ -23,7 +24,6 @@ import home_die_mesh
 import home_drawer_relief
 import home_find_relief
 import home_hourglass_mesh
-import home_low_contact
 import home_medal_mesh
 import home_meeple_mesh
 import home_round_control
@@ -31,7 +31,7 @@ import home_weight_mesh
 
 ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / 'src/assets/scene'
-OUT = ROOT / 'android/app/src/main/assets/scene/home_room.glb'
+OUT = Path(os.environ.get('HOME_GLB', ROOT / 'android/app/src/main/assets/scene/home_room.glb'))
 DATA = bytearray()
 G = dict(asset={'version': '2.0'}, scene=0, scenes=[{'nodes': []}],
          extensionsUsed=['KHR_materials_unlit'], nodes=[], meshes=[],
@@ -177,7 +177,7 @@ def object_(name, art, side, inset=.93):
     im = image(art, cap=cap, trim=True)
     front = edge(im)
     back = [(x*inset, y*inset, -1) for x, y, _ in front]
-    f = material(name+'Face', tex=texture(im), flat=True, cutout=True)
+    f = material(name+'Face', tex=texture(im), cutout=True, rough=.55 if name in ('FindButton', 'RoundButton', 'Medal') else .85)
     if name in ('FindButton', 'Plaque'):
         # The flat centre retains the shared label and touch plane. Only
         # the existing picture's brass frame and outer bevel have relief.
@@ -243,8 +243,8 @@ def opaque_paint(im):
 def weight():
     # Keep the source paint; actual iron and brass surfaces catch room light.
     paint = texture(opaque_paint(image('weight', cap=256, trim=True)))
-    iron = material('Painted weight iron', tex=paint, lit_texture=True, metal=.12, rough=.76)
-    brass = material('Painted weight brass', tex=paint, lit_texture=True, metal=.32, rough=.38)
+    iron = material('Painted weight iron', tex=paint, metal=.12, rough=.76)
+    brass = material('Painted weight brass', tex=paint, metal=.32, rough=.38)
 
     def project(v):
         x, y, _ = v
@@ -257,10 +257,10 @@ def weight():
 def hourglass():
     paint = texture(opaque_paint(image('hourglass', cap=256, trim=True)))
     brass = material('Painted hourglass brass', color=(.70, .70, .70, 1),
-                     tex=paint, lit_texture=True, metal=.35, rough=.4, paint_light=.30)
+                     tex=paint, metal=.35, rough=.4)
     glass = material('Hourglass clear glass', color=(.74, .80, .75, .19), blend=True, rough=.22)
     sand = material('Painted hourglass sand', color=(.62, .62, .62, 1),
-                    tex=paint, lit_texture=True, rough=.88, paint_light=.29)
+                    tex=paint, rough=.88)
 
     def project(v):
         x, y, _ = v
@@ -273,7 +273,7 @@ def hourglass():
 
 def meeple():
     paint = texture(opaque_paint(image('meeple', cap=256, trim=True)))
-    maple = material('Painted red meeple wood', tex=paint, lit_texture=True, rough=.64)
+    maple = material('Painted red meeple wood', tex=paint, rough=.64)
 
     def project(v):
         x, y, _ = v
@@ -286,14 +286,14 @@ def die():
     # Retain the three visible painted faces, including red one on top.
     paint = home_die_mesh.atlas(opaque_paint(image('die', cap=400)))
     ivory = material('Painted ivory die', color=(.78, .78, .78, 1),
-                    tex=texture(paint), lit_texture=True, rough=.66, paint_light=.25)
+                    tex=texture(paint), rough=.66)
     node('Die', patch(home_die_mesh.surface(), ivory))
 
 
 def age(wood):
     paint = opaque_paint(image('tile', cap=400, crop=(44, 1, 365, 311)))
     walnut = material('Painted age tile', color=(.55, .55, .55, 1),
-                      tex=texture(paint), lit_texture=True, rough=.68, paint_light=.28)
+                      tex=texture(paint), rough=.68)
     visible, hidden, rim = home_age_mesh.surface()
     brass = material('Age tile brass inset', (.72, .40, .098, 1), metal=.18, rough=.54)
     node('Age', patch(visible, walnut), patch(hidden, wood), patch(rim, brass))
@@ -309,19 +309,16 @@ def cards():
         # card, never the gold face from the card covering it.
         paint = texture(opaque_paint(layer))
         face_ink = material(f'Painted card {i}', color=(.53, .53, .53, 1),
-                            tex=paint, lit_texture=True, rough=.72, paint_light=.27)
+                            tex=paint, rough=.72)
         faces, sides = home_cards_mesh.surface(i)
         primitives.extend((patch(faces, face_ink), patch(sides, edge_ink)))
     node('Cards', *primitives)
-    contact = material('Cards contact occlusion', tex=texture(home_cards_mesh.contact_field()),
-                       flat=True, blend=True)
-    node('CardsContact', patch([quad(SQUARE)], contact))
 
 
 def medals():
     paint = texture(opaque_paint(image('medal', cap=256, trim=True)))
     brass = material('Painted medal front', color=(.55, .55, .55, 1),
-                     tex=paint, lit_texture=True, metal=.24, rough=.48, paint_light=.29)
+                     tex=paint, metal=.24, rough=.48)
     back = material('Brass medal back and edge', (.45, .23, .063, 1), metal=.44, rough=.49)
     face, rim = home_medal_mesh.surface()
     def project(v):
@@ -350,12 +347,26 @@ def chain(name, material_id, ratio):
     node(name, patch(faces + [quad(hanger)] + walls(hanger, back), material_id))
 
 
+def lamp_panel(name, art):
+    """The back of a cubby: the painted wood takes the room's light and shadows, the painted lamp strip glows itself."""
+    glow = art.convert('RGB')
+    px = glow.load()
+    for y in range(glow.height):
+        for x in range(glow.width):
+            r, g, b = px[x, y]
+            k = max(0., min(1., (r - 150) / 90))
+            px[x, y] = tuple(round(v * k) for v in (r, g, b))
+    i = material(name, tex=texture(art.convert('RGB')), rough=1)
+    G['materials'][i].update(emissiveTexture={'index': texture(glow)}, emissiveFactor=[1, 1, 1])
+    return i
+
+
 def main():
     wood = material('Walnut', (.17, .062, .029, 1))
     gold = material('Brass', (.64, .31, .09, 1), metal=.65, rough=.31)
     red = material('Red wood', (.45, .029, .013, 1), rough=.39)
     pad = material('Green felt', (.04, .13, .077, 1), rough=1)
-    wall = material('Painted wall', tex=texture(image('room', 896, opaque=True)), flat=True)
+    wall = material('Painted wall', tex=texture(image('room', 896, opaque=True)), rough=1, lit_texture=True, paint_light=.45)
     # Extend only the edge UVs beyond 0..1 (clamp), without shifting the
     # neutral room texture. An angled camera otherwise exposes a bare strip.
     wall_quad = [(-.5, -.60, 0), (.5, -.60, 0), (.5, .60, 0), (-.5, .60, 0)]
@@ -367,27 +378,20 @@ def main():
     # Use the actual cabinet fascia in the same direction the wood runs.
     # A cab_row shelf crop included the middle upright and the lamp spill.
     def cabinet_face(name, crop, cap=704):
-        return material(name, tex=texture(image('cab_frame', cap, crop=crop, opaque=True)), flat=True)
+        return material(name, tex=texture(image('cab_frame', cap, crop=crop, opaque=True)), rough=.6)
 
     post = cabinet_face('Cabinet upright — walnut', (202, 114, 218, 1101))
     cornice = cabinet_face('Cabinet crown — walnut', (26, 40, 1064, 99))
     plinth = cabinet_face('Cabinet plinth — walnut', (23, 1117, 1062, 1157))
     rail = cabinet_face('Cabinet shelf front — walnut', (240, 352, 522, 369), 320)
     with Image.open(ART / 'cab_row.webp') as source:
-        panel = material('Cabinet back', tex=texture(home_cubby_lamp.painted_cubby_panel(source)), flat=True)
+        panel = lamp_panel('Cabinet back', home_cubby_lamp.painted_cubby_panel(source))
     # The narrow side cubbies have their own painting: the middle panel squeezed to half its width turned the
     # thin lamp into an orange slab over "Любимые" and "Частые".
-    side_panel = material('Side cubby back', tex=texture(image('cab_frame', 384, crop=(80, 100, 199, 330), opaque=True)),
-                          flat=True)
+    side_panel = lamp_panel('Side cubby back', image('cab_frame', 384, crop=(80, 100, 199, 330), opaque=True))
     back = [(x*.94, y*.90, -1) for x, y, _ in SQUARE]
-    # Draw the original wood/lamp art unchanged, then receive the real room light's
-    # shadow on a transparent coplanar inset. It contributes no pixels in glTF alone.
-    shelf_shadow = material('Shelf shadow receiver', (0, 0, 0, 0), flat=True, blend=True)
-    shelf_overlay = [(x * .992, y * .992, z + .003) for x, y, z in back]
-    node('Cubby', patch([quad(back)], panel), patch(walls(SQUARE, back), wood),
-         patch([quad(shelf_overlay)], shelf_shadow))
-    node('SideCubbyPrototype', patch([quad(back)], side_panel), patch(walls(SQUARE, back), wood),
-         patch([quad(shelf_overlay)], shelf_shadow))
+    node('Cubby', patch([quad(back)], panel), patch(walls(SQUARE, back), wood))
+    node('SideCubbyPrototype', patch([quad(back)], side_panel), patch(walls(SQUARE, back), wood))
     block('Beam', rail, wood)
     # Depth only (HomeMeshes turns its colour off): rows sliding past the crown or the plinth end there.
     node('Mask', patch([quad(SQUARE)], material('Shelf window mask', (0, 0, 0, 1), flat=True)))
@@ -400,13 +404,13 @@ def main():
     source = Image.open(ART / 'table_cut.webp').convert('RGB')
 
     def table_crop(name, crop, cap=600):
-        return material(name, tex=texture(image('table_cut', cap, crop=crop, opaque=True)), flat=True)
+        return material(name, tex=texture(image('table_cut', cap, crop=crop, opaque=True)), rough=.5)
 
     felt = source.transform((576, 180), Image.Transform.QUAD,
                            (284,40, 69,348, 1602,348, 1391,40), Image.Resampling.BICUBIC)
     # Preserve the warm pool from the supplied PWA felt. The geometry still
     # receives live light in the trim and sides; avoid neutralizing baked art.
-    felt_mat = material('PWA table felt', tex=texture(felt), flat=True)
+    felt_mat = material('PWA table felt', tex=texture(felt), rough=1)
     edge_mat = table_crop('PWA table edge', (103, 352, 1569, 393), 640)
     apron_mat = table_crop('PWA table apron', (103, 393, 1569, 521), 640)
 
@@ -419,17 +423,10 @@ def main():
     border = [quad([outer[i], outer[(i+1)%4], inner[(i+1)%4], inner[i]])
               for i in range(4)]
     front = [(-.50, apron_y, 0), (.50, apron_y, 0), outer[1], outer[0]]
-    # A small, inset receiver on the same plane; no color shown by glTF before the
-    # runtime assigns the directional shadow material. Same transform as the felt.
-    shadow_overlay = material('Felt shadow receiver', (0, 0, 0, 0), flat=True, blend=True)
-    center_y, center_z = (inner[0][1] + inner[2][1]) / 2, (inner[0][2] + inner[2][2]) / 2
-    overlay = [(x * .99, center_y + (y - center_y) * .99 + .0009,
-                center_z + (z - center_z) * .99 + .0005) for x, y, z in inner]
     node('Table', patch([quad(inner)], felt_mat), patch(border, edge_mat),
          patch([quad(front)], apron_mat),
          patch([quad([front[0], outer[0], outer[3], (-.365, far_y-.15, -1)]),
-                quad([outer[1], front[1], (.365, far_y-.15, -1), outer[2]])], wood),
-         patch([quad(overlay)], shadow_overlay))
+                quad([outer[1], front[1], (.365, far_y-.15, -1), outer[2]])], wood))
 
     for name, art, side in [
         ('Plaque','plaque',wood), ('Medal','medal',gold),
@@ -440,10 +437,6 @@ def main():
     age(wood)
     cards()
     medals()
-    for names, field in home_low_contact.each_field():
-        trace = material(names[0]+' contact occlusion', tex=texture(field), flat=True, blend=True)
-        for name in names:
-            node(name+'Contact', patch([quad(SQUARE)], trace))
     weight()
     hourglass()
     die()
@@ -464,7 +457,7 @@ def main():
             pix[x,y] = (*rgb, mask.getpixel((x,y)))
     outline = edge(face)
     edge_back = [(x*.95, y*.99, -1) for x, y, _ in outline]
-    case_face = material('Brass case edge', tex=texture(face), flat=True, cutout=True)
+    case_face = material('Brass case edge', tex=texture(face), cutout=True, rough=.45)
     node('CaseEdge', patch([quad(SQUARE)], case_face), patch(walls(outline, edge_back), gold))
 
     # Retain both original positions from RoomChrome. These two heads are
@@ -477,7 +470,7 @@ def main():
             j = min(1, int(t))
             f = t - j
             rivet.putpixel((x, y), tuple(round(a + (b - a)*f) for a,b in zip(shades[j],shades[j+1])))
-    rivet_face = material('Painted brass rivet', tex=texture(rivet), flat=True)
+    rivet_face = material('Painted brass rivet', tex=texture(rivet), rough=.45)
     segments = 24
     rings = [[(.5*r*math.cos(i*math.tau/segments), .5*r*math.sin(i*math.tau/segments), z)
               for i in range(segments)] for r, z in ((.4,.185),(.70,.13),(1,0))]
@@ -493,11 +486,10 @@ def main():
         node(f'CaseRivet_{i}', rivet_mesh)
 
     base = texture(Image.new('RGB',(4,4),(103,62,29)))
-    # The chest front carries the reference lamp response from #112; a
-    # second light pass altered its colours. The other faces are lit meshes.
-    spine = material('SpinePrototypeFront', tex=base, flat=True)
+    # The front carries the finish from #112 and takes the room's light and shadows on top of it.
+    spine = material('SpinePrototypeFront', tex=base, rough=.95)
     block('SpinePrototype', spine, wood, .99)
-    side_front = material('SidePrototypeFront', tex=base, flat=True)
+    side_front = material('SidePrototypeFront', tex=base, rough=.85)
     card_side = material('Matte cardboard sides', (.23, .125, .061, 1), rough=.82)
     seam = material('Shadow between lid and box', (.044, .022, .011, 1), rough=.9)
 
@@ -512,7 +504,7 @@ def main():
          patch(walls(SQUARE, rim) + walls(rim, mouth) + walls(body, back) + [quad(back[::-1])], card_side),
          patch(walls(mouth, body), seam))
     label = material('Crisp text decal', tex=texture(Image.new('RGBA',(4,4),(0,0,0,0))),
-                     flat=True, blend=True)
+                     blend=True, rough=.6)
     node('LabelPrototype', patch([quad(SQUARE)], label))
 
     for prototype, prefix, count, unique in [

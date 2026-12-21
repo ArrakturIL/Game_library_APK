@@ -11,8 +11,6 @@ import com.google.android.filament.Engine
 import com.google.android.filament.EntityManager
 import com.google.android.filament.Filament
 import com.google.android.filament.IndirectLight
-import com.google.android.filament.LightManager
-import com.google.android.filament.Material
 import com.google.android.filament.SwapChain
 import com.google.android.filament.ToneMapper
 import com.google.android.filament.View
@@ -23,6 +21,8 @@ import com.google.android.filament.gltfio.Gltfio
 import com.google.android.filament.gltfio.ResourceLoader
 import com.google.android.filament.gltfio.UbershaderProvider
 import java.nio.ByteBuffer
+
+internal const val HOME_RENDERER_TAG = "HomeRenderer"
 
 /** One Filament view for the home room. Texture/geometry changes and meaningful sensor events request a frame. */
 internal class HomeScene(context: Context, private val shown: () -> Unit) : Choreographer.FrameCallback {
@@ -47,27 +47,13 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
         val buffer = ByteBuffer.allocateDirect(bytes.size).put(bytes).apply { rewind() }
         checkNotNull(loader.createAsset(buffer)) { "Не удалось загрузить сцену комнаты" }
     }
-    private val feltShadow = optionalFeltShadow({ Log.w(HOME_RENDERER_TAG, "Felt shadow material unavailable", it) }) {
-        context.assets.open("scene/home_felt_shadow.filamat").use { source ->
-            val bytes = source.readBytes()
-            val payload = ByteBuffer.allocateDirect(bytes.size).put(bytes).apply { rewind() }
-            val material = Material.Builder().payload(payload, bytes.size).build(engine)
-            try {
-                material to material.defaultInstance
-            } catch (error: Exception) {
-                engine.destroyMaterial(material)
-                throw error
-            }
-        }
-    }
-    private val meshes = HomeMeshes(engine, scene, asset, feltShadow?.second)
+    private val meshes = HomeMeshes(engine, scene, asset)
     private val lamps = HomeLamps(engine, scene)
     private val choreographer = Choreographer.getInstance()
     private val grading = ColorGrading.Builder().toneMapper(ToneMapper.Linear()).build(engine)
-    private val indirect = IndirectLight.Builder().irradiance(1, floatArrayOf(.82f, .68f, .49f))
-        .intensity(1.3f).build(engine)
-    private val key = entities.create()
-    private val fill = entities.create()
+    private val indirect = IndirectLight.Builder().irradiance(1, floatArrayOf(1f, .92f, .82f))
+        .intensity(.40f).build(engine)
+    private val light = HomeLight(engine, scene)
     private var ui: UiHelper? = null
     private var chain: SwapChain? = null
     private var viewport = Viewport(0, 0, 1, 1)
@@ -91,22 +77,13 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
         view.camera = camera
         view.colorGrading = grading
         view.antiAliasing = View.AntiAliasing.FXAA
-        view.setShadowType(View.ShadowType.VSM)
-        view.vsmShadowOptions = View.VsmShadowOptions().apply { msaaSamples = 4; lightBleedReduction = .24f }
+        HomeLight.prepare(view)
         renderer.clearOptions = renderer.clearOptions.apply {
             clear = true
             clearColor = doubleArrayOf(.026, .014, .009, 1.0)
         }
         camera.setExposure(1f)
         scene.indirectLight = indirect
-        LightManager.Builder(LightManager.Type.DIRECTIONAL).color(1f, .8f, .58f).intensity(2.75f)
-            .direction(.25f, -.67f, -.51f).castShadows(true)
-            .shadowOptions(LightManager.ShadowOptions().apply { mapSize = 1024; blurWidth = 20f })
-            .build(engine, key)
-        LightManager.Builder(LightManager.Type.POINT).color(1f, .64f, .36f).intensityCandela(6f)
-            .position(0f, 1.1f, 2.5f).falloff(9f).build(engine, fill)
-        scene.addEntity(key)
-        scene.addEntity(fill)
         resources.asyncBeginLoad(asset)
         request()
     }
@@ -190,12 +167,14 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
         val eye = projection.eye(tilt)
         camera.setProjection(HomeProjection.FOV, viewport.width.toDouble() / viewport.height, .02, 40.0, Camera.Fov.VERTICAL)
         camera.lookAt(eye.x.toDouble(), eye.y.toDouble(), eye.z.toDouble(), 0.0, 0.0, 0.0, 0.0, 1.0, 0.0)
+        val swinging = if (HomeFilm.on) { light.settle(tilt); false } else light.swing(tilt, frameTimeNanos)
         view.viewport = if (warming) Viewport(0, 0, 90, 200) else viewport
         if (!renderer.beginFrame(target, frameTimeNanos)) { request(); return }
         renderer.render(view)
         renderer.endFrame()
         if (warming) { warmed++; request(); return }
-        dirty = false
+        dirty = swinging
+        if (swinging) request()
         if (HomeFilm.on) {
             engine.flushAndWait()
             filmedDraws = draws
@@ -214,7 +193,8 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
             if (homeFrameReady(requiredStartupSpines, nodes)) {
                 if (!HomeFilm.on) engine.flushAndWait()
                 first = false
-                Log.i(HOME_RENDERER_TAG, "First Filament frame shown; felt material=" + (feltShadow != null))
+                if (!HomeFilm.on) { light.push(); dirty = true; request() }
+                Log.i(HOME_RENDERER_TAG, "First Filament frame shown")
                 shown()
             } else if (!startupWaitLogged) {
                 startupWaitLogged = true
@@ -240,15 +220,14 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
         engine.destroySwapChain(warm)
         meshes.clear()
         lamps.destroy()
+        light.destroy()
         loader.destroyAsset(asset)
-        feltShadow?.first?.let(engine::destroyMaterial)
         resources.destroy()
         loader.destroy()
         materials.destroyMaterials()
         materials.destroy()
         scene.indirectLight = null
         engine.destroyIndirectLight(indirect)
-        for (light in listOf(key, fill)) { engine.destroyEntity(light); entities.destroy(light) }
         engine.destroyColorGrading(grading)
         engine.destroyRenderer(renderer)
         engine.destroyView(view)

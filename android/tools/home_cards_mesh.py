@@ -1,5 +1,5 @@
 """Three shallow physical cards from the existing 'Категории' illustration."""
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw
 
 BORDERS = (
     ((21, 84), (197, 33), (267, 283), (92, 338)),
@@ -8,7 +8,9 @@ BORDERS = (
 )
 BOUNDS = (21, 34, 390, 358)
 # Source-space thickness: three cards, not three boards. 16 px with a pale edge read as a torn white rim.
-THICKNESS = 11.0
+THICKNESS = 16.0
+# Depth below the bottom card, down to the felt: a fanned hand lies loose, its shadow shows it.
+HEIGHT_ABOVE_FELT = .42
 DEPTH_STEP = .87 * THICKNESS / (BOUNDS[3] - BOUNDS[1])
 
 
@@ -48,7 +50,8 @@ def surface(i):
     def v(x, y, unit, drop):
         x = center[0] + (x - center[0]) * unit
         y = center[1] + (y - center[1]) * unit
-        return ((x-l)/(r-l)-.5, .5-(y+drop-t)/(b-t), -.97+.87*(y-t)/(b-t)+i*DEPTH_STEP)
+        return ((x-l)/(r-l)-.5, .5-(y+drop-t)/(b-t), -.97+.87*(y-t)/(b-t)
+                + i*DEPTH_STEP - HEIGHT_ABOVE_FELT*drop/THICKNESS)
 
     def q(*vertices):
         return (vertices, tuple((x+.5,.5-y) for x,y,_ in vertices))
@@ -63,37 +66,3 @@ def surface(i):
         sides.extend((q(top[a], top[b], base[b], base[a]), q(cb, base[a], base[b], cb)))
     return faces, sides
 
-
-# Bounds in the solid's local X/Z, imported by the felt projection in Kotlin.
-CONTACT_X = (-.66, .66)
-CONTACT_Z = (-1.13, .08)
-
-
-def footprints(size):
-    alpha = Image.new('L', (size, size))
-    pen = ImageDraw.Draw(alpha)
-    left, top, right, bottom = BOUNDS
-    for i, corners in enumerate(BORDERS):
-        projected = []
-        for x, y in outline(corners):
-            u = (x-left)/(right-left)-.5
-            v = -.97+.87*(y-top)/(bottom-top)+i*DEPTH_STEP
-            projected.append(tuple((value-lo)/(hi-lo)*(size-1)
-                               for value, (lo, hi) in zip((u, v), (CONTACT_X, CONTACT_Z))))
-        pen.polygon(projected, fill=255)
-    return alpha
-
-
-def contact_field():
-    """Tight contact plus a soft tail away from the key light in felt X/Z."""
-    footprint = footprints(96)
-    tight = footprint.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(2))
-    trailing = Image.new('L', footprint.size)
-    # HomeScene light travels along +X, -Y, -Z. Felt atlas Y follows +Z.
-    trailing.paste(footprint,(6,-7))
-    trailing = trailing.filter(ImageFilter.GaussianBlur(4))
-    tight = tight.point(lambda v: round(v*105/255))
-    trailing = trailing.point(lambda v: round(v*102/255))
-    result = Image.new('RGBA', footprint.size)
-    result.putalpha(ImageChops.screen(tight,trailing))
-    return result
