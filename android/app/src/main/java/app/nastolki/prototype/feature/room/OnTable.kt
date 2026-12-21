@@ -62,6 +62,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.rememberTextMeasurer
+import app.nastolki.prototype.feature.room.home3d.homeSpineStrip
 import app.nastolki.prototype.R
 import app.nastolki.prototype.data.catalog.GameDocument
 import app.nastolki.prototype.data.catalog.GameFields
@@ -87,12 +89,17 @@ internal fun FlyingBox(game: GameDocument, source: RoomRect, layout: RoomLayout,
     val thick = (source.width / source.height).coerceIn(.22f, .5f)
     // The plain skin is ready on the first frame; the one with the cover is built off the main thread, so the
     // flight never stalls when the picture arrives.
-    val plain = remember(game.id, game.title, face, ink, cover, thick) {
-        BoxSkin.build(context, game.title, face.toArgb(), ink.toArgb(), null, cover.isBlank(), thick)
+    val measurer = rememberTextMeasurer()
+    val glyphs = LocalDensity.current
+    val spine = remember(game.id, game.title, face, thick) {
+        homeSpineStrip(game.title, face.toArgb(), BoxSkin.LONG, thick, measurer, glyphs)
     }
-    val covered by produceState<BoxSkin?>(null, game.id, game.title, face, ink, cover, picture, thick) {
+    val plain = remember(game.id, game.title, face, ink, cover, spine) {
+        BoxSkin.build(context, game.title, face.toArgb(), ink.toArgb(), null, cover.isBlank(), spine)
+    }
+    val covered by produceState<BoxSkin?>(null, game.id, game.title, face, ink, cover, picture, spine) {
         value = picture?.let { pic -> withContext(Dispatchers.Default) {
-            BoxSkin.build(context, game.title, face.toArgb(), ink.toArgb(), pic, cover.isBlank(), thick)
+            BoxSkin.build(context, game.title, face.toArgb(), ink.toArgb(), pic, cover.isBlank(), spine)
         } }
     }
     val skin = covered ?: plain

@@ -2,6 +2,7 @@ package app.nastolki.prototype.feature.room.home3d
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.util.LruCache
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -126,6 +127,25 @@ private fun chestDraws(slot: Int, side: Boolean, rect: RoomRect, light: Float, f
         light, image = finish.front, lit = true))
     if (finish.label != null) add(HomeDraw("Label_${if (side) 52 + slot else slot}", rect, z + .002f, .01f,
         light, image = finish.label))
+}
+
+/**
+ * The spine of a box as it stands on the shelf, laid on its side for the edge of the same box on the table
+ * (owner, 22.12: they must match): [long] px along the title. Text drawing is main-thread only.
+ */
+internal fun homeSpineStrip(title: String, color: Int, long: Int, thickness: Float, measurer: TextMeasurer, density: Density): Bitmap {
+    val w = (long * thickness).roundToInt()
+    val unit = long / HOME_SPINE_HEIGHT
+    val finish = boxFinish(title, color, w, long, unit, 0f, null, ChestCache.titleMask(title, w, long, unit, measurer, density))
+    val strip = Bitmap.createBitmap(long, w, Bitmap.Config.ARGB_8888)
+    // The title climbs the standing spine; a quarter turn to the right makes it read along the table.
+    Canvas(strip).apply {
+        translate(long.toFloat(), 0f)
+        rotate(90f)
+        drawBitmap(finish.front, 0f, 0f, null)
+        finish.label?.let { drawBitmap(it, 0f, 0f, null) }
+    }
+    return strip
 }
 
 private fun boxFinish(title: String, color: Int, w: Int, h: Int, unit: Float, lampDx: Float,

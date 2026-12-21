@@ -55,7 +55,8 @@ internal class BoxPainter {
             f.corners.forEachIndexed { k, i -> project(corners[i], dst, k * 2) }
             texture(bmp)
             matrix.setPolyToPoly(src, 0, dst, 0, 4)
-            val lit = (.55f + .45f * max(0f, n.dot(light)) / restLight).coerceIn(.45f, 1.12f)
+            // The spine keeps the look it had on the shelf: its lamp is baked into the picture already.
+            val lit = (.55f + .45f * max(0f, n.dot(light)) / restLight).coerceIn(if (f.skin == 1) .9f else .45f, 1.12f)
             val m = (255 * min(1f, lit)).toInt(); val add = (255 * max(0f, lit - 1f) * .5f).toInt()
             face.colorFilter = LightingColorFilter(0xFF000000.toInt() or (m shl 16) or (m shl 8) or m, (add shl 16) or (add shl 8) or add)
             canvas.save(); canvas.concat(matrix); canvas.drawBitmap(bmp, 0f, 0f, face); canvas.restore()
