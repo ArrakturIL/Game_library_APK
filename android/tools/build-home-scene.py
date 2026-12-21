@@ -375,7 +375,12 @@ def main():
     with Image.open(ART / 'cab_row.webp') as source:
         panel = material('Cabinet back', tex=texture(home_cubby_lamp.painted_cubby_panel(source)), flat=True)
     back = [(x*.94, y*.90, -1) for x, y, _ in SQUARE]
-    node('Cubby', patch([quad(back)], panel), patch(walls(SQUARE, back), wood))
+    # Draw the original wood/lamp art unchanged, then receive the real room light's
+    # shadow on a transparent coplanar inset. It contributes no pixels in glTF alone.
+    shelf_shadow = material('Shelf shadow receiver', (0, 0, 0, 0), flat=True, blend=True)
+    shelf_overlay = [(x * .992, y * .992, z + .003) for x, y, z in back]
+    node('Cubby', patch([quad(back)], panel), patch(walls(SQUARE, back), wood),
+         patch([quad(shelf_overlay)], shelf_shadow))
     block('Beam', rail, wood)
     block('PostPrototype', post, wood, mesh_only=True)
     block('CornicePrototype', cornice, wood, mesh_only=True)

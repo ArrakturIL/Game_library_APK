@@ -57,10 +57,9 @@ internal class HomeMeshes(
             transform.setTransform(transform.getInstance(id), model)
             val prev = active[d.node]
             if (prev == null) {
-                if (d.node == "Table" && feltShadow != null) {
-                    val slot = homeFeltShadowSlot(renderable.getPrimitiveCount(handle))
-                    if (slot == null) Log.w(HOME_RENDERER_TAG, "Table has no felt-shadow primitive")
-                    else optionalFeltShadow({ Log.w(HOME_RENDERER_TAG, "Felt shadow bind failed", it) }) {
+                if (feltShadow != null) {
+                    val slot = homeShadowSlot(d.node, renderable.getPrimitiveCount(handle))
+                    if (slot != null) optionalFeltShadow({ Log.w(HOME_RENDERER_TAG, "Shadow bind failed: "+d.node, it) }) {
                         renderable.setMaterialInstanceAt(handle, slot, feltShadow)
                     }
                 }
