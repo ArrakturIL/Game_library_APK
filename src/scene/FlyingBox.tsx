@@ -4,12 +4,14 @@ import { coverSrc, ensureThumbs, subscribeThumbs, thumbVersion } from '../data/c
 import type { Game } from '../data/types'
 import { buzz, play } from '../sound'
 import { cssMatrix, FACES, faceMatrix, lit, pose, type Rect, settleOf, shadowOf, type Flight } from './boxFlight'
-import { blankArt, blankLid, blankSide, plain, printed, spine, type BlankArt } from './boxSkin'
+import { blankArt, blankLid, chestSide, plain, printed } from './boxSkin'
 import { boxColors } from './layout'
 import { openP } from './openMove'
 
 /** Ширина обложки в вёрстке; дальше её только масштабирует полёт. */
 const BASE = 140
+/** запас точек при рисовании */
+const SPARE = 1.3
 
 interface Props {
   game: Game
@@ -19,6 +21,35 @@ interface Props {
   /** коробка лежит: по ней можно смахнуть вверх, чтобы вернуть на полку */
   resting: boolean
   onFlick: () => void
+}
+
+/** Во сколько раз наклон сжимает грань по высоте, когда коробка лежит. */
+const SQUASH: Partial<Record<(typeof FACES)[number]['skin'], number>> = { cover: 0.79, spine: 0.62 }
+/** Картинки готовятся с запасом и заранее ужимаются до размера на экране: иначе браузер ужимает сам, и буквы идут зубцами. */
+function dress(els: (HTMLDivElement | null)[], skin: Partial<Record<(typeof FACES)[number]['skin'], HTMLCanvasElement>>) {
+  FACES.forEach((f, i) => {
+    const c = skin[f.skin]
+    const el = els[i]
+    if (!c || !el) return
+    const out = document.createElement('canvas')
+    out.width = Math.max(1, Math.round(c.width / SPARE))
+    out.height = Math.max(1, Math.round((c.height / SPARE) * (SQUASH[f.skin] ?? 1)))
+    const g = out.getContext('2d')!
+    g.imageSmoothingQuality = 'high'
+    g.drawImage(c, 0, 0, out.width, out.height)
+    el.style.backgroundImage = `url(${out.toDataURL()})`
+  })
+}
+/** Лежачую картинку — стоймя (боковые грани вытянуты вниз). */
+function upright(flat: HTMLCanvasElement) {
+  const c = document.createElement('canvas')
+  c.width = flat.height
+  c.height = flat.width
+  const g = c.getContext('2d')!
+  g.translate(c.width, 0)
+  g.rotate(Math.PI / 2)
+  g.drawImage(flat, 0, 0)
+  return c
 }
 
 /** Коробка в настоящем объёме: снимается с полки, летит, ложится на сукно и остаётся лежать (FlyingBox в OnTable.kt). */
@@ -54,7 +85,7 @@ export function FlyingBox({ game, source, h, mid, resting, onFlick }: Props) {
     return () => { alive = false }
   }, [game.title])
 
-  const [blank, setBlank] = useState<BlankArt>()
+  const [blank, setBlank] = useState<HTMLImageElement>()
   useEffect(() => {
     if (!paper) return
     let alive = true
@@ -63,31 +94,27 @@ export function FlyingBox({ game, source, h, mid, resting, onFlick }: Props) {
   }, [paper])
 
   const skins = useRef<(HTMLDivElement | null)[]>([])
+  const px = Math.min(3.2, (window.devicePixelRatio || 1) * 1.06) * SPARE
+  // Бока — тот же окованный сундук, что на полке. Печётся дольше крышки, поэтому отдельно: обложка доехала — бока не трогаем.
   useLayoutEffect(() => {
-    const r = Math.min(3, (window.devicePixelRatio || 1) * 1.3)
-    const [w, hh, t] = size.map((v) => v * r)
-    const skin = paper
-      ? {
-          cover: blankLid(w, hh, game.title, face, blank),
-          spine: blankSide(w, t, face, blank),
-          cap: blankSide(w, t, face, blank),
-          side: blankSide(t, hh, face, blank),
-          back: plain(w, hh, face),
-        }
-      : {
-          cover: shown ? undefined : printed(w, hh, face, ink, game.title),
-          spine: spine(w, t, face, ink, game.title),
-          cap: plain(w, t, face),
-          side: plain(t, hh, face),
-          back: plain(w, hh, face),
-        }
-    FACES.forEach((f, i) => {
-      const el = skins.current[i]
-      if (!el) return
-      const c = skin[f.skin]
-      el.style.backgroundImage = c ? `url(${c.toDataURL()})` : `linear-gradient(135deg,rgba(255,234,194,.125),transparent 50%,rgba(11,6,4,.133)),url("${shown?.src}")`
+    const [w, hh, t] = size.map((v) => v * px)
+    const side = chestSide(hh, t, face, game.title, false)
+    dress(skins.current, {
+      spine: chestSide(w, t, face, game.title, true),
+      cap: chestSide(w, t, face, game.title, false),
+      side: upright(side),
+      back: plain(w, hh, face),
     })
-  }, [size, paper, face, ink, game.title, shown, fonts, blank])
+  }, [size, px, face, game.title, fonts])
+  useLayoutEffect(() => {
+    if (shown) {
+      const el = skins.current[FACES.findIndex((f) => f.skin === 'cover')]
+      if (el) el.style.backgroundImage = `linear-gradient(135deg,rgba(255,234,194,.125),transparent 50%,rgba(11,6,4,.133)),url("${shown.src}")`
+      return
+    }
+    const [w, hh] = size.map((v) => v * px)
+    dress(skins.current, { cover: paper ? blankLid(w, hh, game.title, face, blank) : printed(w, hh, face, ink, game.title) })
+  }, [size, px, paper, face, ink, game.title, shown, fonts, blank])
 
   const box = useRef<HTMLDivElement>(null)
   const shade = useRef<HTMLDivElement>(null)
@@ -103,7 +130,8 @@ export function FlyingBox({ game, source, h, mid, resting, onFlick }: Props) {
       FACES.forEach((f, i) => {
         const veil = skins.current[i]?.firstElementChild as HTMLElement | null
         if (!veil) return
-        const k = lit(at.q, f.n)
+        // Корешок уже освещён, как на полке: затемнять его второй раз нельзя.
+        const k = f.skin === 'spine' ? 1 : lit(at.q, f.n)
         veil.style.background = k < 1 ? '#000' : '#fff'
         veil.style.opacity = `${k < 1 ? 1 - k : (k - 1) * 0.5}`
       })

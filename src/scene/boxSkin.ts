@@ -1,8 +1,10 @@
 /** Картинки граней коробки, рисованные кодом (BoxSkin.kt): название на крышке без обложки, цвет коробки, корешок с тиснением. */
 import { wrap, pieces } from './home3d/chestLabel'
-import { foilInk, spineTitles } from './fit'
+import { spineTitles } from './fit'
 import lidUrl from '../assets/scene/box_lid.webp'
-import frontUrl from '../assets/scene/box_front.webp'
+import { bakeChest } from './home3d/chestMaps'
+import { drawLabel } from './home3d/chestLabel'
+import { hash } from './layout'
 
 const placeholder = (n: number) => (n <= 10 ? 17 : n <= 18 ? 15 : n <= 26 ? 13 : 11.5)
 
@@ -28,7 +30,7 @@ function edge(g: CanvasRenderingContext2D, alpha: number) {
 interface Fit { cx: number; cy: number; w: number; h: number; from: number; to: number; k: number }
 
 /** Название целыми словами, не больше трёх строк; длинное — мельче, а совсем длинное — без подзаголовка. */
-function title(g: CanvasRenderingContext2D, text: string, color: string, { cx, cy, w, h, from, to, k }: Fit, foil = false) {
+function title(g: CanvasRenderingContext2D, text: string, color: string, { cx, cy, w, h, from, to, k }: Fit) {
   const measure = (f: number) => {
     g.font = `${f * k}px Kurale`
     return (s: string) => g.measureText(s).width
@@ -67,63 +69,37 @@ function title(g: CanvasRenderingContext2D, text: string, color: string, { cx, c
       if (line) g.strokeText(s, cx + d, first + i * step + d)
     })
   }
-  if (foil) {
-    const e = f * k * 0.035
-    paint(e * 1.4, 'rgba(0,0,0,.7)', e)
-    paint(0, color, e)
-  } else paint(0, color, 0)
+  paint(0, color, 0)
   g.restore()
 }
 
-/** Рисованная коробка без обложки (прежний box_blank.webp, развёрнутый в плоские грани): крышка и бок. */
-export interface BlankArt { lid: HTMLImageElement; front: HTMLImageElement }
-const load = async (src: string) => {
+/** Прежний рисунок коробки без обложки (box_blank.webp), крышка развёрнута в плоскость. */
+let art: Promise<HTMLImageElement> | undefined
+export const blankArt = () => (art ??= (async () => {
   const i = new Image()
-  i.src = src
+  i.src = lidUrl
   await i.decode()
   return i
-}
-let art: Promise<BlankArt> | undefined
-export const blankArt = () => (art ??= Promise.all([load(lidUrl), load(frontUrl)]).then(([lid, front]) => ({ lid, front })))
+})())
 
-/** Рисунок, подкрашенный цветом игры, как было на прежней коробке. */
-function drawn(w: number, h: number, img: HTMLImageElement | undefined, tint: string) {
+/** Крышка без обложки: золотая рамка, картуш с названием, тиснёные кубики и карты. */
+export function blankLid(w: number, h: number, text: string, tint: string, img?: HTMLImageElement) {
   const [c, g] = canvas(w, h)
   g.fillStyle = '#EBD0A6'
   g.fillRect(0, 0, w, h)
+  g.imageSmoothingQuality = 'high'
   if (img) g.drawImage(img, 0, 0, w, h)
+  // Цвет игры, как на прежней коробке
   g.globalCompositeOperation = 'multiply'
   g.globalAlpha = 0.4
   g.fillStyle = tint
   g.fillRect(0, 0, w, h)
   g.globalCompositeOperation = 'source-over'
   g.globalAlpha = 1
-  return [c, g] as const
-}
-
-/** Крышка без обложки: золотая рамка, картуш с названием, тиснёные кубики и карты. */
-export function blankLid(w: number, h: number, text: string, tint: string, img?: BlankArt) {
-  const [c, g] = drawn(w, h, img?.lid, tint)
   g.shadowColor = 'rgba(255,245,220,.7)'
   g.shadowOffsetY = w / 165
   title(g, text, '#5A2C0C', { cx: w / 2, cy: h * 0.485, w: w * 0.6, h: h * 0.27, from: placeholder(text.length), to: 8, k: w / 165 })
   g.shadowColor = 'transparent'
-  edge(g, 0.2)
-  return c
-}
-
-/** Бок той же коробки, со швом крышки. */
-export function blankSide(w: number, h: number, tint: string, img?: BlankArt) {
-  // Картинка лежит швом вдоль длинной стороны; у боковых граней длинная сторона — вертикальная.
-  if (h > w) {
-    const flat = blankSide(h, w, tint, img)
-    const [c, g] = canvas(w, h)
-    g.translate(w, 0)
-    g.rotate(Math.PI / 2)
-    g.drawImage(flat, 0, 0)
-    return c
-  }
-  const [c, g] = drawn(w, h, img?.front, tint)
   edge(g, 0.2)
   return c
 }
@@ -143,19 +119,37 @@ export function printed(w: number, h: number, face: string, ink: string, text: s
   return c
 }
 
-/** Корешок: название золотом вдоль длинной стороны, шов крышки на четверти. */
-export function spine(w: number, h: number, face: string, ink: string, text: string) {
-  const [c, g] = canvas(w, h)
-  const fill = g.createLinearGradient(0, 0, 0, h)
-  fill.addColorStop(0, face)
-  fill.addColorStop(0.5, face)
-  fill.addColorStop(1, mix(face, 0.25))
-  g.fillStyle = fill
-  g.fillRect(0, 0, w, h)
-  g.fillStyle = 'rgba(0,0,0,.43)'
-  g.fillRect(w * 0.26 - w / 340, 0, w / 170, h)
-  title(g, text, foilInk(ink) ? '#EBC97A' : '#7E5214', { cx: w * 0.48, cy: h / 2, w: w * 0.78, h: h * 0.8, from: 9.5, to: 5.5, k: h / 21 }, true)
-  edge(g, 0.47)
+/** Высота корешка на полке: от неё считаются размеры уголков и букв. */
+const SHELF_H = 76
+
+/** Готовые доски: печь дорого, а шрифт и обложка догружаются уже после первого показа. */
+const boards = new Map<string, HTMLCanvasElement>()
+function board(w: number, h: number, r: number, face: string, text: string, bare: boolean) {
+  const key = `${w}|${h}|${face}|${bare}|${text}`
+  let c = boards.get(key)
+  if (!c) {
+    let g: CanvasRenderingContext2D
+    ;[c, g] = canvas(w, h)
+    g.putImageData(new ImageData(bakeChest({ seed: hash(text), color: parseInt(face.slice(1, 7), 16), w, h, r, lampDx: 0, bare }), w, h), 0, 0)
+    if (boards.size >= 6) boards.delete(boards.keys().next().value!)
+    boards.set(key, c)
+  }
+  return c
+}
+
+/** Бок окованного сундука, тот же, что стоит на полке; с названием — корешок. Длинная сторона лежит вдоль w. */
+export function chestSide(w: number, h: number, face: string, text: string, label: boolean) {
+  // Голые бока видны вскользь и только в полёте: им хватает половины точек.
+  const k = label ? 1 : 0.5
+  const cw = Math.max(1, Math.round(h * k)), ch = Math.max(1, Math.round(w * k))
+  const r = ch / SHELF_H
+  const up = board(cw, ch, r, face, text, !label)
+  // На полке корешок стоит, на столе лежит: верх уходит вправо, название читается слева направо.
+  const [c, g] = canvas(ch, cw)
+  g.translate(ch, 0)
+  g.rotate(Math.PI / 2)
+  g.drawImage(up, 0, 0)
+  if (label) g.drawImage(drawLabel(text, cw / r, SHELF_H, r, false), 0, 0, cw, ch)
   return c
 }
 
