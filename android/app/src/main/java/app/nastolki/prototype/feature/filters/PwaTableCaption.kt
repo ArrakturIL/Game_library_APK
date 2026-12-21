@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import app.nastolki.prototype.ui.roomCaption
 import app.nastolki.prototype.ui.roomHand
@@ -29,9 +30,10 @@ internal fun PwaTableCaption(text: String, compact: Boolean, unit: Float, modifi
         letterSpacing = 0.sp,
         shadow = Shadow(Color.Black.copy(alpha = .85f), Offset(0f, -up)),
     )
+    // The slot is a hair lower than the line: without Visible the tails of "у", "р" and "з" are cut off.
     Box(modifier) {
         Text(text, Modifier.clearAndSetSemantics { },
-            style = type.copy(shadow = null, drawStyle = Stroke(width = outline)), maxLines = 1)
-        Text(text, style = type, maxLines = 1)
+            style = type.copy(shadow = null, drawStyle = Stroke(width = outline)), maxLines = 1, overflow = TextOverflow.Visible)
+        Text(text, style = type, maxLines = 1, overflow = TextOverflow.Visible)
     }
 }
