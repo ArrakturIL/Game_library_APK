@@ -1,0 +1,544 @@
+#!/usr/bin/env python3
+"""Build the Filament unit-mesh library from the existing PWA palette and art.
+
+Every node has a centred XY footprint of one unit with the front at Z=0.
+The runtime places objects independently (width, height, depth). No scene
+layout, labels or game-specific data are baked into this file.
+
+Run: python3 android/tools/build-home-scene.py  (Pillow)
+"""
+from collections import deque
+import io
+import json
+import math
+import struct
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+import home_age_mesh
+import home_cards_mesh
+import home_cubby_lamp
+import home_die_mesh
+import home_drawer_relief
+import home_find_relief
+import home_hourglass_mesh
+import home_low_contact
+import home_medal_mesh
+import home_meeple_mesh
+import home_round_control
+import home_weight_mesh
+
+ROOT = Path(__file__).resolve().parents[2]
+ART = ROOT / 'src/assets/scene'
+OUT = ROOT / 'android/app/src/main/assets/scene/home_room.glb'
+DATA = bytearray()
+G = dict(asset={'version': '2.0'}, scene=0, scenes=[{'nodes': []}],
+         extensionsUsed=['KHR_materials_unlit'], nodes=[], meshes=[],
+         bufferViews=[], accessors=[], images=[], textures=[], materials=[],
+         samplers=[dict(magFilter=9729, minFilter=9987, wrapS=33071, wrapT=33071)])
+
+
+def add(section, **item):
+    G[section].append(item)
+    return len(G[section]) - 1
+
+
+def view(bytes_, target=None):
+    DATA.extend(b'\0' * (-len(DATA) % 4))
+    i = add('bufferViews', buffer=0, byteOffset=len(DATA), byteLength=len(bytes_))
+    if target:
+        G['bufferViews'][i]['target'] = target
+    DATA.extend(bytes_)
+    return i
+
+
+def image(name, cap=384, crop=None, trim=False, opaque=False):
+    im = Image.open(ART / f'{name}.webp').convert('RGBA')
+    if crop:
+        im = im.crop(crop)
+    if trim:
+        alpha = im.getchannel('A')
+        im = im.crop(alpha.point(lambda n: 255 if n >= 100 else 0).getbbox())
+    im.thumbnail((cap, cap), Image.Resampling.LANCZOS)
+    return im.convert('RGB') if opaque else im
+
+
+def texture(im):
+    output = io.BytesIO()
+    opaque = im.mode == 'RGB'
+    im.save(output, format='JPEG' if opaque else 'PNG', quality=86, optimize=True)
+    i = add('images', mimeType='image/jpeg' if opaque else 'image/png',
+            bufferView=view(output.getvalue()))
+    return add('textures', source=i, sampler=0)
+
+
+def material(name, color=(1, 1, 1, 1), tex=None, normal=None, flat=False,
+             cutout=False, blend=False, metal=0, rough=.72, lit_texture=False, metal_map=None, paint_light=.53):
+    pbr = dict(baseColorFactor=color, metallicFactor=metal, roughnessFactor=rough)
+    if tex is not None:
+        pbr['baseColorTexture'] = {'index': tex}
+    if metal_map is not None:
+        pbr['metallicRoughnessTexture'] = {'index': metal_map}
+    kw = dict(name=name, pbrMetallicRoughness=pbr, doubleSided=True)
+    if normal is not None:
+        kw['normalTexture'] = {'index': normal}
+    if lit_texture and tex is not None:
+        kw.update(emissiveTexture={'index': tex}, emissiveFactor=[paint_light] * 3)
+    if flat:
+        kw['extensions'] = {'KHR_materials_unlit': {}}
+    if cutout:
+        kw.update(alphaMode='MASK', alphaCutoff=.4)
+    if blend:
+        kw.update(alphaMode='BLEND')
+    return add('materials', **kw)
+
+
+def stream(vals, width, limit=False):
+    kw = {}
+    if limit:
+        kw = dict(min=[min(row[i] for row in vals) for i in range(width)],
+                  max=[max(row[i] for row in vals) for i in range(width)])
+    return add('accessors', bufferView=view(struct.pack(
+        '<' + 'f' * (len(vals) * width), *(v for row in vals for v in row)), 34962),
+        componentType=5126, count=len(vals), type=f'VEC{width}', **kw)
+
+
+def patch(faces, mat):
+    vertices, normals, uvs, indices = [], [], [], []
+    for q, uv in faces:
+        a, b = ([q[j][i] - q[0][i] for i in range(3)] for j in (1, 2))
+        c = (a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0])
+        length = math.sqrt(sum(x*x for x in c))
+        if length < 1e-9:
+            continue
+        k = len(vertices)
+        indices.extend((k, k+1, k+2, k, k+2, k+3))
+        vertices.extend(q)
+        normals.extend([tuple(x/length for x in c)] * 4)
+        uvs.extend(uv)
+    return dict(attributes=dict(POSITION=stream(vertices, 3, True),
+                                NORMAL=stream(normals, 3), TEXCOORD_0=stream(uvs, 2)),
+                indices=add('accessors', componentType=5123,
+                            bufferView=view(struct.pack('<'+'H'*len(indices), *indices), 34963),
+                            count=len(indices), type='SCALAR'), material=mat)
+
+
+UV = [(0, 1), (1, 1), (1, 0), (0, 0)]
+SQUARE = [(-.5, -.5, 0), (.5, -.5, 0), (.5, .5, 0), (-.5, .5, 0)]
+
+
+def quad(points, uv=UV):
+    return (points, uv)
+
+
+def node(name, *primitives):
+    mesh = add('meshes', name=name, primitives=primitives)
+    G['scenes'][0]['nodes'].append(add('nodes', name=name, mesh=mesh))
+
+
+def walls(front, back):
+    return [quad([front[i], back[i], back[(i+1) % len(front)], front[(i+1) % len(front)]])
+            for i in range(len(front))]
+
+
+def block(name, face, side, backscale=1, mesh_only=False):
+    back = [(x*backscale, y*backscale, -1) for x, y, _ in SQUARE]
+    parts = [patch([quad(SQUARE)], face), patch(walls(SQUARE, back)+[quad(back[::-1])], side)]
+    if mesh_only:
+        add('meshes', name=name, primitives=parts)
+    else:
+        node(name, *parts)
+
+
+def edge(im):
+    """Trace the painted face envelope; only the side geometry is traced."""
+    alpha = im.getchannel('A').load()
+    w, h = im.size
+    outline = []
+    for i in range(64):
+        a = i * math.tau / 64
+        dx, dy = math.cos(a), math.sin(a)
+        r = 0
+        for j in range(1, 65):
+            t = j / 65
+            x, y = .5+dx*t, .5-dy*t
+            if not (0 <= x < 1 and 0 <= y < 1):
+                break
+            if alpha[int(x*w), int(y*h)] >= 104:
+                r = t
+        outline.append((dx*r, dy*r, 0))
+    return outline
+
+
+def object_(name, art, side, inset=.93):
+    # The largest controls display at over 400 physical pixels on Android.
+    cap = {'Plaque': 640, 'FindButton': 480, 'Drawer': 360}.get(name, 240)
+    im = image(art, cap=cap, trim=True)
+    front = edge(im)
+    back = [(x*inset, y*inset, -1) for x, y, _ in front]
+    f = material(name+'Face', tex=texture(im), flat=True, cutout=True)
+    if name in ('FindButton', 'Plaque'):
+        # The flat centre retains the shared label and touch plane. Only
+        # the existing picture's brass frame and outer bevel have relief.
+        profile = home_find_relief.plaque_height if name == 'Plaque' else home_find_relief.height
+        front = [(x, y, profile(x, y)) for x, y, _ in front]
+        face = weight_mesh(home_find_relief.triangles(profile=profile), f, lambda b: (b[0]+.5, .5-b[1]))
+    elif name == 'Drawer':
+        pos, norm, uv, indices = home_drawer_relief.grid(im)
+        face = dict(attributes=dict(POSITION=stream(pos, 3, True),
+                                    NORMAL=stream(norm, 3), TEXCOORD_0=stream(uv, 2)),
+                    indices=add('accessors', bufferView=view(
+                        struct.pack('<'+'H'*len(indices), *indices), 34963),
+                        componentType=5123, count=len(indices), type='SCALAR'), material=f)
+    elif name == 'RoundButton':
+        face = patch(home_round_control.bands(), f)
+    else:
+        face = patch([quad(SQUARE)], f)
+    node(name, face, patch(walls(front, back), side))
+
+
+def weight_mesh(triangles, mat, uv):
+    """Weld vertices and average adjacent normals for the round profiles."""
+    verts, indices, normals, lookup = [], [], [], {}
+    for tri in triangles:
+        a, b, c = tri
+        ab, ac = [[other[i] - a[i] for i in range(3)] for other in (b, c)]
+        n = (ab[1]*ac[2]-ab[2]*ac[1], ab[2]*ac[0]-ab[0]*ac[2], ab[0]*ac[1]-ab[1]*ac[0])
+        for v in tri:
+            if v not in lookup:
+                lookup[v] = len(verts)
+                verts.append(v)
+                normals.append([0., 0., 0.])
+            i = lookup[v]
+            indices.append(i)
+            for axis in range(3):
+                normals[i][axis] += n[axis]
+    unit = [tuple(x / math.sqrt(sum(y*y for y in n)) for x in n) for n in normals]
+    return dict(attributes=dict(POSITION=stream(verts, 3, True),
+                                NORMAL=stream(unit, 3), TEXCOORD_0=stream([uv(v) for v in verts], 2)),
+                indices=add('accessors', componentType=5123,
+                            bufferView=view(struct.pack('<'+'H'*len(indices), *indices), 34963),
+                            count=len(indices), type='SCALAR'), material=mat)
+
+
+def opaque_paint(im):
+    """Extend the nearest painted edge underneath the opaque 3D silhouette."""
+    rgb = im.convert('RGB')
+    w, h = im.size
+    pixels = rgb.load()
+    alpha = im.getchannel('A').load()
+    known = {(x, y) for y in range(h) for x in range(w) if alpha[x, y] >= 150}
+    queue = deque(sorted(known))
+    while queue:
+        x, y = queue.popleft()
+        for nx, ny in ((x+1, y), (x-1, y), (x, y+1), (x, y-1)):
+            if 0 <= nx < w and 0 <= ny < h and (nx, ny) not in known:
+                pixels[nx, ny] = pixels[x, y]
+                known.add((nx, ny))
+                queue.append((nx, ny))
+    return rgb
+
+
+def weight():
+    # Keep the source paint; actual iron and brass surfaces catch room light.
+    paint = texture(opaque_paint(image('weight', cap=256, trim=True)))
+    iron = material('Painted weight iron', tex=paint, lit_texture=True, metal=.12, rough=.76)
+    brass = material('Painted weight brass', tex=paint, lit_texture=True, metal=.32, rough=.38)
+
+    def project(v):
+        x, y, _ = v
+        return (x + .5, .5 - y)
+
+    node('Weight', weight_mesh(home_weight_mesh.body(), iron, project),
+         weight_mesh(home_weight_mesh.handle(), brass, project))
+
+
+def hourglass():
+    paint = texture(opaque_paint(image('hourglass', cap=256, trim=True)))
+    brass = material('Painted hourglass brass', color=(.70, .70, .70, 1),
+                     tex=paint, lit_texture=True, metal=.35, rough=.4, paint_light=.30)
+    glass = material('Hourglass clear glass', color=(.74, .80, .75, .19), blend=True, rough=.22)
+    sand = material('Painted hourglass sand', color=(.62, .62, .62, 1),
+                    tex=paint, lit_texture=True, rough=.88, paint_light=.29)
+
+    def project(v):
+        x, y, _ = v
+        return (x + .5, .5 - y)
+
+    node('Hourglass', weight_mesh(home_hourglass_mesh.brass(), brass, project),
+         weight_mesh(home_hourglass_mesh.sand(), sand, project),
+         weight_mesh(home_hourglass_mesh.glass(), glass, project))
+
+
+def meeple():
+    paint = texture(opaque_paint(image('meeple', cap=256, trim=True)))
+    maple = material('Painted red meeple wood', tex=paint, lit_texture=True, rough=.64)
+
+    def project(v):
+        x, y, _ = v
+        return (x + .5, .5 - y)
+
+    node('Meeple', weight_mesh(home_meeple_mesh.solid(), maple, project))
+
+
+def die():
+    # Retain the three visible painted faces, including red one on top.
+    paint = home_die_mesh.atlas(opaque_paint(image('die', cap=400)))
+    ivory = material('Painted ivory die', color=(.78, .78, .78, 1),
+                    tex=texture(paint), lit_texture=True, rough=.66, paint_light=.25)
+    node('Die', patch(home_die_mesh.surface(), ivory))
+
+
+def age(wood):
+    paint = opaque_paint(image('tile', cap=400, crop=(44, 1, 365, 311)))
+    walnut = material('Painted age tile', color=(.55, .55, .55, 1),
+                      tex=texture(paint), lit_texture=True, rough=.68, paint_light=.28)
+    visible, hidden, rim = home_age_mesh.surface()
+    brass = material('Age tile brass inset', (.72, .40, .098, 1), metal=.18, rough=.54)
+    node('Age', patch(visible, walnut), patch(hidden, wood), patch(rim, brass))
+
+
+def cards():
+    source = Image.open(ART / 'cards.webp').convert('RGBA')
+    # The cut edge is matte paper; the gold is printed only on the faces.
+    edge_ink = material('Card stock', (.55, .47, .35, 1), rough=.90)
+    primitives = []
+    for i, layer in enumerate(home_cards_mesh.paint_layers(source)):
+        # Outside the visible print, repeat adjacent color from this same
+        # card, never the gold face from the card covering it.
+        paint = texture(opaque_paint(layer))
+        face_ink = material(f'Painted card {i}', color=(.53, .53, .53, 1),
+                            tex=paint, lit_texture=True, rough=.72, paint_light=.27)
+        faces, sides = home_cards_mesh.surface(i)
+        primitives.extend((patch(faces, face_ink), patch(sides, edge_ink)))
+    node('Cards', *primitives)
+    contact = material('Cards contact occlusion', tex=texture(home_cards_mesh.contact_field()),
+                       flat=True, blend=True)
+    node('CardsContact', patch([quad(SQUARE)], contact))
+
+
+def medals():
+    paint = texture(opaque_paint(image('medal', cap=256, trim=True)))
+    brass = material('Painted medal front', color=(.55, .55, .55, 1),
+                     tex=paint, lit_texture=True, metal=.24, rough=.48, paint_light=.29)
+    back = material('Brass medal back and edge', (.45, .23, .063, 1), metal=.44, rough=.49)
+    face, rim = home_medal_mesh.surface()
+    def project(v):
+        x, y, _ = v
+        return (x + .5, .5 - y)
+    parts = [weight_mesh(face, brass, project), weight_mesh(rim, back, project)]
+    for name in ('Played', 'Owner'):
+        node(name, *parts)
+
+
+def chain(name, material_id, ratio):
+    # Match the previous Canvas outline; use an actual brass tube and hanger.
+    angles = [i * math.tau / 24 for i in range(24)]
+    center = .25 - .515 / ratio
+    rings = []
+    for a in angles:
+        cx, cy = .01 + .275 * math.cos(a), center + .47 / ratio * math.sin(a)
+        rings.append([(cx + .075 * math.cos(a) * math.cos(t), cy + .075 / ratio * math.sin(a) * math.cos(t),
+                       -.33 + .28 * math.sin(t)) for t in [i * math.tau / 8 for i in range(8)]])
+    faces = []
+    for i in range(len(rings)):
+        nums = rings[i], rings[(i + 1) % len(rings)]
+        faces.extend(quad([nums[0][j], nums[1][j], nums[1][(j + 1) % 8], nums[0][(j + 1) % 8]]) for j in range(8))
+    hanger = [(-.045, .14, 0), (.065, .14, 0), (.065, .49, 0), (-.045, .49, 0)]
+    back = [(x, y, -.64) for x, y, _ in hanger]
+    node(name, patch(faces + [quad(hanger)] + walls(hanger, back), material_id))
+
+
+def main():
+    wood = material('Walnut', (.17, .062, .029, 1))
+    gold = material('Brass', (.64, .31, .09, 1), metal=.65, rough=.31)
+    red = material('Red wood', (.45, .029, .013, 1), rough=.39)
+    pad = material('Green felt', (.04, .13, .077, 1), rough=1)
+    wall = material('Painted wall', tex=texture(image('room', 896, opaque=True)), flat=True)
+    # Extend only the edge UVs beyond 0..1 (clamp), without shifting the
+    # neutral room texture. An angled camera otherwise exposes a bare strip.
+    wall_quad = [(-.5, -.60, 0), (.5, -.60, 0), (.5, .60, 0), (-.5, .60, 0)]
+    wall_uv = [(0, 1.10), (1, 1.10), (1, -.10), (0, -.10)]
+    node('Wall', patch([quad(wall_quad, wall_uv)], wall))
+    for i, ratio in enumerate((1.8, 1.8, 2.7)):
+        chain(f'Chain_{i}', gold, ratio)
+
+    # Use the actual cabinet fascia in the same direction the wood runs.
+    # A cab_row shelf crop included the middle upright and the lamp spill.
+    def cabinet_face(name, crop, cap=704):
+        return material(name, tex=texture(image('cab_frame', cap, crop=crop, opaque=True)), flat=True)
+
+    post = cabinet_face('Cabinet upright — walnut', (202, 114, 218, 1101))
+    cornice = cabinet_face('Cabinet crown — walnut', (26, 40, 1064, 99))
+    plinth = cabinet_face('Cabinet plinth — walnut', (23, 1117, 1062, 1157))
+    rail = cabinet_face('Cabinet shelf front — walnut', (240, 352, 522, 369), 320)
+    with Image.open(ART / 'cab_row.webp') as source:
+        panel = material('Cabinet back', tex=texture(home_cubby_lamp.painted_cubby_panel(source)), flat=True)
+    back = [(x*.94, y*.90, -1) for x, y, _ in SQUARE]
+    # Draw the original wood/lamp art unchanged, then receive the real room light's
+    # shadow on a transparent coplanar inset. It contributes no pixels in glTF alone.
+    shelf_shadow = material('Shelf shadow receiver', (0, 0, 0, 0), flat=True, blend=True)
+    shelf_overlay = [(x * .992, y * .992, z + .003) for x, y, z in back]
+    node('Cubby', patch([quad(back)], panel), patch(walls(SQUARE, back), wood),
+         patch([quad(shelf_overlay)], shelf_shadow))
+    block('Beam', rail, wood)
+    block('PostPrototype', post, wood, mesh_only=True)
+    block('CornicePrototype', cornice, wood, mesh_only=True)
+    block('PlinthPrototype', plinth, wood, mesh_only=True)
+
+    # Rectify the source trapezoid so the board's perspective is provided
+    # by the mesh, not doubled by a baked perspective on the felt.
+    source = Image.open(ART / 'table_cut.webp').convert('RGB')
+
+    def table_crop(name, crop, cap=600):
+        return material(name, tex=texture(image('table_cut', cap, crop=crop, opaque=True)), flat=True)
+
+    felt = source.transform((576, 180), Image.Transform.QUAD,
+                           (284,40, 69,348, 1602,348, 1391,40), Image.Resampling.BICUBIC)
+    # Preserve the warm pool from the supplied PWA felt. The geometry still
+    # receives live light in the trim and sides; avoid neutralizing baked art.
+    felt_mat = material('PWA table felt', tex=texture(felt), flat=True)
+    edge_mat = table_crop('PWA table edge', (103, 352, 1569, 393), 640)
+    apron_mat = table_crop('PWA table apron', (103, 393, 1569, 521), 640)
+
+    # y=-.22 at the player-facing edge, +.5 at the rear. Four independent
+    # modeled edge strips keep their depth and do not cover the playing area.
+    near_y, far_y, apron_y = -.175, .455, -.42
+    outer = [(-.50, near_y, 0), (.50, near_y, 0), (.365, far_y, -1), (-.365, far_y, -1)]
+    inner = [(-.469, near_y+.055, -.075), (.469, near_y+.055, -.075),
+             (.345, far_y-.036, -.951), (-.345, far_y-.036, -.951)]
+    border = [quad([outer[i], outer[(i+1)%4], inner[(i+1)%4], inner[i]])
+              for i in range(4)]
+    front = [(-.50, apron_y, 0), (.50, apron_y, 0), outer[1], outer[0]]
+    # A small, inset receiver on the same plane; no color shown by glTF before the
+    # runtime assigns the directional shadow material. Same transform as the felt.
+    shadow_overlay = material('Felt shadow receiver', (0, 0, 0, 0), flat=True, blend=True)
+    center_y, center_z = (inner[0][1] + inner[2][1]) / 2, (inner[0][2] + inner[2][2]) / 2
+    overlay = [(x * .99, center_y + (y - center_y) * .99 + .0009,
+                center_z + (z - center_z) * .99 + .0005) for x, y, z in inner]
+    node('Table', patch([quad(inner)], felt_mat), patch(border, edge_mat),
+         patch([quad(front)], apron_mat),
+         patch([quad([front[0], outer[0], outer[3], (-.365, far_y-.15, -1)]),
+                quad([outer[1], front[1], (.365, far_y-.15, -1), outer[2]])], wood),
+         patch([quad(overlay)], shadow_overlay))
+
+    for name, art, side in [
+        ('Plaque','plaque',wood), ('Medal','medal',gold),
+        ('Drawer','drawer',wood),
+        ('RoundButton','roundbtn',gold), ('FindButton','redbtn',red),
+    ]:
+        object_(name, art, side)
+    age(wood)
+    cards()
+    medals()
+    for names, field in home_low_contact.each_field():
+        trace = material(names[0]+' contact occlusion', tex=texture(field), flat=True, blend=True)
+        for name in names:
+            node(name+'Contact', patch([quad(SQUARE)], trace))
+    weight()
+    hourglass()
+    die()
+    meeple()
+
+    # The visible handle is the existing PWA rounded brass edge, not a new button or nameplate.
+    mask = Image.new('L', (64, 192))
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, 86, 191), radius=24, fill=255)
+    face = Image.new('RGBA', mask.size)
+    colors = [(0,(110,68,20)), (.18,(185,133,47)), (.42,(243,213,138)), (.62,(215,164,70)), (1,(142,94,28))]
+    pix = face.load()
+    for x in range(64):
+        t = x / 63
+        lo, hi = next((a,b) for a,b in zip(colors,colors[1:]) if t <= b[0])
+        u = (t-lo[0]) / (hi[0]-lo[0])
+        rgb = [round(a+(b-a)*u) for a,b in zip(lo[1],hi[1])]
+        for y in range(192):
+            pix[x,y] = (*rgb, mask.getpixel((x,y)))
+    outline = edge(face)
+    edge_back = [(x*.95, y*.99, -1) for x, y, _ in outline]
+    case_face = material('Brass case edge', tex=texture(face), flat=True, cutout=True)
+    node('CaseEdge', patch([quad(SQUARE)], case_face), patch(walls(outline, edge_back), gold))
+
+    # Retain both original positions from RoomChrome. These two heads are
+    # meshes instead of stationary Compose gradients when Filament is visible.
+    rivet = Image.new('RGB', (48, 48))
+    shades = [(255,241,196), (184,134,58), (92,58,16)]
+    for y in range(48):
+        for x in range(48):
+            t = min(1, math.hypot(x - 23.5, y - 23.5) / 23.5) * 2
+            j = min(1, int(t))
+            f = t - j
+            rivet.putpixel((x, y), tuple(round(a + (b - a)*f) for a,b in zip(shades[j],shades[j+1])))
+    rivet_face = material('Painted brass rivet', tex=texture(rivet), flat=True)
+    segments = 24
+    rings = [[(.5*r*math.cos(i*math.tau/segments), .5*r*math.sin(i*math.tau/segments), z)
+              for i in range(segments)] for r, z in ((.4,.185),(.70,.13),(1,0))]
+    triangles = []
+    for i in range(segments):
+        j = (i+1) % segments
+        triangles.append(((0,0,.2), rings[0][i], rings[0][j]))
+        for inner, outer in zip(rings, rings[1:]):
+            triangles.extend(((inner[i], outer[i], outer[j]), (inner[i], outer[j], inner[j])))
+        triangles.append(((0,0,0), rings[-1][j], rings[-1][i]))
+    rivet_mesh = weight_mesh(triangles, rivet_face, lambda v: (v[0]+.5, .5-v[1]))
+    for i in range(2):
+        node(f'CaseRivet_{i}', rivet_mesh)
+
+    base = texture(Image.new('RGB',(4,4),(103,62,29)))
+    # The chest front carries the reference lamp response from #112; a
+    # second light pass altered its colours. The other faces are lit meshes.
+    spine = material('SpinePrototypeFront', tex=base, flat=True)
+    block('SpinePrototype', spine, wood, .99)
+    side_front = material('SidePrototypeFront', tex=base, flat=True)
+    card_side = material('Matte cardboard sides', (.23, .125, .061, 1), rough=.82)
+    seam = material('Shadow between lid and box', (.044, .022, .011, 1), rough=.9)
+
+    def side_ring(scale, depth):
+        return [(x * scale, y * scale, depth) for x, y, _ in SQUARE]
+
+    rim = side_ring(1, -.29)
+    mouth = side_ring(.982, -.305)
+    body = side_ring(.982, -.35)
+    back = side_ring(.977, -1)
+    node('SidePrototype', patch([quad(SQUARE)], side_front),
+         patch(walls(SQUARE, rim) + walls(rim, mouth) + walls(body, back) + [quad(back[::-1])], card_side),
+         patch(walls(mouth, body), seam))
+    label = material('Crisp text decal', tex=texture(Image.new('RGBA',(4,4),(0,0,0,0))),
+                     flat=True, blend=True)
+    node('LabelPrototype', patch([quad(SQUARE)], label))
+
+    for prototype, prefix, count, unique in [
+        ('Cubby', 'Cubby', 16, False), ('Beam', 'Beam', 16, False),
+        ('Medal', 'Medal', 3, False), ('RoundButton', 'RoundButton', 3, False),
+        ('SpinePrototype', 'Spine', 52, True), ('SidePrototype', 'Side', 8, True),
+        ('LabelPrototype', 'Label', 60, True),
+    ]:
+        proto = next(n for n in G['nodes'] if n['name'] == prototype)
+        for i in range(count):
+            name = f'{prefix}_{i}'
+            mid = proto['mesh']
+            if prefix == 'Beam':
+                variant = ('PostPrototype' if i < 5 else 'CornicePrototype' if i == 5
+                           else 'PlinthPrototype' if i == 6 else 'Beam')
+                mid = next(index for index, mesh in enumerate(G['meshes']) if mesh['name'] == variant)
+            if unique:
+                source = G['meshes'][mid]['primitives']
+                mat = dict(G['materials'][source[0]['material']])
+                mat['name'] = name+'Front'
+                unique_id = add('materials', **mat)
+                mid = add('meshes', name=name,
+                          primitives=[dict(source[0], material=unique_id), *source[1:]])
+            G['scenes'][0]['nodes'].append(add('nodes', name=name, mesh=mid))
+
+    G['buffers'] = [{'byteLength': len(DATA)}]
+    doc = json.dumps(G, separators=(',', ':')).encode()
+    doc += b' ' * (-len(doc) % 4)
+    DATA.extend(b'\0' * (-len(DATA) % 4))
+    OUT.write_bytes(struct.pack('<III', 0x46546c67, 2, 28 + len(doc) + len(DATA)) +
+                    struct.pack('<I4s',len(doc),b'JSON') + doc +
+                    struct.pack('<I4s',len(DATA),b'BIN\0') + DATA)
+    print(f'{len(G["nodes"])} unit meshes, {OUT.stat().st_size:,} bytes')
+
+
+if __name__ == '__main__':
+    main()

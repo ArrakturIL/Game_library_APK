@@ -1,5 +1,16 @@
 package app.nastolki.prototype.feature.room
 
+import app.nastolki.prototype.feature.room.home3d.HOME_SIDE_Z
+import app.nastolki.prototype.feature.room.home3d.HOME_SIDE_BOX_HEIGHT
+import app.nastolki.prototype.feature.room.home3d.HOME_SIDE_BOX_WIDTH
+import app.nastolki.prototype.feature.room.home3d.HOME_SIDE_WIDTH
+import app.nastolki.prototype.feature.room.home3d.homeCubbyLeft
+import app.nastolki.prototype.feature.room.home3d.homeRailTop
+import app.nastolki.prototype.feature.room.home3d.homeTouch
+import app.nastolki.prototype.feature.room.home3d.homeHit
+import app.nastolki.prototype.feature.room.home3d.LocalHomeRoom
+import app.nastolki.prototype.feature.room.home3d.homeChest
+import app.nastolki.prototype.feature.room.home3d.homeFallback
 import app.nastolki.prototype.ui.roomTap
 
 import app.nastolki.prototype.ui.Sfx
@@ -19,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -60,15 +72,18 @@ private val sideFloors = floatArrayOf(121f, 213f, 304f, 395f)
 @Composable
 internal fun SideShelf(
     items: List<GameDocument>, right: Boolean, cabinet: RoomRect, hidden: String?,
-    interactive: Boolean, choose: (GameDocument, Rect?) -> Unit,
+    interactive: Boolean, matches: Set<String>?, choose: (GameDocument, Rect?) -> Unit,
 ) {
     val u = cabinet.width / 390f
-    val column = cabinet.left + (if (right) 318.5f else 17.5f) * u
-    Box(Modifier.roomPlace(RoomRect(column - 6 * u, cabinet.top + 17 * u, 66 * u, 20 * u)), contentAlignment = Alignment.Center) {
+    val useSceneLayout = LocalHomeRoom.current != null
+    val column = cabinet.left + (if (useSceneLayout) homeCubbyLeft(if (right) 3 else 0) else if (right) 318.5f else 17.5f) * u
+    Box(Modifier.roomPlace(RoomRect(column - 6 * u, cabinet.top + 17 * u, 66 * u, 20 * u)).homeTouch(.191f), contentAlignment = Alignment.Center) {
         Text(if (right) "Частые" else "Любимые", style = roomCaption.copy(fontFamily = roomHand, color = goldText, fontSize = (11 * u).sp))
     }
-    val floors = sideFloors.filter { it * u <= cabinet.height }
-    if (items.isEmpty()) Box(Modifier.roomPlace(RoomRect(column, cabinet.top + (floors[0] - 52) * u, 54 * u, 52 * u)),
+    val floors = sideFloors.filter { it * u <= cabinet.height }.mapIndexed { row, floor ->
+        if (useSceneLayout) homeRailTop(row) else floor - 1f
+    }
+    if (items.isEmpty()) Box(Modifier.roomPlace(RoomRect(column, cabinet.top + (floors[0] - 52) * u, 54 * u, 52 * u)).homeTouch(.12f),
         contentAlignment = Alignment.BottomCenter) {
         Text(if (right) "встанут сами" else "отметь ♥ на столе", Modifier.padding(bottom = (10 * u).dp),
             textAlign = TextAlign.Center,
@@ -77,20 +92,24 @@ internal fun SideShelf(
     items.take(floors.size).forEachIndexed { i, game ->
         if (game.id == hidden) return@forEachIndexed
         // Nearly the cubby's width (owner, 19.12: at 42 the boxes filled less than half the shelf); 3 more for the side.
-        val size = 50f * u
-        FaceBox(game, RoomRect(column + .5f * u, cabinet.top + (floors[i] - 1) * u - size, size, size), u, interactive, right, choose)
+        val width = if (useSceneLayout) HOME_SIDE_BOX_WIDTH else 50f
+        val height = if (useSceneLayout) HOME_SIDE_BOX_HEIGHT else 50f
+        val inset = if (useSceneLayout) (HOME_SIDE_WIDTH - width) * .5f else .5f
+        val at = RoomRect(column + inset * u, cabinet.top + (floors[i] - height) * u, width * u, height * u)
+        FaceBox(game, at, u, interactive, right, i + if (right) 4 else 0, matches == null || game.id in matches, choose)
     }
 }
 
 @Composable
-private fun FaceBox(game: GameDocument, at: RoomRect, u: Float, interactive: Boolean, right: Boolean, choose: (GameDocument, Rect?) -> Unit) {
+private fun FaceBox(game: GameDocument, at: RoomRect, u: Float, interactive: Boolean, right: Boolean, slot: Int, matched: Boolean, choose: (GameDocument, Rect?) -> Unit) {
     val tap = roomTap(Sfx.SPINE, .36f, .9f)
     var origin by remember(game.id) { mutableStateOf<Rect?>(null) }
     val (face, ink) = boxColors(game)
     val cover = game.fields().coverUrl
     val depth = 3f * u
+    val light = if (matched) 1f else .32f
     // Lid edge above and the side to the right, drawn around the face.
-    Canvas(Modifier.roomPlace(RoomRect(at.left, at.top - depth, at.width + depth, at.height + depth))) {
+    Canvas(Modifier.roomPlace(RoomRect(at.left, at.top - depth, at.width + depth, at.height + depth)).alpha(light).homeFallback()) {
         val d = depth.dp.toPx()
         val top = if (cover.isBlank()) lerp(face, Color.White, .2f) else Color(0xFF2A1A0E)
         drawPath(Path().apply {
@@ -102,14 +121,16 @@ private fun FaceBox(game: GameDocument, at: RoomRect, u: Float, interactive: Boo
     }
     val shape = RoundedCornerShape(1.5.dp)
     Box(
-        Modifier.roomPlace(at).shadow(3.dp, shape).clip(shape).background(face)
+        Modifier.roomPlace(at).homeHit(HOME_SIDE_Z, interactive) { tap(); choose(game, origin) }
+            .homeChest(game, slot, u, visible = true, light = light, side = true).alpha(light)
+            .shadow(3.dp, shape).clip(shape).background(face)
             .onGloballyPositioned { origin = it.boundsInRoot() }
             .then(if (interactive) Modifier.semantics { contentDescription = game.title }
                 .clickable(role = Role.Button, onClickLabel = if (right) "Открыть часто играемую" else "Открыть любимую") { tap(); choose(game, origin) }
                 else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        LocalCover(cover, Modifier.matchParentSize(), scale = ContentScale.Crop) {
+        if (LocalHomeRoom.current?.shown != true) LocalCover(cover, Modifier.matchParentSize(), scale = ContentScale.Crop) {
             // No photo: the lid of the same brass-bound chest as the boxes on the shelves (owner, 19.12).
             ChestCover(game, u, Modifier.matchParentSize()) {
                 FittedSceneText(game.title,

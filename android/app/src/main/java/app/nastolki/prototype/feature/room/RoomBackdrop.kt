@@ -1,5 +1,6 @@
 package app.nastolki.prototype.feature.room
 
+import app.nastolki.prototype.feature.room.home3d.HomeRoomSurface
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.SoundPool
@@ -23,6 +24,7 @@ internal fun RoomBackdrop(
     flight: State<Float>,
     tilt: State<Offset>,
     stageModifier: Modifier,
+    homeEnabled: Boolean,
     content: @Composable BoxWithConstraintsScope.() -> Unit,
 ) {
     Box(Modifier.fillMaxSize().clipToBounds().background(Color(0xFF1B1009))) {
@@ -35,7 +37,9 @@ internal fun RoomBackdrop(
             },
             ContentScale.FillHeight,
         )
-        BoxWithConstraints(Modifier.padding(contentPadding).consumeWindowInsets(contentPadding).then(stageModifier), content = content)
+        HomeRoomSurface(tilt, homeEnabled) {
+            BoxWithConstraints(Modifier.padding(contentPadding).consumeWindowInsets(contentPadding).then(stageModifier), content = content)
+        }
     }
 }
 
