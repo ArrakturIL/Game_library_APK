@@ -131,12 +131,17 @@ private fun chestDraws(slot: Int, side: Boolean, rect: RoomRect, light: Float, f
 
 /**
  * The spine of a box as it stands on the shelf, laid on its side for the edge of the same box on the table
- * (owner, 22.12: they must match): [long] px along the title. Text drawing is main-thread only.
+ * (owner, 22.12: they must match): [long] px along the title. Call it on the main
+ * thread, where text may be drawn; the slow part of the baking goes elsewhere.
  */
-internal fun homeSpineStrip(title: String, color: Int, long: Int, thickness: Float, measurer: TextMeasurer, density: Density): Bitmap {
+internal suspend fun homeSpineStrip(title: String, color: Int, long: Int, thickness: Float, measurer: TextMeasurer, density: Density): Bitmap {
     val w = (long * thickness).roundToInt()
     val unit = long / HOME_SPINE_HEIGHT
-    val finish = boxFinish(title, color, w, long, unit, 0f, null, ChestCache.titleMask(title, w, long, unit, measurer, density))
+    val mask = ChestCache.titleMask(title, w, long, unit, measurer, density)
+    return withContext(Dispatchers.Default) { laid(boxFinish(title, color, w, long, unit, 0f, null, mask), w, long) }
+}
+
+private fun laid(finish: ChestFinish, w: Int, long: Int): Bitmap {
     val strip = Bitmap.createBitmap(long, w, Bitmap.Config.ARGB_8888)
     // The title climbs the standing spine; a quarter turn to the right makes it read along the table.
     Canvas(strip).apply {

@@ -62,13 +62,14 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.rememberTextMeasurer
-import app.nastolki.prototype.feature.room.home3d.homeSpineStrip
 import app.nastolki.prototype.R
 import app.nastolki.prototype.data.catalog.GameDocument
 import app.nastolki.prototype.data.catalog.GameFields
 import app.nastolki.prototype.data.covers.catalogCover
 import app.nastolki.prototype.ui.boxColors
+
+/** How thick the box is for one length of its cover, from the spine that stands on the shelf. */
+internal fun boxThickness(spine: RoomRect) = (spine.width / spine.height).coerceIn(.22f, .5f)
 
 /**
  * The box leaving the shelf (approved film game-box-v3, now in real 3D): the spine slides out and tips, the box
@@ -76,7 +77,7 @@ import app.nastolki.prototype.ui.boxColors
  * Cover in its own proportions, spine and sides drawn by code, a shadow that gathers as it comes down.
  */
 @Composable
-internal fun FlyingBox(game: GameDocument, source: RoomRect, layout: RoomLayout, progress: () -> Float) {
+internal fun FlyingBox(game: GameDocument, source: RoomRect, spine: Bitmap, layout: RoomLayout, progress: () -> Float) {
     val target = layout.openBox
     val context = LocalContext.current
     val cover = game.fields().coverUrl
@@ -86,14 +87,9 @@ internal fun FlyingBox(game: GameDocument, source: RoomRect, layout: RoomLayout,
         else withContext(Dispatchers.IO) { runCatching { catalogCover(context.applicationContext, cover) }.getOrNull() }
     }
     val (face, ink) = boxColors(game)
-    val thick = (source.width / source.height).coerceIn(.22f, .5f)
+    val thick = boxThickness(source)
     // The plain skin is ready on the first frame; the one with the cover is built off the main thread, so the
     // flight never stalls when the picture arrives.
-    val measurer = rememberTextMeasurer()
-    val glyphs = LocalDensity.current
-    val spine = remember(game.id, game.title, face, thick) {
-        homeSpineStrip(game.title, face.toArgb(), BoxSkin.LONG, thick, measurer, glyphs)
-    }
     val plain = remember(game.id, game.title, face, ink, cover, spine) {
         BoxSkin.build(context, game.title, face.toArgb(), ink.toArgb(), null, cover.isBlank(), spine)
     }

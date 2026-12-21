@@ -26,6 +26,11 @@ import app.nastolki.prototype.feature.filters.RoomOwner
 import app.nastolki.prototype.ui.RoomRect
 import app.nastolki.prototype.feature.filters.TableFilters
 import app.nastolki.prototype.feature.filters.TableObjects
+import app.nastolki.prototype.ui.boxColors
+import app.nastolki.prototype.feature.room.home3d.homeSpineStrip
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.rememberTextMeasurer
 import app.nastolki.prototype.ui.calmIvory
 import app.nastolki.prototype.ui.goldText
 import app.nastolki.prototype.ui.paperInk
@@ -79,7 +84,7 @@ import app.nastolki.prototype.feature.shelves.shelfRows
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
-private data class Flight(val id: String, val source: RoomRect, val game: GameDocument)
+private data class Flight(val id: String, val source: RoomRect, val game: GameDocument, val spine: Bitmap)
 
 @Composable
 internal fun LivingRoom(
@@ -193,6 +198,8 @@ internal fun LivingRoom(
             }
         }
 
+        val measurer = rememberTextMeasurer()
+        val openedFace = selectedId?.let(byId::get)?.let { boxColors(it).first.toArgb() } ?: 0
         LaunchedEffect(selectedId) {
             val target = selectedId?.let(byId::get)
             if (target == null) {
@@ -221,7 +228,9 @@ internal fun LivingRoom(
                     shelf.scrollToItem(row)
                     repeat(2) { withFrameMillis { } }
                 }
-                flight = Flight(target.id, rectOf(origin ?: bounds[target.id]) ?: layout.fallbackSpine, target)
+                val source = rectOf(origin ?: bounds[target.id]) ?: layout.fallbackSpine
+                // Baked before the box leaves the shelf: on the first frame of the flight it held the room up.
+                flight = Flight(target.id, source, target, homeSpineStrip(target.title, openedFace, BoxSkin.LONG, boxThickness(source), measurer, density))
                 if (!demo) {
                     prefs.opened(target.id)
                     shelfChanges++
@@ -347,7 +356,7 @@ internal fun LivingRoom(
                 Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = "Вернуть коробку на полку") { onClose() })
             }
             val boxTarget = layout.openBox
-            FlyingBox(selected, flight!!.source, layout, progress)
+            FlyingBox(selected, flight!!.source, flight!!.spine, layout, progress)
             if (arrived) FadeIn {
                 val fields = selected.fields()
                 val mid = layout.selectedMid

@@ -9,6 +9,7 @@ import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import app.nastolki.prototype.feature.room.home3d.homeSpineStrip
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,7 +26,7 @@ class TableBoxTest {
     @Test fun onTheTableTheBoxShowsTheSpineItHadOnTheShelf() {
         val density = Density(2f)
         val measurer = TextMeasurer(createFontFamilyResolver(context), density, LayoutDirection.Ltr)
-        fun strip(color: Int) = homeSpineStrip("Агрикола", color, BoxSkin.LONG, .3f, measurer, density)
+        fun strip(color: Int) = runBlocking { homeSpineStrip("Агрикола", color, BoxSkin.LONG, .3f, measurer, density) }
         val red = strip(Color.RED)
         assertEquals(BoxSkin.LONG to 154, red.width to red.height)
         assertTrue("the game's colour", !red.sameAs(strip(Color.BLUE)))
