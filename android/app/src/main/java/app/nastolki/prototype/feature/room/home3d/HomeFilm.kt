@@ -22,7 +22,9 @@ internal object HomeFilm {
     const val SCROLL = 5
     const val OPEN = 6
 
-    private val marks = listOf(Offset.Zero, Offset(-.9f, 0f), Offset(.9f, 0f), Offset(0f, .9f), Offset.Zero)
+    // The fourth is a phone held in the hand, not lying on a desk. The last is a tremor away from the first: between
+    // those two stills nothing may change but a hair's shift, or the shadows flicker on a real phone.
+    private val marks = listOf(Offset.Zero, Offset(-.9f, 0f), Offset(.9f, 0f), Offset(0f, -.9f), Offset(.02f, -.02f))
 
     /** Injected with adb run-as only; no sample catalog or sample cover is shipped in the APK. */
     fun fixture(context: Context): List<GameDocument> {

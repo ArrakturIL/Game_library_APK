@@ -11,7 +11,7 @@ ACTIVITY = PACKAGE + "/app.nastolki.prototype.MainActivity"
 # Half the S24's real density: enough to judge lettering and edges, still bearable for a software GPU.
 SIZE = (824, 1830)
 DENSITY = 320
-POSES = {"neutral": 0, "left": 1, "right": 2, "down": 3, "scroll": 5, "open": 6}
+POSES = {"neutral": 0, "left": 1, "right": 2, "held": 3, "tremor": 4, "scroll": 5, "open": 6}
 PNG = b"\x89PNG\r\n\x1a\n"
 
 

@@ -116,7 +116,7 @@ def main():
             finally:
                 (DIR / "motion-film-log.txt").write_text(marks(), encoding="utf-8")
         anrs = []
-        for number, name in enumerate(("neutral", "left", "right", "down")):
+        for number, name in enumerate(("neutral", "left", "right", "held")):
             try:
                 launch(number)
                 await_done(110)
