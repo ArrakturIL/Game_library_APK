@@ -20,9 +20,14 @@ class HomeOptionalFeltShadowTest {
     }
 
     @Test
-    fun shadowMaterialOnlyBindsWhenTheTablePrimitiveExists() {
-        assertNull(homeFeltShadowSlot(0))
-        assertNull(homeFeltShadowSlot(4))
-        assertEquals(4, homeFeltShadowSlot(5))
+    fun shadowMaterialOnlyBindsToTheDesignatedReceivers() {
+        assertNull(homeShadowSlot("Table", 0))
+        assertNull(homeShadowSlot("Table", 4))
+        assertEquals(4, homeShadowSlot("Table", 5))
+        assertNull(homeShadowSlot("Cubby_0", 2))
+        assertEquals(2, homeShadowSlot("Cubby_0", 3))
+        assertEquals(2, homeShadowSlot("Cubby_15", 3))
+        assertNull(homeShadowSlot("Side_0", 3))
+        assertNull(homeShadowSlot("Cards", 6))
     }
 }
