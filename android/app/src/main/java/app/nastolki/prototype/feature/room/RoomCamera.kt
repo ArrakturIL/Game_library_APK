@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.IntSize
 import app.nastolki.prototype.feature.room.case3d.CaseFilm
+import app.nastolki.prototype.ui.LocalRoomShown
 import app.nastolki.prototype.feature.room.case3d.LocalCaseBackdrop
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.withFrameNanos
@@ -143,7 +144,7 @@ internal fun RoomCamera(
         // While moving, the live shelves stay up until the 3D view has its first frame (or for good if it has none).
         val shelvesVisible = station == Station.SHELVES ||
             (station == Station.MOVING && ((broken || shelves == null) && t < CaseTimeline.TURN_START || !broken && !shown))
-        CompositionLocalProvider(LocalRoomChrome provides chrome) {
+        CompositionLocalProvider(LocalRoomChrome provides chrome, LocalRoomShown provides (station == Station.SHELVES)) {
             Box(Modifier.matchParentSize()
                 .then(if (station != Station.SHELVES) Modifier.clearAndSetSemantics {} else Modifier)
                 .graphicsLayer { alpha = if (shelvesVisible || station == Station.SHELVES) 1f else 0f }

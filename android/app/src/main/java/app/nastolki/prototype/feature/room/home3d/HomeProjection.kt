@@ -9,7 +9,7 @@ import kotlin.math.tan
 
 internal data class HomePoint(val x: Float, val y: Float)
 internal data class HomeTilt(val x: Float = 0f, val y: Float = 0f) {
-    fun significantFrom(previous: HomeTilt) = max(abs(x - previous.x), abs(y - previous.y)) >= .012f
+    fun significantFrom(previous: HomeTilt) = max(abs(x - previous.x), abs(y - previous.y)) >= .002f
 }
 internal data class HomeVector(val x: Float, val y: Float, val z: Float) {
     operator fun minus(b: HomeVector) = HomeVector(x - b.x, y - b.y, z - b.z)

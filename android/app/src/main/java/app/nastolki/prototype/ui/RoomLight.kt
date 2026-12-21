@@ -75,8 +75,9 @@ internal fun RoomLight(tilt: State<Offset>, focus: State<Float>, modifier: Modif
         onDispose { life.removeObserver(observer) }
     }
     var seconds by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(active, moving) {
-        if (active && moving) {
+    val shown = LocalRoomShown.current
+    LaunchedEffect(active, moving, shown) {
+        if (active && moving && shown) {
             val first = withFrameMillis { it }
             while (true) {
                 delay(33)

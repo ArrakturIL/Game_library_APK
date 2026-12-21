@@ -11,10 +11,12 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -29,6 +31,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.nastolki.prototype.feature.shelves.chest.ChestCache
+import app.nastolki.prototype.ui.LocalRoomShown
 import app.nastolki.prototype.ui.RoomRect
 import android.util.Log
 
@@ -67,22 +70,25 @@ internal class HomeRoomState {
         }
     }
 
-    fun depth(z: Float, tabletop: String?): Float {
-        if (tabletop !in CONTACT_PROPS) return z
-        val table = parts.values.asSequence().flatten().firstOrNull { it.node == "Table" }
-        val prop = parts.values.asSequence().flatten().firstOrNull { it.node == tabletop }
-        return seated(table, prop)?.z ?: z
+    /** Where the objects on the table stand. Kept between frames: every label asks for it whenever the phone leans. */
+    private val seats by derivedStateOf {
+        val nodes = parts.values.flatten()
+        val table = nodes.firstOrNull { it.node == "Table" }
+        nodes.filter { it.node in CONTACT_PROPS }.associate { it.node to (seated(table, it) ?: it) }
     }
+
+    fun depth(z: Float, tabletop: String?): Float = tabletop?.let(seats::get)?.z ?: z
+
+    /** [frame] for the scene: leaning the phone changes only the camera, so the same list is handed over again. */
+    val picture by derivedStateOf { frame() }
 
     fun frame(): List<HomeDraw> {
         if (surface.width < 1f || surface.height < 1f) return emptyList()
         val nodes = parts.values.flatten() + sliding?.invoke().orEmpty()
-        val table = nodes.firstOrNull { it.node == "Table" }
+        val seated = seats
         val still = listOf(HomeDraw("Wall", surface.copy(left = -surface.width * .11f, top = -8f,
             width = surface.width * 1.22f, height = surface.height + 16f), -.70f, .03f)) +
-            nodes.map { node ->
-                if (node.node in CONTACT_PROPS) seated(table, node) ?: node else node
-            }
+            nodes.map { seated[it.node] ?: it }
         val opening = move ?: return still
         val p = opening.progress()
         return if (p <= 0f) still else still.map { opening.at(it, p, surface) }
@@ -107,6 +113,7 @@ internal fun HomeRoomSurface(tilt: State<Offset>, enabled: Boolean, content: @Co
     var sequence by remember { mutableStateOf(Offset.Zero) }
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val onScreen by rememberUpdatedState(LocalRoomShown.current)
     DisposableEffect(supported, context, lifecycle) {
         val s = if (supported && !failed) runCatching { HomeScene(context) {
             room.shown = true
@@ -114,7 +121,7 @@ internal fun HomeRoomSurface(tilt: State<Offset>, enabled: Boolean, content: @Co
         } }.onFailure { failed = true; Log.w(HOME_RENDERER_TAG, "Filament constructor failed; using Compose artwork", it) }.getOrNull() else null
         engine = s
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) s?.setActive(true)
+            if (event == Lifecycle.Event.ON_RESUME) s?.setActive(onScreen)
             if (event == Lifecycle.Event.ON_PAUSE) s?.setActive(false)
         }
         lifecycle.addObserver(observer)
@@ -126,12 +133,14 @@ internal fun HomeRoomSurface(tilt: State<Offset>, enabled: Boolean, content: @Co
             s?.destroy()
         }
     }
+    LaunchedEffect(engine, onScreen) {
+        engine?.setActive(onScreen && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+    }
     LaunchedEffect(engine) {
-        engine?.setActive(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
         val s = engine ?: return@LaunchedEffect
         snapshotFlow {
             val raw = if (HomeFilm.on) sequence else tilt.value
-            Triple(room.frame(), HomeTilt(raw.x, -raw.y), room.startupSpines)
+            Triple(room.picture, HomeTilt(raw.x, -raw.y), room.startupSpines)
         }.collect { (nodes, pose, startupSpines) ->
             if (HomeFilm.on || pose.significantFrom(room.tilt)) room.tilt = pose
             s.update(nodes, room.tilt, force = HomeFilm.on, startupSpines = startupSpines)

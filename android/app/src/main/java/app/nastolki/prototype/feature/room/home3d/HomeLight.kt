@@ -4,6 +4,7 @@ import com.google.android.filament.Engine
 import com.google.android.filament.EntityManager
 import com.google.android.filament.LightManager
 import com.google.android.filament.Scene
+import com.google.android.filament.Texture
 import com.google.android.filament.View
 import kotlin.math.PI
 import kotlin.math.abs
@@ -103,10 +104,6 @@ internal class HomeLight(private val engine: Engine, private val scene: Scene) {
         constantBias = .0005f
         normalBias = .5f
         blurWidth = blur
-        // The blurred map starts a hair away from the object; the last millimetres are traced on screen.
-        screenSpaceContactShadows = true
-        stepCount = 8
-        maxShadowDistance = .08f
     }
 
     /** Sets the lamp swinging as the room comes into view. */
@@ -139,9 +136,14 @@ internal class HomeLight(private val engine: Engine, private val scene: Scene) {
         }
 
         /** Soft shadow edges and darker corners where the light does not reach. */
-        fun prepare(view: View) {
+        fun prepare(engine: Engine, view: View) {
             view.setShadowType(View.ShadowType.VSM)
-            view.vsmShadowOptions = View.VsmShadowOptions().apply { lightBleedReduction = .15f }
+            view.vsmShadowOptions = View.VsmShadowOptions().apply {
+                lightBleedReduction = .15f
+                // A tile lies closer to the felt than half floats can tell apart over the lamp's whole reach:
+                // its shadow came and went with every move of the lamp (owner, 22.12).
+                highPrecision = Texture.isTextureFormatMipmappable(engine, Texture.InternalFormat.RG32F)
+            }
             view.ambientOcclusionOptions = View.AmbientOcclusionOptions().apply {
                 enabled = true
                 radius = .3f

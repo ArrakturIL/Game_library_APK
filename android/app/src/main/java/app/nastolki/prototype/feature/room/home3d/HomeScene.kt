@@ -20,6 +20,7 @@ import com.google.android.filament.gltfio.AssetLoader
 import com.google.android.filament.gltfio.Gltfio
 import com.google.android.filament.gltfio.ResourceLoader
 import com.google.android.filament.gltfio.UbershaderProvider
+import app.nastolki.prototype.ui.ROOM_FRAME_NANOS
 import java.nio.ByteBuffer
 
 internal const val HOME_RENDERER_TAG = "HomeRenderer"
@@ -62,6 +63,7 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
     private var active = true
     private var loading = true
     private var warmed = 0
+    private var drawnAt = 0L
     private var first = true
     private var startupWaitLogged = false
     private var requiredStartupSpines: Set<String>? = null
@@ -78,7 +80,7 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
         view.camera = camera
         view.colorGrading = grading
         view.antiAliasing = View.AntiAliasing.FXAA
-        HomeLight.prepare(view)
+        HomeLight.prepare(engine, view)
         renderer.clearOptions = renderer.clearOptions.apply {
             clear = true
             clearColor = doubleArrayOf(.026, .014, .009, 1.0)
@@ -163,6 +165,8 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
         if (viewport.width < 2 || viewport.height < 2 || draws.isEmpty()) return
         val target = if (warming) warm else chain?.takeIf { ui?.isReadyToRender == true } ?: return
         if (!dirty && !warming) return
+        if (frameTimeNanos - drawnAt < ROOM_FRAME_NANOS) { request(); return }
+        drawnAt = frameTimeNanos
         val projection = HomeProjection(viewport.width.toFloat(), viewport.height.toFloat())
         if (meshesDirty) { meshes.update(draws, projection); lamps.update(draws, projection); meshesDirty = false }
         val eye = projection.eye(tilt)

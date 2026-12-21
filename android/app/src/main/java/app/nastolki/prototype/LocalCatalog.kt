@@ -1,6 +1,7 @@
 package app.nastolki.prototype
 
 import app.nastolki.prototype.feature.room.home3d.HomeFilm
+import app.nastolki.prototype.ui.LocalRoomLeans
 import app.nastolki.prototype.ui.BoxColorProvider
 import app.nastolki.prototype.ui.PaperToast
 import app.nastolki.prototype.feature.card.CatalogForm
@@ -257,7 +258,8 @@ internal fun LocalCatalog(store: CatalogStore, invite: String? = null, onInviteS
             Scaffold(snackbarHost = { SnackbarHost(toast) { PaperToast(it.visuals.message) } }, contentWindowInsets = WindowInsets.safeDrawing) { padding ->
                 Box(Modifier.fillMaxSize()) {
                     val marks = remember(pool, circle?.id, profile.accountId, ownIds) { shelfMarks(pool, circle != null, profile.accountId, ownIds) }
-                    CompositionLocalProvider(LocalShelfMarks provides marks) { BoxColorProvider(pool) {
+                    val covered = panel != null || showIndex || editorOpen || infoOpen
+                    CompositionLocalProvider(LocalShelfMarks provides marks, LocalRoomLeans provides !covered) { BoxColorProvider(pool) {
                         LivingRoom(
                             shelfPool, matching, filters, local == null && !readError && filmGames.isEmpty(), readError && filmGames.isEmpty(), filmGames.isNotEmpty(),
                             selectedId, rollId, searchOpen, query, sound, shelf,
