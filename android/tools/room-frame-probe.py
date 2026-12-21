@@ -21,7 +21,7 @@ def adb(*args, timeout=12, data=None):
 
 
 def capture(out, log_path, pose="neutral"):
-    deadline = time.monotonic() + 65
+    deadline = time.monotonic() + 150
     while time.monotonic() < deadline:
         log = log_path.read_text(errors="replace")
         if frame_ready(log, pose):

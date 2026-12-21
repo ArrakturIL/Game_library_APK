@@ -29,4 +29,19 @@ class HomeLampSwayTest {
         repeat(40) { lamp.step(HomeTilt(-1f, 1f), 2f); assertTrue(lamp.x in -2f..1f && lamp.y in -1f..2f) }
         assertEquals(-1f, lamp.x, 0f)
     }
+
+    @Test fun onlyAPhoneThatIsSlowMostOfTheTimeLosesTheDarkCorners() {
+        fun run(gapMs: (Int) -> Long): Int {
+            val pace = HomePace()
+            var now = 1L
+            return (0 until 400).count { now += gapMs(it) * 1_000_000; pace.late(now, moving = true) }
+        }
+        assertEquals(0, run { if (it % 5 == 0) 60 else 9 })
+        assertEquals(1, run { 34 })
+    }
+
+    @Test fun theStillRoomIsNotTakenForSlowFrames() {
+        val pace = HomePace()
+        repeat(300) { assertFalse(pace.late(1L + it * 1_000_000_000L, moving = false)) }
+    }
 }
