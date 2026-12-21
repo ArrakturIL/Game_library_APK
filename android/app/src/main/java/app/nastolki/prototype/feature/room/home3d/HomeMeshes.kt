@@ -25,11 +25,11 @@ internal data class HomeDraw(
 )
 
 /**
- * A row sliding in reaches below the cabinet unseen, behind the lower [mask]: its shadow on the table would come from
- * nowhere. The plinth itself stands in front of the mask and keeps its shadow.
+ * A row sliding out sticks up over the cabinet unseen, behind the upper [mask]: the lamp above would throw its shadow
+ * on the table from nowhere. The crown itself stands in front of the mask and keeps its shadow.
  */
 internal fun castsHomeShadow(d: HomeDraw, mask: HomeDraw?) = d.lit &&
-    (mask == null || d.z > mask.z || d.rect.bottom <= mask.rect.top || SLIDING.none(d.node::startsWith))
+    (mask == null || d.z > mask.z || d.rect.top >= mask.rect.bottom || SLIDING.none(d.node::startsWith))
 
 private val SLIDING = listOf("Spine_", "Cubby_", "Beam_")
 
@@ -46,7 +46,7 @@ internal class HomeMeshes(
         TextureSampler.WrapMode.CLAMP_TO_EDGE).apply { anisotropy = 4f }
 
     fun update(draws: List<HomeDraw>, p: HomeProjection) {
-        val mask = draws.firstOrNull { it.node == "Mask_1" }
+        val mask = draws.firstOrNull { it.node == "Mask_0" }
         val names = draws.mapTo(mutableSetOf(), HomeDraw::node)
         for (previous in (active.keys - names)) {
             scene.removeEntity(seen.getValue(previous))
