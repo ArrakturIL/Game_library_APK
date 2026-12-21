@@ -301,7 +301,8 @@ def age(wood):
 
 def cards():
     source = Image.open(ART / 'cards.webp').convert('RGBA')
-    edge_ink = material('Card stock', (.39, .22, .085, 1), rough=.75)
+    # The cut edge is matte paper; the gold is printed only on the faces.
+    edge_ink = material('Card stock', (.55, .47, .35, 1), rough=.90)
     primitives = []
     for i, layer in enumerate(home_cards_mesh.paint_layers(source)):
         # Outside the visible print, repeat adjacent color from this same
