@@ -293,9 +293,9 @@ internal fun LivingRoom(
             translationX = (at.left - layout.table.left).dp.toPx() - tilt.value.x * 2.dp.toPx()
             translationY = (at.top - layout.table.top).dp.toPx() - tilt.value.y * 1.dp.toPx()
         }, ContentScale.FillBounds)
-        // The 3D room has its own lamps; over an opened game the drawn one still darkens the room around the table.
-        if (home?.shown != true || lifted) RoomLight(tilt, focusProgress, Modifier.fillMaxSize().homeWholeSurface(home, sceneOrigin)
-            .graphicsLayer { alpha = if (home?.shown == true) progress() else 1f })
+        // The 3D room has its own lamps and takes only the dust; over an opened game the drawn lamp still darkens the room.
+        RoomLight(tilt, focusProgress, Modifier.fillMaxSize().homeWholeSurface(home, sceneOrigin),
+            lamp = { if (home?.shown == true) progress() else 1f })
 
         if (interactive) {
             if (searchOpen) {
