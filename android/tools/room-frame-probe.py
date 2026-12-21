@@ -8,8 +8,10 @@ import time
 
 PACKAGE = "app.nastolki.prototype.compose"
 ACTIVITY = PACKAGE + "/app.nastolki.prototype.MainActivity"
-SIZE = (412, 915)
-POSES = {"neutral": 0, "left": 1, "right": 2, "down": 3}
+# Half the S24's real density: enough to judge lettering and edges, still bearable for a software GPU.
+SIZE = (824, 1830)
+DENSITY = 320
+POSES = {"neutral": 0, "left": 1, "right": 2, "down": 3, "scroll": 5, "open": 6}
 PNG = b"\x89PNG\r\n\x1a\n"
 
 
@@ -42,16 +44,19 @@ def frame_ready(log, pose):
                                     for line in log.splitlines())
 
 
-def main(out, pose):
-    out.mkdir(parents=True, exist_ok=True)
+def install():
     assert adb("shell", "getprop", "ro.kernel.qemu").strip() == b"1", "Emulator only"
     apk = Path("android/app/build/outputs/apk/debug/app-debug.apk")
     fixture = Path("android/tools/room-reference-games.json")
     adb("install", "-r", str(apk), timeout=70)
     adb("shell", "wm", "size", f"{SIZE[0]}x{SIZE[1]}")
-    adb("shell", "wm", "density", "160")
+    adb("shell", "wm", "density", str(DENSITY))
     adb("shell", "run-as", PACKAGE, "mkdir", "-p", "files")
     adb("shell", "run-as", PACKAGE, "tee", "files/home-film-games.json", data=fixture.read_bytes())
+
+
+def shoot(out, pose):
+    out.mkdir(parents=True, exist_ok=True)
     adb("shell", "input", "keyevent", "82")
     adb("shell", "am", "force-stop", PACKAGE)
     adb("logcat", "-b", "main", "-c")
@@ -75,7 +80,15 @@ def main(out, pose):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--pose", choices=POSES, default="neutral")
+    parser.add_argument("--pose", choices=[*POSES, "all"], default="neutral")
     args = parser.parse_args()
-    main(args.output, args.pose)
+    install()
+    failed = []
+    for pose in POSES if args.pose == "all" else [args.pose]:
+        try:
+            shoot(args.output / pose, pose)
+        except (RuntimeError, subprocess.SubprocessError) as error:
+            failed.append(f"{pose}: {error}")
+    if failed:
+        raise SystemExit("\n".join(failed))
 
