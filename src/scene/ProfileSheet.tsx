@@ -6,6 +6,9 @@ import type { Game, Library } from '../data/types'
 import { findCode, formatCode, joinLink } from '../server/api'
 import { plural } from '../plural'
 import { cloud, type SyncState } from '../useSync'
+import { setSound, soundOn } from '../sound'
+import { InkCheck } from './InkCheck'
+import { setTilt, tiltNeedsAsk, tiltOn } from './tilt'
 
 interface Props {
   /** «Мои игры» и профиль этого телефона */
@@ -45,6 +48,8 @@ export function ProfileSheet({ library, circles, games, sync, invite, onOpenCirc
   const [copied, setCopied] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [sound, setSoundState] = useState(soundOn)
+  const [tilt, setTiltState] = useState(tiltOn)
   const n = games.length
 
   const act = async (fn: () => Promise<string | undefined>) => {
@@ -331,10 +336,16 @@ export function ProfileSheet({ library, circles, games, sync, invite, onOpenCirc
                   <p className="fabout">Общая библиотека (семья, друзья) — отдельно, по коду. На её полках игры всех, кто в ней, а твои остаются твоими.</p>
                   <div className="row2">
                     <button type="button" className="pf-btn" onClick={() => setForm('login')}>Войти</button>
-                    <button type="button" className="pf-btn" onClick={() => setForm('register')}>Создать профиль</button>
+                    <button type="button" className="pf-btn ghost" onClick={() => setForm('register')}>Создать профиль</button>
                   </div>
                   <button type="button" className="pf-link" onClick={save} disabled={!n}>Сохранить копию в файл</button>
                 </>
+              )}
+              {!form && (
+                <div className="ticks">
+                  <InkCheck label="Звук" on={sound} onToggle={() => { setSound(!sound); setSoundState(!sound) }} />
+                  {tiltNeedsAsk() && <InkCheck label="Наклон" on={tilt} onToggle={() => void setTilt(!tilt).then(setTiltState)} />}
+                </div>
               )}
             </div>
           </section>

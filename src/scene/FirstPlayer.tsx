@@ -1,3 +1,4 @@
+import { play } from '../sound'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { animate, motion, useMotionValue } from 'motion/react'
@@ -8,8 +9,12 @@ import token from '../assets/scene/first_token.webp'
 interface Pt { id: number; x: number; y: number; color: string }
 type Phase = 'wait' | 'spin' | 'done'
 
-const ARM_MS = 1500
+/** Пауза, потом видимый отсчёт 3-2-1, потом лампа (как в APK). */
+const ARM_MS = 350
+const COUNT_MS = 600
 const isIOS = typeof navigator !== 'undefined' && /iP(hone|ad|od)/.test(navigator.userAgent)
+/** Лампа щёлкает от мипла к миплу, чем ближе к концу, тем выше. */
+const step = (i: number, of: number) => play('CLICK', 0.2, 0.85 + (0.45 * i) / Math.max(1, of))
 const buzz = (ms: number) => {
   try { navigator.vibrate?.(ms) } catch { /* iPhone не умеет */ }
 }
@@ -19,7 +24,7 @@ const TITLES: Record<PickMode, string> = { first: 'Кто ходит первы�
 
 /**
  * «Кто первый»: все кладут палец на сукно, под каждым пальцем встаёт мипл своего цвета.
- * Через полторы секунды без изменений свет лампы обегает миплы и останавливается на одном.
+ * После отсчёта 3-2-1 без изменений свет лампы обегает миплы и останавливается на одном.
  * Тот же жест раздаёт порядок хода и делит на команды.
  */
 export function FirstPlayer({ onClose }: { onClose: () => void }) {
@@ -32,6 +37,7 @@ export function FirstPlayer({ onClose }: { onClose: () => void }) {
   const [order, setOrder] = useState<number[]>([])
   const [shown, setShown] = useState(0)
   const [team, setTeam] = useState<number[]>([])
+  const [count, setCount] = useState(0)
   const live = useRef(new Set<number>())
   const timers = useRef<number[]>([])
   const arm = useRef<number | undefined>(undefined)
@@ -50,6 +56,7 @@ export function FirstPlayer({ onClose }: { onClose: () => void }) {
 
   const reset = useCallback(() => {
     clearTimers()
+    setCount(0)
     setPhase('wait')
     setLit(null)
     setWinner(null)
@@ -74,34 +81,44 @@ export function FirstPlayer({ onClose }: { onClose: () => void }) {
       let t = 0
       for (let i = 0; i < 9; i++) {
         t += 60 + i * 25
-        later(() => { setTeam(pickTeams(ps.length, k)); buzz(8) }, t)
+        later(() => { setTeam(pickTeams(ps.length, k)); step(i, 9); buzz(8) }, t)
       }
       const final = pickTeams(ps.length, k)
-      later(() => { setTeam(final); setPhase('done'); buzz(70) }, t + 300)
+      later(() => { setTeam(final); setPhase('done'); play('COINS', 0.42); buzz(70) }, t + 300)
       return
     }
     const ord = pickOrder(ps.length)
     const w = ord[0]
     const path = spinPath(ps.length, ring.indexOf(w), 10 + Math.floor(cryptoRnd() * ps.length))
     let t = 0
-    for (const [pos, d] of path) {
+    path.forEach(([pos, d], i) => {
       t += d
-      later(() => { setLit(ring[pos]); buzz(6) }, t)
-    }
+      later(() => { setLit(ring[pos]); step(i, path.length); buzz(6) }, t)
+    })
     later(() => {
       setWinner(w)
       setPhase('done')
+      play('COINS', 0.42)
       buzz(90)
       if (m === 'order') {
         setOrder(ord)
-        ord.forEach((_, i) => later(() => setShown(i + 1), 250 + i * 280))
+        ord.forEach((_, i) => later(() => { setShown(i + 1); if (i) step(i, ord.length) }, 250 + i * 280))
       }
     }, t + 350)
   }, [])
 
   const rearm = useCallback(() => {
     window.clearTimeout(arm.current)
-    if (st.current.phase === 'wait' && live.current.size >= 2) arm.current = window.setTimeout(decide, ARM_MS)
+    setCount(0)
+    if (st.current.phase !== 'wait' || live.current.size < 2) return
+    const tick = (n: number) => {
+      setCount(n)
+      if (!n) return decide()
+      play('CLICK', 0.22, 0.8 + (3 - n) * 0.12)
+      buzz(7)
+      arm.current = window.setTimeout(tick, COUNT_MS, n - 1)
+    }
+    arm.current = window.setTimeout(tick, ARM_MS, 3)
   }, [decide])
 
   // Пальцы: pointer-события, по одному миплу на касание. Кнопки работают как обычно.
@@ -247,6 +264,7 @@ export function FirstPlayer({ onClose }: { onClose: () => void }) {
           </div>
         )
       })}
+      {count > 0 && <b key={count} className="cnt" aria-live="polite">{count}</b>}
       <div className="hint">
         {hint}
         {phase === 'wait' && n === 0 && isIOS && <small>на iPhone — до 5 пальцев одновременно</small>}

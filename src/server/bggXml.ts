@@ -26,6 +26,10 @@ export interface BggThing {
   /** рейтинги по жанрам: familygames, strategygames, partygames… */
   subdomains: string[]
   isExpansion: boolean
+  /** серии BGG («Series: …» без приставки): по ним подсказываем, какие игры собрать в одну стопку */
+  series: string[]
+  /** у дополнения — номера основных игр, к которым оно выходит */
+  expands: number[]
 }
 
 export interface BggHit {
@@ -122,6 +126,11 @@ export function parseThings(xml: string): BggThing[] {
         mechanics: linkValues('boardgamemechanic'),
         subdomains: ranks.filter((r) => attr(r, 'type') === 'family').map((r) => attr(r, 'name') ?? '').filter(Boolean),
         isExpansion: attr(it, 'type') === 'boardgameexpansion',
+        series: linkValues('boardgamefamily').filter((v) => /^Series:/i.test(v)).map((v) => v.replace(/^Series:\s*/i, '').trim()).filter(Boolean),
+        // У дополнения ссылка на основную игру помечена inbound="true"; без пометки — это его собственные дополнения.
+        expands: attr(it, 'type') === 'boardgameexpansion'
+          ? links.filter((l) => attr(l, 'type') === 'boardgameexpansion' && attr(l, 'inbound') === 'true').map((l) => pos(attr(l, 'id'))).filter((n): n is number => !!n)
+          : [],
       },
     ]
   })

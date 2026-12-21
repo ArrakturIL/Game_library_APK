@@ -2,30 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { animate, motion, useMotionValue } from 'motion/react'
 import { ToolShell } from './ToolShell'
 import { createSand } from './sand'
+import { play } from '../sound'
 import glass from '../assets/scene/hourglass_empty.webp'
 
 const PRESETS = [30, 60, 120, 180]
 const KEY = 'nastolki:glass'
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.ceil(s % 60) === 60 ? 0 : Math.ceil(s % 60)).padStart(2, '0')}`
-
-/** Короткий звон в конце (WebAudio, без файлов). */
-function chime() {
-  try {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
-    const ac = new Ctx()
-    for (const [f, d] of [[880, 0], [1320, 0.12]] as const) {
-      const o = ac.createOscillator()
-      const g = ac.createGain()
-      o.frequency.value = f
-      g.gain.setValueAtTime(0.0001, ac.currentTime + d)
-      g.gain.exponentialRampToValueAtTime(0.3, ac.currentTime + d + 0.02)
-      g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + d + 0.9)
-      o.connect(g).connect(ac.destination)
-      o.start(ac.currentTime + d)
-      o.stop(ac.currentTime + d + 1)
-    }
-  } catch { /* без звука */ }
-}
 
 /**
  * Песочные часы: тап переворачивает (как настоящие: сколько насыпалось вниз — столько теперь сыплется).
@@ -70,7 +52,7 @@ export function Hourglass({ onClose }: { onClose: () => void }) {
       if (s <= 0) {
         setRunning(false)
         setRing(true)
-        chime()
+        play('SAND_END', 0.32)
         try { navigator.vibrate?.([200, 100, 200]) } catch { /* iPhone */ }
         return
       }
@@ -97,6 +79,7 @@ export function Hourglass({ onClose }: { onClose: () => void }) {
       setFlip(false)
       end.current = Date.now() + nl * 1000
       setRunning(nl > 0)
+      play('KNOCK', 0.42, 0.9)
       try { navigator.vibrate?.(15) } catch { /* iPhone */ }
     })
   }
@@ -118,7 +101,7 @@ export function Hourglass({ onClose }: { onClose: () => void }) {
   return (
     <ToolShell title="Песочные часы" onClose={onClose} className="t-glass">
       <div className="glasswrap">
-        <motion.button type="button" style={{ rotate: rot, scale: lift }} className={`hg${ring ? ' ring' : ''}`} onClick={turn} aria-label="Перевернуть часы">
+        <motion.button type="button" style={{ rotate: rot, scale: lift }} className={`hg${ring ? ' ring' : ''}`} onClick={turn} data-quiet aria-label="Перевернуть часы">
           <canvas ref={canvas} />
         </motion.button>
         <div className="hgrow">
@@ -133,6 +116,7 @@ export function Hourglass({ onClose }: { onClose: () => void }) {
         {PRESETS.map((s) => (
           <button key={s} type="button" className={total === s ? 'on' : ''} onClick={() => choose(s)}>{s < 60 ? `${s} с` : `${s / 60} мин`}</button>
         ))}
+        <i className="brk" />
         <button type="button" onClick={() => choose(Math.max(10, total - 10))} aria-label="Меньше на 10 секунд">−10</button>
         <button type="button" onClick={() => choose(Math.min(3600, total + 10))} aria-label="Больше на 10 секунд">+10</button>
       </div>

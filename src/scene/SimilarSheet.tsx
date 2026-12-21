@@ -1,3 +1,4 @@
+import { ArtChoice } from './ArtChoice'
 import type { Game, NewGame } from '../data/types'
 
 interface Props {
@@ -19,16 +20,13 @@ export function SimilarSheet({ game, draft, onYes, onNo, onClose }: Props) {
         По коду это <b>«{draft.title}»</b>{draft.year ? `, ${draft.year}` : ''}. На полке уже стоит <b>«{game.title}»</b>.
       </p>
       <div className="choices">
-        <button type="button" className="choice" onClick={onYes}>
-          <b>Да, это она</b>
-          <span>
-            Запомню код{rename ? `, исправлю название на «${draft.title}»` : ''} и добавлю то, чего не хватало{draft.coverUrl && !game.coverUrl ? ', с обложкой' : ''}
-          </span>
-        </button>
-        <button type="button" className="choice" onClick={onNo}>
-          <b>Нет, другая игра</b>
-          <span>Поставлю на полку новую</span>
-        </button>
+        <ArtChoice
+          icon="yes"
+          title="Да, это она"
+          hint={`Запомню код${rename ? `, исправлю название на «${draft.title}»` : ''} и добавлю то, чего не хватало${draft.coverUrl && !game.coverUrl ? ', с обложкой' : ''}`}
+          onClick={onYes}
+        />
+        <ArtChoice icon="no" title="Нет, другая игра" hint="Поставлю на полку новую" onClick={onNo} />
       </div>
     </div>
   )

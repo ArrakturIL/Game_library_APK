@@ -3,7 +3,7 @@ import { resolveCode, type ResolveDeps } from './resolveCode'
 import type { BggThing } from '../server/bggXml'
 import type { Game } from './types'
 
-const thing: BggThing = { id: 13, name: 'CATAN', altNames: ['Колонизаторы'], minPlayers: 3, maxPlayers: 4, categories: [], mechanics: [], subdomains: [], isExpansion: false }
+const thing: BggThing = { id: 13, name: 'CATAN', altNames: ['Колонизаторы'], minPlayers: 3, maxPlayers: 4, categories: [], mechanics: [], subdomains: [], isExpansion: false, series: [], expands: [] }
 const deps = (info: Partial<Awaited<ReturnType<ResolveDeps['lookupBarcode']>>>, things: () => Promise<BggThing[]> = async () => [thing]): ResolveDeps => ({
   lookupBarcode: async (code) => ({ code, candidates: [], verified: false, ...info }),
   thingsBgg: things,

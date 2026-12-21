@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import * as CANNON from 'cannon-es'
 import { cryptoRnd } from '../data/firstPlayer'
+import { DICE_STYLES, type DiceStyle, paintFace } from './diceSkin'
 
 /**
  * Настоящие 3D-кубики: three.js рисует, cannon-es бросает (гравитация, удары о борта, отскоки).
@@ -22,56 +23,39 @@ const PIPS: Record<number, [number, number][]> = {
 const SIZE = 0.95
 const rnd = (a: number, b: number) => a + cryptoRnd() * (b - a)
 
-function faceTextures(v: number) {
-  const S = 256
-  const color = document.createElement('canvas')
-  color.width = color.height = S
-  const c = color.getContext('2d')!
-  const bg = c.createRadialGradient(S * 0.35, S * 0.3, S * 0.05, S * 0.5, S * 0.5, S * 0.75)
-  bg.addColorStop(0, '#FFFCF2')
-  bg.addColorStop(1, '#EADBB8')
-  c.fillStyle = bg
-  c.fillRect(0, 0, S, S)
+/** Лунки точек для рельефа: одни на все материалы. */
+function faceBump(v: number) {
+  const S = 192
   const bump = document.createElement('canvas')
   bump.width = bump.height = S
   const b = bump.getContext('2d')!
   b.fillStyle = '#fff'
   b.fillRect(0, 0, S, S)
-  const red = v === 1
-  const r = (red ? 0.15 : 0.085) * S
+  const r = (v === 1 ? 0.12 : 0.085) * S
   for (const [x, y] of PIPS[v]) {
     const px = x * S
     const py = y * S
-    // лунка: тёмная краска с бликом по нижнему краю, будто вдавлена
-    const g = c.createRadialGradient(px - r * 0.25, py - r * 0.3, r * 0.1, px, py, r)
-    g.addColorStop(0, red ? '#7E140A' : '#050505')
-    g.addColorStop(0.75, red ? '#B7271A' : '#1E1E1E')
-    g.addColorStop(1, red ? '#D9584A' : '#4A4640')
-    c.fillStyle = g
-    c.beginPath()
-    c.arc(px, py, r, 0, Math.PI * 2)
-    c.fill()
-    const bg2 = b.createRadialGradient(px, py, r * 0.2, px, py, r * 1.05)
-    bg2.addColorStop(0, '#000')
-    bg2.addColorStop(0.85, '#333')
-    bg2.addColorStop(1, '#fff')
-    b.fillStyle = bg2
+    const g = b.createRadialGradient(px, py, r * 0.2, px, py, r * 1.05)
+    g.addColorStop(0, '#000')
+    g.addColorStop(0.85, '#333')
+    g.addColorStop(1, '#fff')
+    b.fillStyle = g
     b.beginPath()
     b.arc(px, py, r * 1.05, 0, Math.PI * 2)
     b.fill()
   }
-  const map = new THREE.CanvasTexture(color)
-  map.colorSpace = THREE.SRGBColorSpace
-  map.anisotropy = 4
-  return { map, bump: new THREE.CanvasTexture(bump) }
+  return new THREE.CanvasTexture(bump)
 }
+
+export type Knock = 'felt' | 'rim' | 'die'
 
 export interface DiceScene {
   throwDice(n: number): void
+  setStyle(style: DiceStyle): void
   dispose(): void
 }
 
-export function createDiceScene(canvas: HTMLCanvasElement, opts: { count: number; onResult: (vals: number[]) => void; onHit?: (force: number) => void }): DiceScene {
+export function createDiceScene(canvas: HTMLCanvasElement, opts: { count: number; style: DiceStyle; onResult: (vals: number[]) => void; onHit?: (force: number, by: Knock, die: number) => void }): DiceScene {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
   renderer.shadowMap.enabled = true
@@ -105,10 +89,18 @@ export function createDiceScene(canvas: HTMLCanvasElement, opts: { count: number
   scene.add(floor)
 
   const geo = new RoundedBoxGeometry(SIZE, SIZE, SIZE, 5, SIZE * 0.14)
-  const mats = FACE_VALUES.map((v) => {
-    const t = faceTextures(v)
-    return new THREE.MeshStandardMaterial({ map: t.map, bumpMap: t.bump, bumpScale: 2.2, roughness: 0.38, metalness: 0 })
-  })
+  const mats = FACE_VALUES.map((v) => new THREE.MeshStandardMaterial({ bumpMap: faceBump(v), bumpScale: 2.2, metalness: 0 }))
+  const setStyle = (style: DiceStyle) =>
+    mats.forEach((m, face) => {
+      m.map?.dispose()
+      const map = new THREE.CanvasTexture(paintFace(style, face, FACE_VALUES[face], PIPS[FACE_VALUES[face]]))
+      map.colorSpace = THREE.SRGBColorSpace
+      map.anisotropy = 4
+      m.map = map
+      m.roughness = DICE_STYLES.find((d) => d.id === style)!.rough
+      m.needsUpdate = true
+    })
+  setStyle(opts.style)
 
   const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -26, 0) })
   world.allowSleep = true
@@ -211,17 +203,23 @@ export function createDiceScene(canvas: HTMLCanvasElement, opts: { count: number
   let rolling = false
   let rollT = 0
   let still = 0
-  let lastHit = 0
   dice.length = 0
   setCount(opts.count)
 
-  const onCollide = (e: { contact: CANNON.ContactEquation }) => {
+  const lastHit = new Map<string, number>()
+  const onCollide = (e: { target: CANNON.Body; body: CANNON.Body; contact: CANNON.ContactEquation }) => {
+    if (!rolling) return
+    const die = dice.findIndex((d) => d.body === e.target)
+    const other = dice.findIndex((d) => d.body === e.body)
+    // удар двух кубиков приходит обоим — звучит один раз
+    if (other >= 0 && other < die) return
+    const by: Knock = other >= 0 ? 'die' : e.body === ground ? 'felt' : 'rim'
     const v = Math.abs(e.contact.getImpactVelocityAlongNormal())
     const now = performance.now()
-    if (v > 2.5 && now - lastHit > 60) {
-      lastHit = now
-      opts.onHit?.(v)
-    }
+    const key = `${die}${by}`
+    if (now - (lastHit.get(key) ?? 0) < 55) return
+    lastHit.set(key, now)
+    opts.onHit?.(v, by, die)
   }
 
   const throwDice = (n: number) => {
@@ -305,6 +303,7 @@ export function createDiceScene(canvas: HTMLCanvasElement, opts: { count: number
 
   return {
     throwDice,
+    setStyle,
     dispose() {
       cancelAnimationFrame(raf)
       ro.disconnect()

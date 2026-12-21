@@ -87,15 +87,15 @@ export function FilterTable({ filters: f, categories, owners, meId, onChange, on
     }
   }
 
-  const items: { key: Key; img: string }[] = [
-    { key: 'players', img: meeple },
-    { key: 'minutes', img: hourglass },
-    { key: 'complexity', img: weight },
-    { key: 'age', img: tile },
-    { key: 'categories', img: cards },
-    { key: 'played', img: '' },
+  const items: { key: Key; img: string; node: string }[] = [
+    { key: 'players', img: meeple, node: 'Meeple' },
+    { key: 'minutes', img: hourglass, node: 'Hourglass' },
+    { key: 'complexity', img: weight, node: 'Weight' },
+    { key: 'age', img: tile, node: 'Age' },
+    { key: 'categories', img: cards, node: 'Cards' },
+    { key: 'played', img: '', node: 'Played' },
   ]
-  if (owners.length > 1) items.push({ key: 'owner', img: '' })
+  if (owners.length > 1) items.push({ key: 'owner', img: '', node: 'Owner' })
   const anyOn = items.some((it) => value(it.key) !== undefined)
   const close = () => setOpen(null)
   // Системное «назад» закрывает поднос (как и остальные панели).
@@ -132,14 +132,14 @@ export function FilterTable({ filters: f, categories, owners, meId, onChange, on
                 setOpen(open?.key === it.key ? null : { key: it.key, x: b.offsetLeft + b.offsetWidth / 2 + (b.offsetParent as HTMLElement | null ?? b).offsetLeft })
               }}
             >
-              {it.img ? <img src={it.img} alt="" /> : <span className="tok">{it.key === 'owner' ? '☺' : '✓'}</span>}
-              {v !== undefined ? <span className="c lv">{v}</span> : <span className="c">{CAP[it.key]}</span>}
+              {it.img ? <img src={it.img} alt="" data-h3d={it.node} /> : <span className="tok" data-h3d={it.node}><b data-z=".6" data-on={it.node}>{it.key === 'owner' ? '☺' : '✓'}</b></span>}
+              {v !== undefined ? <span className="c lv" data-z=".6" data-on={it.node}>{v}</span> : <span className="c" data-z=".6" data-on={it.node}>{CAP[it.key]}</span>}
             </button>
           )
         })}
         <button type="button" className={`f die${rolling ? ' roll' : ''}`} aria-label="Случайная игра" onClick={onRoll}>
-          <img src={die} alt="" />
-          <span className="c">случайно</span>
+          <img src={die} alt="" data-h3d="Die" />
+          <span className="c" data-z=".6" data-on="Die">случайно</span>
         </button>
       </div>
       {open && (

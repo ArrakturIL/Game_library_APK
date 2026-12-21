@@ -3,7 +3,7 @@ import { cleanProductName, findExisting, mapCategories, pickTitle, toNewGame } f
 import type { BggThing } from '../server/bggXml'
 import type { Game } from './types'
 
-const thing = (extra: Partial<BggThing> = {}): BggThing => ({ id: 13, name: 'CATAN', altNames: [], categories: [], mechanics: [], subdomains: [], isExpansion: false, ...extra })
+const thing = (extra: Partial<BggThing> = {}): BggThing => ({ id: 13, name: 'CATAN', altNames: [], categories: [], mechanics: [], subdomains: [], isExpansion: false, series: [], expands: [], ...extra })
 
 describe('BGG → карточка', () => {
   it('prefers a Russian title', () => {

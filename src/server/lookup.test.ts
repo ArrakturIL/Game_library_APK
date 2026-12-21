@@ -35,6 +35,18 @@ describe('BGG XML', () => {
     expect(t).toMatchObject({ id: 13, name: 'CATAN', altNames: ['Катан', 'Колонизаторы'], year: 1995, minPlayers: 3, maxPlayers: 4, minMinutes: 60, maxMinutes: 120, minAge: 10, weight: 2.29, image: 'https://cf.geekdo-images.com/i.jpg', categories: ['Negotiation'], mechanics: ['Dice Rolling'], subdomains: ['familygames'], isExpansion: false })
     expect(ttr).toMatchObject({ id: 9209, minMinutes: undefined, minAge: undefined, mechanics: ['Cooperative Game'] })
   })
+  it('reads BGG series and what an expansion expands', () => {
+    const [base, dlc] = parseThings(`<items>
+<item type="boardgame" id="296151"><name type="primary" value="Viscounts of the West Kingdom" />
+ <link type="boardgamefamily" id="1" value="Series: West Kingdom Trilogy (Garphill Games)" />
+ <link type="boardgamefamily" id="2" value="Theme: Medieval" />
+ <link type="boardgameexpansion" id="400" value="Viscounts: Gold" /></item>
+<item type="boardgameexpansion" id="400"><name type="primary" value="Viscounts: Gold" />
+ <link type="boardgameexpansion" id="296151" value="Viscounts of the West Kingdom" inbound="true" /></item>
+</items>`)
+    expect(base).toMatchObject({ isExpansion: false, series: ['West Kingdom Trilogy (Garphill Games)'], expands: [] })
+    expect(dlc).toMatchObject({ isExpansion: true, series: [], expands: [296151] })
+  })
   it('reads search hits and collections', () => {
     expect(parseSearch(SEARCH)).toEqual([{ id: 13, name: 'CATAN', year: 1995, isExpansion: false }, { id: 325, name: 'Catan: Seafarers', year: undefined, isExpansion: true }])
     expect(parseCollection(COLLECTION)).toEqual([{ id: 13, name: 'CATAN', year: 1995, image: 'https://cf.geekdo-images.com/i.jpg', thumbnail: undefined }])
@@ -98,6 +110,16 @@ describe('lookup api', () => {
     await get('/api/bgg/thing?ids=13', env, f)
     expect(calls).toHaveLength(1)
     expect((await get('/api/bgg/thing?ids=' + Array.from({ length: 21 }, (_, i) => i + 1).join(','), env, f)).status).toBe(400)
+  })
+
+  it('reloads cached games saved before series were known', async () => {
+    const env = { DB: memoryDb(), BGG_TOKEN: 'tok' }
+    const old = { id: 13, name: 'CATAN', altNames: [], categories: [], mechanics: [], subdomains: [], isExpansion: false }
+    await env.DB.prepare('INSERT INTO lookup_cache (key, value, at) VALUES (?, ?, ?)').bind('bgg:t:13', JSON.stringify(old), 1_000_000).run()
+    const { f, calls } = fake(() => xml(THING))
+    const r = await get('/api/bgg/thing?ids=13', env, f)
+    expect(calls).toHaveLength(1)
+    expect(r.body.things[0].series).toEqual([])
   })
 
   it('passes "collection is being prepared" through and reports unknown nicks', async () => {

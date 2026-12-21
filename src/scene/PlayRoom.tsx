@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useTransform } from 'motion/react'
-import { horizontalDrag, playX, slideTo } from './playDrag'
+import { caseMode, horizontalDrag, playX, slideTo } from './playDrag'
 import { createPortal } from 'react-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../data/db'
@@ -12,6 +12,7 @@ import { ScorePad } from './ScorePad'
 import { Journal } from './Journal'
 import { Hourglass } from './Hourglass'
 import { DiceTool } from './DiceTool'
+import { useCaseMove } from './case3d/useCaseMove'
 import caseImg from '../assets/scene/case.webp'
 
 export type Tool = 'first' | 'score' | 'journal' | 'dice' | 'glass'
@@ -20,7 +21,7 @@ export type Tool = 'first' | 'score' | 'journal' | 'dice' | 'glass'
  * Игровой стол — второй экран, рядом с библиотекой (свайп вбок). Раскрытый кейс-органайзер,
  * в ячейках инструменты: кто первый, счёт, журнал, кубики, песочные часы.
  */
-export function PlayRoom({ open, onClose, games, circle, start }: { open: boolean; onClose: () => void; games: Game[]; circle?: Library; start?: { tool: Tool; game?: { id?: string; title: string } } }) {
+export function PlayRoom({ open, onClose, games, circle, start, room3d }: { room3d: boolean; open: boolean; onClose: () => void; games: Game[]; circle?: Library; start?: { tool: Tool; game?: { id?: string; title: string } } }) {
   const [tool, setTool] = useState<Tool | null>(null)
   const [preset, setPreset] = useState<{ id?: string; title: string }>()
   const [focus, setFocus] = useState<string>()
@@ -30,14 +31,18 @@ export function PlayRoom({ open, onClose, games, circle, start }: { open: boolea
     () =>
       horizontalDrag({
         dir: 1,
-        onMove: (dx) => playX.set(Math.min(1, Math.max(0, dx / window.innerWidth))),
+        onMove: (dx) => !caseMode.on && playX.set(Math.min(1, Math.max(0, dx / window.innerWidth))),
         onEnd: (dx, v) => {
           if (dx > window.innerWidth * 0.25 || v > 0.45) history.back()
-          else void slideTo(0, (v * 1000) / window.innerWidth)
+          else if (!caseMode.on) void slideTo(0, (v * 1000) / window.innerWidth)
         },
       }),
     [],
   )
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const ui = useRef<HTMLDivElement>(null)
+  const move = useCaseMove(canvas, ui, room3d)
+  const moveRef = useRef(move)
   const plays = useLiveQuery(() => listPlays(db), [])
   const players = useLiveQuery(() => listPlayers(db), [])
   const sum = useMemo(() => summary(plays ?? [], players ?? []), [plays, players])
@@ -48,10 +53,22 @@ export function PlayRoom({ open, onClose, games, circle, start }: { open: boolea
   useEffect(() => {
     closeRef.current = onClose
     startRef.current = start
+    moveRef.current = move
   })
   useEffect(() => {
     if (!open) return
-    void slideTo(0)
+    const settle = () => moveRef.current.settle()
+    settle()
+    window.addEventListener('resize', settle)
+    return () => window.removeEventListener('resize', settle)
+  }, [open, sum])
+  useEffect(() => {
+    if (!open) return
+    caseMode.on = moveRef.current.go(!!startRef.current)
+    if (caseMode.on) {
+      playX.stop()
+      playX.set(0)
+    } else void slideTo(0)
     history.pushState({ play: 1 }, '')
     const start = startRef.current
     if (start) {
@@ -65,7 +82,12 @@ export function PlayRoom({ open, onClose, games, circle, start }: { open: boolea
       if (history.state?.play) setTool(null)
       else {
         setTool(null)
-        void slideTo(1).then(() => closeRef.current())
+        if (caseMode.on)
+          void moveRef.current.back().then(() => {
+            playX.set(1)
+            closeRef.current()
+          })
+        else void slideTo(1).then(() => closeRef.current())
       }
     }
     window.addEventListener('popstate', onPop)
@@ -95,6 +117,7 @@ export function PlayRoom({ open, onClose, games, circle, start }: { open: boolea
     <>
       <motion.div
         id="play"
+        className={move.on ? 'c3' : undefined}
         style={{ x }}
         aria-hidden={!open}
         onPointerDown={(e) => open && !tool && drag.down(e)}
@@ -102,6 +125,8 @@ export function PlayRoom({ open, onClose, games, circle, start }: { open: boolea
         onPointerUp={(e) => drag.up(e)}
         onPointerCancel={(e) => drag.up(e)}
       >
+        <canvas ref={canvas} aria-hidden="true" />
+        <div className="pc" ref={ui}>
         <div className="plate">Инструментарий</div>
         <div className="sum">
           {sum.last ? (
@@ -129,6 +154,7 @@ export function PlayRoom({ open, onClose, games, circle, start }: { open: boolea
           </span>
           <em>К полкам</em>
         </button>
+        </div>
       </motion.div>
       <ToolOrigin.Provider value={origin}>
         <AnimatePresence>

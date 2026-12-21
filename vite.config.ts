@@ -27,7 +27,9 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,png,webp,woff2,svg}'],
+        globPatterns: ['**/*.{js,css,html,png,webp,woff2,svg,glb,mp3}'],
+        // Модели комнаты и кейса чуть больше 2 МБ: без них приложение офлайн осталось бы плоским.
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         // API облака никогда не отдаём из кэша и не подменяем страницей приложения.
         navigateFallbackDenylist: [/^\/api\//],
       },

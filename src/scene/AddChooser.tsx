@@ -1,3 +1,5 @@
+import { ArtChoice } from './ArtChoice'
+
 interface Props {
   onManual: () => void
   onAi: () => void
@@ -16,33 +18,15 @@ export function AddChooser({ onManual, onAi, onFile, onScan, onSearch, onCollect
       <div className="scroll">
         <p className="group">Много сразу</p>
         <div className="choices">
-          <button type="button" className="choice" onClick={onAi}>
-            <b>Через ИИ по фото полок</b>
-            <span>Твой ИИ-помощник соберёт файл со всеми играми</span>
-          </button>
-          <button type="button" className="choice" onClick={onCollection}>
-            <b>Коллекция с BGG</b>
-            <span>Если игры уже отмечены на BoardGameGeek — по нику</span>
-          </button>
-          <button type="button" className="choice" onClick={onFile}>
-            <b>Из файла</b>
-            <span>Копия библиотеки или готовый файл «Настолок»</span>
-          </button>
+          <ArtChoice icon="import" title="Через ИИ по фото полок" hint="Твой ИИ-помощник соберёт файл со всеми играми" onClick={onAi} />
+          <ArtChoice icon="collection" title="Коллекция с BGG" hint="Если игры уже отмечены на BoardGameGeek — по нику" onClick={onCollection} />
+          <ArtChoice icon="file" title="Из файла" hint="Копия библиотеки или готовый файл «Настолок»" onClick={onFile} />
         </div>
         <p className="group">По одной</p>
         <div className="choices">
-          <button type="button" className="choice" onClick={onScan}>
-            <b>Штрихкод</b>
-            <span>Камерой, одну коробку или подряд</span>
-          </button>
-          <button type="button" className="choice" onClick={onSearch}>
-            <b>Найти по названию</b>
-            <span>В BoardGameGeek, параметры и обложка подтянутся сами</span>
-          </button>
-          <button type="button" className="choice" onClick={onManual}>
-            <b>Вручную</b>
-            <span>Название и параметры, всё остальное по желанию</span>
-          </button>
+          <ArtChoice icon="scan" title="Штрихкод" hint="Камерой, одну коробку или подряд" onClick={onScan} />
+          <ArtChoice icon="bgg" title="Найти по названию" hint="В BoardGameGeek, параметры и обложка подтянутся сами" onClick={onSearch} />
+          <ArtChoice icon="manual" title="Вручную" hint="Название и параметры, всё остальное по желанию" onClick={onManual} />
         </div>
       </div>
     </div>
