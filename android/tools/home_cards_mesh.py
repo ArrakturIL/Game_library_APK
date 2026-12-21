@@ -68,9 +68,7 @@ CONTACT_X = (-.66, .66)
 CONTACT_Z = (-1.13, .08)
 
 
-def contact_field():
-    """Soft occlusion in the felt plane, from the three physical footprints."""
-    size = 96
+def footprints(size):
     alpha = Image.new('L', (size, size))
     pen = ImageDraw.Draw(alpha)
     left, top, right, bottom = BOUNDS
@@ -82,7 +80,19 @@ def contact_field():
             projected.append(tuple((value-lo)/(hi-lo)*(size-1)
                                for value, (lo, hi) in zip((u, v), (CONTACT_X, CONTACT_Z))))
         pen.polygon(projected, fill=255)
-    alpha = alpha.filter(ImageFilter.MaxFilter(13)).filter(ImageFilter.GaussianBlur(4))
-    result = Image.new('RGBA', alpha.size)
-    result.putalpha(alpha.point(lambda v: round(v * 154/255)))
+    return alpha
+
+
+def contact_field():
+    """Tight contact plus a soft tail away from the key light in felt X/Z."""
+    footprint = footprints(96)
+    tight = footprint.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(2))
+    trailing = Image.new('L', footprint.size)
+    # HomeScene light travels along +X, -Y, -Z. Felt atlas Y follows +Z.
+    trailing.paste(footprint,(6,-7))
+    trailing = trailing.filter(ImageFilter.GaussianBlur(4))
+    tight = tight.point(lambda v: round(v*105/255))
+    trailing = trailing.point(lambda v: round(v*102/255))
+    result = Image.new('RGBA', footprint.size)
+    result.putalpha(ImageChops.screen(tight,trailing))
     return result
