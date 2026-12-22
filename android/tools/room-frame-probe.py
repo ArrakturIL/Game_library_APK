@@ -22,6 +22,7 @@ def adb(*args, timeout=40, data=None):
 
 def capture(out, log_path, pose="neutral"):
     deadline = time.monotonic() + 150
+    looks = 0
     while time.monotonic() < deadline:
         log = log_path.read_text(errors="replace")
         if frame_ready(log, pose):
@@ -33,6 +34,10 @@ def capture(out, log_path, pose="neutral"):
                 raise RuntimeError("Unexpected Android screenshot resolution")
             (out / f"room-{pose}.png").write_bytes(frame)
             return
+        # What the player looks at while the room is being put together.
+        if pose == "neutral" and looks < 5:
+            (out / f"launch-{looks}.png").write_bytes(adb("exec-out", "screencap", "-p"))
+            looks += 1
         time.sleep(.4)
     raise RuntimeError(f"No verified Filament {pose} frame; see renderer.log")
 
