@@ -1,5 +1,7 @@
 package app.nastolki.prototype.feature.profile
 
+import androidx.compose.runtime.CompositionLocalProvider
+import app.nastolki.prototype.ui.LocalTightStamps
 import app.nastolki.prototype.ui.paperPress
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -57,7 +59,7 @@ internal fun ProfileCirclesPage(acts: ProfileActs, cloud: CloudSyncEngine, circl
             Box(Modifier.offset(x = maxWidth * .114f, y = paperHeight * slotTop[i])
                 .width(maxWidth * .792f).height(paperHeight * slotHeight[i])
                 .padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 6.dp)) {
-                if (circle != null) CircleCard(acts, cloud, circle, onView) else NewCircleCard(acts, cloud, circles.isNotEmpty(), signed, onView)
+                if (circle != null) CompositionLocalProvider(LocalTightStamps provides true) { CircleCard(acts, cloud, circle, onView) } else NewCircleCard(acts, cloud, circles.isNotEmpty(), signed, onView)
             }
         }
     }
