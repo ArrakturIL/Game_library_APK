@@ -6,6 +6,8 @@ import app.nastolki.prototype.feature.room.home3d.HomeOpenBox
 import app.nastolki.prototype.feature.room.home3d.LocalHomeRoom
 import app.nastolki.prototype.feature.room.home3d.homeFallback
 import app.nastolki.prototype.feature.room.home3d.homeObject
+import app.nastolki.prototype.feature.room.home3d.homePlate
+import app.nastolki.prototype.feature.room.home3d.SLAB_Z
 import app.nastolki.prototype.feature.room.home3d.homeTouch
 import app.nastolki.prototype.feature.room.home3d.placed
 import app.nastolki.prototype.ui.paperInk
@@ -34,11 +36,8 @@ import app.nastolki.prototype.ui.medalInk
 import app.nastolki.prototype.ui.roomCaption
 import app.nastolki.prototype.ui.roomHand
 import app.nastolki.prototype.ui.roomTitle
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -217,13 +216,12 @@ internal fun TableStats(game: GameDocument, layout: RoomLayout) {
         }
     }
     if (f.categories.isNotBlank()) Box(Modifier.roomPlace(layout.rect(30f, 548f + mid, 330f, 42f)), contentAlignment = Alignment.Center) {
-        Row(Modifier.background(Color(0xCE251406), RoundedCornerShape(12.dp))
-            .border(.6.dp, Color(0xAAA88747), RoundedCornerShape(12.dp)).padding(horizontal = 9.dp),
+        Row(Modifier.homePlate(0).padding(horizontal = 9.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            RoomArt(R.drawable.room_cards, Modifier.size((32 * u).dp, (36 * u).dp))
+            RoomArt(R.drawable.room_cards, Modifier.size((32 * u).dp, (36 * u).dp).homeObject("Cards", SLAB_Z + .12f, .10f, lit = true, arrives = true))
             // Shrinks before it cuts (owner, 18.12: «Детективы · К…»).
             FittedSceneText(f.categories.split(',').joinToString(" · ") { it.trim() },
-                roomCaption.copy(fontFamily = roomHand, color = goldText), 17f, 11f, u)
+                roomCaption.copy(fontFamily = roomHand, color = goldText), 17f, 11f, u, Modifier.homeTouch(SLAB_Z))
         }
     }
 }
@@ -237,8 +235,7 @@ internal fun TableDlc(dlc: List<GameDocument>, base: GameDocument?, layout: Room
     val u = layout.unit
     val label = when { base != null -> "дополнение к"; dlc.size > 1 -> "дополнения:"; else -> "дополнение:" }
     Box(Modifier.roomPlace(layout.rect(30f, 596f + layout.selectedMid, 330f, 76f)), contentAlignment = Alignment.TopCenter) {
-        FlowRow(Modifier.background(Color(0xCE251406), RoundedCornerShape(12.dp)).border(.6.dp, Color(0xAAA88747), RoundedCornerShape(12.dp))
-            .padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+        FlowRow(Modifier.homePlate(1).homeTouch(SLAB_Z).padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
             Text(label, style = roomCaption.copy(fontFamily = roomHand, fontSize = (14 * u).sp, color = goldText))
             for (g in targets) Text(g.title, Modifier.paperPress(label = "Положить на стол «${g.title}»") { onOpen(g) },
                 style = roomCaption.copy(fontFamily = roomKurale, fontSize = (14.5f * u).sp, color = Color(0xFFFFE3A3),

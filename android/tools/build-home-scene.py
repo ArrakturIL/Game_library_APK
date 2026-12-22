@@ -345,6 +345,35 @@ def open_box():
     node('Open_Body', patch(walls(top, shoulder) + walls(shoulder, foot)[1:] + [quad(foot[::-1])], body))
 
 
+def slab(gold, lacquer, wood):
+    """The dark plate with a brass rim under the categories: two ends and a middle, so any width keeps its corners."""
+    corner, rim = .27, .026
+    arc = [i * math.pi / 2 / 8 for i in range(9)]
+
+    def end(inset):
+        rx, ry = 1 - inset / corner, corner - inset
+        top = [(.5 - rx * math.sin(a), .5 - corner + ry * math.cos(a)) for a in arc]
+        return top + [(x, -y) for x, y in reversed(top)]
+
+    def middle(inset):
+        return [(.5, .5 - inset), (-.5, .5 - inset), (-.5, -.5 + inset), (.5, -.5 + inset)]
+
+    for part, line in (('Left', end), ('Middle', middle), ('Right', end)):
+        flip = -1 if part == 'Right' else 1
+        outer, edge_, inner = ([(x * flip, y, z) for x, y in line(i)] for i, z in ((0, -.35), (rim * .5, 0), (rim, -.2)))
+        back = [(x, y, -1) for x, y, _ in outer]
+        n = len(outer)
+        # The open side of an end, and both sides of the middle, touch the next piece and need no rim.
+        joints = {n - 1} if part != 'Middle' else {1, 3}
+
+        def band(a, b):
+            return [quad([a[i], b[i], b[(i+1) % n], a[(i+1) % n]]) for i in range(n) if i not in joints]
+
+        face = [quad([inner[i], inner[n-1-i], inner[n-2-i], inner[i+1]]) for i in range(n // 2 - 1)] if part != 'Middle' else [quad(inner)]
+        for i in range(2):
+            node(f'Slab_{i}_{part}', patch(face, lacquer), patch(band(outer, edge_) + band(edge_, inner), gold), patch(band(back, outer), wood))
+
+
 def chain(name, material_id, ratio):
     # Match the previous Canvas outline; use an actual brass tube and hanger.
     angles = [i * math.tau / 24 for i in range(24)]
@@ -459,6 +488,7 @@ def main():
     ]:
         object_(name, art, side)
     open_box()
+    slab(gold, material('Dark lacquer', (.030, .011, .0036, 1), rough=.45), wood)
     # Darkens the shelves behind an opened game; the app sets how much.
     node('Veil', patch([quad(SQUARE)], material('Dusk over the shelves', (.003, .0015, .0006, 1), flat=True, blend=True)))
     age(wood)
