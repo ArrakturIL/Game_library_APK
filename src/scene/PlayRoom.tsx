@@ -59,6 +59,7 @@ export function PlayRoom({ open, onClose, games, circle, start, room3d }: { room
     if (!open) return
     const settle = () => moveRef.current.settle()
     settle()
+    void document.fonts?.ready.then(settle)
     window.addEventListener('resize', settle)
     return () => window.removeEventListener('resize', settle)
   }, [open, sum])
@@ -142,7 +143,7 @@ export function PlayRoom({ open, onClose, games, circle, start, room3d }: { room
           <div className="case-in">
             <img src={caseImg} alt="" draggable={false} />
             {items.map((it) => (
-              <button key={it.cls} type="button" className={`it ${it.cls}`} onClick={(e) => openTool(it.tool, e.currentTarget)} aria-label={it.label}>
+              <button key={it.cls} type="button" className={`it ${it.cls}`} data-item={it.tool} onPointerDown={() => move.press(it.tool, true)} onPointerUp={() => move.press(it.tool, false)} onPointerLeave={() => move.press(it.tool, false)} onPointerCancel={() => move.press(it.tool, false)} onClick={(e) => openTool(it.tool, e.currentTarget)} aria-label={it.label}>
                 <em>{it.label}</em>
               </button>
             ))}
