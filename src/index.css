@@ -867,8 +867,8 @@ header{top:max(var(--top), calc(env(safe-area-inset-top) / var(--s, 1) - 2px))}
 #world{--winh:calc(358.3px - var(--cut))}
 #win{height:var(--winh)}
 #stage.room3d :is(#plaque,#medal,#find,.pq-knob,.tok,#table,#cab,.row,.box,.face,#casedge,#casedge i),#stage.room3d #bar :is(.i,.dr){background:none!important;box-shadow:none;filter:none!important}
-#stage.room3d #plaque::before,#stage.room3d #plaque::after,#stage.room3d #medal::before,#stage.room3d #cab::before,#stage.room3d .face::after,#stage.room3d #casedge::after{content:none}
-#stage.room3d :is(#shade,.box .sp,.face span,#felt img){visibility:hidden}
+#stage.room3d #plaque::before,#stage.room3d #plaque::after,#stage.room3d #medal::before,#stage.room3d #cab::before,#stage.room3d #cab::after,#stage.room3d .face::after,#stage.room3d #casedge::after{content:none}
+#stage.room3d :is(#shade,.box .sp,.face span,#felt img,.side .lbl){visibility:hidden}
 #stage.room3d :is(.box,.face).dim{filter:none}
 #stage.room3d .box .dup{bottom:3px}
 /* Над открытой игрой комната вокруг стола темнеет (RoomLight.kt) */
@@ -890,6 +890,25 @@ header{top:max(var(--top), calc(env(safe-area-inset-top) / var(--s, 1) - 2px))}
 #stage #stats .st.cats,#stage #stats .st.dlcs{transform:translate(-50%,6px)}
 #stage.open #ttl,#stage.open #sbar,#stage.open #sel .st,#stage.open #edit,#stage.open #favb,#stage.open #playb,#stage.open #note{opacity:1;transform:none;transition:opacity .32s,transform .32s;pointer-events:auto}
 #stage.open #stats .st.cats,#stage.open #stats .st.dlcs{transform:translateX(-50%)}
+
+/* В 3D-комнате всё это — модели: они въезжают сами, а надписи проступают, когда таблички почти на месте (Room.shift) */
+#stage.room3d #roomlight{display:none}
+#stage.room3d :is(#ttl,#sbar,#edit,#favb,#playb,#note,#sel .st){opacity:1;transform:none;transition:none}
+#stage.room3d #stats :is(.st.cats,.st.dlcs){transform:translateX(-50%);background:none;box-shadow:none}
+#stage.room3d :is(#ttl,#edit,#favb,#pl2,#note,#sbar .i,#stats .m){background:none;box-shadow:none;filter:none}
+#stage.room3d #note{height:128px;padding:29px 20px 15px;filter:none}
+#stage.room3d #note::before{content:none}
+#note .pin{position:absolute;left:50%;top:0;width:22px;height:25px;margin-left:-11px}
+#stage.room3d :is(#stats img,#playb img,#sbar img){visibility:hidden}
+#stage.room3d #playb img{width:50px}
+#stage.room3d #stats :is(.st.l,.st.r)>img{display:none}
+#stage.room3d #stats .st.l{left:54px}
+#stage.room3d #stats .st.r{right:auto;left:289px}
+#stage.room3d #stats .st .mc{width:44px}
+#stage.room3d #stats .st .m{width:44px;height:44px}
+#stage.room3d #stats .st .lb{white-space:pre;overflow:visible}
+#stage.room3d #stats .st.cats{padding:0 9px;gap:6px;height:42px}
+#stage.room3d #stats .st.cats img{width:32px;height:36px}
 
 /* ── Плашки выбора: резной орех с латунными уголками и медальоном (PlaqueChoice.kt) ── */
 .choice{position:relative;isolation:isolate;display:flex;align-items:center;gap:12px;width:100%;min-height:86px;padding:21px 14px 26px 19px;border:0;background:none;text-align:left;

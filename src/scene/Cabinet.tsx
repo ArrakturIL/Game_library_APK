@@ -56,7 +56,7 @@ function FaceBox({ game, dim, hidden, onOpen }: { game: Game; dim: boolean; hidd
 function SideColumn({ side, label, games, empty, matches, hiddenId, onOpen, floors }: { side: 'l' | 'r'; label: string; floors: number[]; games: Game[]; empty: string; matches?: Set<string>; hiddenId?: string; onOpen: (g: Game, el: HTMLElement) => void }) {
   return (
     <div className={`side ${side}`} aria-label={label}>
-      <div className="lbl" data-z=".191">{label}</div>
+      <div className="lbl">{label}</div>
       {floors.map((floor, i) => {
         const g = games[i]
         return (

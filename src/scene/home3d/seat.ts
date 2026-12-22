@@ -1,23 +1,45 @@
 /** Посадка предметов на сукно: перенос HomeWeightPlacement.kt. Предмет скользит вдоль луча зрения, пока не встанет на стол. */
 import type { Draw } from './cabinet'
-import type { Projection } from './projection'
+import type { Projection, Vec } from './projection'
+
+/** Края сукна в долях стола (build-home-scene.py). */
+export const FELT_NEAR = 0.12
+export const FELT_FAR = 0.419
+export const FELT_FRONT = 0.075
+export const FELT_BACK = 0.951
 
 const cx = (d: Draw) => d.rect.x + d.rect.w / 2
 const cy = (d: Draw) => d.rect.y + d.rect.h / 2
 
-class Felt {
+/** Сукно как плоскость в комнате. */
+export class Felt {
   private nearY: number
   private nearZ: number
   farZ: number
   rise: number
   constructor(p: Projection, t: Draw) {
-    this.nearY = p.unproject(cx(t), cy(t) + 0.12 * t.rect.h, t.z)[1]
-    this.nearZ = t.z - 0.075 * t.depth
-    this.farZ = t.z - 0.951 * t.depth
-    this.rise = (p.unproject(cx(t), cy(t) - 0.419 * t.rect.h, t.z)[1] - this.nearY) / (this.nearZ - this.farZ)
+    this.nearY = p.unproject(cx(t), cy(t) + FELT_NEAR * t.rect.h, t.z)[1]
+    this.nearZ = t.z - FELT_FRONT * t.depth
+    this.farZ = t.z - FELT_BACK * t.depth
+    this.rise = (p.unproject(cx(t), cy(t) - FELT_FAR * t.rect.h, t.z)[1] - this.nearY) / (this.nearZ - this.farZ)
   }
   yAt(z: number) {
     return this.nearY + this.rise * (this.nearZ - z)
+  }
+  /** Прямо вверх от сукна. */
+  get normal(): Vec {
+    const l = Math.hypot(1, this.rise)
+    return [0, 1 / l, this.rise / l]
+  }
+  /** Высота точки над сукном. */
+  above(v: Vec) {
+    return (v[1] - this.yAt(v[2])) / Math.hypot(1, this.rise)
+  }
+  /** Точка на высоте height над сукном, которую прямо стоящая камера видит в (x, y) экрана. */
+  under(p: Projection, x: number, y: number, height = 0): Vec {
+    const a = this.above(p.unproject(x, y, 0)) - height
+    const b = this.above(p.unproject(x, y, 1)) - height
+    return p.unproject(x, y, a / (a - b))
   }
 }
 
@@ -48,8 +70,8 @@ const DIE: [number, number][] = [
 
 /** Плитка возраста и карты лежат плашмя: [где перегиб, толщина, задняя глубина, наклон]. */
 const SHEETS: Record<string, [number, number, number, number]> = {
-  Age: [(125.75 - 1) / 310, 53 / 310, -0.995, 0.96],
-  Cards: [(184.5 - 34) / 324, 11 / 324, -0.97, 0.87],
+  Age: [(125.75 - 1) / 310, 53 / 310, -0.995 - 0.55, 0.96],
+  Cards: [(184.5 - 34) / 324, 16 / 324, -0.97 - 0.42, 0.87],
 }
 
 export function seat(p: Projection, table: Draw, d: Draw): Draw {
@@ -78,20 +100,4 @@ export function seat(p: Projection, table: Draw, d: Draw): Draw {
   return { ...d, z: Math.min(depth, d.z) }
 }
 
-const CONTACTS: Record<string, [number, number, number]> = {
-  Meeple: [1.1, 1.01, -0.46], Hourglass: [1.22, 1.13, -0.56], Weight: [1.1, 1.14, -0.54], Cards: [1.34, 1.29, -0.545],
-  Age: [1.2, 1, -0.6], Played: [0.84, 0.32, -0.24], Owner: [0.84, 0.32, -0.24], Die: [1.06, 1.03, -0.835],
-}
-export const PROPS = Object.keys(CONTACTS)
-
-/** Матрица (по столбцам) тёмного пятна под предметом; undefined — предмет в воздухе. */
-export function contactMatrix(p: Projection, table: Draw, d: Draw): number[] | undefined {
-  const c = CONTACTS[d.node]
-  if (!c || (d.node === 'Die' && Math.cos(d.angle ?? 0) < 0.997)) return undefined
-  const felt = new Felt(p, table)
-  const left = p.unproject(d.rect.x, d.rect.y, d.z)[0]
-  const right = p.unproject(d.rect.x + d.rect.w, d.rect.y, d.z)[0]
-  const span = d.depth * c[1]
-  const z = d.z + d.depth * c[2]
-  return [(right - left) * c[0], 0, 0, 0, 0, felt.rise * span, -span, 0, 0, 1, 0, 0, (left + right) / 2, felt.yAt(z) + 0.0022, z, 1]
-}
+export const PROPS = [...Object.keys(FEET), ...Object.keys(SHEETS)]

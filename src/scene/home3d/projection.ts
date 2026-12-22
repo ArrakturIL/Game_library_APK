@@ -13,6 +13,10 @@ export interface Projection {
   eye(t: Tilt): Vec
   unproject(x: number, y: number, z: number): Vec
   project(v: Vec, t: Tilt): [number, number]
+  /** размер пикселя экрана в комнате на глубине z */
+  perPixel(z: number): number
+  /** во сколько раз предмет с глубины z уменьшится, если отодвинуть его на to */
+  shrink(z: number, to: number): number
 }
 
 const clamp1 = (v: number) => Math.max(-1, Math.min(1, v))
@@ -30,6 +34,8 @@ export function projection(w: number, h: number): Projection {
   return {
     distance,
     eye,
+    perPixel: (z) => (distance - z) / focal,
+    shrink: (z, to) => (distance - z) / (distance - to),
     unproject(x, y, z) {
       const k = (distance - z) / focal
       return [(x - w / 2) * k, (h / 2 - y) * k, z]

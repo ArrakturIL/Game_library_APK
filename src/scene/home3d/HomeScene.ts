@@ -1,18 +1,23 @@
 /** Отрисовка 3D-комнаты: те же модели, камера и свет, что в APK (HomeScene.kt, HomeMeshes.kt), только на three.js. */
 import {
-  AmbientLight, Color, DirectionalLight, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, NoToneMapping,
-  type Object3D, PCFShadowMap, PerspectiveCamera, Plane, PointLight, Scene, ShadowMaterial, SRGBColorSpace, Vector3, WebGLRenderer,
+  AmbientLight, CanvasTexture, Color, type Material, Matrix4, Mesh, type MeshBasicMaterial, type MeshStandardMaterial, NoToneMapping,
+  type Object3D, PCFShadowMap, PerspectiveCamera, Plane, Scene, SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { Draw } from './cabinet'
-import { contactMatrix, PROPS } from './seat'
-import { FOV, projection, type Projection, type Tilt } from './projection'
 import type { Finish } from './chests'
+import { Lamps, LIFT, OPEN_LIFT, SHADED, towards } from './light'
+import { TABLE_DEPTH } from './opened'
+import { FOV, projection, type Projection, type Tilt } from './projection'
 
 export interface SceneDraw extends Draw {
   finish?: Finish
   /** прозрачность: кнопки и предметы гаснут, когда открывают игру */
   fade?: number
+  /** предмет открытой игры: табличка сама тени не бросает и чужую не ловит */
+  arrives?: boolean
+  /** лампочка своей ячейки, в пикселях сцены */
+  lamp?: [x: number, y: number]
 }
 
 interface Node {
@@ -20,35 +25,22 @@ interface Node {
   parts: Mesh[]
 }
 
-const DIMMABLE = new Set(['Meeple', 'Hourglass', 'Weight', 'Age', 'Cards', 'Played', 'Owner', 'Die'])
-/** ShadowMaterial в three не умеет отсечения: дописываем ему те же куски, что у остальных материалов. */
-function clippedShadow(slot: Plane[]) {
-  const m = new ShadowMaterial({ opacity: 0.28, transparent: true, depthWrite: false, clippingPlanes: slot })
-  m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n#include <clipping_planes_pars_vertex>')
-      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n#include <clipping_planes_vertex>')
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n#include <clipping_planes_pars_fragment>')
-      .replace('void main() {', 'void main() {\n#include <clipping_planes_fragment>')
-  }
-  return m
-}
-
-/**
- * Лампа ячейки (HomeLamps.kt: точечный свет .70 кд, радиус .9) освещает только стенки своей же ячейки, поэтому считаем её
- * прямо в их материале: восемнадцать настоящих источников замедлили бы всю комнату.
- */
+/** Лампочка ячейки (HomeLamps.kt) светит только на стенки и коробки своей ячейки, поэтому считаем её прямо в их материале: */
+/** восемнадцать настоящих источников замедлили бы всю комнату. */
 function lampLit(m: MeshStandardMaterial) {
+  const at = (m.userData.lamp = { value: new Vector3(0, 0, -99) })
   m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLampTo;\nvarying vec3 vLampN;')
+    s.uniforms.cubbyLamp = at
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRoom;\nvarying vec3 vRoomN;')
       .replace('#include <project_vertex>', `#include <project_vertex>
-        vec3 at = (modelMatrix * vec4(position, 1.0)).xyz;
-        vLampTo = (modelMatrix * vec4(0.0, 0.38, -0.096, 1.0)).xyz - at;
-        vLampN = normalize(mat3(modelMatrix) * (normal / vec3(dot(modelMatrix[0], modelMatrix[0]), dot(modelMatrix[1], modelMatrix[1]), dot(modelMatrix[2], modelMatrix[2]))));`)
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLampTo;\nvarying vec3 vLampN;')
+        vRoom = (modelMatrix * vec4(position, 1.0)).xyz;
+        vRoomN = normalize(mat3(modelMatrix) * (normal / vec3(dot(modelMatrix[0], modelMatrix[0]), dot(modelMatrix[1], modelMatrix[1]), dot(modelMatrix[2], modelMatrix[2]))));`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 cubbyLamp;\nvarying vec3 vRoom;\nvarying vec3 vRoomN;')
       .replace('#include <opaque_fragment>', `
-        float d2 = max(dot(vLampTo, vLampTo), 1e-4);
-        float far = clamp(1.0 - pow(d2 / 0.81, 2.0), 0.0, 1.0);
-        outgoingLight += diffuseColor.rgb * RECIPROCAL_PI * vec3(1.0, 0.63, 0.31) * 0.70 * abs(dot(normalize(vLampN), vLampTo / sqrt(d2))) * far * far / d2;
+        vec3 way = cubbyLamp - vRoom;
+        float d2 = max(dot(way, way), 1e-4);
+        float reach = clamp(1.0 - pow(d2 / 0.64, 2.0), 0.0, 1.0);
+        outgoingLight += diffuseColor.rgb * RECIPROCAL_PI * vec3(1.0, 0.63, 0.31) * 0.16 * max(0.0, dot(normalize(vRoomN), way / sqrt(d2))) * reach * reach / d2;
         #include <opaque_fragment>`)
   }
   m.customProgramCacheKey = () => 'cubby-lamp'
@@ -57,12 +49,33 @@ function lampLit(m: MeshStandardMaterial) {
 
 /** Что гаснет вместе с шапкой и сукном. */
 const FADES = /^(Chain|Plaque|RoundButton|Medal|Drawer|FindButton|CaseEdge|CaseRivet|Meeple|Hourglass|Weight|Age|Cards|Played|Owner|Die)/
+const CHEST = /^(Spine|Side|Label)_/
+
+/** Рисованные предметы берут весь свет от ламп комнаты; цвет только выравнивает слишком тёмный рисунок (HomeMeshes.dim). */
+const PAINTS: Record<string, [r: number, g: number, b: number][]> = {
+  Stat: [[0.8, 0.8, 0.8]],
+  Note: [[0.5, 0.5, 0.5]],
+  Drawer: [[1.35, 1.35, 1.35], [0.3, 0.13, 0.065]],
+  Meeple: [[0.9, 0.9, 0.9]],
+  Die: [[1.1, 1.1, 1.1]],
+  Age: [[1.3, 1.3, 1.3], [0.17, 0.062, 0.029], [0.72, 0.4, 0.098]],
+  Played: [[1.2, 1.2, 1.2], [0.45, 0.23, 0.063]],
+  Owner: [[1.2, 1.2, 1.2], [0.45, 0.23, 0.063]],
+  Cards: [0, 1, 2].flatMap(() => [[1.1, 1.1, 1.1], [0.34, 0.29, 0.22]] as [number, number, number][]),
+  Weight: [[1.3, 1.3, 1.3], [1.3, 1.3, 1.3]],
+  Hourglass: [[1.3, 1.3, 1.3], [1.3, 1.3, 1.3], [0.74, 0.8, 0.75]],
+  Open: [[1, 1, 1]],
+}
+const kind = (node: string) => node.replace(/_.*$/, '')
+const SIGNS = ['Любимые', 'Частые']
 
 export class HomeScene {
   readonly renderer: WebGLRenderer
   private scene = new Scene()
   private camera = new PerspectiveCamera(FOV, 1, 0.02, 40)
-  private sun = new DirectionalLight(new Color().setRGB(1, 0.8, 0.58), 2.75)
+  private lamps = new Lamps(this.scene)
+  private twins = new Map<string, number[]>()
+  private lift = LIFT
   private nodes = new Map<string, Node>()
   private live = new Set<string>()
   private paints = new Map<string, string>()
@@ -70,8 +83,6 @@ export class HomeScene {
   private size: [number, number] = [390, 844]
   /** Окно, в котором видно едущие полки: выше карниза и ниже цоколя их режут эти две плоскости. */
   private slot = [new Plane(new Vector3(0, -1, 0), 9), new Plane(new Vector3(0, 1, 0), 9)]
-  private slideShadow = clippedShadow(this.slot)
-  private shadow = new ShadowMaterial({ opacity: 0.28, transparent: true, depthWrite: false })
 
   private constructor(canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'default' })
@@ -85,20 +96,8 @@ export class HomeScene {
     r.shadowMap.autoUpdate = false
     r.localClippingEnabled = true
     this.scene.background = new Color().setRGB(0.026, 0.014, 0.009)
-    // В Filament рассеянный свет уже поделён на π, в three — нет.
-    this.scene.add(new AmbientLight(new Color().setRGB(0.82, 0.68, 0.49), 1.3 * Math.PI))
-    const fill = new PointLight(new Color().setRGB(1, 0.64, 0.36), 6, 9)
-    fill.position.set(0, 1.1, 2.5)
-    this.scene.add(fill)
-    this.sun.position.set(-0.25 * 6, 0.67 * 6, 0.51 * 6)
-    this.sun.castShadow = true
-    this.sun.shadow.mapSize.set(1024, 2048)
-    this.sun.shadow.radius = 3
-    this.sun.shadow.bias = -0.0012
-    this.sun.shadow.normalBias = 0.004
-    const cam = this.sun.shadow.camera
-    cam.left = -2.3; cam.right = 2.3; cam.top = 4.2; cam.bottom = -4.2; cam.near = 0.5; cam.far = 13
-    this.scene.add(this.sun, this.sun.target)
+    // Рассеянный свет Filament уже поделён на π, в three — нет.
+    this.scene.add(new AmbientLight(new Color().setRGB(1, 0.92, 0.82), 0.54 * Math.PI))
     this.scene.matrixWorldAutoUpdate = true
   }
 
@@ -123,20 +122,21 @@ export class HomeScene {
     return s
   }
 
-  /** Материалы один раз: приёмники теней, порядок отрисовки. */
+  /** Материалы один раз: свои у всего, что меняет цвет или гаснет, и порядок отрисовки. */
   private prepare(name: string, n: Node) {
+    const twin = name.startsWith('Shade_')
+    const slides = /^(Spine|Label)_/.test(name) || Number(/^Cubby_(\d+)/.exec(name)?.[1]) >= 8 || Number(/^Beam_(\d+)/.exec(name)?.[1]) >= 15
+    const cubby = /^(Cubby|Spine|Side)_/.test(name)
     n.parts.forEach((m, i) => {
       m.frustumCulled = false
-      const recv = (name === 'Table' && i === 4) || (/^Cubby_/.test(name) && i === 2)
-      const slides = /^(Spine|Label)_/.test(name) || Number(/^Cubby_(\d+)/.exec(name)?.[1]) >= 8 || Number(/^Beam_(\d+)/.exec(name)?.[1]) >= 15
-      if (recv) {
-        m.material = slides ? this.slideShadow : this.shadow
-        m.receiveShadow = true
-        m.renderOrder = 5
+      if (twin) {
+        m.castShadow = true
+        const mat = m.material as MeshBasicMaterial
+        mat.colorWrite = mat.depthWrite = false
         return
       }
-      if (/^(Spine|Side|Label)_/.test(name) ? i === 0 : DIMMABLE.has(name) || FADES.test(name) || slides) m.material = (m.material as Material).clone()
-      if (/^Cubby_/.test(name) && i === 1) m.material = lampLit((m.material as MeshStandardMaterial).clone())
+      if (cubby || slides || CHEST.test(name) || PAINTS[kind(name)]?.[i] || FADES.test(name)) m.material = (m.material as Material).clone()
+      if (cubby) m.material = lampLit(m.material as MeshStandardMaterial)
       const mat = m.material as MeshBasicMaterial | MeshStandardMaterial
       if (slides) {
         mat.clippingPlanes = this.slot
@@ -144,15 +144,49 @@ export class HomeScene {
       }
       if (mat.map) mat.map.anisotropy = 4
       if (name === 'Wall') m.renderOrder = -2
-      else if (name.endsWith('Contact')) {
-        m.renderOrder = 6
-        mat.depthWrite = false
-      } else if (name.startsWith('Label_')) {
+      else if (name === 'Veil') m.renderOrder = 6
+      else if (name.startsWith('Label_')) {
         m.renderOrder = 4
         mat.depthWrite = false
       } else if (mat.alphaTest > 0) mat.alphaToCoverage = true
     })
+    if (name.startsWith('Sign_')) this.engrave(n.parts[0], SIGNS[Number(name.slice(5))])
+    if (name === 'Veil') (n.parts[0].material as MeshBasicMaterial).color.setRGB(0.003, 0.0015, 0.0006)
   }
+
+  /** Слово вырезано в латуни: сам вырез тёмный, нижняя кромка ловит свет (SideSign в SideShelf.kt). */
+  private engrave(m: Mesh, word: string) {
+    const mat = (m.material = (m.material as Material).clone()) as MeshStandardMaterial
+    const plate = mat.map?.image as CanvasImageSource | undefined
+    const c = document.createElement('canvas')
+    c.width = 57 * 6
+    c.height = Math.round(17.5 * 6)
+    const g = c.getContext('2d')!
+    const cut = () => {
+      if (plate) g.drawImage(plate, 0, 0, c.width, c.height)
+      g.font = `${11.6 * 6}px "Marck Script"`
+      g.textAlign = 'center'
+      const y = c.height / 2 + 3.4 * 6
+      g.fillStyle = 'rgba(255,233,176,.8)'
+      g.fillText(word, c.width / 2, y + 0.7 * 6)
+      g.fillStyle = g.strokeStyle = '#2A1203'
+      g.lineWidth = 2.4
+      g.fillText(word, c.width / 2, y)
+      g.strokeText(word, c.width / 2, y)
+      map.needsUpdate = true
+      this.renderer.shadowMap.needsUpdate = true
+      this.onChange()
+    }
+    const map = new CanvasTexture(c)
+    map.flipY = false
+    map.colorSpace = SRGBColorSpace
+    map.anisotropy = 4
+    mat.map = map
+    cut()
+    void document.fonts?.load('20px "Marck Script"', word).then(cut).catch(() => undefined)
+  }
+  /** картинка на модели обновилась сама (догрузился шрифт) */
+  onChange: () => void = () => undefined
 
   resize(w: number, h: number, pxW: number, pxH: number) {
     this.size = [w, h]
@@ -174,51 +208,78 @@ export class HomeScene {
     this.slot[1].constant = -this.p.unproject(195, bottom, z)[1]
   }
 
-  render(draws: SceneDraw[], tilt: Tilt, moved: boolean) {
+  /** seconds — сколько прошло с прошлого кадра; true, пока лампа ещё качается и нужны новые кадры. */
+  render(draws: SceneDraw[], tilt: Tilt, moved: boolean, seconds: number): boolean {
     if (moved) this.place(draws)
-    const e = this.p.eye(tilt)
-    this.camera.position.set(...e)
+    const was = this.lamps.sway
+    const [x, y] = [was.x, was.y]
+    const swings = this.lamps.sway.step(tilt, seconds)
+    if (moved || x !== was.x || y !== was.y) {
+      this.lamps.place()
+      for (const [node, m] of this.twins) {
+        const root = this.nodes.get(`Shade_${node}`)!.root
+        root.matrix.fromArray(towards(this.lamps.at, m, this.lift))
+        root.matrixWorldNeedsUpdate = true
+      }
+      this.renderer.shadowMap.needsUpdate = true
+    }
+    this.camera.position.set(...this.p.eye(tilt))
     this.camera.lookAt(0, 0, 0)
-    if (moved) this.renderer.shadowMap.needsUpdate = true
     this.renderer.render(this.scene, this.camera)
+    return swings
+  }
+  /** Крышка, корешок и бока открытой коробки. */
+  dress(node: string, picture: HTMLCanvasElement) {
+    const mat = this.nodes.get(node)?.parts[0].material as MeshStandardMaterial | undefined
+    if (!mat || mat.map?.image === picture) return
+    const map = new CanvasTexture(picture)
+    map.flipY = false
+    map.colorSpace = SRGBColorSpace
+    map.anisotropy = 4
+    if (mat.map?.userData.dressed) mat.map.dispose()
+    map.userData.dressed = true
+    mat.map = map
+  }
+  /** Лампу чуть толкнули: комната открылась. */
+  push() {
+    this.lamps.sway.push(1.1)
   }
 
   private place(draws: SceneDraw[]) {
     const seen = new Set<string>()
+    this.twins.clear()
     const table = draws.find((d) => d.node === 'Table')
+    if (table) this.lift = LIFT + (OPEN_LIFT - LIFT) * Math.min(1, Math.max(0, (table.depth - TABLE_DEPTH) / 1.2))
     for (const d of draws) {
       const n = this.nodes.get(d.node) ?? this.link(d.node)
       if (!n) continue
       seen.add(d.node)
-      this.matrix(d, n.root.matrix)
+      if (d.model) n.root.matrix.fromArray(d.model)
+      else this.matrix(d, n.root.matrix)
       n.root.matrixWorldNeedsUpdate = true
       this.paint(d, n)
-      if (!this.live.has(d.node)) {
-        this.live.add(d.node)
-        this.scene.add(n.root)
-        for (const m of n.parts) if (!(m.material instanceof ShadowMaterial)) m.castShadow = m.receiveShadow = !!d.lit
+      const twin = SHADED.has(d.node) && (d.fade ?? 1) > 0.6 && this.nodes.has(`Shade_${d.node}`)
+      if (twin) {
+        this.twins.set(d.node, [...n.root.matrix.elements])
+        this.show(`Shade_${d.node}`, seen)
       }
-      if (PROPS.includes(d.node) && table) {
-        const c = contactMatrix(this.p, table, d)
-        const shade = this.nodes.get(d.node + 'Contact')
-        if (c && shade) {
-          const name = d.node + 'Contact'
-          seen.add(name)
-          shade.root.matrix.fromArray(c)
-          shade.root.matrixWorldNeedsUpdate = true
-          this.fade(shade, d.fade ?? 1)
-          if (!this.live.has(name)) {
-            this.live.add(name)
-            this.scene.add(shade.root)
-          }
-        }
+      for (const m of n.parts) {
+        m.castShadow = !!d.lit && !twin
+        m.receiveShadow = !twin && !d.node.startsWith('Label_') && (!!d.lit || !d.arrives)
       }
+      this.show(d.node, seen)
     }
     for (const name of this.live)
       if (!seen.has(name)) {
         this.live.delete(name)
         this.nodes.get(name)!.root.removeFromParent()
       }
+  }
+  private show(name: string, seen: Set<string>) {
+    seen.add(name)
+    if (this.live.has(name)) return
+    this.live.add(name)
+    this.scene.add(this.nodes.get(name)!.root)
   }
 
   /** Лишние звенья цепочек: в файле их три. */
@@ -242,11 +303,7 @@ export class HomeScene {
     const y = l[1] - r[1]
     const c = Math.cos(d.angle ?? 0)
     const s = Math.sin(d.angle ?? 0)
-    // Коробка на боковой полке показывает бок и верх внутрь своей ячейки, а лицо остаётся на месте.
-    const slot = d.node.startsWith('Side_') ? Number(d.node.slice(5)) : -1
-    const sx = slot < 0 ? 0 : slot < 4 ? x * 0.048 : -x * 0.048
-    const sy = slot < 0 ? 0 : y * 0.072
-    out.fromArray([c * x, s * x, 0, 0, -s * y, c * y, 0, 0, -sx, -sy, d.depth, 0, (l[0] + r[0]) / 2, (l[1] + r[1]) / 2, d.z, 1])
+    out.fromArray([c * x, s * x, 0, 0, -s * y, c * y, 0, 0, 0, 0, d.depth, 0, (l[0] + r[0]) / 2, (l[1] + r[1]) / 2, d.z, 1])
   }
 
   private fade(n: Node, k: number) {
@@ -267,35 +324,21 @@ export class HomeScene {
       const map = d.node.startsWith('Label_') ? d.finish.label! : d.finish.front
       if (first.map !== map) first.map = map
     }
+    if (d.lamp) {
+      const at = this.p.unproject(d.lamp[0], d.lamp[1], 0.14)
+      for (const m of n.parts) (m.material as Material).userData.lamp?.value.set(...at)
+    }
     const light = d.light ?? 1
     const state = `${light}|${d.fade ?? 1}`
     if (this.paints.get(d.node) === state) return
     this.paints.set(d.node, state)
-    if (FADES.test(d.node)) this.fade(n, d.fade ?? 1)
-    if (/^(Spine|Side|Label)_/.test(d.node)) {
-      first.color.setRGB(light, light, light)
+    if (d.node === 'Veil') {
+      first.opacity = light
       return
     }
-    if (!DIMMABLE.has(d.node)) return
-    const lit = (i: number, base: number, glow: number) => {
-      const m = n.parts[i]?.material as MeshStandardMaterial | undefined
-      if (!m) return
-      m.color.setRGB(base * light, base * light, base * light)
-      m.emissive.setRGB(glow * light, glow * light, glow * light)
-    }
-    const flat = (i: number, r: number, g: number, b: number) =>
-      (n.parts[i]?.material as MeshStandardMaterial | undefined)?.color.setRGB(r * light, g * light, b * light)
-    switch (d.node) {
-      case 'Meeple': return lit(0, 0.48, 0.18)
-      case 'Die': return lit(0, 0.78, 0.25)
-      case 'Age': lit(0, 0.55, 0.28); flat(1, 0.17, 0.062, 0.029); return flat(2, 0.72, 0.4, 0.098)
-      case 'Played': case 'Owner': lit(0, 0.55, 0.29); return flat(1, 0.45, 0.23, 0.063)
-      case 'Cards':
-        for (const i of [0, 2, 4]) { lit(i, 0.53, 0.27); flat(i + 1, 0.34, 0.29, 0.22) }
-        return
-      case 'Weight': lit(0, 1, 0.53); return lit(1, 1, 0.53)
-      case 'Hourglass': lit(0, 0.7, 0.3); lit(1, 0.62, 0.29); return flat(2, 0.74, 0.8, 0.75)
-    }
+    if (FADES.test(d.node)) this.fade(n, d.fade ?? 1)
+    if (CHEST.test(d.node)) first.color.setRGB(light, light, light)
+    else PAINTS[kind(d.node)]?.forEach(([r, g, b], i) => (n.parts[i]?.material as MeshStandardMaterial | undefined)?.color.setRGB(r * light, g * light, b * light))
   }
 
   dispose() {
@@ -306,8 +349,7 @@ export class HomeScene {
         if (!m.parent?.name.match(/^(Spine|Side|Label)_/)) mat.map?.dispose()
         mat.dispose()
       }
-    this.shadow.dispose()
-    this.slideShadow.dispose()
+    this.lamps.dispose()
     this.renderer.dispose()
   }
 }

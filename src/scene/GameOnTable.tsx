@@ -84,23 +84,23 @@ export function GameOnTable({ game, open, onBack, onTogglePlayed, onEdit, onAgai
         if (open && !(e.target as HTMLElement).closest('button')) onBack()
       }}
     >
-      <div id="ttl">
-        <span ref={plate}>{game.title}</span>
-        {(game.year || owner) && <small>{[game.year && `${game.year} г.`, owner].filter(Boolean).join(' · ')}</small>}
+      <div id="ttl" data-h3d="Nameplate">
+        <span ref={plate} data-z=".3">{game.title}</span>
+        {(game.year || owner) && <small data-z=".3">{[game.year && `${game.year} г.`, owner].filter(Boolean).join(' · ')}</small>}
       </div>
-      {onEdit && <button type="button" id="edit" aria-label="Править игру" onClick={onEdit}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></svg>
+      {onEdit && <button type="button" id="edit" data-h3d="RoundButton_1" aria-label="Править игру" onClick={onEdit}>
+        <svg data-z=".3" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></svg>
       </button>}
       {onToggleFav && (
-        <button type="button" id="favb" aria-pressed={!!fav} aria-label={fav ? 'Убрать из любимых' : 'В любимые'} onClick={onToggleFav}>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill={fav ? '#D8402C' : 'none'} stroke={fav ? '#FFD9A0' : '#F6D58E'} strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0112 7.6 4.3 4.3 0 0119.5 10c0 5.4-7.5 10-7.5 10z" /></svg>
+        <button type="button" id="favb" data-h3d="RoundButton_0" aria-pressed={!!fav} aria-label={fav ? 'Убрать из любимых' : 'В любимые'} onClick={onToggleFav}>
+          <svg data-z=".3" width="22" height="22" viewBox="0 0 24 24" fill={fav ? '#D8402C' : 'none'} stroke={fav ? '#FFD9A0' : '#F6D58E'} strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0112 7.6 4.3 4.3 0 0119.5 10c0 5.4-7.5 10-7.5 10z" /></svg>
         </button>
       )}
       {/* Записка лежит на месте пера, поэтому с ней пера нет (как в APK) */}
       {onPlay && !game.note && (
         <button type="button" id="playb" aria-label="Играем: блокнот счёта" onClick={onPlay}>
-          <img src={quill} alt="" />
-          <em>играем</em>
+          <img src={quill} alt="" data-h3d="Quill" />
+          <em data-z=".3">играем</em>
         </button>
       )}
       <div id="stats">
@@ -112,37 +112,38 @@ export function GameOnTable({ game, open, onBack, onTogglePlayed, onEdit, onAgai
           >
             <img src={img} alt="" />
             <span className="mc">
-              <span className="m"><b className={v.length >= 5 ? 'narrow' : undefined} style={{ fontSize: medalFont(v) }}>{v}</b></span>
-              <span className="lb">{lb}</span>
+              <span className="m"><b data-z=".48" data-on={`Stat_${i}`} className={v.length >= 5 ? 'narrow' : undefined} style={{ fontSize: medalFont(v) }}>{v}</b></span>
+              <span className="lb" data-z=".48" data-on={`Stat_${i}`}>{lb}</span>
             </span>
           </div>
         ))}
         {game.categories.length > 0 && (
-          <div className="st cats">
-            <img src={cards} alt="" />
-            <span>{game.categories.join(' · ')}</span>
+          <div className="st cats" data-h3d="Slab_0">
+            <img src={cards} alt="" data-h3d="Cards" />
+            <span data-z=".56">{game.categories.join(' · ')}</span>
           </div>
         )}
         {(base || !!dlc?.length) && (
-          <div className="st dlcs">
+          <div className="st dlcs" data-h3d="Slab_1">
             {base ? (
               <>
-                <span>дополнение к</span>
-                <button type="button" onClick={() => onSwitch?.(base)}>{base.title}</button>
+                <span data-z=".56">дополнение к</span>
+                <button type="button" data-z=".56" onClick={() => onSwitch?.(base)}>{base.title}</button>
               </>
             ) : (
               <>
-                <span>{dlc!.length > 1 ? 'дополнения:' : 'дополнение:'}</span>
-                {dlc!.map((d) => <button type="button" key={d.id} onClick={() => onSwitch?.(d)}>{d.title}</button>)}
+                <span data-z=".56">{dlc!.length > 1 ? 'дополнения:' : 'дополнение:'}</span>
+                {dlc!.map((d) => <button type="button" key={d.id} data-z=".56" onClick={() => onSwitch?.(d)}>{d.title}</button>)}
               </>
             )}
           </div>
         )}
       </div>
       {game.note && (
-        <button type="button" id="note" aria-label="Открыть заметку" onClick={() => setNoteOpen(true)}>
-          <span>{game.note}</span>
-          <em>читать</em>
+        <button type="button" id="note" data-h3d="Note" aria-label="Открыть заметку" onClick={() => setNoteOpen(true)}>
+          <i className="pin" data-h3d="Pin" />
+          <span data-z=".3">{game.note}</span>
+          <em data-z=".3">читать</em>
         </button>
       )}
       {game.note && noteOpen && (
@@ -164,18 +165,18 @@ export function GameOnTable({ game, open, onBack, onTogglePlayed, onEdit, onAgai
       )}
       <div id="sbar">
         <button type="button" className="rb" onClick={onBack}>
-          <span className="i">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 010 12h-3" /></svg>
+          <span className="i" data-h3d="RoundButton_3">
+            <svg data-z=".39" data-on="RoundButton_3" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 010 12h-3" /></svg>
           </span>
-          <em>На полку</em>
+          <em data-z=".39" data-on="RoundButton_3">На полку</em>
         </button>
-        {onTogglePlayed && <button type="button" id="pl2" aria-pressed={!!game.played} onClick={onTogglePlayed}>
-          <i>{game.played ? '✓' : ''}</i>
-          <span>Уже играли</span>
+        {onTogglePlayed && <button type="button" id="pl2" data-h3d="FindButton" aria-pressed={!!game.played} onClick={onTogglePlayed}>
+          <i data-z=".4" data-on="FindButton">{game.played ? '✓' : ''}</i>
+          <span data-z=".4" data-on="FindButton">Уже играли</span>
         </button>}
         <button type="button" className="rb" onClick={onAgain}>
-          <span className="i"><img src={die} alt="" style={{ width: 30 }} /></span>
-          <em>Ещё раз</em>
+          <span className="i" data-h3d="RoundButton_4"><img src={die} alt="" data-h3d="Die" style={{ width: 30, height: 30 }} /></span>
+          <em data-z=".39" data-on="RoundButton_4">Ещё раз</em>
         </button>
       </div>
     </div>

@@ -15,7 +15,7 @@ import { boxColors, layoutCubbies, rowsOf } from './scene/layout'
 import { lampOffsets, runWidths } from './scene/home3d/cabinet'
 import type { ShelfBox, SideBox } from './scene/home3d/room'
 import { type Rect, shelfRect } from './scene/boxFlight'
-import { closeMove, openMove, openP, spinDie } from './scene/openMove'
+import { closeMove, openMove, openP, pullDrawer, shutDrawer, spinDie } from './scene/openMove'
 import { supports3d } from './scene/webgl'
 import { startTilt } from './scene/tilt'
 import { coverColorVersion, subscribeCoverColors } from './data/coverColor'
@@ -395,6 +395,7 @@ export default function App() {
   const ignorePops = useRef(0)
   const skipFormBack = useRef(false)
   const formOpen = !!form
+  useEffect(() => { if (!formOpen) shutDrawer() }, [formOpen])
   useEffect(() => {
     if (formOpen) {
       if (!history.state?.sheet) history.pushState({ sheet: 1 }, '')
@@ -581,7 +582,7 @@ export default function App() {
       </div>
 
       <div id="roomlight" />
-      {selected && source && phase !== 'idle' && <FlyingBox game={selected} source={source} h={fit.h} mid={fit.midSel} resting={phase === 'open'} onFlick={() => putBack()} />}
+      {selected && source && phase !== 'idle' && <FlyingBox game={selected} source={source} h={fit.h} mid={fit.midSel} resting={phase === 'open'} solid={room3d === 'on'} onFlick={() => putBack()} />}
       {selected && phase !== 'idle' && (
         <GameOnTable
           owner={ownerLabel(selected)}
@@ -602,11 +603,11 @@ export default function App() {
             window.setTimeout(() => {
               setPlayStart({ tool: 'score', game: g })
               setPlay(true)
-            }, 940)
+            }, 1240)
           }}
           onAgain={() => {
             putBack()
-            window.setTimeout(() => roll(selected), 960)
+            window.setTimeout(() => roll(selected), 1260)
           }}
         />
       )}
@@ -623,7 +624,7 @@ export default function App() {
       <PlayRoom open={play} onClose={closePlay} games={shelf} circle={circle} start={playStart} room3d={room3d === 'on'} />
 
       <nav id="bar">
-        <button className="rb" type="button" data-tap="catalog" onClick={() => setForm({ mode: 'catalog' })}>
+        <button className="rb" type="button" data-tap="catalog" onClick={() => (room3d === 'on' ? pullDrawer(() => setForm({ mode: 'catalog' })) : setForm({ mode: 'catalog' }))}>
           <span className="dr" data-h3d="Drawer" />
           <em data-z=".39" data-on="Drawer">Картотека</em>
         </button>
