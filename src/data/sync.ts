@@ -68,12 +68,33 @@ export interface FullSync extends ProfileSync {
 
 type CircleQuery = { code: string; cursors: Record<string, number>; journalCursors?: Record<string, JournalCursor> }
 
+export interface Person {
+  id: string
+  name: string
+}
+/** Вход и пароль профиля: кому доверяю, кто доверяет мне, из кого выбирать и был ли сброс. */
+export interface Access {
+  /** хозяин приложения: может дать код по логину */
+  owner: boolean
+  trusted: Person[]
+  trustedBy: Person[]
+  people: (Person & { libraries: string[] })[]
+  reset?: { at: number; by: string; canDeny: boolean }
+}
+
 export interface CloudApi {
   /** Всё за один запрос: свои игры и полки общих библиотек. */
   sync(token: string, since: number, changes: WireGame[], circles: CircleQuery[], journal?: JournalPush, discoverLibraries?: boolean): Promise<FullSync>
   register(login: string, password: string, name: string): Promise<Session>
   login(login: string, password: string): Promise<Session>
   logout(token: string): Promise<unknown>
+  access(token: string): Promise<Access>
+  trust(token: string, helpers: string[]): Promise<Access>
+  helpCode(token: string, who: { account: string } | { login: string }): Promise<{ code: string; expiresAt: number; name: string }>
+  recover(login: string, code: string, password: string): Promise<Session>
+  changePassword(token: string, old: string, password: string): Promise<unknown>
+  accessSeen(token: string): Promise<unknown>
+  denyReset(token: string, password: string): Promise<unknown>
   rename(token: string, name: string): Promise<unknown>
   profileSync(token: string, since: number, changes: WireGame[]): Promise<ProfileSync>
   createLibrary(token: string, name: string): Promise<{ id: string; name: string; code: string; admin?: string }>
@@ -113,6 +134,13 @@ export function httpApi(base = ''): CloudApi {
     register: (login, password, name) => post('/api/register', { login, password, name }),
     login: (login, password) => post('/api/login', { login, password }),
     logout: (token) => post('/api/logout', { token }),
+    access: (token) => post('/api/access', { token }),
+    trust: (token, helpers) => post('/api/access/trust', { token, helpers }),
+    helpCode: (token, who) => post('/api/access/code', { token, ...who }),
+    recover: (login, code, password) => post('/api/access/recover', { login, code, password }),
+    changePassword: (token, old, password) => post('/api/access/password', { token, old, password }),
+    accessSeen: (token) => post('/api/access/seen', { token }),
+    denyReset: (token, password) => post('/api/access/deny', { token, password }),
     rename: (token, name) => post('/api/profile', { token, name }),
     profileSync: (token, since, changes) => post('/api/profile/sync', { token, since, changes }),
     sync: (token, since, changes, circles, journal, discoverLibraries) => post('/api/sync', { token, since, changes, circles, journal, discoverLibraries }),
@@ -162,6 +190,12 @@ export async function register(db: NastolkiDB, api: CloudApi, login: string, pas
 /** Войти в существующий профиль. Игры, которые уже были на телефоне, добавятся в профиль. */
 export async function logIn(db: NastolkiDB, api: CloudApi, login: string, password: string): Promise<void> {
   await attach(db, await api.login(login.trim(), password))
+  await syncAll(db, api)
+}
+
+/** Забыл пароль: код от доверенного и новый пароль — и телефон сразу в профиле. */
+export async function recoverAccess(db: NastolkiDB, api: CloudApi, login: string, code: string, password: string): Promise<void> {
+  await attach(db, await api.recover(login.trim(), code, password))
   await syncAll(db, api)
 }
 

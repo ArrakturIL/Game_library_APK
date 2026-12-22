@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { db } from '../data/db'
 import { exportLibrary } from '../data/importExport'
-import { createCircle, deleteCircle, joinCircle, leaveCircle, logIn, logOut, register, rekeyCircle, renameMe } from '../data/sync'
+import { createCircle, deleteCircle, joinCircle, leaveCircle, logIn, logOut, register, rekeyCircle, renameMe, type Access } from '../data/sync'
 import type { Game, Library } from '../data/types'
 import { findCode, formatCode, joinLink } from '../server/api'
 import { plural } from '../plural'
 import { cloud, type SyncState } from '../useSync'
 import { setSound, soundOn } from '../sound'
 import { InkCheck } from './InkCheck'
+import { AccessRows, CodePage, PasswordForm, RecoverForm, TrustForm } from './ProfileAccess'
 import { setTilt, tiltNeedsAsk, tiltOn } from './tilt'
 
 interface Props {
@@ -24,7 +25,7 @@ interface Props {
   onDone: (msg: string) => void
 }
 
-type Form = 'login' | 'register' | 'create' | 'join' | 'rename' | null
+type Form = 'login' | 'register' | 'create' | 'join' | 'rename' | 'trust' | 'code' | 'password' | 'deny' | 'recover' | null
 
 const time = (t: number) => new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
 /** Имя на табличке: длинное — мельче, чтобы влезло. */
@@ -51,6 +52,25 @@ export function ProfileSheet({ library, circles, games, sync, invite, onOpenCirc
   const [sound, setSoundState] = useState(soundOn)
   const [tilt, setTiltState] = useState(tiltOn)
   const n = games.length
+  const token = library.token
+  const [access, setAccess] = useState<Access>()
+  const [given, setGiven] = useState<{ code: string; expiresAt: number; name: string }>()
+  const [trustHint, setTrustHint] = useState(false)
+  useEffect(() => {
+    if (!token) return
+    let off = false
+    // Без сети строк о доверенных просто нет, остальной профиль работает.
+    cloud.access(token).then((a) => {
+      if (off) return
+      setAccess(a)
+      // Напоминаем один раз и только тому, кому есть кого выбрать.
+      if (!a.trusted.length && a.people.length && !localStorage.getItem('nastolki:trustHint')) {
+        localStorage.setItem('nastolki:trustHint', '1')
+        setTrustHint(true)
+      }
+    }, () => undefined)
+    return () => { off = true }
+  }, [token])
 
   const act = async (fn: () => Promise<string | undefined>) => {
     setBusy(true)
@@ -161,6 +181,19 @@ export function ProfileSheet({ library, circles, games, sync, invite, onOpenCirc
   const back = (
     <button type="button" className="pf-btn ghost" onClick={() => { setForm(null); setError('') }}>Назад</button>
   )
+
+  const leaveForm = () => { setForm(null); setGiven(undefined); setError('') }
+  const common = { busy, act, token: token ?? '', onBack: leaveForm }
+  /** Единственному, кто мне доверяет, код выдаётся сразу, без списка. */
+  const giveCode = () => {
+    const only = !access?.owner && access?.trustedBy.length === 1 ? access.trustedBy[0] : undefined
+    if (!only) return setForm('code')
+    void act(async () => {
+      setGiven(await cloud.helpCode(token!, { account: only.id }))
+      setForm('code')
+      return undefined
+    })
+  }
 
   const status = !signed
     ? null
@@ -287,10 +320,20 @@ export function ProfileSheet({ library, circles, games, sync, invite, onOpenCirc
                       <button type="submit" className="pf-btn" disabled={busy || !me.trim()}>Сохранить</button>
                     </div>
                   </form>
+                ) : form === 'trust' && access ? (
+                  <TrustForm {...common} access={access} onSaved={(a) => { setAccess(a); setTrustHint(false); leaveForm() }} />
+                ) : form === 'code' && access ? (
+                  <CodePage {...common} access={access} given={given} setGiven={setGiven} />
+                ) : form === 'password' || form === 'deny' ? (
+                  <PasswordForm key={form} {...common} deny={form === 'deny'} onSaved={leaveForm} />
                 ) : (
                   <>
-                    <p className="fline">Логин: <b>{library.login}</b></p>
-                    <p className="fline"><b>{n}</b> {gamesWord(n)} в профиле</p>
+                    <div className="accrow">
+                      <p>Логин: <b>{library.login}</b></p>
+                      <button type="button" className="pf-link" onClick={() => setForm('password')}>Сменить пароль</button>
+                    </div>
+                    {!access?.reset && <p className="fline"><b>{n}</b> {gamesWord(n)} в профиле</p>}
+                    {access && <AccessRows {...common} access={access} onChange={setAccess} onTrust={() => setForm('trust')} onCode={giveCode} onDeny={() => setForm('deny')} />}
                     {status && (
                       <div className="fsync">
                         <p className={sync.error ? 'pf-hint err' : 'pf-hint'}>{status}</p>
@@ -304,6 +347,8 @@ export function ProfileSheet({ library, circles, games, sync, invite, onOpenCirc
                     </div>
                   </>
                 )
+              ) : form === 'recover' ? (
+                <RecoverForm {...common} login={login} onBack={() => { setForm('login'); setError('') }} onEntered={() => afterAuth('Новый пароль сохранён.')} />
               ) : form === 'login' || form === 'register' ? (
                 <form
                   onSubmit={(e) => {
@@ -322,13 +367,14 @@ export function ProfileSheet({ library, circles, games, sync, invite, onOpenCirc
                   {form === 'register' && field('Имя на твоих играх', me, setMe, { maxLength: 30, placeholder: 'Например: Аня, Родители' })}
                   {field('Логин', login, setLogin, { autoCapitalize: 'none', autoComplete: 'username', spellCheck: false, maxLength: 30 })}
                   {field('Пароль', password, setPassword, { type: 'password', autoComplete: form === 'login' ? 'current-password' : 'new-password' })}
-                  {form === 'register' && <p className="pf-hint">Почта не нужна. Пароль запомни: восстановить его нельзя.</p>}
+                  {form === 'register' && <p className="pf-hint">Почта не нужна. Забудешь пароль, поможет человек, которого выберешь в профиле.</p>}
                   <div className="row2">
                     {back}
                     <button type="submit" className="pf-btn" disabled={busy || login.trim().length < 3 || password.length < (form === 'register' ? 6 : 1)}>
                       {busy ? '…' : form === 'login' ? 'Войти' : 'Создать'}
                     </button>
                   </div>
+                  {form === 'login' && <button type="button" className="pf-link" onClick={() => { setForm('recover'); setError('') }}>Не могу войти</button>}
                 </form>
               ) : (
                 <>
@@ -402,7 +448,7 @@ export function ProfileSheet({ library, circles, games, sync, invite, onOpenCirc
         <button type="button" aria-pressed={page === 0} onClick={() => goPage(0)}>Я</button>
         <button type="button" aria-pressed={page === 1} onClick={() => goPage(1)}>Общие библиотеки{circles.length ? ` · ${circles.length}` : ''}</button>
       </nav>
-      {(error || confirmHint) && <p className={error ? 'fmsg err' : 'fmsg'}>{error || confirmHint}</p>}
+      {(error || confirmHint || (trustHint && !form)) && <p className={error ? 'fmsg err' : 'fmsg'}>{error || confirmHint || 'Забудешь пароль, поможет тот, кого ты выберешь'}</p>}
       {(extra.length > 0 || !freeSlot) && (
         <div className="fmore">
           {extra.map((c) => (

@@ -921,3 +921,18 @@ header{top:max(var(--top), calc(env(safe-area-inset-top) / var(--s, 1) - 2px))}
 /* Отсчёт 3-2-1 «Кто первый» */
 #fp .cnt{position:absolute;left:0;right:0;top:50%;margin-top:-.6em;text-align:center;font-family:Kurale;font-weight:400;font-size:96px;line-height:1.2;color:#FFE3A3;pointer-events:none;animation:fpCnt .6s both cubic-bezier(.2,.8,.3,1)}
 @keyframes fpCnt{from{transform:scale(1.5);opacity:0}25%{opacity:1}to{transform:none;opacity:.3}}
+
+/* Вход и пароль в профиле: строки «Кто поможет войти», отметка о сбросе, лист с кодом */
+.accrow{display:flex;align-items:center;gap:8px;min-height:31px}
+.accrow p{flex:1;min-width:0;margin:0;font-family:var(--hand);font-size:15.5px;line-height:1.2;color:#3B2410;overflow-wrap:anywhere}
+.accrow b{font-family:'PT Serif',serif;font-weight:700;font-size:14.5px;color:#4A1E08}
+.accrow .pf-link:not(.t-journal *):not(.kp *),.accnote .pf-link:not(.t-journal *):not(.kp *),.fsync .pf-link:not(.t-journal *):not(.kp *){flex:none;padding:5px 9px;font-size:12px;letter-spacing:.06em;border-width:1.8px;outline-offset:-4px}
+.accnote{margin:1px 0 3px;padding:5px 9px 3px;border:1px dashed rgba(122,14,10,.6);border-radius:6px;background:rgba(255,248,230,.45)}
+.accnote p{margin:0;font-size:13.5px;line-height:1.25;color:#4A1E08}
+.fbody .accnote .row2{margin:5px 0 3px}
+.fbody .accnote .row2 .pf-link{flex:1}
+.acc h3{margin:0 0 6px;font-family:var(--hand-big);font-weight:400;font-size:24px;line-height:1.1;color:#26140A}
+.acc hr{width:100%;margin:8px 0;border:0;border-top:1px solid rgba(122,74,34,.35)}
+.acclist{display:flex;flex-direction:column}
+.acclist small{display:block;margin:-8px 0 5px 38px;font-size:12px;line-height:1.2;color:#6A4020}
+.acccode{width:max-content;margin:6px auto 12px;padding:7px 18px;border-radius:7px;background:linear-gradient(#5a2c10,#3a1a08);font-family:Kurale;font-size:26px;letter-spacing:.08em;color:#FFE3A3;box-shadow:inset 0 1px 2px #000,0 1px 0 rgba(255,240,200,.5);user-select:text;-webkit-user-select:text}
