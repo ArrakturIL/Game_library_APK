@@ -1,8 +1,11 @@
 package app.nastolki.prototype.feature.room
 
+import app.nastolki.prototype.feature.room.home3d.DRAWER_FACE
+import app.nastolki.prototype.feature.room.home3d.DRAWER_THICK
 import app.nastolki.prototype.feature.room.home3d.homeHit
 import app.nastolki.prototype.feature.room.home3d.homeObject
 import app.nastolki.prototype.feature.room.home3d.homePrint
+import app.nastolki.prototype.feature.room.home3d.rememberHomeDrawer
 import app.nastolki.prototype.ui.paperPress
 import app.nastolki.prototype.ui.roomTap
 
@@ -97,13 +100,13 @@ internal fun RoomHeader(layout: RoomLayout, count: Int, shelfName: String, enabl
 
 @Composable
 internal fun RoomBottom(layout: RoomLayout, enabled: Boolean, index: () -> Unit, add: () -> Unit,
-    search: () -> Unit, profile: () -> Unit, profileName: String? = null,
+    search: () -> Unit, profile: () -> Unit, profileName: String? = null, indexOpen: Boolean = false,
 ) {
     val searchTap = roomTap(Sfx.CLICK, .26f, .8f)
     val u = layout.unit
     Row(Modifier.roomPlace(layout.tools).chrome(), horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Bottom) {
-        RoomNavControl("Картотека", "drawer", u, enabled, index, Sfx.SLIDE)
+        RoomNavControl("Картотека", "drawer", u, enabled, rememberHomeDrawer(indexOpen, index), Sfx.SLIDE)
         RoomNavControl("Добавить", "add", u, enabled, add)
         Box(Modifier.padding(bottom = (14 * u).dp).width((176 * u).dp).height((59 * u).dp)
             .homeHit(.40f, enabled) { searchTap(); search() }.paperPress(enabled) { searchTap(); search() }, contentAlignment = Alignment.Center) {
@@ -141,7 +144,8 @@ internal fun RoomNavControl(label: String, glyph: String, unit: Float, enabled: 
             }
             val art = Modifier.matchParentSize()
             RoomArt(if (glyph == "drawer") R.drawable.room_drawer else R.drawable.room_roundbtn,
-                if (mesh != null) art.homeObject(mesh, .39f, .063f, lit = true, arrives = arrives) else art)
+                if (mesh == "Drawer") art.homeObject(mesh, DRAWER_FACE, DRAWER_THICK, lit = true)
+                else if (mesh != null) art.homeObject(mesh, .39f, .063f, lit = true, arrives = arrives) else art)
             if (glyph == "die") RoomArt(R.drawable.room_die, Modifier.size((30 * unit).dp).homeObject("Die", .55f, .14f, lit = true, arrives = true))
             else if (glyph != "drawer") RoomGlyph(glyph, Modifier.homePrint(.39f, arrives = arrives).size((22 * unit).dp))
         }

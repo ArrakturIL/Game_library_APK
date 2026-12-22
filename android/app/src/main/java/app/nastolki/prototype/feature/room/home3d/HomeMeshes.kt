@@ -112,6 +112,7 @@ internal class HomeMeshes(
             "Note" -> paint(0, .5f)
             // Its light is how dark it is.
             "Veil" -> renderable.getMaterialInstanceAt(handle, 0).setParameter("baseColorFactor", .003f, .0015f, .0006f, d.light)
+            "Drawer" -> { paint(0, 1.35f); paint(1, .30f, .13f, .065f) }
             "Meeple" -> paint(0, .9f)
             "Die" -> paint(0, 1.1f)
             "Age" -> { paint(0, 1.3f); paint(1, .17f, .062f, .029f); paint(2, .72f, .40f, .098f) }

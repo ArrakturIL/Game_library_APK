@@ -175,7 +175,7 @@ def edge(im):
 
 def object_(name, art, side, inset=.93):
     # The largest controls display at over 400 physical pixels on Android.
-    cap = {'Nameplate': 900, 'Plaque': 640, 'Note': 560, 'FindButton': 480, 'Drawer': 360}.get(name, 240)
+    cap = {'Nameplate': 900, 'Plaque': 640, 'Note': 560, 'FindButton': 480, 'Drawer': 640}.get(name, 240)
     im = image(art, cap=cap, trim=True)
     front = edge(im)
     back = [(x*inset, y*inset, -1) for x, y, _ in front]
@@ -198,6 +198,31 @@ def object_(name, art, side, inset=.93):
     else:
         face = patch([quad(SQUARE)], f)
     node(name, face, patch(walls(front, back), side))
+
+
+def cuboid(x0, x1, y0, y1, z0, z1):
+    """The faces one can see from the front and from above."""
+    return [quad([(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]), quad([(x0, y1, z1), (x1, y1, z1), (x1, y1, z0), (x0, y1, z0)]),
+            quad([(x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0)]), quad([(x1, y0, z1), (x1, y0, z0), (x1, y1, z0), (x1, y1, z1)])]
+
+
+def drawer_box(wood, gold):
+    """What comes out of the wall behind the drawer's front: its sides and the cards standing in it."""
+    paper = material('Card edge', (.62, .42, .20, 1), rough=.9)
+    face = material('Card in the drawer', tex=texture(image('kc_card', cap=256, trim=True, opaque=True)), rough=.9)
+    boards = cuboid(-.5, -.455, -.5, .46, -1, 0) + cuboid(.455, .5, -.5, .46, -1, 0) + cuboid(-.455, .455, -.5, .44, -1, -.965)
+    cards, edges, tabs = [], [], []
+    for k in range(13):
+        z = -.055 - .068 * k
+        lead = k % 4 == 1
+        top = (.36 if lead else .30) + .018 * ((k * 7) % 3 - 1)
+        front, *rest = cuboid(-.43, .43, -.45, top, z - .022, z)
+        cards.append(front)
+        edges += rest
+        if lead:
+            x = (-.27, 0, .25)[k // 4 % 3]
+            tabs += cuboid(x - .09, x + .09, top - .02, top + .085, z - .026, z + .004)
+    node('DrawerBox', patch(boards, wood), patch(cards, face), patch(edges, paper), patch(tabs, gold))
 
 
 def signs():
@@ -518,6 +543,7 @@ def main():
     ]:
         object_(name, art, side)
     signs()
+    drawer_box(wood, gold)
     open_box()
     slab(gold, material('Dark lacquer', (.030, .011, .0036, 1), rough=.45), wood)
     # Darkens the shelves behind an opened game; the app sets how much.

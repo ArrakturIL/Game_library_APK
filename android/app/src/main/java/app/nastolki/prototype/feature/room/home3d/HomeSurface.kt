@@ -14,6 +14,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -57,6 +58,8 @@ internal class HomeRoomState {
     var move by mutableStateOf<HomeMove?>(null)
     /** The box of the opened game, from the moment it leaves the shelf until it is back. */
     var openBox by mutableStateOf<HomeOpenBox?>(null)
+    /** How far the card drawer is pulled out, 0..1. */
+    var drawer by mutableFloatStateOf(0f)
     var startupSpines by mutableStateOf<Set<String>?>(null)
     /** Boxes the side shelves are going to hold, by side. Their covers may have to come from the network. */
     val startupSides = mutableStateMapOf<Boolean, Set<String>>()
@@ -126,7 +129,12 @@ internal class HomeRoomState {
 
     fun frame(): List<HomeDraw> {
         if (surface.width < 1f || surface.height < 1f) return emptyList()
-        val still = resting()
+        val still = resting().let { nodes ->
+            val pull = drawer
+            if (pull <= 0f) nodes else HomeProjection(surface.width, surface.height).let { lens ->
+                nodes.flatMap { if (it.node == "Drawer") homeDrawer(lens, it, pull, surface) else listOf(it) }
+            }
+        }
         val opening = move ?: return still
         val p = opening.progress()
         return (if (p <= 0f) still else still.map { opening.at(it, p, surface) }) + opened(p, still)

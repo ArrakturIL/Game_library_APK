@@ -104,6 +104,7 @@ internal fun LivingRoom(
     onSelect: (GameDocument) -> Unit,
     onClose: () -> Unit,
     onIndex: () -> Unit,
+    indexOpen: Boolean,
     onAdd: () -> Unit,
     onInfo: (GameDocument) -> Unit,
     onEdit: (GameDocument) -> Unit,
@@ -346,7 +347,7 @@ internal fun LivingRoom(
             TableObjects(filters, onFilter, onRoll, diceProgress.asState(), inputReady, layout.unit,
                 Modifier.roomPlace(layout.felt), owners)
             if (query.isNotBlank() || !filters.isEmpty) RoomHits(layout, matching.size, !filters.isEmpty, inputReady, onReset)
-            RoomBottom(layout, inputReady, onIndex, onAdd, onSearch, onProfile, profileName)
+            RoomBottom(layout, inputReady, onIndex, onAdd, onSearch, onProfile, profileName, indexOpen)
             RoomCaseEdge(layout, inputReady, onTools)
         }
 

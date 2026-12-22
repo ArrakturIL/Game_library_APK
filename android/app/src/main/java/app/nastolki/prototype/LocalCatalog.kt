@@ -267,7 +267,7 @@ internal fun LocalCatalog(store: CatalogStore, invite: String? = null, onInviteS
                             shelfPool, matching, filters, local == null && !readError && filmGames.isEmpty(), readError && filmGames.isEmpty(), filmGames.isNotEmpty(),
                             selectedId, rollId, searchOpen, query, sound, shelf,
                             onQuery = { query = it }, onSearch = { if (searchOpen) closeSearch() else searchOpen = true },
-                            onSelect = ::open, onClose = { selectedId = null }, onIndex = { showIndex = true },
+                            onSelect = ::open, onClose = { selectedId = null }, onIndex = { showIndex = true }, indexOpen = showIndex,
                             onAdd = { panel = "add" }, onInfo = { infoOpen = true }, onEdit = ::edit,
                             onPlay = { playId = it.id; selectedId = null; panel = "tools" }, onPlayed = ::togglePlayed,
                             onFilter = { openFilter = it }, onRoll = ::roll,
