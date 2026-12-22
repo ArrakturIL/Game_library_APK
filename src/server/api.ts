@@ -5,6 +5,7 @@
  * Модуль не зависит от Cloudflare: тесты гоняют его на node:sqlite.
  */
 
+import { handleAccess } from './access'
 import { journalBudget, parseJournal, pullJournal, writeJournal } from './journal'
 
 export interface Stmt {
@@ -69,12 +70,12 @@ export function formatCode(code: string): string {
   return code.length === CODE_LENGTH ? `${code.slice(0, 5)}-${code.slice(5)}` : code
 }
 
-const json = (body: unknown, status = 200) =>
+export const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
   })
-const fail = (status: number, error: string) => json({ error }, status)
+export const fail = (status: number, error: string) => json({ error }, status)
 
 interface LibraryRow {
   id: string
@@ -82,7 +83,7 @@ interface LibraryRow {
   admin: string | null
 }
 
-async function sha256(text: string): Promise<string> {
+export async function sha256(text: string): Promise<string> {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
@@ -94,11 +95,11 @@ async function isAdmin(lib: LibraryRow, key: unknown): Promise<boolean> {
   return typeof key === 'string' && key.length <= 100 && (await sha256(key)) === lib.admin
 }
 
-async function count(db: Db, key: string, hour: number): Promise<number> {
+export async function count(db: Db, key: string, hour: number): Promise<number> {
   const row = await db.prepare('SELECT n FROM attempts WHERE key = ? AND hour = ?').bind(key, hour).first<{ n: number }>()
   return row?.n ?? 0
 }
-async function bump(db: Db, key: string, hour: number): Promise<void> {
+export async function bump(db: Db, key: string, hour: number): Promise<void> {
   await db
     .prepare('INSERT INTO attempts (key, hour, n) VALUES (?, ?, 1) ON CONFLICT (key, hour) DO UPDATE SET n = n + 1')
     .bind(key, hour)
@@ -178,18 +179,18 @@ export function normalizeLogin(raw: unknown): string | undefined {
 }
 export const MIN_PASSWORD = 6
 
-async function newSession(db: Db, accountId: string, now: number): Promise<string> {
+export async function newSession(db: Db, accountId: string, now: number): Promise<string> {
   const token = newToken()
   await db.prepare('INSERT INTO sessions (token_hash, account_id, created_at) VALUES (?, ?, ?)').bind(await sha256(token), accountId, now).run()
   return token
 }
 
-interface AccountRow {
+export interface AccountRow {
   id: string
   name: string
 }
 
-async function accountOf(db: Db, token: unknown): Promise<AccountRow | Response> {
+export async function accountOf(db: Db, token: unknown): Promise<AccountRow | Response> {
   if (typeof token !== 'string' || token.length < 20 || token.length > 100) return fail(401, 'Профиль не найден')
   const row = await db
     .prepare('SELECT a.id AS id, a.name AS name FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE s.token_hash = ?')
@@ -327,6 +328,9 @@ export async function handle(req: Request, db: Db, ip: string, now = Date.now())
     if (typeof body.token === 'string') await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(body.token)).run()
     return json({ ok: true })
   }
+
+  const access = await handleAccess(path, body, db, ip, now)
+  if (access) return access
 
   // Сменить имя, которым подписаны игры профиля.
   if (path === '/api/profile') {

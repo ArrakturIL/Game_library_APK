@@ -4,7 +4,7 @@ import { handle } from '../server/api'
 import { memoryDb } from '../server/testDb'
 import { NastolkiDB } from './db'
 import { addGame, deleteGame, ensureLibrary, listGames, updateGame } from './library'
-import { type CloudApi, CloudError, createCircle, deleteCircle, joinCircle, leaveCircle, listCircles, logIn, logOut, register, rekeyCircle, renameMe, syncAll } from './sync'
+import { type CloudApi, CloudError, createCircle, deleteCircle, joinCircle, leaveCircle, listCircles, logIn, logOut, recoverAccess, register, rekeyCircle, renameMe, syncAll } from './sync'
 import { isMine } from './types'
 
 let ipN = 0
@@ -21,6 +21,13 @@ function localApi(server = memoryDb()): CloudApi {
     register: (login, password, name) => post('/api/register', { login, password, name }),
     login: (login, password) => post('/api/login', { login, password }),
     logout: (token) => post('/api/logout', { token }),
+    access: (token) => post('/api/access', { token }),
+    trust: (token, helpers) => post('/api/access/trust', { token, helpers }),
+    helpCode: (token, who) => post('/api/access/code', { token, ...who }),
+    recover: (login, code, password) => post('/api/access/recover', { login, code, password }),
+    changePassword: (token, old, password) => post('/api/access/password', { token, old, password }),
+    accessSeen: (token) => post('/api/access/seen', { token }),
+    denyReset: (token, password) => post('/api/access/deny', { token, password }),
     rename: (token, name) => post('/api/profile', { token, name }),
     profileSync: (token, since, changes) => post('/api/profile/sync', { token, since, changes }),
     sync: (token, since, changes, circles, journal, discoverLibraries) => post('/api/sync', { token, since, changes, circles, journal, discoverLibraries }),
@@ -46,6 +53,28 @@ const mine = async (db: NastolkiDB) => (await listGames(db, (await ensureLibrary
 const shelf = async (db: NastolkiDB, circleId: string) => (await listGames(db, circleId)).map((g) => `${g.ownerName}:${g.title}`)
 const add = async (db: NastolkiDB, title: string) => addGame(db, (await ensureLibrary(db)).id, { title })
 const tick = () => new Promise((r) => setTimeout(r, 2))
+
+describe('забытый пароль', () => {
+  it('код доверенного возвращает профиль с играми на чистом телефоне', async () => {
+    const server = memoryDb()
+    const [mom, son, fresh] = [phone(), phone(), phone()]
+    const [momApi, sonApi, freshApi] = [localApi(server), localApi(server), localApi(server)]
+    await register(mom, momApi, 'mama', 'secret1', 'Мама')
+    await addGame(mom, (await ensureLibrary(mom)).id, { title: 'Каркассон' })
+    const lib = await createCircle(mom, momApi, 'Семейство')
+    await register(son, sonApi, 'arthur', 'secret1', 'Артур')
+    await joinCircle(son, sonApi, lib.code!)
+    const momLib = await ensureLibrary(mom)
+    const sonLib = await ensureLibrary(son)
+    await momApi.trust(momLib.token!, [sonLib.accountId!])
+    const { code } = await sonApi.helpCode(sonLib.token!, { account: momLib.accountId! })
+
+    await expect(recoverAccess(fresh, freshApi, 'mama', 'AAAAA-BBBBB', 'новый12')).rejects.toThrow('Код не подошёл')
+    await recoverAccess(fresh, freshApi, ' Mama ', code, 'новый12')
+    expect(await mine(fresh)).toEqual(['Каркассон'])
+    expect((await listCircles(fresh)).map((c) => c.name)).toEqual(['Семейство'])
+  })
+})
 
 describe('профиль', () => {
   it('регистрация на одном телефоне, вход на другом: те же «Мои игры», правки ходят в обе стороны', async () => {
