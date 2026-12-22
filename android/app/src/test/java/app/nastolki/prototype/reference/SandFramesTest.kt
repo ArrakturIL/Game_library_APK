@@ -47,7 +47,7 @@ class SandFramesTest {
         val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val sand = SandRenderer(context.resources)
         val glass = BitmapFactory.decodeResource(context.resources, R.drawable.play_hourglass_empty)
-        val w = 220; val h = 448
+        val w = 242; val h = 448
         val strip = Bitmap.createBitmap(w * 8, h, Bitmap.Config.ARGB_8888)
         val out = android.graphics.Canvas(strip).apply { drawColor(0xFF1F5A40.toInt()) }
         val shots = listOf(
@@ -78,10 +78,10 @@ class SandFramesTest {
         val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val sand = SandRenderer(context.resources)
         // One minute: a second in, half-way, being turned over, nearly out.
-        val shots = listOf(Triple(0f, .98f, 60), Triple(0f, .5f, 1700), Triple(60f, .5f, 14), Triple(180f, .12f, 1400))
+        val shots = listOf(Triple(0f, .98f, 60), Triple(0f, .5f, 1700), Triple(60f, .5f, 14), Triple(180f, .12f, 1400), Triple(180f, 0f, 400))
         var top = 1f
         shots.forEachIndexed { at, (angle, until, steps) ->
-            val from = if (angle == 180f) .5f else top
+            val from = if (angle == 180f && at == 3) .5f else top
             var frame = SandFrame(from, angle == 180f, true, angle, 1f)
             for (k in 1..steps) {
                 top = from + (until - from) * k / steps
@@ -90,7 +90,7 @@ class SandFramesTest {
             }
             captureRoboImage("$dir/25b-песок-$at.png") {
                 androidx.compose.foundation.layout.Box(Modifier.size(440.dp).background(Color(0xFF1F5A40)), androidx.compose.ui.Alignment.Center) {
-                    androidx.compose.foundation.layout.Box(Modifier.size(216.dp, 440.dp).graphicsLayer { rotationZ = frame.angle }) {
+                    androidx.compose.foundation.layout.Box(Modifier.size(238.dp, 440.dp).graphicsLayer { rotationZ = frame.angle }) {
                         androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.play_hourglass_empty), null,
                             Modifier.matchParentSize(), contentScale = androidx.compose.ui.layout.ContentScale.FillBounds)
                         Canvas(Modifier.matchParentSize()) { sand.draw(this, frame) }

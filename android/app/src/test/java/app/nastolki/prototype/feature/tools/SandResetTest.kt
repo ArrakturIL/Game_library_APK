@@ -56,6 +56,22 @@ class SandResetTest {
 
     @Test fun anotherTimeJustBeforeTheEnd() = nothingLeftBehind(30f, 29.5f)
 
+    /** The sand keeps pace with the clock: the last grain falls with the last second. */
+    @Test fun theSandRunsOutWithTheTime() {
+        check(all > 0)
+        for (seconds in listOf(10f, 60f)) {
+            turn(0f, false)
+            for (part in 1..10) {
+                val from = seconds * (part - 1) / 10
+                var t = from
+                while (t < seconds * part / 10) { sand.step(dt, SandFrame(1f - t / seconds, true, true, 180f, 1f)); t += dt }
+                assertEquals("after $part tenths of $seconds s", sand.grains * part / 10f, sand.inTop.toFloat(), sand.grains * .03f)
+            }
+            turn(0f, true)
+            sand.wake(); rest(SandFrame(0f, false, false, 360f, 1f))
+        }
+    }
+
     @Test fun aTurnBeforeTheSandHasRunDown() {
         check(all > 0)
         turn(0f, false)
