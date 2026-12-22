@@ -642,7 +642,7 @@ export default function App() {
             <svg data-z=".39" data-on="RoundButton_2" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4.5 20c1.5-4 4.5-5 7.5-5s6 1 7.5 5" /></svg>
           </span>
           {/* Вошёл — вместо «Профиль» имя (длинное — мельче и с «…») */}
-          <em className="me" data-z=".39" data-on="RoundButton_2" style={meName && meName.length > 9 ? { fontSize: 10.5 } : undefined}>{meName ?? 'Профиль'}</em>
+          <em className="me" data-z=".39" data-on="RoundButton_2" style={meName && meName.length > 11 ? { fontSize: 13 } : undefined}>{meName ?? 'Профиль'}</em>
         </button>
       </nav>
 
