@@ -6,6 +6,8 @@ import app.nastolki.prototype.MainActivity
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.geometry.Offset
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.nastolki.prototype.data.catalog.CatalogCircleState
 import app.nastolki.prototype.data.catalog.CatalogProfileState
@@ -49,6 +51,15 @@ class ProfileFolderFramesTest {
         } }
         compose.waitForIdle()
         captureScreenRoboImage("$dir/09b-профиль-вошёл.png")
+        // The sheet being turned by a finger, at a few places on its way.
+        compose.onNodeWithText("Обновить", ignoreCase = true).performTouchInput { down(center) }
+        for (k in 0..4) {
+            compose.onNodeWithText("Обновить", ignoreCase = true).performTouchInput { moveBy(Offset(if (k == 0) -90f else -135f, 0f)) }
+            compose.waitForIdle()
+            captureScreenRoboImage("$dir/09f-профиль-листает-$k.png")
+        }
+        compose.onNodeWithText("Обновить", ignoreCase = true).performTouchInput { up() }
+        compose.waitForIdle()
         compose.onNodeWithText("Общие библиотеки · 2").performClick()
         compose.mainClock.advanceTimeBy(1_500)
         compose.waitForIdle()
