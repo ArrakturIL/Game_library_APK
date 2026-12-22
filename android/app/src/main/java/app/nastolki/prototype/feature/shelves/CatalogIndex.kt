@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -72,6 +73,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.nastolki.prototype.ui.RoomArt
 import app.nastolki.prototype.ui.paperInk
+import app.nastolki.prototype.ui.relief.Relief
+import app.nastolki.prototype.ui.relief.ReliefArt
 import app.nastolki.prototype.ui.roomHand
 import app.nastolki.prototype.ui.roomKurale
 import app.nastolki.prototype.ui.roomSerif
@@ -79,6 +82,8 @@ import kotlinx.coroutines.launch
 
 /** Visible top edge of every card in a stack (PWA --st). */
 private val STRIP = 46.dp
+/** The next card's rounded corners show a little of this one below its strip. */
+private val CORNER = 26.dp
 private val titleInk = Color(0xFF26140A)
 private val metaInk = Color(0xFF6E4220)
 private val tabInk = Color(0xFF4A2606)
@@ -87,6 +92,8 @@ private val tabInk = Color(0xFF4A2606)
 private sealed interface IndexRow { val key: String }
 private data class GameRow(val game: GameDocument, val sub: Boolean, val dlc: Int) : IndexRow { override val key get() = game.id }
 private data class SeriesRow(val item: CatalogItem.Series, val open: Boolean) : IndexRow { override val key get() = "s:${item.key}" }
+
+private val IndexRow.indented get() = this is GameRow && sub
 
 private fun rowsOf(items: List<CatalogItem>, open: Set<String>, picking: Boolean): List<IndexRow> = items.flatMap { item ->
     fun entry(e: CatalogEntry, sub: Boolean) = listOf(GameRow(e.game, sub, e.dlc.size)) +
@@ -213,7 +220,8 @@ private fun CardStack(letter: String, rows: List<IndexRow>, last: Boolean, mode:
         val height = if (last) tops.last() + if (rows.size == 1) w * .6f else w * .525f
         else tops.last() + STRIP + if (rows.size == 1) lead else 0.dp
         Box(Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(bottomStart = 10.dp, bottomEnd = 10.dp))) {
-            rows.forEachIndexed { i, row -> IndexCard(row, if (i == 0) letter else null, w, tops[i], mode, mine, onTap) }
+            rows.forEachIndexed { i, row -> IndexCard(row, if (i == 0) letter else null, w, tops[i], mode, mine,
+                covered = rows.getOrNull(i + 1)?.let { !it.indented || row.indented } == true, onTap) }
             if (!last) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = w * .035f).height(5.dp)
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x47461C0A)))))
         }
@@ -221,19 +229,20 @@ private fun CardStack(letter: String, rows: List<IndexRow>, last: Boolean, mode:
 }
 
 @Composable
-private fun IndexCard(row: IndexRow, tab: String?, w: Dp, top: Dp, mode: GroupMode?, mine: Set<String>, onTap: (IndexRow) -> Unit) {
+private fun IndexCard(row: IndexRow, tab: String?, w: Dp, top: Dp, mode: GroupMode?, mine: Set<String>, covered: Boolean, onTap: (IndexRow) -> Unit) {
     val tap = roomTap(Sfx.CARD, .34f)
     val press = remember(row.key) { MutableInteractionSource() }
     val h = if (tab != null) w * .6f else w * .525f
-    val indent = if (row is GameRow && row.sub) 14.dp else 0.dp
+    val indent = if (row.indented) 14.dp else 0.dp
     val dim = mode != null && row is GameRow && row.game.id !in mine
     // Soft shadow of this card on the one above it (PWA drop-shadow 0 -2px 3px).
     if (top > 0.dp) Box(Modifier.offset(x = indent, y = top - 4.dp).width(w - indent).padding(horizontal = w * .035f).height(4.dp)
         .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x4D281405)))))
-    Box(Modifier.offset(x = indent, y = top).width(w - indent).height(h).graphicsLayer { alpha = if (dim) .55f else 1f }
+    // The stack is lower than the card: the card keeps its height and is cut, not squeezed.
+    Box(Modifier.offset(x = indent, y = top).width(w - indent).wrapContentHeight(Alignment.Top, unbounded = true).height(h).graphicsLayer { alpha = if (dim) .55f else 1f }
         .liftOnPress(press, 3.dp, .015f)
         .clickable(press, null, role = Role.Button, onClickLabel = if (row is SeriesRow) "Открыть серию" else "Открыть игру") { tap(); onTap(row) }) {
-        RoomArt(if (tab != null) R.drawable.room_kc_div else R.drawable.room_kc_card, Modifier.fillMaxSize(), ContentScale.FillBounds)
+        ReliefArt(if (tab != null) Relief.DIVIDER else Relief.CARD, Modifier.fillMaxSize(), if (covered) STRIP + CORNER else Dp.Infinity)
         // PWA positions the tab in % of the card box (600:315), not of the taller divider picture.
         if (tab != null) Box(Modifier.offset(x = w * .216f, y = w * .525f * .054f).size(w * .162f, w * .525f * .096f), contentAlignment = Alignment.Center) {
             val latin = tab == LATIN_SECTION
@@ -318,7 +327,7 @@ private fun EmptyDrawer(hasGames: Boolean) {
         val w = maxWidth
         Column {
             Box(Modifier.fillMaxWidth().height(w * .6f)) {
-                RoomArt(R.drawable.room_kc_div, Modifier.fillMaxSize(), ContentScale.FillBounds)
+                ReliefArt(Relief.DIVIDER, Modifier.fillMaxSize())
                 Box(Modifier.offset(x = w * .216f, y = w * .525f * .054f).size(w * .162f, w * .525f * .096f), contentAlignment = Alignment.Center) {
                     Text("А", style = paperInk.copy(fontFamily = roomKurale, color = tabInk, fontSize = 13.sp))
                 }
