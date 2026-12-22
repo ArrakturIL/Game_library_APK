@@ -193,7 +193,12 @@ export function useCaseMove(canvas: RefObject<HTMLCanvasElement | null>, ui: Ref
     /** Вещь под пальцем приподнимается в гнезде. */
     press: (item: Item, down: boolean) => scene.current?.press(item, down),
     /** Инструмент закрыл кейс целиком — рисовать его незачем. */
-    rest(covered: boolean) { if (scene.current) scene.current.resting = covered },
+    rest(covered: boolean) {
+      const s = scene.current
+      if (!s || s.resting === covered) return
+      s.resting = covered
+      if (!covered && t.current >= END) draw(END, false)
+    },
     /** Где на экране лежит вещь (или обложка журнала), в пикселях; без 3D — неизвестно. */
     spot(item: Item | 'cover') {
       if (!scene.current || !spotOf.current || t.current < END) return undefined

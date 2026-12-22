@@ -11,9 +11,17 @@
     <link rel="icon" type="image/png" href="/pwa-192.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Настолки</title>
+    <style>
+      /* Заставка APK (LaunchCover.kt): держится, пока комната не встала целиком. */
+      #launch{position:fixed;inset:0;z-index:1000;background:#1C0F09;display:flex;align-items:center;justify-content:center;transition:opacity .24s linear;--u:min(100vw / 390,100vh / 844)}
+      #launch.up{opacity:0;pointer-events:none}
+      #launch img{width:calc(115.2 * var(--u));height:calc(117.5 * var(--u))}
+      #launch p{position:absolute;margin:0;left:0;right:0;top:50%;text-align:center;font:400 calc(21 * var(--u))/1 'Bad Script',cursive;color:rgba(255,229,169,.92);transform:translateY(calc(104 * var(--u) - 50%))}
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <div id="launch" aria-hidden="true"><img src="/src/assets/scene/die.webp" alt="" /><p>Ищем потерянный мипл…</p></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

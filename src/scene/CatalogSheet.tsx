@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Game } from '../data/types'
 import { plural } from '../plural'
+import { useCardSway } from './cardSway'
 import { LATIN } from '../data/catalog'
 import { rangeText } from '../data/format'
 import { catalogItems, commonTitle, itemsByLetter, type Entry, type Suggestion } from '../data/groups'
@@ -68,6 +69,7 @@ export function CatalogSheet({ games: all, matches, favs, mine, suggestion, onDi
   const shownCount = useMemo(() => groups.reduce((n, [, items]) => n + items.reduce((k, it) => k + (it.kind === 'series' ? it.entries.length : 1), 0), 0), [groups])
   const byId = useMemo(() => new Map(all.map((g) => [g.id, g])), [all])
   const scroll = useRef<HTMLDivElement>(null)
+  useCardSway(scroll)
   useLayoutEffect(() => {
     fitTitles(scroll.current)
     let alive = true
@@ -138,7 +140,7 @@ export function CatalogSheet({ games: all, matches, favs, mine, suggestion, onDi
         ) : (
           <>
             {games(all.length)} по алфавиту
-            {mine.size > 1 && <button type="button" className="lnk" onClick={() => setMode({ step: 'pick', sel: [] })}>сгруппировать</button>}
+            {mine.size > 1 && <> · <button type="button" className="lnk" onClick={() => setMode({ step: 'pick', sel: [] })}>сгруппировать</button></>}
           </>
         ))}
         {mode?.step === 'pick' && (mode.sel.length ? `Отмечено: ${games(mode.sel.length)}` : 'Отметь игры, которые собрать вместе')}

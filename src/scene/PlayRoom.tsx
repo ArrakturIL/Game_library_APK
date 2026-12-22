@@ -7,7 +7,7 @@ import { db } from '../data/db'
 import { dayLabel, listPlayers, listPlays, summary } from '../data/plays'
 import type { Game, Library } from '../data/types'
 import { FirstPlayer } from './FirstPlayer'
-import { ToolOrigin } from './toolGrow'
+import { ToolWay, type Box } from './passage'
 import { ScorePad } from './ScorePad'
 import { Journal } from './Journal'
 import { Hourglass } from './Hourglass'
@@ -25,7 +25,7 @@ export function PlayRoom({ open, onClose, games, circle, start, room3d }: { room
   const [tool, setTool] = useState<Tool | null>(null)
   const [preset, setPreset] = useState<{ id?: string; title: string }>()
   const [focus, setFocus] = useState<string>()
-  const [origin, setOrigin] = useState<{ x: number; y: number } | null>(null)
+  const [origin, setOrigin] = useState<{ nest?: Box; book?: Box }>({})
   const x = useTransform(playX, (v) => `${v * 100}%`)
   const drag = useMemo(
     () =>
@@ -75,7 +75,7 @@ export function PlayRoom({ open, onClose, games, circle, start, room3d }: { room
     if (start) {
       history.pushState({ play: 1, tool: 1 }, '')
       setPreset(start.game)
-      setOrigin(null)
+      setOrigin({})
       setTool(start.tool)
     }
     const onPop = () => {
@@ -95,9 +95,11 @@ export function PlayRoom({ open, onClose, games, circle, start, room3d }: { room
     return () => window.removeEventListener('popstate', onPop)
   }, [open])
 
+  const way = useMemo(() => ({ ...origin, covered: move.rest }), [origin, move])
+
   const openTool = (t: Tool, el?: HTMLElement) => {
     const r = el?.getBoundingClientRect()
-    setOrigin(r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null)
+    setOrigin({ nest: move.spot(t) ?? (r && { x: r.left, y: r.top, w: r.width, h: r.height }), book: move.spot('cover') })
     history.pushState({ play: 1, tool: 1 }, '')
     setPreset(undefined)
     setFocus(undefined)
@@ -157,7 +159,7 @@ export function PlayRoom({ open, onClose, games, circle, start, room3d }: { room
         </button>
         </div>
       </motion.div>
-      <ToolOrigin.Provider value={origin}>
+      <ToolWay.Provider value={way}>
         <AnimatePresence>
           {open && tool === 'first' && <FirstPlayer key="first" onClose={back} />}
           {open && tool === 'score' && (
@@ -177,7 +179,7 @@ export function PlayRoom({ open, onClose, games, circle, start, room3d }: { room
           {open && tool === 'dice' && <DiceTool key="dice" onClose={back} />}
           {open && tool === 'glass' && <Hourglass key="glass" onClose={back} />}
         </AnimatePresence>
-      </ToolOrigin.Provider>
+      </ToolWay.Provider>
     </>,
     document.body,
   )

@@ -1,3 +1,4 @@
+import { AnimatePresence } from 'motion/react'
 import { play as playSound } from '../sound'
 import { useEffect, useState } from 'react'
 import { db } from '../data/db'
@@ -174,8 +175,10 @@ export function ScorePad({ games, preset, onClose, onSaved }: { games: Game[]; p
           </div>
         </div>
       )}
-      {picker === 'players' && <PlayerPicker chosen={pad.seats.map((s) => s.pid ?? '')} onToggle={toggleSeat} onClose={() => setPicker(null)} />}
-      {picker === 'game' && <GamePicker games={games} onPick={(g) => { setPad((p) => ({ ...p, game: g })); setPicker(null) }} onClose={() => setPicker(null)} />}
+      <AnimatePresence>
+      {picker === 'players' && <PlayerPicker key="players" chosen={pad.seats.map((s) => s.pid ?? '')} onToggle={toggleSeat} onClose={() => setPicker(null)} />}
+      {picker === 'game' && <GamePicker key="game" games={games} onPick={(g) => { setPad((p) => ({ ...p, game: g })); setPicker(null) }} onClose={() => setPicker(null)} />}
+      </AnimatePresence>
     </ToolShell>
   )
 }

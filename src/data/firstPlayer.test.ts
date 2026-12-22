@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clockwise, pickOrder, pickTeams, shuffle, spinPath } from './firstPlayer'
+import { clockwise, pickOrder, pickTeams, shuffle } from './firstPlayer'
 
 const seq = (xs: number[]) => {
   let i = 0
@@ -19,17 +19,6 @@ describe('first player', () => {
         const t = pickTeams(n, k)
         const sizes = Array.from({ length: k }, (_, i) => t.filter((x) => x === i).length)
         expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThanOrEqual(1)
-      }
-  })
-  it('spin ends on the winner and slows down', () => {
-    for (let n = 2; n <= 6; n++)
-      for (let w = 0; w < n; w++) {
-        const p = spinPath(n, w)
-        expect(p[p.length - 1][0]).toBe(w)
-        for (let i = 1; i < p.length; i++) {
-          expect(p[i][1]).toBeGreaterThanOrEqual(p[i - 1][1])
-          expect(p[i][0]).toBe((p[i - 1][0] + 1) % n)
-        }
       }
   })
   it('clockwise from the top', () => {

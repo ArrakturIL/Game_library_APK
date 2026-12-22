@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { FolderBook } from './FolderBook'
 import { db } from '../data/db'
 import { exportLibrary } from '../data/importExport'
 import { createCircle, deleteCircle, joinCircle, leaveCircle, logIn, logOut, register, rekeyCircle, renameMe, type Access } from '../data/sync'
@@ -205,20 +206,14 @@ export function ProfileSheet({ library, circles, games, sync, invite, onOpenCirc
           ? `Всё в облаке · ${time(library.syncedAt)}`
           : 'Ещё не синхронизировано'
 
-  // Папка: слева моя страница (табличка с именем), справа карточки общих библиотек.
-  // На телефоне видна одна страница, вторая — свайпом или ярлыками внизу.
-  const pager = useRef<HTMLDivElement>(null)
-  const [page, setPage] = useState(0)
-  const goPage = (n: number) => pager.current?.scrollTo({ left: n * pager.current.clientWidth, behavior: 'smooth' })
+  // Папка — книга: сверху мой лист (табличка с именем), под ним карточки общих библиотек. Листается пальцем или ярлыками.
+  // По приглашению (уже вошёл) сразу открыта страница библиотек с кодом.
+  const [page, setPage] = useState(() => (invite && signed ? 1 : 0))
   // Первый раз папка сама чуть приоткрывает вторую страницу: видно, что её можно листать.
   const [peek] = useState(() => !invite && !localStorage.getItem('nastolki:folderHint'))
   useEffect(() => {
     if (peek) localStorage.setItem('nastolki:folderHint', '1')
   }, [peek])
-  useEffect(() => {
-    // По приглашению (уже вошёл) сразу открыта правая страница с кодом.
-    if (invite && signed && pager.current) pager.current.scrollLeft = pager.current.clientWidth
-  }, [invite, signed])
 
   const SLOTS = 3
   const shown = circles.slice(0, SLOTS)
@@ -293,10 +288,12 @@ export function ProfileSheet({ library, circles, games, sync, invite, onOpenCirc
   return (
     <div className="pfold" role="dialog" aria-label="Профиль">
       <button type="button" className="pclose" aria-label="Закрыть" onClick={onClose}>×</button>
-      <div className="fpager" ref={pager} onScroll={(e) => setPage(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
-        <div className={peek ? 'fstrip peek' : 'fstrip'}>
-          {/* Левая страница: я */}
-          <section className="fpage l" aria-label="Мой профиль">
+      <FolderBook
+        page={page}
+        onPage={setPage}
+        peek={peek}
+        me={
+          <>
             <button type="button" className="fplate" disabled={!signed} onClick={() => setForm('rename')} aria-label={signed ? 'Изменить подпись' : undefined}>
               <span style={{ '--pl': `${plateSize(signed ? library.me ?? '' : 'Профиль')}px` } as React.CSSProperties}>{signed ? library.me : 'Профиль'}</span>
               {signed && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5A2C0A" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /></svg>}
@@ -394,10 +391,10 @@ export function ProfileSheet({ library, circles, games, sync, invite, onOpenCirc
                 </div>
               )}
             </div>
-          </section>
-
-          {/* Правая страница: карточки общих библиотек */}
-          <section className="fpage r" aria-label="Общие библиотеки">
+          </>
+        }
+        circles={
+          <>
             {Array.from({ length: SLOTS }, (_, i) => {
               const c = shown[i]
               if (!c) return i === shown.length ? <div className="fslot" key="new">{newCard}</div> : <div className="fslot" key={i} />
@@ -432,21 +429,12 @@ export function ProfileSheet({ library, circles, games, sync, invite, onOpenCirc
                 </div>
               )
             })}
-          </section>
-        </div>
-      </div>
-
-      <button
-        type="button"
-        className={'fturn ' + (page === 0 ? 'next' : 'prev')}
-        aria-label={page === 0 ? 'Перелистнуть: общие библиотеки' : 'Перелистнуть: мой профиль'}
-        onClick={() => goPage(page === 0 ? 1 : 0)}
-      >
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={page === 0 ? 'M9 5l7 7-7 7' : 'M15 5l-7 7 7 7'} /></svg>
-      </button>
+          </>
+        }
+      />
       <nav className="ftabs" aria-label="Страницы папки">
-        <button type="button" aria-pressed={page === 0} onClick={() => goPage(0)}>Я</button>
-        <button type="button" aria-pressed={page === 1} onClick={() => goPage(1)}>Общие библиотеки{circles.length ? ` · ${circles.length}` : ''}</button>
+        <button type="button" aria-pressed={page === 0} onClick={() => setPage(0)}>Я</button>
+        <button type="button" aria-pressed={page === 1} onClick={() => setPage(1)}>Общие библиотеки{circles.length ? ` · ${circles.length}` : ''}</button>
       </nav>
       {(error || confirmHint || (trustHint && !form)) && <p className={error ? 'fmsg err' : 'fmsg'}>{error || confirmHint || 'Забудешь пароль, поможет тот, кого ты выберешь'}</p>}
       {(extra.length > 0 || !freeSlot) && (

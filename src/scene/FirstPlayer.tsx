@@ -1,20 +1,20 @@
 import { play } from '../sound'
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { animate, motion, useMotionValue } from 'motion/react'
-import { useGrow } from './toolGrow'
-import { MEEPLE_COLORS, TEAM_COLORS, clockwise, cryptoRnd, pickOrder, pickTeams, spinPath, type PickMode } from '../data/firstPlayer'
-import token from '../assets/scene/first_token.webp'
+import { motion, useMotionValue } from 'motion/react'
+import { useGrow } from './passage'
+import { MEEPLE_COLORS, TEAM_COLORS, clockwise, cryptoRnd, pickOrder, pickTeams, type PickMode } from '../data/firstPlayer'
+import { COUNT_BEATS, LampRun, lampWay, type Point } from '../data/lampRun'
+import { FingerMeeple } from './FingerMeeple'
 
 interface Pt { id: number; x: number; y: number; color: string }
 type Phase = 'wait' | 'spin' | 'done'
 
 /** Пауза, потом видимый отсчёт 3-2-1, потом лампа (как в APK). */
 const ARM_MS = 350
-const COUNT_MS = 600
 const isIOS = typeof navigator !== 'undefined' && /iP(hone|ad|od)/.test(navigator.userAgent)
 /** Лампа щёлкает от мипла к миплу, чем ближе к концу, тем выше. */
-const step = (i: number, of: number) => play('CLICK', 0.2, 0.85 + (0.45 * i) / Math.max(1, of))
+const step = (i: number, of: number, loud = 0.2) => play('CLICK', loud, 0.85 + (0.45 * i) / Math.max(1, of))
 const buzz = (ms: number) => {
   try { navigator.vibrate?.(ms) } catch { /* iPhone не умеет */ }
 }
@@ -41,6 +41,19 @@ export function FirstPlayer({ onClose }: { onClose: () => void }) {
   const live = useRef(new Set<number>())
   const timers = useRef<number[]>([])
   const arm = useRef<number | undefined>(undefined)
+  // Лампа едет сама по себе, кадр за кадром: React знает только, над кем она сейчас.
+  const lampAt = useRef<Point | null>(null)
+  const watchers = useRef(new Set<() => void>())
+  const run = useRef(0)
+  const lx = useMotionValue(0)
+  const ly = useMotionValue(0)
+  const lamp = useCallback(() => lampAt.current, [])
+  const onLamp = useCallback((f: () => void) => { watchers.current.add(f); return () => void watchers.current.delete(f) }, [])
+  const shine = useCallback((at: Point | null) => {
+    lampAt.current = at
+    if (at) { lx.set(at.x); ly.set(at.y) }
+    watchers.current.forEach((f) => f())
+  }, [lx, ly])
   const root = useRef<HTMLDivElement>(null)
   const st = useRef({ phase, pts, mode, teams })
   useEffect(() => {
@@ -51,6 +64,7 @@ export function FirstPlayer({ onClose }: { onClose: () => void }) {
     timers.current.forEach((t) => window.clearTimeout(t))
     timers.current = []
     window.clearTimeout(arm.current)
+    cancelAnimationFrame(run.current)
   }
   const later = (fn: () => void, ms: number) => timers.current.push(window.setTimeout(fn, ms))
 
@@ -63,8 +77,9 @@ export function FirstPlayer({ onClose }: { onClose: () => void }) {
     setOrder([])
     setShown(0)
     setTeam([])
+    shine(null)
     setPts((p) => p.filter((x) => live.current.has(x.id)))
-  }, [])
+  }, [shine])
 
   useEffect(() => clearTimers, [])
 
@@ -77,35 +92,51 @@ export function FirstPlayer({ onClose }: { onClose: () => void }) {
     const cy = ps.reduce((s, p) => s + p.y, 0) / ps.length
     const ring = clockwise(ps, cx, cy)
     if (m === 'teams') {
-      // цвета мелькают, потом встают командами
+      // Тасуем, как карты: быстрый шелест, который выдыхается.
       let t = 0
-      for (let i = 0; i < 9; i++) {
-        t += 60 + i * 25
-        later(() => { setTeam(pickTeams(ps.length, k)); step(i, 9); buzz(8) }, t)
+      for (let i = 0; i < 11; i++) {
+        t += 45 + 3.2 * i * i + cryptoRnd() * 18
+        later(() => { setTeam(pickTeams(ps.length, k)); step(i, 11, 0.24 - 0.01 * i); buzz(8) }, t)
       }
-      const final = pickTeams(ps.length, k)
-      later(() => { setTeam(final); setPhase('done'); play('COINS', 0.42); buzz(70) }, t + 300)
+      later(() => { setTeam(pickTeams(ps.length, k)); setPhase('done'); play('COINS', 0.42); buzz(70) }, t + 420)
       return
     }
     const ord = pickOrder(ps.length)
-    const w = ord[0]
-    const path = spinPath(ps.length, ring.indexOf(w), 10 + Math.floor(cryptoRnd() * ps.length))
-    let t = 0
-    path.forEach(([pos, d], i) => {
-      t += d
-      later(() => { setLit(ring[pos]); step(i, path.length); buzz(6) }, t)
-    })
-    later(() => {
-      setWinner(w)
+    const miss = (0.2 + 0.24 * cryptoRnd()) * (cryptoRnd() < 0.5 ? 1 : -1)
+    const way = new LampRun(ps.length, ring.indexOf(ord[0]), Math.max(2, Math.floor(11 / ps.length)), miss)
+    const stops = ring.map((i) => ({ x: ps[i].x, y: ps[i].y - 30 }))
+    const done = () => {
+      setWinner(ord[0])
       setPhase('done')
       play('COINS', 0.42)
       buzz(90)
-      if (m === 'order') {
-        setOrder(ord)
-        ord.forEach((_, i) => later(() => { setShown(i + 1); if (i) step(i, ord.length) }, 250 + i * 280))
+      if (m !== 'order') return
+      setOrder(ord)
+      let t = 0
+      ord.forEach((_, i) => {
+        t += (i ? Math.max(150, 330 - i * 28) : 320) + cryptoRnd() * 50
+        later(() => { setShown(i + 1); if (i) step(i, ord.length) }, t)
+      })
+    }
+    let from = 0
+    let near = -1
+    const roll = (now: number) => {
+      from ||= now
+      const t = (now - from) / 1000
+      shine(lampWay(stops, way.at(t)))
+      if (ring[way.nearest(t)] !== near) {
+        near = ring[way.nearest(t)]
+        // Быстрые проходы едва тикают, последние медленные падают, как капли.
+        const slow = 1 / (1 + Math.abs(way.speed(t)) * 0.35)
+        setLit(near)
+        play('CLICK', 0.12 + 0.2 * slow, 0.85 + 0.5 * slow)
+        buzz(6)
       }
-    }, t + 350)
-  }, [])
+      if (t < way.length) run.current = requestAnimationFrame(roll)
+      else later(done, 120)
+    }
+    run.current = requestAnimationFrame(roll)
+  }, [shine])
 
   const rearm = useCallback(() => {
     window.clearTimeout(arm.current)
@@ -116,7 +147,7 @@ export function FirstPlayer({ onClose }: { onClose: () => void }) {
       if (!n) return decide()
       play('CLICK', 0.22, 0.8 + (3 - n) * 0.12)
       buzz(7)
-      arm.current = window.setTimeout(tick, COUNT_MS, n - 1)
+      arm.current = window.setTimeout(tick, COUNT_BEATS[3 - n], n - 1)
     }
     arm.current = window.setTimeout(tick, ARM_MS, 3)
   }, [decide])
@@ -133,6 +164,7 @@ export function FirstPlayer({ onClose }: { onClose: () => void }) {
         // новая раздача: первый палец после итога всё сбрасывает
         clearTimers()
         setPhase('wait'); setLit(null); setWinner(null); setOrder([]); setShown(0); setTeam([])
+        shine(null)
         st.current.phase = 'wait'
         setPts([])
       }
@@ -173,7 +205,7 @@ export function FirstPlayer({ onClose }: { onClose: () => void }) {
       el.removeEventListener('touchstart', touch)
       el.removeEventListener('touchmove', touch)
     }
-  }, [rearm])
+  }, [rearm, shine])
 
   const switchMode = (m: PickMode) => {
     if (m === 'teams' && mode === 'teams') setTeams((k) => (k >= 4 ? 2 : k + 1))
@@ -183,29 +215,7 @@ export function FirstPlayer({ onClose }: { onClose: () => void }) {
 
   const grow = useGrow()
   const spot = phase === 'wait' ? null : lit ?? winner
-  const sp = spot !== null ? pts[spot] : undefined
-  // луч лампы плывёт от мипла к миплу пружиной, а не прыгает
-  const lx = useMotionValue(window.innerWidth / 2)
-  const ly = useMotionValue(window.innerHeight / 2)
-  const spotOn = !!sp && mode !== 'teams' && !(mode === 'order' && phase === 'done')
-  const tx = sp?.x
-  const ty = sp ? sp.y - 30 : undefined
-  const first = useRef(true)
-  useEffect(() => {
-    if (tx === undefined || ty === undefined) {
-      first.current = true
-      return
-    }
-    if (first.current) {
-      first.current = false
-      lx.set(window.innerWidth / 2)
-      ly.set(window.innerHeight / 2)
-    }
-    const o = { type: 'spring', stiffness: 520, damping: 34, mass: 0.6 } as const
-    const a = animate(lx, tx, o)
-    const b = animate(ly, ty, o)
-    return () => { a.stop(); b.stop() }
-  }, [tx, ty, lx, ly])
+  const spotOn = spot !== null && mode !== 'teams' && !(mode === 'order' && phase === 'done')
   const n = pts.length
   const hint =
     phase === 'spin' ? (mode === 'teams' ? 'Делим…' : 'Лампа выбирает…')
@@ -216,8 +226,8 @@ export function FirstPlayer({ onClose }: { onClose: () => void }) {
 
   return createPortal(
     <motion.div {...grow} id="fp" ref={root} className={`ph-${phase} md-${mode}`} role="dialog" aria-label={TITLES[mode]}>
-      <motion.div className="lamp" animate={{ opacity: spotOn ? 0 : 1 }} transition={{ duration: 0.35 }} />
-      <motion.div className="spot" style={{ x: lx, y: ly }} initial={false} animate={{ opacity: spotOn ? 1 : 0 }} transition={{ duration: 0.3 }} />
+      <div className="tfelt" />
+      <motion.div className="dusk" initial={false} animate={{ opacity: spotOn ? 1 : 0 }} transition={{ duration: 0.42 }}><motion.div className="spot" style={{ x: lx, y: ly }} /></motion.div>
       <div className="top">
         <div className="plate">{TITLES[mode]}</div>
         <button type="button" className="pclose" aria-label="Закрыть" onClick={onClose}>×</button>
@@ -231,40 +241,24 @@ export function FirstPlayer({ onClose }: { onClose: () => void }) {
       </div>
       {pts.map((p, i) => {
         const color = mode === 'teams' && team.length ? TEAM_COLORS[team[i]] : p.color
-        const won = mode !== 'teams' && winner === i
-        const out = phase === 'done' && mode === 'first' && winner !== i
         const num = mode === 'order' && order.length ? order.indexOf(i) : -1
         return (
-          <div
+          <FingerMeeple
             key={p.id}
-            className={`mp${lit === i && phase === 'spin' ? ' lit' : ''}${won ? ' won' : ''}${out ? ' out' : ''}`}
-            style={{ left: p.x, top: p.y, ['--c' as string]: color } as CSSProperties}
-          >
-            {won && (
-              <>
-                <motion.i className="burst" initial={{ scale: 0.2, opacity: 0.9 }} animate={{ scale: 3.2, opacity: 0 }} transition={{ duration: 0.9, ease: 'easeOut' }} />
-                {Array.from({ length: 12 }, (_, k) => {
-                  const a = (k / 12) * Math.PI * 2
-                  const r = 90 + (k % 3) * 22
-                  return (
-                    <motion.i
-                      key={k}
-                      className="spark"
-                      initial={{ x: 0, y: -60, scale: 1, opacity: 1 }}
-                      animate={{ x: Math.cos(a) * r, y: -60 + Math.sin(a) * r, scale: 0.2, opacity: 0 }}
-                      transition={{ duration: 0.85 + (k % 4) * 0.08, ease: [0.1, 0.8, 0.3, 1] }}
-                    />
-                  )
-                })}
-              </>
-            )}
-            {won && mode === 'first' && <img className="tok" src={token} alt="" />}
-            <span className="fig"><i /></span>
-            {num >= 0 && num < shown && <b className="num">{num + 1}</b>}
-          </div>
+            at={p}
+            color={color}
+            waiting={phase === 'wait'}
+            lit={lit === i && phase === 'spin'}
+            won={mode !== 'teams' && winner === i}
+            out={phase === 'done' && mode === 'first' && winner !== i}
+            coin={mode === 'first'}
+            lamp={lamp}
+            onLamp={onLamp}
+            number={num >= 0 && num < shown ? num + 1 : undefined}
+          />
         )
       })}
-      {count > 0 && <b key={count} className="cnt" aria-live="polite">{count}</b>}
+      {count > 0 && <b key={count} className={count === 1 ? 'cnt last' : 'cnt'} style={{ animationDuration: `${COUNT_BEATS[3 - count] * 0.95}ms` }} aria-live="polite">{count}</b>}
       <div className="hint">
         {hint}
         {phase === 'wait' && n === 0 && isIOS && <small>на iPhone — до 5 пальцев одновременно</small>}
