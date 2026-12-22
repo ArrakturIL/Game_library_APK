@@ -17,7 +17,7 @@ private val OPEN_SLOPE = tan(BoxFlight.TILT)
 /** How deep the table goes into the room on the main screen. */
 internal const val TABLE_DEPTH = .42f
 private const val DUSK = .62f
-private val CABINET = listOf("Cubby_", "Beam_", "Mask_", "Spine_", "Side_", "Label_")
+private val CABINET = listOf("Cubby_", "Beam_", "Mask_", "Spine_", "Side_", "Label_", "Sign_")
 
 /**
  * Opening a game, in pixels of the surface: the same move the Compose room makes ([RoomLayout.selectionShift] and
