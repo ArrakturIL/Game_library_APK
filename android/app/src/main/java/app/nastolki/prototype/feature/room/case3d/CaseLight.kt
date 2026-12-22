@@ -103,9 +103,14 @@ private fun roomInBrass(engine: Engine): Texture {
     for (level in 0 until MIRROR_LEVELS) {
         val n = MIRROR shr level
         val pixels = mirrorLevel(n, level / (MIRROR_LEVELS - 1f))
-        val buffer = ByteBuffer.allocateDirect(pixels.size).put(pixels).apply { rewind() }
-        texture.setImage(engine, level, 0, 0, 0, n, n, 6,
-            Texture.PixelBufferDescriptor(buffer, Texture.Format.RGBA, Texture.Type.UBYTE))
+        // Side by side: for the smaller levels of a cube the Android binding counts three sides or one instead of six
+        // (it halves the depth with the level) and refuses the lot. The buffer stays long enough for either count.
+        val side = pixels.size / 6
+        for (face in 0 until 6) {
+            val buffer = ByteBuffer.allocateDirect(pixels.size).put(pixels, face * side, side).apply { rewind() }
+            texture.setImage(engine, level, 0, 0, face, n, n, 1,
+                Texture.PixelBufferDescriptor(buffer, Texture.Format.RGBA, Texture.Type.UBYTE))
+        }
     }
     return texture
 }
