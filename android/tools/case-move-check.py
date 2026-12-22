@@ -15,8 +15,16 @@ def adb(*args, timeout=30):
 
 
 def dump():
-    adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
-    return adb("exec-out", "cat", "/sdcard/ui.xml").decode(errors="replace")
+    """The software GPU rarely leaves the window idle: try again rather than read the picture of the screen before."""
+    for _ in range(6):
+        adb("shell", "rm", "-f", "/sdcard/ui.xml")
+        subprocess.run(["adb", "shell", "uiautomator", "dump", "/sdcard/ui.xml"], capture_output=True, timeout=60)
+        xml = adb("exec-out", "cat", "/sdcard/ui.xml").decode(errors="replace") if b"ui.xml" in adb(
+            "shell", "ls", "/sdcard/") else ""
+        if "<node" in xml:
+            return xml
+        time.sleep(3)
+    return ""
 
 
 def center(xml, desc):
@@ -42,7 +50,7 @@ def record(name, seconds, action):
         (out / f"{name}-{i:02d}.png").write_bytes(png)
 
 
-def wait_for_case_scene(limit=90):
+def wait_for_case_scene(limit=300):
     """The 3D room warms up hidden after start; on the software GPU that hogs the app for a while."""
     start = time.time()
     while time.time() - start < limit:
@@ -62,7 +70,8 @@ adb("shell", "am", "force-stop", package)
 adb("logcat", "-c")
 adb("shell", "am", "start", "-W", "-n", package + "/app.nastolki.prototype.MainActivity")
 report = [wait_for_case_scene()]
-at = center(dump(), "Инструментарий")
+start_page = dump()
+at = center(start_page, "Инструментарий")
 if at is None:
     report.append("case edge: not found")
 else:
@@ -81,20 +90,20 @@ else:
         (out / "case-again.png").write_bytes(adb("exec-out", "screencap", "-p"))
     record("to-shelves", 5, lambda: adb("shell", "input", "keyevent", "KEYCODE_BACK"))
     # The camera is still on its way after the film on the software GPU.
-    time.sleep(10)
+    time.sleep(25)
     report.append("back on shelves: " + ("yes" if 'content-desc="Инструментарий"' in dump() else "NO"))
     (out / "room-after.png").write_bytes(adb("exec-out", "screencap", "-p"))
     # The lit sheets need a real Android: their shaders fall back to the flat painting quietly.
     for name, desc in (("sheet-add", "Добавить"), ("sheet-profile", "Профиль")):
-        spot = center(dump(), desc)
+        spot = center(start_page, desc)
         if spot is None:
             report.append(f"{name}: button not found")
             continue
         adb("shell", "input", "tap", str(spot[0]), str(spot[1]))
-        time.sleep(8)
+        time.sleep(20)
         (out / f"{name}.png").write_bytes(adb("exec-out", "screencap", "-p"))
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
-        time.sleep(5)
+        time.sleep(12)
 (out / "logcat.txt").write_bytes(adb("logcat", "-d", "-v", "time", timeout=60))
 
 log = (out / "logcat.txt").read_bytes()
