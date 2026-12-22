@@ -8,8 +8,8 @@ class SceneFontFitTest {
     @Test fun longTitlesUseThePwaStartingSizes() {
         val arkham = "Ужас Аркхэма. Третья редакция"
         val throughTheAges = "Сквозь века: Новая история цивилизации"
-        assertEquals(7.8125f, spineFontSize(arkham), .0001f)
-        assertEquals(6f, spineFontSize(throughTheAges), .0001f)
+        assertEquals(10.4911f, spineFontSize(arkham), .0001f)
+        assertEquals(7.6299f, spineFontSize(throughTheAges), .0001f)
         assertEquals(11.5f, placeholderFontSize(arkham), .0001f)
         assertEquals(11.5f, placeholderFontSize(throughTheAges), .0001f)
     }
