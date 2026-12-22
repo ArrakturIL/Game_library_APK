@@ -63,8 +63,21 @@ if at is None:
 else:
     record("to-tools", 7, lambda: adb("shell", "input", "tap", str(at[0]), str(at[1])))
     report.append("toolbox open: " + ("yes" if 'content-desc="Кто первый"' in dump() else "NO"))
+    # The software GPU draws the case about once a second: let it finish before the picture for review.
+    time.sleep(12)
+    (out / "case-open.png").write_bytes(adb("exec-out", "screencap", "-p"))
+    tool = center(dump(), "Кубики")
+    if tool:
+        adb("shell", "input", "tap", str(tool[0]), str(tool[1]))
+        time.sleep(4)
+        report.append("tool opens from the case: " + ("yes" if "Тап по сукну" in dump() else "NO"))
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        time.sleep(6)
+        (out / "case-again.png").write_bytes(adb("exec-out", "screencap", "-p"))
     record("to-shelves", 5, lambda: adb("shell", "input", "keyevent", "KEYCODE_BACK"))
     report.append("back on shelves: " + ("yes" if 'content-desc="Инструментарий"' in dump() else "NO"))
+    time.sleep(10)
+    (out / "room-after.png").write_bytes(adb("exec-out", "screencap", "-p"))
 (out / "logcat.txt").write_bytes(adb("logcat", "-d", "-v", "time", timeout=60))
 
 log = (out / "logcat.txt").read_bytes()
