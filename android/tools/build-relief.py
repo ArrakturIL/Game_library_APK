@@ -201,10 +201,18 @@ def folder():
     return img, h, gold, np.where(gold, .85, np.where(leather, .4, .1))
 
 
+def sharp(size, thing, box=None):
+    """As large as the sharper picture the app shows; with a box only that piece of it."""
+    x0, y0, x1, y1 = box or (0, 0, None, None)
+    return lambda: [cv2.resize(np.asarray(a, np.float32)[y0:y1, x0:x1], size, interpolation=cv2.INTER_CUBIC) for a in thing()]
+
+
 RELIEFS = {
     "panel": panel, "plaque": plaque, "nameplate": lambda: plaque("nameplate"),
-    "scorepad": scorepad, "note": note, "medal": medal, "folder": folder,
-    "kc_card": lambda: card("kc_card"), "kc_div": lambda: card("kc_div"),
+    "scorepad": scorepad, "note": note, "medal": medal, 
+    # The app shows one folder with its spine on the left; the page with the name plate is a sheet lying in it.
+    "folder": sharp((1414, 1762), folder, (703, 0, 1457, 940)), "folder_page": sharp((1202, 1575), folder, (47, 46, 688, 886)),
+    "kc_card": sharp((1200, 630), lambda: card("kc_card")), "kc_div": sharp((1200, 720), lambda: card("kc_div")),
     "roundbtn": lambda: button("roundbtn", .2, .08), "redbtn": lambda: button("redbtn", .3, .45),
 }
 

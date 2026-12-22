@@ -19,7 +19,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
@@ -32,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.zIndex
 import app.nastolki.prototype.ui.relief.Token
 import app.nastolki.prototype.ui.relief.token
 import app.nastolki.prototype.data.catalog.CatalogCircleState
@@ -42,6 +42,7 @@ import app.nastolki.prototype.ui.PaperButton
 import app.nastolki.prototype.ui.RoomCloseButton
 import app.nastolki.prototype.ui.Sfx
 import app.nastolki.prototype.ui.feel
+import app.nastolki.prototype.ui.pageTurn
 import app.nastolki.prototype.ui.paperInk
 import app.nastolki.prototype.ui.relief.Relief
 import app.nastolki.prototype.ui.relief.ReliefArt
@@ -52,7 +53,7 @@ import app.nastolki.prototype.ui.roomHandTitle
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
-/** The leather folder of ProfileSheet.tsx: my page on the left, library cards on the right, tabs and the note below. */
+/** The leather folder of ProfileSheet.tsx: my page on top, the library cards on the page under it, tabs and the note below. */
 @Composable
 internal fun ProfilePanel(
     cloud: CloudSyncEngine, profile: CatalogProfileState, circles: List<CatalogCircleState>, games: Int,
@@ -74,28 +75,34 @@ internal fun ProfilePanel(
     val sounds = rememberRoomSfx()
     val view = LocalView.current
     LaunchedEffect(pager) {
-        snapshotFlow { pager.settledPage }.drop(1).collect { sounds.play(Sfx.PAGE, .3f); view.feel(Feel.TICK) }
+        snapshotFlow { pager.targetPage }.drop(1).collect { sounds.play(Sfx.PAGE, .3f); view.feel(Feel.TICK) }
     }
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) { ReliefLight {
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), contentAlignment = Alignment.Center) {
-            val w = (maxWidth - 8.dp).coerceAtLeast(1.dp)
-            val paperHeight = w * (1880f / 1457f)
+            val screen = maxWidth
+            val w = (screen - 8.dp).coerceAtLeast(1.dp)
+            val paperHeight = w * (940f / 754f)
             val ht = minOf(paperHeight, (maxHeight - 96.dp).coerceAtLeast(1.dp))
             Column(Modifier.width(w), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.fillMaxWidth().height(ht + 22.dp)) {
-                    HorizontalPager(state = pager, modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(ht)) { page ->
-                        Box(Modifier.fillMaxSize().folderTurn(pager, page).clipToBounds()) {
-                            ProfileFolderPage(page, w, paperHeight, Modifier.matchParentSize())
-                            if (page == 0) {
-                                FolderPlate(if (profile.signedIn) profile.name.orEmpty() else "Профиль", profile.signedIn,
-                                    Modifier.offset(x = w * .304f, y = minOf(paperHeight * .085f, ht * .16f))
-                                        .width(w * .404f).height((paperHeight * .067f).coerceAtMost(ht * .16f))) { acts.open("rename") }
-                                Column(Modifier.fillMaxSize().padding(start = w * .11f, end = w * .09f,
-                                    top = minOf(paperHeight * .185f, ht * .36f), bottom = minOf(paperHeight * .07f, ht * .13f))
-                                    .verticalScroll(rememberScrollState())) {
-                                    ProfileMePage(acts, cloud, profile, games, sound, onSound, onExport, onView)
+                    // One folder that lies still; «Я» is a sheet in it that turns over the spine, the libraries lie under.
+                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(ht)
+                        .then(if (ht < paperHeight) Modifier.clipToBounds() else Modifier)) {
+                        ReliefArt(Relief.FOLDER, Modifier.wrapContentSize(Alignment.TopCenter, unbounded = true).requiredSize(w, paperHeight))
+                    }
+                    HorizontalPager(state = pager, beyondViewportPageCount = 1, modifier = Modifier.align(Alignment.BottomCenter)
+                        .requiredWidth(screen).height(ht)) { page ->
+                        Box(Modifier.zIndex(1f - page).fillMaxSize().staysInFolder(pager, page), contentAlignment = Alignment.TopCenter) {
+                            if (page == 0) Box(Modifier.fillMaxSize().pageTurn(.5f + (SHEET_X - .5f) * (w / screen),
+                                .5f + (SHEET_X + SHEET_W - .5f) * (w / screen)) { pager.turned() }, contentAlignment = Alignment.TopCenter) {
+                                Box(Modifier.width(w).fillMaxHeight()) {
+                                    FolderSheet(w, paperHeight, ht, profile, { acts.open("rename") }) {
+                                        ProfileMePage(acts, cloud, profile, games, sound, onSound, onExport, onView)
+                                    }
                                 }
-                            } else ProfileCirclesPage(acts, cloud, circles, profile.signedIn, paperHeight, onView)
+                            } else Box(Modifier.width(w).fillMaxHeight()) {
+                                ProfileCirclesPage(acts, cloud, circles, profile.signedIn, paperHeight, onView)
+                            }
                         }
                     }
                     RoomCloseButton(close, Modifier.align(Alignment.TopEnd).size(44.dp), label = "Закрыть профиль")
@@ -162,20 +169,31 @@ private fun FolderNote(acts: ProfileActs, circles: List<CatalogCircleState>, sig
     }
 }
 
+/** Where the sheets lie on the folder board, shares of its width and height. */
+private const val SHEET_X = 67f / 754f
+private const val SHEET_W = 641f / 754f
+private const val SHEET_Y = 46f / 940f
+
+/** The «Я» sheet: paper with the brass name plate, as large as the page under it. */
 @Composable
-private fun ProfileFolderPage(page: Int, pageWidth: Dp, paperHeight: Dp, modifier: Modifier) {
-    // Both pages are one painting: each shows its half of the whole folder.
-    Box(modifier.wrapContentSize(if (page == 0) Alignment.TopStart else Alignment.TopEnd, unbounded = true)) {
-        ReliefArt(Relief.FOLDER, Modifier.requiredSize(pageWidth * 2, paperHeight))
+private fun FolderSheet(w: Dp, paperHeight: Dp, ht: Dp, profile: CatalogProfileState, onRename: () -> Unit, content: @Composable () -> Unit) {
+    val top = paperHeight * SHEET_Y
+    Box(Modifier.offset(x = w * SHEET_X, y = top).width(w * SHEET_W).height(ht - top)) {
+        val sw = w * SHEET_W
+        val sh = paperHeight * (840f / 940f)
+        ReliefArt(Relief.FOLDER_PAGE, Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(sw, sh))
+        FolderPlate(if (profile.signedIn) profile.name.orEmpty() else "Профиль", profile.signedIn,
+            Modifier.offset(x = sw * .2715f, y = sh * .040f).width(sw * .459f).height(sh * .075f), onRename)
+        Column(Modifier.fillMaxSize().padding(start = sw * .065f, end = sw * .06f, top = sh * .152f, bottom = paperHeight * .062f)
+            .verticalScroll(rememberScrollState())) { content() }
     }
 }
 
-/** A folder page swings on its spine while it is dragged instead of sliding flat, and dims as it turns away. */
-private fun Modifier.folderTurn(pager: PagerState, page: Int): Modifier = graphicsLayer {
-    val off = ((pager.currentPage - page) + pager.currentPageOffsetFraction).coerceIn(-1f, 1f)
-    // The leaving page hinges on its inner edge, as a sheet in a ring folder does.
-    transformOrigin = TransformOrigin(if (off > 0f) 0f else 1f, .5f)
-    rotationY = off * 32f
-    cameraDistance = 14f * density
-    alpha = 1f - kotlin.math.abs(off) * .35f
+/** How far «Я» is turned over: follows the finger. */
+private fun PagerState.turned() = (currentPage + currentPageOffsetFraction).coerceIn(0f, 1f)
+
+/** The pager slides its pages past the window; here they stay where they lie in the folder until the sheet is over. */
+private fun Modifier.staysInFolder(pager: PagerState, page: Int): Modifier = graphicsLayer {
+    val off = pager.currentPage - page + pager.currentPageOffsetFraction
+    translationX = if (off > -1f && off < 1f) off * size.width else 0f
 }

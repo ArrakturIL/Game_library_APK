@@ -43,11 +43,14 @@ import app.nastolki.prototype.ui.roomKurale
 
 internal const val FOLDER_SLOTS = 3
 
+/** The painted scroll in the corner of a pocket, past the pocket's own padding. */
+private val SCROLL = 27.dp
+
 /** Pockets of the right folder page, as in index.css (.fslot:nth-child): top and height in page fractions. */
 private val slotTop = floatArrayOf(.083f, .359f, .631f)
 private val slotHeight = floatArrayOf(.247f, .245f, .25f)
 
-/** Right page (.fpage.r): three card pockets; the first empty pocket holds the «new library» card. */
+/** The second page (.fpage.r): three card pockets; the first empty pocket holds the «new library» card. */
 @Composable
 internal fun ProfileCirclesPage(acts: ProfileActs, cloud: CloudSyncEngine, circles: List<CatalogCircleState>,
     signed: Boolean, paperHeight: Dp, onView: (String) -> Unit) {
@@ -56,8 +59,8 @@ internal fun ProfileCirclesPage(acts: ProfileActs, cloud: CloudSyncEngine, circl
         for (i in 0 until FOLDER_SLOTS) {
             val circle = shown.getOrNull(i)
             if (circle == null && i != shown.size) continue
-            Box(Modifier.offset(x = maxWidth * .114f, y = paperHeight * slotTop[i])
-                .width(maxWidth * .792f).height(paperHeight * slotHeight[i])
+            Box(Modifier.offset(x = maxWidth * .143f, y = paperHeight * slotTop[i])
+                .width(maxWidth * .765f).height(paperHeight * slotHeight[i])
                 .padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 6.dp)) {
                 if (circle != null) CompositionLocalProvider(LocalTightStamps provides true) { CircleCard(acts, cloud, circle, onView) } else NewCircleCard(acts, cloud, circles.isNotEmpty(), signed, onView)
             }
@@ -68,7 +71,8 @@ internal fun ProfileCirclesPage(acts: ProfileActs, cloud: CloudSyncEngine, circl
 @Composable
 private fun CircleCard(acts: ProfileActs, cloud: CloudSyncEngine, c: CatalogCircleState, onView: (String) -> Unit) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // The stamps keep off the scrolls painted in the corners of the pocket.
+        Row(Modifier.padding(end = SCROLL), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f).paperPress { onView(c.id) }) {
                 CardTitle(c.name)
                 CardSub(c.members.joinToString(", ") { it.name }.ifEmpty { "участники появятся после обмена" })
@@ -82,7 +86,7 @@ private fun CircleCard(acts: ProfileActs, cloud: CloudSyncEngine, c: CatalogCirc
                 PaperButton("Поделиться", { acts.share(c.name, c.code) }, link = true, small = true)
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.padding(start = SCROLL), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             acts.Danger("leave:${c.id}", "Выйти", "Точно выйти?", small = true) {
                 cloud.leaveCircle(c.id); "Ты больше не в «${c.name}». Твои игры на месте"
             }
@@ -122,7 +126,7 @@ internal fun NewCircleCard(acts: ProfileActs, cloud: CloudSyncEngine, more: Bool
             else -> {
                 CardTitle(if (more) "Ещё библиотека" else "Общая библиотека")
                 CardSub(if (signed) "Семья, друзья, клуб: у каждой свой код" else "Сначала войди в профиль")
-                if (signed) Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.Bottom,
+                if (signed) Row(Modifier.fillMaxWidth().weight(1f).padding(start = SCROLL), verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PaperButton("Создать", { acts.open("create") }, Modifier.weight(1f), compact = true)
                     PaperButton("По коду", { acts.open("join") }, Modifier.weight(1f), compact = true)
@@ -135,7 +139,8 @@ internal fun NewCircleCard(acts: ProfileActs, cloud: CloudSyncEngine, more: Bool
 /** .fname b: Marck Script 21, dark ink. */
 @Composable
 private fun CardTitle(text: String) = Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis,
-    style = paperInk.copy(fontFamily = roomHandTitle, fontSize = 21.sp, lineHeight = 24.sp, color = Color(0xFF26140A),
+    style = paperInk.copy(fontFamily = roomHandTitle,
+        fontSize = when { text.length > 19 -> 15.sp; text.length > 14 -> 17.5.sp; else -> 21.sp }, lineHeight = 24.sp, color = Color(0xFF26140A),
         shadow = Shadow(Color(0xCC26140A), blurRadius = .5f)))
 
 @Composable

@@ -46,8 +46,9 @@ import java.lang.ref.SoftReference
 internal enum class Relief(val art: Int, val map: Int, val depth: Float, val rest: Float, val lift: Float, val shadow: Float) {
     PANEL(R.drawable.room_panel, R.drawable.relief_panel, 12f, 0f, .5f, .6f),
     FOLDER(R.drawable.room_folder, R.drawable.relief_folder, 9f, .05f, .5f, .6f),
-    CARD(R.drawable.room_kc_card, R.drawable.relief_kc_card, 3.2f, .55f, .5f, .5f),
-    DIVIDER(R.drawable.room_kc_div, R.drawable.relief_kc_div, 3.2f, .55f, .5f, .5f),
+    FOLDER_PAGE(R.drawable.room_folder_page, R.drawable.relief_folder_page, 9f, .05f, .12f, .5f),
+    CARD(R.drawable.room_kc_card, R.drawable.relief_kc_card, 5.5f, .55f, .5f, .5f),
+    DIVIDER(R.drawable.room_kc_div, R.drawable.relief_kc_div, 5.5f, .55f, .5f, .5f),
     PLAQUE(R.drawable.room_plaque, R.drawable.relief_plaque, 5f, .3f, .5f, .55f),
     NAMEPLATE(R.drawable.room_nameplate, R.drawable.relief_nameplate, 5f, .3f, .7f, .6f),
     MEDALLION(R.drawable.room_roundbtn, R.drawable.relief_roundbtn, 4.5f, .28f, .2f, .55f),
