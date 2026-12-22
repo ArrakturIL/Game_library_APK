@@ -178,6 +178,10 @@ def object_(name, art, side, inset=.93):
     cap = {'Nameplate': 900, 'Plaque': 640, 'Note': 560, 'FindButton': 480, 'Drawer': 640}.get(name, 240)
     im = image(art, cap=cap, trim=True)
     front = edge(im)
+    if name == 'Drawer':
+        # A joiner's box: the painting's uneven outline would show along the far edge of its top.
+        turn = sum(a[0]*b[1] - b[0]*a[1] for a, b in zip(front, front[1:] + front[:1]))
+        front = [(x, y, front[0][2]) for x, y in ((-.496, -.494), (.496, -.494), (.496, .494), (-.496, .494))][::1 if turn > 0 else -1]
     back = [(x*inset, y*inset, -1) for x, y, _ in front]
     f = material(name+'Face', tex=texture(im), cutout=True, rough=.55 if name in ('FindButton', 'RoundButton', 'Medal') else .85)
     if name in ('FindButton', 'Plaque'):
