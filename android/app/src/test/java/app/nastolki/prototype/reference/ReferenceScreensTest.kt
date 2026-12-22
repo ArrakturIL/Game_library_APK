@@ -32,7 +32,7 @@ import java.io.File
 @OptIn(ExperimentalRoborazziApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi")
+@Config(sdk = [35], qualifiers = "w412dp-h915dp-xhdpi")
 class ReferenceScreensTest {
     @get:Rule val compose = createEmptyComposeRule()
 
