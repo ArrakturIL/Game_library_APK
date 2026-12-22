@@ -37,6 +37,10 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.foundation.shape.CutCornerShape
+import app.nastolki.prototype.feature.room.home3d.homeObject
+import app.nastolki.prototype.ui.roomHandTitle
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.lerp
@@ -78,9 +82,7 @@ internal fun SideShelf(
     val u = cabinet.width / 390f
     val useSceneLayout = LocalHomeRoom.current != null
     val column = cabinet.left + (if (useSceneLayout) homeCubbyLeft(if (right) 3 else 0) else if (right) 318.5f else 17.5f) * u
-    Box(Modifier.roomPlace(RoomRect(column - 6 * u, cabinet.top + 17 * u, 66 * u, 20 * u)).homePrint(.191f), contentAlignment = Alignment.Center) {
-        Text(if (right) "Частые" else "Любимые", style = roomCaption.copy(fontFamily = roomHand, color = goldText, fontSize = (11 * u).sp))
-    }
+    SideSign(if (right) "Частые" else "Любимые", RoomRect(column - 1.5f * u, cabinet.top + 18.2f * u, 57 * u, 17.5f * u), right, u)
     val floors = sideFloors.filter { it * u <= cabinet.height }.mapIndexed { row, floor ->
         if (useSceneLayout) homeRailTop(row) else floor - 1f
     }
@@ -101,6 +103,20 @@ internal fun SideShelf(
         val inset = if (useSceneLayout) (HOME_SIDE_WIDTH - width) * .5f else .5f
         val at = RoomRect(column + inset * u, cabinet.top + (floors[i] - height) * u, width * u, height * u)
         FaceBox(game, at, u, interactive, right, i + if (right) 4 else 0, matches == null || game.id in matches, choose)
+    }
+}
+
+/** A brass plate screwed to the cabinet, the words cut into it (owner, 22.12: plain words on the wood made no sense). */
+@Composable
+private fun SideSign(words: String, at: RoomRect, right: Boolean, u: Float) {
+    val brass = Brush.verticalGradient(listOf(Color(0xFFE9C77A), Color(0xFFB98438), Color(0xFF8E5F20)))
+    Box(Modifier.roomPlace(at)) {
+        Box(Modifier.fillMaxSize().homeObject("Sign_${if (right) 1 else 0}", z = .222f, depth = .03f, lit = true)
+            .background(brass, CutCornerShape((3 * u).dp)))
+        Box(Modifier.fillMaxSize().homePrint(.224f), contentAlignment = Alignment.Center) {
+            Text(words, maxLines = 1, softWrap = false, style = roomCaption.copy(fontFamily = roomHandTitle, color = Color(0xFF3A1C05),
+                fontSize = (10.5f * u).sp, shadow = Shadow(Color(0xB3FFE9B0), Offset(0f, 1.6f * u), .6f)))
+        }
     }
 }
 

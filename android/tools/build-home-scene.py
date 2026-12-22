@@ -5,7 +5,7 @@ Every node has a centred XY footprint of one unit with the front at Z=0.
 The runtime places objects independently (width, height, depth). No scene
 layout, labels or game-specific data are baked into this file.
 
-Run: python3 android/tools/build-home-scene.py  (Pillow)
+Run: python3 android/tools/build-home-scene.py  (Pillow, numpy, opencv-python-headless, shapely, mapbox_earcut)
 """
 from collections import deque
 import io
@@ -17,6 +17,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+import case_items
+import case_shapes
 import home_age_mesh
 import home_cards_mesh
 import home_cubby_lamp
@@ -196,6 +198,34 @@ def object_(name, art, side, inset=.93):
     else:
         face = patch([quad(SQUARE)], f)
     node(name, face, patch(walls(front, back), side))
+
+
+def signs():
+    """The brass plates over "Любимые" and "Частые": the one on the painted journal, cut out with its two screws."""
+    art = Image.open(ART / 'case.webp').convert('RGBA')
+    line, _ = case_items.cut(case_items.brass_mask(art), 185, 598, 345, 668)
+    xs, ys = [p[0] for p in line], [p[1] for p in line]
+    x0, y0, w, h = min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)
+    face = art.convert('RGB').crop((round(x0), round(y0), round(x0 + w), round(y0 + h)))
+    mat = material('Engraved brass', tex=texture(face.resize((face.width * 2, face.height * 2), Image.Resampling.LANCZOS)), rough=.42, metal=.35)
+    top, side = case_shapes.solid(line, 0, .006, 3, swell=.002)
+    parts = [top, side] + [case_shapes.ball(x, 635, 6.5, .0058, .7) for x in (204, 327)]
+    pos, normal, uv, idx = [], [], [], []
+    for mesh in parts:
+        p, n, _, i = mesh.arrays()
+        idx += [int(k) + len(pos) for k in i]
+        for a, b in zip(p.tolist(), n.tolist()):
+            x, y = a[0] / case_shapes.SCALE + case_shapes.MID_X, a[2] / case_shapes.SCALE + case_shapes.MID_Y
+            u, v = (x - x0) / w, (y - y0) / h
+            # Lying plate to standing one: up from the page becomes out of the wall.
+            pos.append((u - .5, .5 - v, a[1] / .006 - 1))
+            normal.append((b[0], -b[2], b[1]))
+            uv.append((min(.99, max(.01, u)), min(.98, max(.02, v))))
+    plate = dict(attributes=dict(POSITION=stream(pos, 3, True), NORMAL=stream(normal, 3), TEXCOORD_0=stream(uv, 2)),
+                 indices=add('accessors', componentType=5123, bufferView=view(struct.pack('<'+'H'*len(idx), *idx), 34963),
+                             count=len(idx), type='SCALAR'), material=mat)
+    for i in range(2):
+        node(f'Sign_{i}', plate)
 
 
 def weight_mesh(triangles, mat, uv):
@@ -487,6 +517,7 @@ def main():
         ('Nameplate','nameplate',wood), ('Note','note',paper), ('Pin','pin',gold), ('Quill','quill',feather),
     ]:
         object_(name, art, side)
+    signs()
     open_box()
     slab(gold, material('Dark lacquer', (.030, .011, .0036, 1), rough=.45), wood)
     # Darkens the shelves behind an opened game; the app sets how much.
