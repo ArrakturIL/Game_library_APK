@@ -103,12 +103,12 @@ private fun roomInBrass(engine: Engine): Texture {
     for (level in 0 until MIRROR_LEVELS) {
         val n = MIRROR shr level
         val pixels = mirrorLevel(n, level / (MIRROR_LEVELS - 1f))
-        // Side by side: for the smaller levels of a cube the Android binding counts three sides or one instead of six
-        // (it halves the depth with the level) and refuses the lot. The buffer stays long enough for either count.
-        val side = pixels.size / 6
-        for (face in 0 until 6) {
-            val buffer = ByteBuffer.allocateDirect(pixels.size).put(pixels, face * side, side).apply { rewind() }
-            texture.setImage(engine, level, 0, 0, face, n, n, 1,
+        // Row by row: the Android binding of Filament halves the height it is given once more for every level when it
+        // counts the bytes (Texture.cpp, getTextureDataSize), then refuses the picture as too short. One row stays one row.
+        val row = n * 4
+        for (face in 0 until 6) for (y in 0 until n) {
+            val buffer = ByteBuffer.allocateDirect(row).put(pixels, (face * n + y) * row, row).apply { rewind() }
+            texture.setImage(engine, level, 0, y, face, n, 1, 1,
                 Texture.PixelBufferDescriptor(buffer, Texture.Format.RGBA, Texture.Type.UBYTE))
         }
     }
