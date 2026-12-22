@@ -70,6 +70,36 @@ class SandFramesTest {
         java.io.File(dir, "25-песок.png").outputStream().use { strip.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    /** The same sand as the phone draws it, with the shader: at rest, running, half-way through a turn, nearly out. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w440dp-h440dp-xxhdpi")
+    fun captureSandBody() {
+        assumeTrue(dir.isNotBlank())
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val sand = SandRenderer(context.resources)
+        // One minute: a second in, half-way, being turned over, nearly out.
+        val shots = listOf(Triple(0f, .98f, 60), Triple(0f, .5f, 1700), Triple(60f, .5f, 14), Triple(180f, .12f, 1400))
+        var top = 1f
+        shots.forEachIndexed { at, (angle, until, steps) ->
+            val from = if (angle == 180f) .5f else top
+            var frame = SandFrame(from, angle == 180f, true, angle, 1f)
+            for (k in 1..steps) {
+                top = from + (until - from) * k / steps
+                frame = SandFrame(top, angle == 180f, angle % 180f == 0f, angle, 1f)
+                sand.step(1f / 60, frame)
+            }
+            captureRoboImage("$dir/25b-песок-$at.png") {
+                androidx.compose.foundation.layout.Box(Modifier.size(440.dp).background(Color(0xFF1F5A40)), androidx.compose.ui.Alignment.Center) {
+                    androidx.compose.foundation.layout.Box(Modifier.size(216.dp, 440.dp).graphicsLayer { rotationZ = frame.angle }) {
+                        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.play_hourglass_empty), null,
+                            Modifier.matchParentSize(), contentScale = androidx.compose.ui.layout.ContentScale.FillBounds)
+                        Canvas(Modifier.matchParentSize()) { sand.draw(this, frame) }
+                    }
+                }
+            }
+        }
+    }
+
     @Test
     fun captureDice() {
         assumeTrue(dir.isNotBlank())
