@@ -1,7 +1,7 @@
 /** Название на коробке: хрустящая золотая фольга отдельным слоем (HomeChest.crispFoil, SpineLabel.kt). Рисуется на главном потоке. */
 import { spineFont, spineTitles } from '../fit'
 
-const GOLD = '#EBC97A'
+const GOLD = '#FFE09A'
 const EDGE = 'rgba(26,13,5,.72)'
 const LEAD = 1.05
 
@@ -41,7 +41,7 @@ export function fitLabel(title: string, along: number, across: number, side: boo
   if (side) return down(title, 9, 4.5, 0.25) ?? { lines: wrap(title, along, (s) => measure(s, 4.5)), font: 4.5 }
   const titles = spineTitles(title)
   for (const t of titles) {
-    const r = down(t, spineFont(t), 5.5, 0.5)
+    const r = down(t, spineFont(t), t === titles.at(-1) ? 5.5 : 6.5, 0.5)
     if (r) return r
   }
   const last = titles[titles.length - 1]
@@ -54,20 +54,20 @@ export function drawLabel(title: string, w: number, h: number, r: number, side: 
   c.width = Math.round(w * r)
   c.height = Math.round(h * r)
   const g = c.getContext('2d')!
-  const across = w - 10.5
-  const along = h * 0.5
+  const across = w - (side ? 10.5 : 7)
+  const along = h * (side ? 0.5 : 0.62)
   const measure = (s: string, font: number) => {
     g.font = `${font * r}px Kurale`
     return g.measureText(s).width / r
   }
   const { lines, font } = side ? fitLabel(title, across, along, true, measure) : fitLabel(title, along, across, false, measure)
-  g.translate(c.width / 2, h * 0.46 * r)
+  g.translate(c.width / 2, h * (side ? 0.46 : 0.5) * r)
   if (!side) g.rotate(-Math.PI / 2)
   g.scale(r, r)
   g.font = `${font}px Kurale`
   g.textAlign = 'center'
   g.lineJoin = 'round'
-  g.lineWidth = font * 0.035
+  g.lineWidth = font * 0.05
   // По середине самих букв: от верха заглавных первой строки до основания последней.
   const first = -((lines.length - 1) * LEAD * font) / 2 + 0.3 * font
   const paint = (dx: number, dy: number, color: string) => {
