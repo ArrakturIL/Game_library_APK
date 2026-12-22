@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,6 +21,7 @@ import androidx.compose.ui.unit.sp
 import app.nastolki.prototype.data.catalog.CatalogProfileState
 import app.nastolki.prototype.data.cloud.CloudSyncEngine
 import app.nastolki.prototype.feature.room.gameWord
+import app.nastolki.prototype.ui.LocalTightStamps
 import app.nastolki.prototype.ui.PaperButton
 import app.nastolki.prototype.ui.PaperCheck
 import app.nastolki.prototype.ui.PaperField
@@ -37,6 +39,7 @@ internal fun ProfileMePage(
     var name by rememberSaveable(profile.name) { mutableStateOf(profile.name.orEmpty()) }
     var login by rememberSaveable { mutableStateOf(profile.login.orEmpty()) }
     var password by remember { mutableStateOf("") }
+    LoadAccess(acts, cloud, profile.accountId.takeIf { profile.signedIn })
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         when {
             profile.signedIn && acts.form == "rename" -> {
@@ -45,6 +48,8 @@ internal fun ProfileMePage(
                     acts.run { cloud.rename(name); acts.form = null; "Подпись сохранена" }
                 }
             }
+            profile.signedIn && acts.form in ACCESS_FORMS -> AccessForm(acts, cloud)
+            acts.form == "recover" && !profile.signedIn -> RecoverForm(acts, cloud, login, { login = it }, onView)
             profile.signedIn -> SignedIn(acts, cloud, profile, games, onExport)
             acts.form == "login" || acts.form == "register" -> {
                 val register = acts.form == "register"
@@ -52,24 +57,17 @@ internal fun ProfileMePage(
                     placeholder = "Например: Аня, Родители")
                 PaperField("Логин", login, { login = it.take(30) }, enabled = !acts.busy)
                 PaperField("Пароль", password, { password = it }, enabled = !acts.busy, password = true)
-                if (register) Hint("Почта не нужна. Пароль запомни: восстановить его нельзя.")
+                if (register) Hint("Почта не нужна. Забудешь пароль, поможет человек, которого выберешь в профиле.")
                 val ready = login.trim().length >= 3 && password.length >= (if (register) 6 else 1)
                 FormRow(acts, if (acts.busy) "…" else if (register) "Создать" else "Войти", !acts.busy && ready) {
                     val secret = password
                     password = ""
                     acts.run {
                         if (register) cloud.register(login, secret, name.ifBlank { login }) else cloud.login(login, secret)
-                        acts.form = null
-                        val hello = if (register) "Профиль создан." else "С возвращением!"
-                        // Came by an invitation: straight into that library (afterAuth in ProfileSheet.tsx).
-                        acts.invite?.let { code ->
-                            val circle = cloud.joinCircle(code)
-                            acts.invite = null
-                            onView(circle.id)
-                            "$hello Ты в библиотеке «${circle.name}»"
-                        } ?: hello
+                        acts.entered(cloud, if (register) "Профиль создан." else "С возвращением!", onView)
                     }
                 }
+                if (!register) PaperButton("Не могу войти", { acts.open("recover") }, Modifier.fillMaxWidth(), link = true)
             }
             else -> {
                 About("Профиль хранит твои игры в облаке: войдёшь с любого телефона — они на месте.")
@@ -82,14 +80,16 @@ internal fun ProfileMePage(
             }
         }
         // «Звук» lives at the bottom of my page (owner, 12.12): the APK has sound, the PWA does not.
-        PaperCheck("Звук", sound, onSound, Modifier.padding(top = 6.dp))
+        // Not under a form, as on the site.
+        if (acts.form == null || acts.form in CIRCLE_FORMS) PaperCheck("Звук", sound, onSound)
     }
 }
 
 @Composable
 private fun SignedIn(acts: ProfileActs, cloud: CloudSyncEngine, profile: CatalogProfileState, games: Int, onExport: () -> Unit) {
-    FolderLine("Логин: ", profile.login.orEmpty())
-    FolderLine("", games.toString(), " ${gameWord(games)} в профиле")
+    AccessRow("Сменить пароль", { acts.open("password") }) { append("Логин: "); value(profile.login.orEmpty()) }
+    if (acts.access?.reset == null) FolderLine("", games.toString(), " ${gameWord(games)} в профиле")
+    AccessRows(acts, cloud)
     val status = when {
         acts.busy -> "Синхронизирую…"
         profile.syncedAt != null -> "Всё в облаке · " + SimpleDateFormat("HH:mm", Locale("ru")).format(Date(profile.syncedAt))
@@ -97,9 +97,11 @@ private fun SignedIn(acts: ProfileActs, cloud: CloudSyncEngine, profile: Catalog
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Hint(status, Modifier.weight(1f))
-        PaperButton("Обновить", { acts.run { cloud.syncAll(); "Полки обновлены" } }, enabled = !acts.busy, link = true, small = true)
+        CompositionLocalProvider(LocalTightStamps provides true) {
+            PaperButton("Обновить", { acts.run { cloud.syncAll(); "Полки обновлены" } }, enabled = !acts.busy, link = true, small = true)
+        }
     }
-    Column(Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 3.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
         PaperButton("Изменить подпись", { acts.open("rename") }, Modifier.fillMaxWidth(), link = true)
         PaperButton("Сохранить копию в файл", onExport, Modifier.fillMaxWidth(), enabled = games > 0, link = true)
         acts.Danger("logout", "Выйти из профиля", "Точно выйти? Нажми ещё раз", red = true, modifier = Modifier.fillMaxWidth()) {

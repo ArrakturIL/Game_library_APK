@@ -147,12 +147,15 @@ private fun CardTitle(text: String) = Text(text, maxLines = 1, overflow = TextOv
 private fun CardSub(text: String) = Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis,
     style = paperInk.copy(fontSize = 11.5.sp, color = Color(0xFF6A4020)))
 
+internal val codeLeather = Brush.verticalGradient(listOf(Color(0xFF5A2C10), Color(0xFF3A1A08)))
+internal val codeInk = paperInk.copy(fontFamily = roomKurale, color = Color(0xFFFFE3A3))
+
 /** .fcode: the code on a dark inset leather strip, Kurale gold; tap copies. */
 @Composable
 private fun CodePlate(text: String, onClick: () -> Unit) {
     val shape = RoundedCornerShape(5.dp)
-    Box(Modifier.background(Brush.verticalGradient(listOf(Color(0xFF5A2C10), Color(0xFF3A1A08))), shape)
+    Box(Modifier.background(codeLeather, shape)
         .paperPress(onClick = onClick).padding(horizontal = 10.dp, vertical = 2.dp)) {
-        Text(text, style = paperInk.copy(fontFamily = roomKurale, fontSize = 16.sp, letterSpacing = 1.3.sp, color = Color(0xFFFFE3A3)))
+        Text(text, style = codeInk.copy(fontSize = 16.sp, letterSpacing = 1.3.sp))
     }
 }

@@ -20,7 +20,6 @@ internal class CloudSyncEngine(
     private val lock = Mutex()
     private var membershipSession: String? = null
     private var membershipAt = 0L
-
     suspend fun syncAll(): CloudSyncCount = lock.withLock { syncAllLocked() }
     suspend fun syncProfile(): CloudSyncCount = lock.withLock {
         val profile = store.transaction { profile() }
@@ -48,14 +47,19 @@ internal class CloudSyncEngine(
         syncAllLocked()
     }
 
-    suspend fun login(login: String, password: String): CloudSyncCount = lock.withLock {
+    suspend fun login(login: String, password: String): CloudSyncCount = enter(login) { login(it, password) }
+
+    /** Any way into an existing profile: by password or by a code. */
+    suspend fun enter(login: String, open: suspend CloudApi.(String) -> CloudSession): CloudSyncCount = lock.withLock {
         val local = attachAllowed()
         val normalized = normalizeCloudLogin(login)
         if (local.accountId != null && local.login != null && local.login != normalized) differentAccount()
-        attach(api.login(normalized, password))
+        attach(api.open(normalized))
         syncAllLocked()
     }
 
+    /** One request of the signed-in profile, in turn with syncing. */
+    suspend fun <T> withToken(ask: suspend CloudApi.(String) -> T): T = lock.withLock { needProfile().let { authenticated(it) { api.ask(it.token!!) } } }
     private suspend fun attachAllowed(): CloudLocalProfile = store.transaction { profile() }.also {
         if (it.token != null) throw CloudError(409, "Сначала выйди из текущего профиля")
     }
