@@ -56,7 +56,7 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
     private val choreographer = Choreographer.getInstance()
     private val grading = ColorGrading.Builder().toneMapper(ToneMapper.Linear()).build(engine)
     private val indirect = IndirectLight.Builder().irradiance(1, floatArrayOf(1f, .92f, .82f))
-        .intensity(.40f).build(engine)
+        .intensity(.54f).build(engine)
     private val light = HomeLight(engine, scene)
     private val pace = HomePace()
     private var ui: UiHelper? = null

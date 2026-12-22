@@ -27,29 +27,29 @@ internal class CaseLight(private val engine: Engine, private val scene: Scene) {
 
     init {
         LightManager.Builder(LightManager.Type.SPOT)
-            .color(1f, .79f, .54f).intensityCandela(17.2f)
+            .color(1f, .79f, .54f).intensityCandela(15.6f)
             .position(LAMP.x, LAMP.y, LAMP.z).direction(CaseTimeline.TABLE_X - LAMP.x, CaseTimeline.TABLE_TOP - LAMP.y, -LAMP.z)
             .spotLightCone(.10f, .44f).falloff(4.5f).castShadows(true)
             .shadowOptions(LightManager.ShadowOptions().apply {
                 mapSize = 2048
                 constantBias = .0005f
                 normalBias = .5f
-                blurWidth = 7f
+                blurWidth = 16f
             }).build(engine, lamp)
         LightManager.Builder(LightManager.Type.POINT)
             .color(1f, .6f, .31f).intensityCandela(.8f).position(.6f, 2.2f, -1.2f).falloff(5f).build(engine, hearth)
         scene.addEntity(lamp)
         scene.addEntity(hearth)
-        indirect = IndirectLight.Builder().reflections(mirror).irradiance(1, floatArrayOf(.6f, .5f, .38f)).intensity(.5f).build(engine)
+        indirect = IndirectLight.Builder().reflections(mirror).irradiance(1, floatArrayOf(.9f, .75f, .57f)).intensity(.5f).build(engine)
         scene.indirectLight = indirect
     }
 
-    /** The lamp hangs on a cord: true while it still swings after the phone has leaned. */
+    /** The lamp hangs on a cord: true while it still follows the phone. */
     fun swing(tilt: HomeTilt, nanos: Long): Boolean {
         val moving = sway.step(tilt, if (last == 0L) 1f / 60f else (nanos - last) / 1e9f)
         last = if (moving) nanos else 0L
         val manager = engine.lightManager
-        manager.setPosition(manager.getInstance(lamp), LAMP.x + .16f * sway.y, LAMP.y, LAMP.z + .28f * sway.x)
+        manager.setPosition(manager.getInstance(lamp), LAMP.x + .1f * sway.y, LAMP.y, LAMP.z + .17f * sway.x)
         return moving
     }
 
@@ -74,7 +74,7 @@ internal class CaseLight(private val engine: Engine, private val scene: Scene) {
             view.ambientOcclusionOptions = View.AmbientOcclusionOptions().apply {
                 enabled = true
                 radius = .03f
-                intensity = 1.6f
+                intensity = 1.2f
                 power = 1.2f
                 bias = .0005f
                 quality = View.QualityLevel.MEDIUM

@@ -10,8 +10,8 @@ import kotlin.math.PI
 import kotlin.math.abs
 
 /**
- * Where the room's lamp hangs right now, in tilts of the phone. It hangs on a chain: it lags behind the hand,
- * swings past and settles, and the shadows it casts slide with it.
+ * Where the room's lamp hangs right now, in tilts of the phone. It is heavy: it follows the hand late, gathers speed and
+ * slows down, and does not swing past, or the shadows jerk back and forth (owner, 22.12).
  */
 internal class HomeLampSway {
     var x = 0f
@@ -43,8 +43,8 @@ internal class HomeLampSway {
     }
 
     private companion object {
-        const val STIFFNESS = 14f
-        const val DAMPING = 2.1f
+        const val STIFFNESS = 9f
+        const val DAMPING = 5.4f
         const val STILL = .004f
     }
 }
@@ -86,19 +86,20 @@ internal class HomeLight(private val engine: Engine, private val scene: Scene) {
 
     init {
         // Over the cabinet: the crown, the shelves and the uprights shade the boxes standing behind them.
-        LightManager.Builder(LightManager.Type.SPOT).color(1f, .86f, .66f).intensityCandela(230f / PI.toFloat())
+        LightManager.Builder(LightManager.Type.SPOT).color(1f, .86f, .66f).intensityCandela(208f / PI.toFloat())
             .direction(-.13f, -.82f, -.55f).falloff(16f).spotLightCone(.5f, 1f).castShadows(true)
-            .shadowOptions(shadows(6f)).build(engine, overhead)
+            .shadowOptions(shadows(12f)).build(engine, overhead)
         // From the left and low: the objects on the table throw long shadows over the felt.
-        LightManager.Builder(LightManager.Type.SPOT).color(1f, .84f, .62f).intensityCandela(1000f / PI.toFloat())
+        LightManager.Builder(LightManager.Type.SPOT).color(1f, .84f, .62f).intensityCandela(900f / PI.toFloat())
             // A longer falloff also stretches the shadow map's depth, and thin things lose their shadow to its bias.
             .direction(.856f, -.310f, -.413f).falloff(19f).spotLightCone(.23f, .34f).castShadows(true)
-            .shadowOptions(shadows(4f)).build(engine, low)
+            .shadowOptions(shadows(14f)).build(engine, low)
         place()
         scene.addEntity(overhead)
         scene.addEntity(low)
     }
 
+    /** The wide [blur]: a hard edge crawling over a cover is what the eye catches when the phone moves. */
     private fun shadows(blur: Float) = LightManager.ShadowOptions().apply {
         mapSize = 1024
         constantBias = .0005f
@@ -121,10 +122,10 @@ internal class HomeLight(private val engine: Engine, private val scene: Scene) {
     }
 
     /** Where the low lamp hangs now. */
-    val lamp get() = HomeVector(-7f, .9f + 1.2f * sway.y, 4f + 1.4f * sway.x)
+    val lamp get() = HomeVector(-7f, 1.31f + .72f * sway.y, 4f + .85f * sway.x)
 
     private fun place() {
-        manager.setPosition(manager.getInstance(overhead), .7f - 1.3f * sway.x, 4.1f, 2.6f + .5f * sway.y)
+        manager.setPosition(manager.getInstance(overhead), .7f - .8f * sway.x, 4.1f, 2.77f + .3f * sway.y)
         lamp.let { manager.setPosition(manager.getInstance(low), it.x, it.y, it.z) }
     }
 
@@ -150,7 +151,7 @@ internal class HomeLight(private val engine: Engine, private val scene: Scene) {
             view.ambientOcclusionOptions = View.AmbientOcclusionOptions().apply {
                 enabled = true
                 radius = .3f
-                intensity = 2.2f
+                intensity = 1.7f
                 power = 1.3f
                 bias = .002f
                 quality = View.QualityLevel.MEDIUM
