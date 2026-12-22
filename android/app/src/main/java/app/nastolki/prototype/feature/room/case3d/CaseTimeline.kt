@@ -41,8 +41,8 @@ internal object CaseTimeline {
     const val LID_LIFT = .3f
     const val LID_FALL = .28f
     val LID_UPRIGHT = (PI / 2).toFloat()
-    val LID_OPEN = Math.toRadians(176.0).toFloat()
-    val LID_BOUNCE = Math.toRadians(5.0).toFloat()
+    val LID_OPEN = Math.toRadians(135.0).toFloat()
+    val LID_BOUNCE = Math.toRadians(2.4).toFloat()
 
     /** Where the case should sit on screen when the camera stops: its height and centre, as fractions of the view. */
     data class Frame(val caseHeight: Float = 449f / 844f, val centerX: Float = .5f, val centerY: Float = 428f / 844f)
@@ -132,10 +132,9 @@ internal object CaseTimeline {
     }
 
     /**
-     * Lid opening angle in radians. Unlatched, it springs up, slows while passing upright (never stops), falls back
-     * under its own weight and lands on the table behind the case with one small hop (owner, 12.12: the old lid
-     * stopped dead at upright and then dropped, which looked torn). One continuous speed curve, see [lidCurve].
-     * The way back ([closing]) has no hop: the lid lifts and falls shut.
+     * Lid opening angle in radians. Unlatched, it springs up, passes upright and leans back at 45° (owner, 22.12: not
+     * flat on the table, so that it throws a shadow), held by its stays: they catch it with one small nod.
+     * One continuous speed curve, see [lidCurve]. The way back ([closing]) has no nod: the lid falls shut.
      */
     fun lid(t: Float, closing: Boolean = false): Float {
         val x = t - LID
@@ -156,14 +155,14 @@ internal object CaseTimeline {
 
     /**
      * Share of the opening done at s in 0..1: the integral of a speed that eases in over the first tenth (the
-     * spring lets go), is quick at both ends and slowest at the top, (1 + .65 cos 2πs).
+     * spring lets go), then slows all the way to the stays, (1 + .7 cos πs).
      */
     private val lidCurve: FloatArray by lazy {
         val n = 256; val out = FloatArray(n + 1); var sum = 0f
         for (i in 1..n) {
             val s = (i - .5f) / n
             val ramp = clamp(s / .1f).let { it * it * (3 - 2 * it) }
-            sum += ramp * (1f + .65f * cos(2 * PI.toFloat() * s)) / n
+            sum += ramp * (1f + .7f * cos(PI.toFloat() * s)) / n
             out[i] = sum
         }
         for (i in out.indices) out[i] /= sum
@@ -175,7 +174,7 @@ internal object CaseTimeline {
         return lidCurve[i] + (lidCurve[i + 1] - lidCurve[i]) * (f - i)
     }
 
-    /** When the falling lid touches the table (the knock). */
+    /** When the stays catch the lid (a soft knock). */
     val LID_LANDS = LID + LID_LIFT + LID_FALL
 
     fun latch(t: Float): Float {

@@ -27,7 +27,7 @@ HA = 2 * DA * math.tan(math.radians(FOV / 2)); WA = HA * ASP
 DB, TX, TOP = 3.2, 2.05, 0.78
 CT = items.CASE_TOP
 # Towards wall B and to the left of the case: things throw their shadows down and to the right.
-LAMP = (TX + .42, 2.5, -.5)
+LAMP = (TX + .75, 2.25, -.8)
 # Share of the painting that shines by itself; the rest answers to the lamp.
 GLOW = .16
 

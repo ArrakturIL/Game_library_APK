@@ -29,7 +29,7 @@ internal class CaseLight(private val engine: Engine, private val scene: Scene) {
         LightManager.Builder(LightManager.Type.SPOT)
             .color(1f, .79f, .54f).intensityCandela(15.6f)
             .position(LAMP.x, LAMP.y, LAMP.z).direction(CaseTimeline.TABLE_X - LAMP.x, CaseTimeline.TABLE_TOP - LAMP.y, -LAMP.z)
-            .spotLightCone(.10f, .44f).falloff(4.5f).castShadows(true)
+            .spotLightCone(.20f, .60f).falloff(4.5f).castShadows(true)
             .shadowOptions(LightManager.ShadowOptions().apply {
                 mapSize = 2048
                 constantBias = .0005f
@@ -61,8 +61,8 @@ internal class CaseLight(private val engine: Engine, private val scene: Scene) {
     }
 
     companion object {
-        /** The same place as in android/tools/build-case-scene.py: things throw their shadows down and to the right. */
-        private val LAMP = Vec3(CaseTimeline.TABLE_X + .42f, 2.5f, -.5f)
+        /** The same place as in android/tools/build-case-scene.py: behind the leaning lid's edge and to the left, so the lid, the case and the things throw their shadows down and to the right. */
+        private val LAMP = Vec3(CaseTimeline.TABLE_X + .75f, 2.25f, -.8f)
 
         /** Soft shadow edges, and corners the light does not reach. */
         fun prepare(engine: Engine, view: View) {

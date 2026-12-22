@@ -90,8 +90,9 @@ internal class CaseThings(private val engine: Engine, private val asset: Filamen
         val eye = FloatArray(4).also { Matrix.multiplyMV(it, 0, inside, 0, floatArrayOf(last.eye.x, last.eye.y, last.eye.z, 1f), 0) }
         val way = FloatArray(4).also { Matrix.multiplyMV(it, 0, inside, 0, floatArrayOf(ray.x, ray.y, ray.z, 0f), 0) }
         val depth = (part.height - eye[1]) / way[1]
-        val s = scale * depth
-        // The lid lies on its back: up from its felt is down in its own space, away from the viewer is towards its front.
+        // The plate is let into the felt between the boards of the lid, it never reaches over them.
+        val s = if (part.printed) scale * depth else minOf(scale * depth, IN_LID)
+        // The lid leans on its back: up from its felt is down in its own space, away from the viewer is towards its front.
         return floatArrayOf(s, 0f, 0f, 0f, 0f, -s, 0f, 0f, 0f, 0f, -s * long, 0f,
             eye[0] + way[0] * depth, part.height, eye[2] + way[2] * depth, 1f)
     }
@@ -125,6 +126,7 @@ internal class CaseThings(private val engine: Engine, private val asset: Filamen
 
     private companion object {
         val HALF = kotlin.math.tan(Math.toRadians(CaseTimeline.FOV / 2)).toFloat()
+        const val IN_LID = .365f
         const val TIP = .085f
         const val LIFT = .005f
     }
@@ -149,7 +151,7 @@ internal enum class CaseItem(val node: String, val left: Float, val top: Float, 
 
 /** What the layout puts in place itself. [height]: over the table, or in the lid down from its rim to the felt. */
 internal enum class CasePart(val node: String, val onLid: Boolean, val printed: Boolean, val height: Float) {
-    PLATE("Plate", true, false, -.0005f), WORDS("Words", true, true, .028f),
+    PLATE("Plate", true, false, .031f), WORDS("Words", true, true, .028f),
     BACK("Back", false, false, 0f), BACK_WORDS("BackWords", false, true, .002f),
 }
 

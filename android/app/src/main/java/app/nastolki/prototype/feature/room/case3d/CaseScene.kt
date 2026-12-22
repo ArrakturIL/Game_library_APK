@@ -114,9 +114,12 @@ internal class CaseScene(context: Context) : Choreographer.FrameCallback {
         asset = loadAsset(context)
         wallA = hinge("WallA")
         val rm = engine.renderableManager
-        val glass = setOf("Item_glass.glass", "Bulb", "Shade", "Cord")
+        // With VSM whatever receives a shadow is drawn into the shadow map too: the bulb, left behind by the swaying
+        // light, hid half of the table from it (owner, 22.12: a dark band "from nothing").
+        val lampParts = setOf("Bulb", "Shade", "Cord")
+        val glass = lampParts + "Item_glass.glass"
         asset.renderableEntities.forEach { e ->
-            rm.getInstance(e).takeIf { it != 0 }?.let { rm.setCastShadows(it, asset.getName(e) !in glass); rm.setReceiveShadows(it, true) }
+            rm.getInstance(e).takeIf { it != 0 }?.let { rm.setCastShadows(it, asset.getName(e) !in glass); rm.setReceiveShadows(it, asset.getName(e) !in lampParts) }
         }
         lid = hinge("LidHinge")
         latch = hinge("LatchPivot")
