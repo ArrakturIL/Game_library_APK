@@ -46,8 +46,10 @@ internal class SandRenderer(resources: Resources) {
     private val image = bitmap.asImageBitmap()
     private val orders = arrayOfNulls<IntArray>(16)
     private val total: Int
+    val grains get() = total
     private val body: SandPaint?
-    private var inTop = 0
+    internal var inTop = 0
+        private set
     private var ready = false
     private var sweep = false
     private var dirty = true
@@ -75,11 +77,12 @@ internal class SandRenderer(resources: Resources) {
         body = SandPaint.of(COLS, ROWS, Offset(X0, Y0), highlights.asAndroidBitmap(), inside)
     }
 
+    /** Something has changed: the next frame looks whether there is sand to move. */
+    fun wake() { busy = true }
+
     fun step(dt: Float, frame: SandFrame) {
         val target = targetTop(frame)
-        if (!ready || (!frame.running && frame.angle % 180f == 0f && !busy && abs(inTop - target) > total * .04f)) {
-            fill(frame, target); return
-        }
+        if (!ready) { fill(frame, target); return }
         val (gx, gy) = gravity(frame.angle)
         val k = ((atan2(gy, gx) / (PI / 4)).roundToInt() + 8) % 8
         val (px, py) = DIRS[k]; val (ax, ay) = DIRS[(k + 1) % 8]; val (bx, by) = DIRS[(k + 7) % 8]
@@ -100,10 +103,14 @@ internal class SandRenderer(resources: Resources) {
                     move(i, c + if (first) bx else ax, r + if (first) by else ay, target)) moved++
             }
         }
+        // The time was changed or stopped mid-run, or sand is due where it cannot fall by itself: no grain may stay behind.
+        val rises = if (gy > 0f) inTop < target else inTop > target
+        val pours = inTop != target && (!frame.running || rises)
+        if (pours) moved += pour(target, (total * dt / POUR).roundToInt().coerceAtLeast(1), orders[k * 2 + if (sweep) 1 else 0]!!)
         // On a long timer a grain passes only every few frames: the thread holds through such pauses.
         quiet = if (inTop != before) 0f else quiet + dt
-        thread.step(dt, frame.running && quiet < .25f)
-        busy = moved > 0 || thread.to > 0f
+        thread.step(dt, (frame.running || pours) && quiet < .25f)
+        busy = moved > 0 || thread.to > 0f || (!frame.running && inTop != target)
         if (moved > 0) dirty = true
     }
 
@@ -147,6 +154,32 @@ internal class SandRenderer(resources: Resources) {
         }
         grid[j] = grid[i]; grid[i] = 0
         return true
+    }
+
+    /**
+     * The neck opens wide: up to [most] grains go over to the bulb where they belong, off the surface of one heap and
+     * into the stream over the other. [order] runs from the floor up.
+     */
+    private fun pour(target: Int, most: Int, order: IntArray): Int {
+        val down = inTop > target
+        fun upper(i: Int) = Y0 + i / COLS + .5f < GLASS_NECK
+        var at = order.size - 1
+        var done = 0
+        while (done < most && inTop != target) {
+            while (at >= 0 && (grid[order[at]].toInt() == 0 || upper(order[at]) != down)) at--
+            if (at < 0) break
+            var to = -1
+            for (attempt in 0 until 12) {
+                val c = COLS / 2 + random.nextInt(-STREAM, STREAM)
+                val i = random.nextInt(ROWS) * COLS + c
+                if (inside[i] && grid[i].toInt() == 0 && upper(i) != down) { to = i; break }
+            }
+            if (to < 0) to = order.first { grid[it].toInt() == 0 && upper(it) != down }
+            grid[to] = grid[order[at]]; grid[order[at]] = 0
+            inTop += if (down) -1 else 1
+            done++
+        }
+        return done
     }
 
     /** Lays the sand at rest for this frame: [target] grains on the floor of the top bulb, the rest in the other. */
@@ -211,6 +244,9 @@ internal class SandRenderer(resources: Resources) {
         const val COLS = 144
         const val ROWS = 304
         const val GRAINS = 126
+        /** Seconds for a full bulb to run out when the time is stopped, and half the width of that stream in cells. */
+        const val POUR = .7f
+        const val STREAM = 9
         // Directions by angle, counter-clockwise from +x, in grid steps (y down).
         val DIRS = listOf(1 to 0, 1 to 1, 0 to 1, -1 to 1, -1 to 0, -1 to -1, 0 to -1, 1 to -1)
         val TONES = intArrayOf(0xE6BC73, 0xC99347, 0xDDB066, 0xB98540, 0xEDCB8A, 0xCFA05A, 0xD4A257, 0xF1D08A)

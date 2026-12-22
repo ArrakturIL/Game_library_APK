@@ -80,8 +80,11 @@ internal fun GlassPartyTool(back: () -> Unit) {
     var tick by remember { mutableLongStateOf(0L) }
     LaunchedEffect(end) {
         if (end == 0L) return@LaunchedEffect
+        val until = end
         while (true) {
-            left = remainingSand(end, SystemClock.elapsedRealtime())
+            // The glass was turned or the time changed since the last look: that is not «Время!».
+            if (end != until) break
+            left = remainingSand(until, SystemClock.elapsedRealtime())
             if (left == 0L) {
                 end = 0L; ring = true
                 sfx.play(Sfx.SAND_END, .32f)
@@ -128,6 +131,7 @@ internal fun GlassPartyTool(back: () -> Unit) {
                 // Frames only while sand runs or grains are still in the air.
                 LaunchedEffect(end != 0L, flipping) {
                     var last = 0L
+                    sand.wake()
                     while (current.running || flipping || sand.busy) withFrameNanos { now ->
                         if (last != 0L) sand.step(((now - last) / 1e9f).coerceAtMost(.05f), current)
                         last = now; tick = now
