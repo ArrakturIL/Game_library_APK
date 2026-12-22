@@ -27,7 +27,7 @@ class ProbeTests(unittest.TestCase):
             path=Path(d)
             log=path/'renderer.log'
             log.write_text(READY)
-            with patch.object(probe,'adb') as adb, patch.object(probe.time,'monotonic',side_effect=[0,0,151]), patch.object(probe.time,'sleep'):
+            with patch.object(probe,'adb') as adb, patch.object(probe.time,'monotonic',side_effect=[0,0,321]), patch.object(probe.time,'sleep'):
                 with self.assertRaisesRegex(RuntimeError,'left'):
                     probe.capture(path,log,'left')
             adb.assert_not_called()
