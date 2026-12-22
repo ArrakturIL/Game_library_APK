@@ -69,7 +69,8 @@ internal class HomeMeshes(
                 scene.addEntity(id)
                 // Under its twin's shadow the thing itself would be dark all over.
                 renderable.setCastShadows(handle, d.lit && !twin)
-                renderable.setReceiveShadows(handle, !twin && !d.node.startsWith("Mask_"))
+                // Soft (variance) shadows also draw every receiver into the map: a plate that must not cast may not receive.
+                renderable.setReceiveShadows(handle, !twin && !d.node.startsWith("Mask_") && (d.lit || !d.arrives))
             }
             if (prev != d) {
                 val mat = renderable.getMaterialInstanceAt(handle, 0)

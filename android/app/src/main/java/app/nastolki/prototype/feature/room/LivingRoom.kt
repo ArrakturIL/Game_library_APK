@@ -302,9 +302,9 @@ internal fun LivingRoom(
             translationX = (at.left - layout.table.left).dp.toPx() - tilt.value.x * 2.dp.toPx()
             translationY = (at.top - layout.table.top).dp.toPx() - tilt.value.y * 1.dp.toPx()
         }, ContentScale.FillBounds)
-        // The 3D room has its own lamps and takes only the dust; over an opened game the drawn lamp still darkens the room.
+        // The 3D room has its own lamps and takes only the dust: the drawn one would lie as a film over the solid box and buttons.
         RoomLight(tilt, focusProgress, Modifier.fillMaxSize().homeWholeSurface(home, sceneOrigin),
-            lamp = { if (home?.shown == true) progress() else 1f })
+            lamp = { if (home?.shown == true) 0f else 1f })
 
         if (interactive) {
             if (searchOpen) {
