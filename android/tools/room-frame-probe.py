@@ -49,6 +49,8 @@ def install():
     apk = Path("android/app/build/outputs/apk/debug/app-debug.apk")
     fixture = Path("android/tools/room-reference-games.json")
     adb("install", "-r", str(apk), timeout=70)
+    # A slow emulator hangs by itself, and its own "isn't responding" window covered every frame (22.12).
+    adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
     adb("shell", "wm", "size", f"{SIZE[0]}x{SIZE[1]}")
     adb("shell", "wm", "density", str(DENSITY))
     adb("shell", "run-as", PACKAGE, "mkdir", "-p", "files")
