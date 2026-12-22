@@ -50,6 +50,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.nastolki.prototype.ui.relief.Relief
+import app.nastolki.prototype.ui.relief.ReliefArt
+import app.nastolki.prototype.ui.relief.ReliefLight
 import app.nastolki.prototype.R
 import app.nastolki.prototype.data.news.NewsEntry
 import app.nastolki.prototype.data.news.NewsMarks
@@ -106,7 +109,7 @@ private val noteMarker = Color(0xFF8A3416)
  * The veil and «back» close it too, and it marks itself seen as soon as it is shown.
  */
 @Composable
-internal fun WhatsNewNote(news: List<NewsEntry>, onClose: () -> Unit) {
+internal fun WhatsNewNote(news: List<NewsEntry>, onClose: () -> Unit) = ReliefLight {
     val context = LocalContext.current
     LaunchedEffect(Unit) { markNewsSeen(NewsPrefs(context)) }
     BackHandler(onBack = onClose)
@@ -134,7 +137,7 @@ internal fun WhatsNewNote(news: List<NewsEntry>, onClose: () -> Unit) {
                 Image(painterResource(R.drawable.room_note), null,
                     Modifier.matchParentSize().offset(y = 20.dp).blur(24.dp),
                     contentScale = ContentScale.FillBounds, colorFilter = ColorFilter.tint(Color.Black.copy(alpha = .7f)))
-                RoomArt(R.drawable.room_note, Modifier.matchParentSize(), ContentScale.FillBounds)
+                ReliefArt(Relief.NOTE, Modifier.matchParentSize())
                 Column(
                     Modifier.padding(start = 26.dp, end = 26.dp, top = 36.dp, bottom = 22.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,

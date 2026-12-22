@@ -1,6 +1,5 @@
 package app.nastolki.prototype.feature.profile
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -19,26 +18,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import app.nastolki.prototype.R
+import app.nastolki.prototype.ui.relief.Token
+import app.nastolki.prototype.ui.relief.token
 import app.nastolki.prototype.data.catalog.CatalogCircleState
 import app.nastolki.prototype.data.catalog.CatalogProfileState
 import app.nastolki.prototype.data.cloud.CloudSyncEngine
@@ -48,6 +43,9 @@ import app.nastolki.prototype.ui.RoomCloseButton
 import app.nastolki.prototype.ui.Sfx
 import app.nastolki.prototype.ui.feel
 import app.nastolki.prototype.ui.paperInk
+import app.nastolki.prototype.ui.relief.Relief
+import app.nastolki.prototype.ui.relief.ReliefArt
+import app.nastolki.prototype.ui.relief.ReliefLight
 import app.nastolki.prototype.ui.rememberRoomSfx
 import app.nastolki.prototype.ui.roomHand
 import app.nastolki.prototype.ui.roomHandTitle
@@ -78,7 +76,7 @@ internal fun ProfilePanel(
     LaunchedEffect(pager) {
         snapshotFlow { pager.settledPage }.drop(1).collect { sounds.play(Sfx.PAGE, .3f); view.feel(Feel.TICK) }
     }
-    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) { ReliefLight {
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), contentAlignment = Alignment.Center) {
             val w = (maxWidth - 8.dp).coerceAtLeast(1.dp)
             val paperHeight = w * (1880f / 1457f)
@@ -87,7 +85,7 @@ internal fun ProfilePanel(
                 Box(Modifier.fillMaxWidth().height(ht + 22.dp)) {
                     HorizontalPager(state = pager, modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(ht)) { page ->
                         Box(Modifier.fillMaxSize().folderTurn(pager, page).clipToBounds()) {
-                            ProfileFolderPage(page, paperHeight, Modifier.matchParentSize())
+                            ProfileFolderPage(page, w, paperHeight, Modifier.matchParentSize())
                             if (page == 0) {
                                 FolderPlate(if (profile.signedIn) profile.name.orEmpty() else "Профиль", profile.signedIn,
                                     Modifier.offset(x = w * .304f, y = minOf(paperHeight * .085f, ht * .16f))
@@ -106,7 +104,7 @@ internal fun ProfilePanel(
                 FolderNote(acts, circles, profile.signedIn, cloud, onView)
             }
         }
-    }
+    } }
 }
 
 /** .fplate: the brass plate with my name, engraved Marck Script; tap = rename (with the pencil mark). */
@@ -130,13 +128,13 @@ private fun FolderTabs(pager: PagerState, count: Int, go: (Int) -> Unit) {
             val selected = pager.currentPage == index
             val shape = RoundedCornerShape(18.dp)
             val background = if (selected) listOf(Color(0xFFF2D08A), Color(0xFFC9973F)) else listOf(Color(0xFF3A1C0A), Color(0x33241004))
-            Box(Modifier.background(Brush.verticalGradient(background), shape)
-                .border(1.dp, if (selected) Color(0xFF8A5A1E) else Color(0x8CC9973F), shape)
+            Box(Modifier.token(if (selected) Token.KEY_ON else Token.CHOICE, painted = Modifier.background(Brush.verticalGradient(background), shape)
+                .border(1.dp, if (selected) Color(0xFF8A5A1E) else Color(0x8CC9973F), shape))
                 .selectable(selected, role = Role.Tab) { go(index) }
                 .heightIn(min = 40.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
                 Text(label, style = paperInk.copy(fontFamily = roomHand, fontSize = 16.sp,
-                    color = if (selected) Color(0xFF3B1E06) else Color(0xFFE8C27A),
-                    shadow = if (selected) Shadow(Color(0xE6FFF3CD), Offset(0f, 1.5f), 0f) else null))
+                    color = if (selected) Color(0xFF26140A) else Color(0xFFE8C27A),
+                    shadow = if (selected) Shadow(Color(0xFF26140A), blurRadius = 1f) else null))
             }
         }
     }
@@ -165,15 +163,10 @@ private fun FolderNote(acts: ProfileActs, circles: List<CatalogCircleState>, sig
 }
 
 @Composable
-private fun ProfileFolderPage(page: Int, paperHeight: Dp, modifier: Modifier) {
-    val art = ImageBitmap.imageResource(R.drawable.room_folder)
-    val fullHeight = with(LocalDensity.current) { paperHeight.roundToPx().coerceAtLeast(1) }
-    Canvas(modifier) {
-        val half = art.width / 2
-        val start = if (page == 0) 0 else half
-        val cropWidth = if (page == 0) half else art.width - half
-        drawImage(art, srcOffset = IntOffset(start, 0), srcSize = IntSize(cropWidth, art.height),
-            dstSize = IntSize(size.width.toInt().coerceAtLeast(1), fullHeight))
+private fun ProfileFolderPage(page: Int, pageWidth: Dp, paperHeight: Dp, modifier: Modifier) {
+    // Both pages are one painting: each shows its half of the whole folder.
+    Box(modifier.wrapContentSize(if (page == 0) Alignment.TopStart else Alignment.TopEnd, unbounded = true)) {
+        ReliefArt(Relief.FOLDER, Modifier.requiredSize(pageWidth * 2, paperHeight))
     }
 }
 
