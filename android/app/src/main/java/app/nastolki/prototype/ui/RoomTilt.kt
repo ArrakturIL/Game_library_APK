@@ -21,6 +21,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.channels.Channel
 import kotlin.math.abs
+import kotlin.math.cbrt
 import kotlin.math.exp
 
 /** False while something covers the room: nobody sees it lean, and the cover needs the phone's time. */
@@ -67,6 +68,12 @@ internal class TiltFollower {
     }
 }
 
+/**
+ * Never past one, and no wall there: a phone is held just where the lean used to run into its limit, so light and
+ * shadows stopped dead and started again with every move of the hand.
+ */
+internal fun softLean(raw: Float): Float = raw / cbrt(1f + abs(raw * raw * raw))
+
 @Composable
 internal fun rememberRoomTilt(): State<Offset> {
     val context = LocalContext.current
@@ -85,7 +92,7 @@ internal fun rememberRoomTilt(): State<Offset> {
             override fun onSensorChanged(event: SensorEvent) {
                 SensorManager.getRotationMatrixFromVector(matrix, event.values)
                 SensorManager.getOrientation(matrix, orientation)
-                if (follower.point(Offset((orientation[2] / .48f).coerceIn(-1f, 1f), (orientation[1] / .65f).coerceIn(-1f, 1f))))
+                if (follower.point(Offset(softLean(orientation[2] / .48f), softLean(orientation[1] / .65f))))
                     wake.trySend(Unit)
             }
         }
