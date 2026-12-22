@@ -26,7 +26,9 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.window.Dialog
+import app.nastolki.prototype.ui.rememberSheetPassage
 import androidx.compose.ui.window.DialogProperties
 import app.nastolki.prototype.R
 
@@ -38,7 +40,8 @@ internal fun ScoreKeypad(label: String, initial: String, close: (String) -> Unit
     Dialog(onDismissRequest = { close(value) }, properties = DialogProperties(usePlatformDefaultWidth = false)) { ReliefLight {
         Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = "Готово") { close(value) },
             contentAlignment = Alignment.BottomCenter) {
-            Column(Modifier.widthIn(max = 420.dp).fillMaxWidth()
+            val passage = rememberSheetPassage()
+            Column(Modifier.widthIn(max = 420.dp).fillMaxWidth().graphicsLayer { translationY = (1f - passage.eased) * size.height }
                 .shadow(18.dp, RoundedCornerShape(18.dp, 18.dp, 0.dp, 0.dp))
                 .background(Brush.verticalGradient(listOf(Color(0xFF3B1D0B), Color(0xFF24110A))), RoundedCornerShape(18.dp, 18.dp, 0.dp, 0.dp))
                 .border(2.dp, Color(0xCCE8BE6E), RoundedCornerShape(18.dp, 18.dp, 0.dp, 0.dp))

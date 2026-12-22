@@ -204,7 +204,7 @@ internal fun LivingRoom(
             val target = selectedId?.let(byId::get)
             if (target == null) {
                 if (flight != null) {
-                    flightProgress.animateTo(0f, tween(900, easing = boxEase))
+                    flightProgress.animateTo(0f, tween(1200, easing = boxEase))
                     if (playEffects) sound.close()
                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     flight = null
@@ -214,7 +214,7 @@ internal fun LivingRoom(
             focus.clearFocus()
             if (flight?.id != target.id) {
                 if (flight != null) {
-                    flightProgress.animateTo(0f, tween(520, easing = boxEase))
+                    flightProgress.animateTo(0f, tween(760, easing = boxEase))
                     flight = null
                     withFrameMillis { }
                 }
@@ -236,8 +236,8 @@ internal fun LivingRoom(
                     shelfChanges++
                 }
             }
-            // Slow and soft (owner, 12.12: the box still flew off the shelf too fast): one second, eased both ends.
-            flightProgress.animateTo(1f, tween(1050, easing = boxEase))
+            // Slow and soft (owner, 12.12: the box still flew off the shelf too fast; 22.12: slower and softer still): eased both ends.
+            flightProgress.animateTo(1f, tween(1400, easing = boxEase))
         }
 
         LaunchedEffect(rollId) {

@@ -46,11 +46,11 @@ internal fun rememberHomeDrawer(open: Boolean, show: () -> Unit): () -> Unit {
     val way = remember(room) { Animatable(0f) }
     LaunchedEffect(room, open) {
         // A little bounce when it is shut: wood against wood.
-        if (!open && way.value > 0f) { delay(120); way.animateTo(0f, spring(.75f, 170f)) { room.drawer = value.coerceAtLeast(0f) } }
+        if (!open && way.value > 0f) { delay(120); way.animateTo(0f, spring(.85f, 90f)) { room.drawer = value.coerceAtLeast(0f) } }
     }
     return {
         if (!room.shown) show() else scope.launch {
-            launch { way.animateTo(1f, spring(.72f, 210f)) { room.drawer = value } }
+            launch { way.animateTo(1f, spring(.85f, 110f)) { room.drawer = value } }
             delay(SHEET_AFTER_MS)
             show()
         }

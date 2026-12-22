@@ -57,6 +57,9 @@ private enum class Station { SHELVES, MOVING, TOOLS }
  * the lid opens; the way back runs the same path in reverse. 3D through Filament; if it cannot start, a plain
  * crossfade keeps the app usable.
  */
+/** Milliseconds for one second of the [CaseTimeline] (owner, 22.12: the way there and back slower and softer). */
+private const val PACE = 1200
+
 @Composable
 internal fun RoomCamera(
     showTools: Boolean,
@@ -98,7 +101,7 @@ internal fun RoomCamera(
         val start = CaseTimeline.TURN_START - .05f
         if (showTools && station != Station.TOOLS) {
             if (playSound) sounds.tap()
-            animate(1f, 0f, animationSpec = tween(140)) { v, _ -> chrome = v }
+            animate(1f, 0f, animationSpec = tween(220)) { v, _ -> chrome = v }
             shelves = runCatching { picture.toImageBitmap() }.getOrNull()
             prepare()
             if (withTimeoutOrNull(4000) { snapshotFlow { ready || broken }.first { it } } == null) broken = true
@@ -109,7 +112,7 @@ internal fun RoomCamera(
             // The view needs a frame or two for its surface; the shelves picture covers it meanwhile.
             if (!broken) withTimeoutOrNull(1500) { snapshotFlow { shown }.first { it } }
             if (CaseFilm.on) CaseFilm.step(clock, CaseTimeline.END, scene)
-            else clock.animateTo(CaseTimeline.END, tween(((CaseTimeline.END - start) * 1000).toInt(), easing = LinearEasing)) {
+            else clock.animateTo(CaseTimeline.END, tween(((CaseTimeline.END - start) * PACE).toInt(), easing = LinearEasing)) {
                 if (playSound) sounds.advance(value)
             }
             station = Station.TOOLS
@@ -121,16 +124,16 @@ internal fun RoomCamera(
             shown = false
             station = Station.MOVING
             if (!broken) withTimeoutOrNull(1500) { snapshotFlow { shown }.first { it } }
-            // The way back mirrors the way there (owner, 12.12): same path played backwards, a touch quicker, with sound.
+            // The way back mirrors the way there (owner, 12.12): same path played backwards, with sound.
             closing = true
             if (playSound) sounds.tap()
             sounds.reset(clock.value)
-            clock.animateTo(start, tween(((clock.value - start) * 1000 / 1.15f).toInt(), easing = LinearEasing)) {
+            clock.animateTo(start, tween(((clock.value - start) * PACE).toInt(), easing = LinearEasing)) {
                 if (playSound) sounds.advance(value)
             }
             closing = false
             station = Station.SHELVES
-            animate(0f, 1f, animationSpec = tween(220)) { v, _ -> chrome = v }
+            animate(0f, 1f, animationSpec = tween(360)) { v, _ -> chrome = v }
         }
     }
 
@@ -167,7 +170,9 @@ internal fun RoomCamera(
             val stage = room?.takeIf { !broken && (shown || station == Station.MOVING) }?.let { CaseStage(it, size, frame) }
             CompositionLocalProvider(LocalCaseStage provides stage) { tools({ caseBounds = it }, { caseSeen = it }) }
         }
-        if (station == Station.MOVING) Box(Modifier.matchParentSize().pointerInput(Unit) {
+        // The case can be used as soon as its lid is down: no tap waits for the last of the picture.
+        val usable = showTools && t >= CaseTimeline.LID_LANDS
+        if (station == Station.MOVING && !usable) Box(Modifier.matchParentSize().pointerInput(Unit) {
             awaitPointerEventScope {
                 while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
             }

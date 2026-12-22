@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
+import app.nastolki.prototype.ui.laid
+import app.nastolki.prototype.ui.rememberSheetPassage
 import app.nastolki.prototype.ui.relief.Token
 import app.nastolki.prototype.ui.relief.token
 import app.nastolki.prototype.data.catalog.CatalogCircleState
@@ -83,7 +85,7 @@ internal fun ProfilePanel(
             val w = (screen - 8.dp).coerceAtLeast(1.dp)
             val paperHeight = w * (940f / 754f)
             val ht = minOf(paperHeight, (maxHeight - 96.dp).coerceAtLeast(1.dp))
-            Column(Modifier.width(w), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.width(w).laid(rememberSheetPassage()), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.fillMaxWidth().height(ht + 22.dp)) {
                     // One folder that lies still; «Я» is a sheet in it that turns over the spine, the libraries lie under.
                     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(ht)

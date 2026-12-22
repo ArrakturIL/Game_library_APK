@@ -4,6 +4,7 @@ import app.nastolki.prototype.feature.room.home3d.homeHit
 import app.nastolki.prototype.feature.room.home3d.homePrint
 import app.nastolki.prototype.feature.room.home3d.homeObject
 import app.nastolki.prototype.feature.room.home3d.LocalHomeRoom
+import app.nastolki.prototype.ui.LocalPassage
 import app.nastolki.prototype.ui.relief.Token
 import app.nastolki.prototype.ui.relief.token
 import app.nastolki.prototype.ui.paperPress
@@ -223,7 +224,10 @@ internal fun TableFilterTray(
         change(next)
         if (kind != FilterKind.CATEGORY) close()
     }
-    BackHandler(onBack = close)
+    // The tray rises off the felt, growing from its pointer; a leaving one is in nobody's way.
+    val passage = LocalPassage.current
+    val stays = passage?.leaving != true
+    BackHandler(stays, onBack = close)
     BoxWithConstraints(Modifier.fillMaxSize().semantics { paneTitle = kind.title }) {
         val l = RoomLayout(maxWidth.value, maxHeight.value)
         val u = l.unit
@@ -231,19 +235,16 @@ internal fun TableFilterTray(
         // Taps outside the tray close it (like the PWA veil), except on the strip of filter objects: the dismiss
         // surface leaves that strip open, so a tap there reaches the objects and switches to another filter
         // (the owner sets several in a row); the same one keeps it open.
-        Box(Modifier.fillMaxWidth().height(l.felt.top.dp).pointerInput(Unit) { detectTapGestures { closeTray() } })
-        Box(Modifier.fillMaxSize().padding(top = l.felt.bottom.dp).pointerInput(Unit) { detectTapGestures { closeTray() } })
+        if (stays) Box(Modifier.fillMaxWidth().height(l.felt.top.dp).pointerInput(Unit) { detectTapGestures { closeTray() } })
+        if (stays) Box(Modifier.fillMaxSize().padding(top = l.felt.bottom.dp).pointerInput(Unit) { detectTapGestures { closeTray() } })
         val anchor = l.felt.top - 10f * u
         val margin = ((maxWidth.value - 390f * u) / 2f + 14f * u).dp
         val pointer = (kind.ordinal + .5f) / if (owners.size > 1) 8f else 7f
-        // The tray rises off the felt on a spring, growing from its pointer.
-        val rise = remember { androidx.compose.animation.core.Animatable(0f) }
-        LaunchedEffect(Unit) { rise.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .62f, stiffness = 420f)) }
         Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(anchor.dp)
             .padding(horizontal = margin), verticalArrangement = Arrangement.Bottom) {
             Column(Modifier.fillMaxWidth()
                 .graphicsLayer {
-                    val k = rise.value
+                    val k = passage?.eased ?: 1f
                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(pointer, 1f)
                     scaleX = .9f + .1f * k; scaleY = .82f + .18f * k
                     translationY = (1f - k) * 18.dp.toPx()
@@ -251,7 +252,7 @@ internal fun TableFilterTray(
                 }
                 .token(Token.TRAY, painted = Modifier.border(1.dp, gold, tray)
                     .background(Brush.verticalGradient(listOf(Color(0xFF3B1D0B), Color(0xFF24110A))), tray))
-                .clickable(indication = null, interactionSource = null) {}
+                .then(if (stays) Modifier.clickable(indication = null, interactionSource = null) {} else Modifier)
                 .padding(horizontal = (14 * u).dp, vertical = (12 * u).dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(kind.title, Modifier.padding(bottom = 8.dp), style = roomTitle.copy(color = cream, fontSize = (24 * u).sp))
