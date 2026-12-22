@@ -28,7 +28,7 @@ def dump():
 
 
 def center(xml, desc):
-    m = re.search(r'content-desc="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(desc), xml)
+    m = re.search(r'(?:text|content-desc)="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(desc), xml)
     if not m:
         return None
     x1, y1, x2, y2 = map(int, m.groups())
@@ -93,17 +93,6 @@ else:
     time.sleep(25)
     report.append("back on shelves: " + ("yes" if 'content-desc="Инструментарий"' in dump() else "NO"))
     (out / "room-after.png").write_bytes(adb("exec-out", "screencap", "-p"))
-    # The lit sheets need a real Android: their shaders fall back to the flat painting quietly.
-    for name, desc in (("sheet-add", "Добавить"), ("sheet-profile", "Профиль")):
-        spot = center(start_page, desc)
-        if spot is None:
-            report.append(f"{name}: button not found")
-            continue
-        adb("shell", "input", "tap", str(spot[0]), str(spot[1]))
-        time.sleep(20)
-        (out / f"{name}.png").write_bytes(adb("exec-out", "screencap", "-p"))
-        adb("shell", "input", "keyevent", "KEYCODE_BACK")
-        time.sleep(12)
 (out / "logcat.txt").write_bytes(adb("logcat", "-d", "-v", "time", timeout=60))
 
 log = (out / "logcat.txt").read_bytes()
@@ -113,3 +102,29 @@ report.append("crash: " + ("YES" if crash else "no"))
 text = "\n".join(report)
 (out / "case.txt").write_text(text + "\n")
 print(text)
+
+# The lit sheets need a real Android: their shaders fall back to the flat painting quietly. A review picture, not a gate:
+# a sheet over the 3D room is the heaviest thing here and has taken the whole software-GPU system down.
+if at is not None:
+    try:
+        for name, desc in (("sheet-add", "Добавить"), ("sheet-profile", "Профиль")):
+            spot = center(start_page, desc)
+            if spot is None:
+                print(f"{name}: button not found")
+                continue
+            adb("shell", "input", "tap", str(spot[0]), str(spot[1]))
+            time.sleep(20)
+            (out / f"{name}.png").write_bytes(adb("exec-out", "screencap", "-p"))
+            adb("shell", "input", "keyevent", "KEYCODE_BACK")
+            time.sleep(12)
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as lost:
+        print(f"sheets: the emulator was lost: {lost}")
+        for _ in range(40):
+            up = subprocess.run(["adb", "shell", "getprop", "sys.boot_completed"], capture_output=True).stdout
+            if up.strip() == b"1":
+                break
+            time.sleep(5)
+    try:
+        (out / "logcat-sheets.txt").write_bytes(adb("logcat", "-b", "all", "-d", "-v", "time", timeout=90))
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as lost:
+        print(f"sheets: no log: {lost}")
