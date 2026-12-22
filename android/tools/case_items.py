@@ -286,10 +286,9 @@ def hourglass():
     y, h = 856, FLOOR + 78 * SCALE
     metal = lambda x, yy: art_uv(x, np.clip(yy, 784, 928))
     left = [(478, 0), (478, 66), (480, 72), (484, 76), (490, 78), (508, 78), (513, 76), (516, 70), (520, 68), (527, 66), (531, 60), (531, 0)]
-    right = [(751, 0), (751, 60), (755, 66), (762, 68), (766, 70), (769, 76), (774, 78), (792, 78), (797, 76), (800, 70), (802, 60), (802, 14),
-             (804, 8), (808, 8), (811, 13), (817, 15), (823, 13), (827, 7), (828, 0)]
-    # The finial is painted beyond the posts: its colour comes from the painted finial.
-    out = [(lathe_x(y, h, left, metal), 'brass'), (lathe_x(y, h, right, lambda x, yy: art_uv(x, np.clip(yy, 846, 862) if x > 803 else np.clip(yy, 784, 928))), 'brass')]
+    # The other end is the same (owner, 22.12): a glass with a knob on one end could not be turned over.
+    right = [(1282 - x, r) for x, r in reversed(left)]
+    out = [(lathe_x(y, h, left, metal), 'brass'), (lathe_x(y, h, right, metal), 'brass')]
     post = [(526, 6), (531, 11), (538, 9), (542, 6), (622, 5.5), (628, 9), (632, 8), (636, 13), (641, 14.5), (646, 13), (650, 8), (654, 9), (660, 5.5),
             (740, 6), (744, 9), (751, 11), (756, 6)]
     for angle in (-90, 30, 150):

@@ -121,7 +121,7 @@ internal fun GlassPartyTool(back: () -> Unit) {
     PartyShell("Песочные часы", back) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             val h = (maxHeight - 8.dp).coerceAtMost(440.dp)
-            Box(Modifier.size(h * (246f / 500f), h)
+            Box(Modifier.size(h * (GLASS_W / GLASS_H), h)
                 .graphicsLayer { rotationZ = angle.value }
                 .semantics { contentDescription = "Перевернуть часы" }.paperPress(onClick = turn)) {
                 PartyArt(R.drawable.play_hourglass_empty, Modifier.matchParentSize(), androidx.compose.ui.layout.ContentScale.FillBounds)

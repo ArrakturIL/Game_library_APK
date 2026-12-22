@@ -73,7 +73,7 @@ internal class SandRenderer(resources: Resources) {
                 shade[i] = .62f + .38f * (1f - u * u) + .1f * (1f - abs(u + .3f) / .5f).coerceAtLeast(0f)
             }
         }
-        total = (minOf(top, bottom) * .72f).roundToInt()
+        total = (minOf(top, bottom) * .62f).roundToInt()
         body = SandPaint.of(COLS, ROWS, Offset(X0, Y0), highlights.asAndroidBitmap(), inside)
     }
 
@@ -86,6 +86,7 @@ internal class SandRenderer(resources: Resources) {
         val (gx, gy) = gravity(frame.angle)
         val k = ((atan2(gy, gx) / (PI / 4)).roundToInt() + 8) % 8
         val (px, py) = DIRS[k]; val (ax, ay) = DIRS[(k + 1) % 8]; val (bx, by) = DIRS[(k + 7) % 8]
+        val upright = px == 0
         val before = inTop
         var moved = 0
         repeat((dt * 240f).roundToInt().coerceIn(1, 6)) {
@@ -101,6 +102,11 @@ internal class SandRenderer(resources: Resources) {
                 val first = random.nextBoolean()
                 if (move(i, c + if (first) ax else bx, r + if (first) ay else by, target) ||
                     move(i, c + if (first) bx else ax, r + if (first) by else ay, target)) moved++
+                // Every other grain is round enough to roll on: a heap of sand is flatter than 45°, and none stays on the funnel.
+                else if (upright && grid[i].toInt() and 1 == 0) {
+                    val side = if (first) 1 else -1
+                    if (free(c + side, r) && move(i, c + 2 * side, r + py, target) || free(c - side, r) && move(i, c - 2 * side, r + py, target)) moved++
+                }
             }
         }
         // The time was changed or stopped mid-run, or sand is due where it cannot fall by itself: no grain may stay behind.
@@ -139,6 +145,8 @@ internal class SandRenderer(resources: Resources) {
 
     /** Grains that should be in the top bulb of the picture now. */
     private fun targetTop(frame: SandFrame) = (total * (if (frame.reversed) 1f - frame.top else frame.top)).roundToInt()
+
+    private fun free(c: Int, r: Int) = c in 0 until COLS && inside[r * COLS + c] && grid[r * COLS + c].toInt() == 0
 
     /** One grain from [i] to (c, r) if that cell is free; across the neck only towards the timer's amount. */
     private fun move(i: Int, c: Int, r: Int, target: Int): Boolean {
@@ -240,9 +248,9 @@ internal class SandRenderer(resources: Resources) {
 
     private companion object {
         const val X0 = GLASS_CX - 72f
-        const val Y0 = 118f
+        const val Y0 = GLASS_NECK - GLASS_DEEP
         const val COLS = 144
-        const val ROWS = 304
+        const val ROWS = (2 * GLASS_DEEP).toInt()
         const val GRAINS = 126
         /** Seconds for a full bulb to run out when the time is stopped, and half the width of that stream in cells. */
         const val POUR = .7f
@@ -259,8 +267,9 @@ internal class SandRenderer(resources: Resources) {
 
         /** Light, colourless parts of the glass picture as white with alpha: drawn over the sand, it sits behind glass. */
         fun glassHighlights(resources: Resources): ImageBitmap {
-            val src = BitmapFactory.decodeResource(resources, R.drawable.play_hourglass_empty,
+            val art = BitmapFactory.decodeResource(resources, R.drawable.play_hourglass_empty,
                 BitmapFactory.Options().apply { inScaled = false })
+            val src = Bitmap.createScaledBitmap(art, art.width / 2, art.height / 2, true)
             val px = IntArray(src.width * src.height)
             src.getPixels(px, 0, src.width, 0, 0, src.width, src.height)
             for (i in px.indices) {
@@ -269,7 +278,10 @@ internal class SandRenderer(resources: Resources) {
                 val lum = .3f * r + .59f * g + .11f * b
                 val mx = maxOf(r, g, b); val mn = minOf(r, g, b)
                 val sat = if (mx > 0) (mx - mn).toFloat() / mx else 0f
-                val k = if (sat < .3f) ((lum - 182f) / 55f).coerceIn(0f, 1f) else 0f
+                // The painted floor lies under the sand, not in front of it.
+                val floor = abs((i / src.width + .5f) / src.height * GLASS_H - GLASS_NECK) > GLASS_DEEP - 22f &&
+                    abs((i % src.width + .5f) / src.width * GLASS_W - GLASS_CX) < 45f
+                val k = if (!floor && sat < .3f) ((lum - 182f) / 55f).coerceIn(0f, 1f) else 0f
                 val alpha = (255 * Math.pow(k.toDouble(), 1.3) * .95 * ((c ushr 24) / 255f)).toInt()
                 px[i] = (alpha shl 24) or 0xFFFFFF
             }

@@ -80,13 +80,15 @@ internal class SandPaint private constructor(
             val rowsUp = if (floorBelow) range.reversed() else range
             val line = FloatArray(cols) { c ->
                 var y = Float.NaN
+                var open = false
                 for (r in rowsUp) {
                     val i = r * cols + c
                     if (!inside[i]) { if (y.isNaN()) continue else break }
-                    if (taken[i] * 2 < room[i]) break
+                    if (taken[i] * 2 < room[i]) { open = true; break }
                     y = if (floorBelow) r.toFloat() else r + 1f
                 }
-                y
+                // Past the widest place the glass closes over the sand at the sides: there it has no surface.
+                if (open) y else Float.NaN
             }
             val first = line.indexOfFirst { !it.isNaN() }
             val last = line.indexOfLast { !it.isNaN() }
