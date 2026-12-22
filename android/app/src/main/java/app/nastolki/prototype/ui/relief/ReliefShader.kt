@@ -70,7 +70,7 @@ half4 main(float2 xy) {
         float s = height(q + step * rise);
         // Past the edge there is nothing to throw a shadow.
         if (base < 0.0) s = mix(-1.0, s, smoothstep(0.10, 0.45, s));
-        cover = max(cover, clamp((s - base - rise) * 7.0 / (1.0 + 5.0 * t), 0.0, 1.0) * (base < 0.0 ? 1.0 - 0.75 * t : 1.0));
+        cover = max(cover, clamp((s - base - rise) * 4.2 / (1.0 + 4.0 * t), 0.0, 1.0) * (base < 0.0 ? 1.0 - 0.75 * t : 1.0));
     }
     if (paint.a < 0.02) return half4(0.0, 0.0, 0.0, half(cover * drop.y));
 
@@ -82,7 +82,7 @@ half4 main(float2 xy) {
     around = (height(q + float2(wide, 0.0)) + height(q - float2(wide, 0.0)) + height(q + float2(0.0, wide)) + height(q - float2(0.0, wide))) * 0.25;
     float hollow = 1.0 - clamp((around - h) * 1.1, 0.0, 0.45);
 
-    float lit = max(dot(n, l), 0.0) * (1.0 - 0.72 * cover);
+    float lit = max(dot(n, l), 0.0) * (1.0 - 0.48 * cover);
     float reach = lamp.z * 2.2;
     float pool = 1.16 / (1.0 + dot(to, to) / (reach * reach) * 0.28);
     float light = (0.42 * hollow + 0.62 * lit / mix(l.z, 1.0, 0.35)) * pool;

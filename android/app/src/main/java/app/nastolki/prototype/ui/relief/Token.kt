@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 /** A plate [high] over what is under it (below zero: a well in it), [above] and [below] are the colours of its face. */
 internal data class Token(
     val radius: Dp, val high: Dp, val rim: Dp, val above: Color, val below: Color, val brass: Color,
-    val dark: Float = .55f, val metal: Boolean = false, val grain: Float = 0f,
+    val dark: Float = .4f, val metal: Boolean = false, val grain: Float = 0f,
 ) {
     companion object {
         /** The filter tray: the painted one's browns and gold, now a board with a brass edge. */
@@ -62,7 +62,7 @@ internal class TokenPaint private constructor(
         shader.setFloatUniform("radius", minOf(token.radius.toPx(), size.minDimension / 2f))
         shader.setFloatUniform("lean", lamp.lean.x, lamp.lean.y)
         shader.setFloatUniform("lamp", lamp.x, lamp.y, lamp.z)
-        val margin = token.high.toPx().coerceAtLeast(0f) * 2.4f + 1f
+        val margin = token.high.toPx().coerceAtLeast(0f) * 3.4f + 1f
         drawIntoCanvas {
             val canvas = it.nativeCanvas
             // A picture taken of the window is drawn without the graphics chip, and that one refuses shaders with an exception.

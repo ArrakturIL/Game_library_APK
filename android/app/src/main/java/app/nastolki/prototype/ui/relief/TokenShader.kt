@@ -52,8 +52,8 @@ half4 main(float2 xy) {
 
     float shadow = 0.0;
     float2 thrown = -fall * high;
-    shadow = 1.0 - smoothstep(-high * 0.5, high * 0.95, edge(xy - thrown));
-    shadow = max(shadow, (1.0 - smoothstep(0.0, high * 0.6, d)) * 0.8);
+    shadow = 1.0 - smoothstep(-high * 0.9, high * 1.7, edge(xy - thrown));
+    shadow = max(shadow, (1.0 - smoothstep(0.0, high * 0.8, d)) * 0.6);
     // The side turned to the eye.
     float body = 0.0;
     for (int i = 1; i < 7; i++) {

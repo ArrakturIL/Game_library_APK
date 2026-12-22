@@ -95,8 +95,11 @@ internal fun Modifier.relief(paint: ReliefPaint, slice: ReliefSlice? = null, sho
 /** The lamp in the element's own pixels, and how far the eye leans over it. */
 internal class ReliefLamp(val x: Float, val y: Float, val z: Float, val lean: Offset)
 
+/** How much of the painted darkness a shadow really has: a moving one looks heavier than a still one. */
+private const val SOFT = .7f
+
 /** A phone is held at about forty degrees: that is the resting place. */
-private const val HELD = .85f
+private const val HELD = .82f
 
 /** The lamp hangs over the top of the window and swings with the phone's [tilt]; [size] stands in before layout. */
 internal fun lampOver(place: LayoutCoordinates?, size: Size, tilt: Offset): ReliefLamp {
@@ -106,7 +109,7 @@ internal fun lampOver(place: LayoutCoordinates?, size: Size, tilt: Offset): Reli
     val w = root?.width?.toFloat() ?: size.width
     val h = root?.height?.toFloat() ?: size.height
     val y = (tilt.y + HELD).coerceIn(-.4f, HELD)
-    return ReliefLamp(w * (.5f + tilt.x * .38f) - from.x, h * (-.05f + y * .16f) - from.y, w * .9f, Offset(tilt.x * .5f, y * .35f))
+    return ReliefLamp(w * (.5f + tilt.x * .24f) - from.x, h * (-.05f + y * .1f) - from.y, w * .9f, Offset(tilt.x * .36f, y * .25f))
 }
 
 internal class ReliefPaint private constructor(
@@ -126,7 +129,7 @@ internal class ReliefPaint private constructor(
         shader.setFloatUniform("rest", relief.rest)
         shader.setFloatUniform("lean", lamp.lean.x, lamp.lean.y)
         shader.setFloatUniform("lamp", lamp.x, lamp.y, lamp.z)
-        shader.setFloatUniform("drop", relief.lift, relief.shadow)
+        shader.setFloatUniform("drop", relief.lift, relief.shadow * SOFT)
         shader.setFloatUniform("calm", if (relief == Relief.PLAQUE) 1f else 0f)
     }
 
