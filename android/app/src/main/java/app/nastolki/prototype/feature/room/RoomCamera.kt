@@ -1,5 +1,6 @@
 package app.nastolki.prototype.feature.room
 
+import android.util.Log
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
@@ -82,7 +83,7 @@ internal fun RoomCamera(
     fun prepare() {
         if (scene != null || broken) return
         runCatching { CaseScene(context).also { it.onReady = { ready = true }; it.onShown = { shown = true }; it.start() } }
-            .onSuccess { scene = it }.onFailure { broken = true }
+            .onSuccess { scene = it }.onFailure { broken = true; Log.w("CaseScene", "3D case failed; using the painted one", it) }
     }
     LaunchedEffect(Unit) { delay(if (showTools) 300 else 3000); prepare() }
     DisposableEffect(Unit) { onDispose { scene?.destroy(); scene = null } }
