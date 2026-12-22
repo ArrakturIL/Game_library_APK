@@ -2,6 +2,7 @@ package app.nastolki.prototype
 
 import app.nastolki.prototype.feature.room.home3d.HomeFilm
 import app.nastolki.prototype.ui.LocalRoomLeans
+import app.nastolki.prototype.ui.relief.ReliefLight
 import app.nastolki.prototype.ui.BoxColorProvider
 import app.nastolki.prototype.ui.PaperToast
 import app.nastolki.prototype.feature.card.CatalogForm
@@ -290,7 +291,7 @@ internal fun LocalCatalog(store: CatalogStore, invite: String? = null, onInviteS
                         EnrichmentHint(enrichment.offers.size, padding) { enrichment.clearError(); panel = "suggestions" }
                     openFilter?.let { kind ->
                         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-                            TableFilterTray(kind, filters, tags, pool, { filters = it }, { openFilter = null }, owners)
+                            ReliefLight { TableFilterTray(kind, filters, tags, pool, { filters = it }, { openFilter = null }, owners) }
                         }
                     }
                 }

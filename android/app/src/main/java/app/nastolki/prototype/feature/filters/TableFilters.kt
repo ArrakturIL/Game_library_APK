@@ -4,6 +4,8 @@ import app.nastolki.prototype.feature.room.home3d.homeHit
 import app.nastolki.prototype.feature.room.home3d.homePrint
 import app.nastolki.prototype.feature.room.home3d.homeObject
 import app.nastolki.prototype.feature.room.home3d.LocalHomeRoom
+import app.nastolki.prototype.ui.relief.Token
+import app.nastolki.prototype.ui.relief.token
 import app.nastolki.prototype.ui.paperPress
 import androidx.compose.runtime.LaunchedEffect
 
@@ -247,13 +249,14 @@ internal fun TableFilterTray(
                     translationY = (1f - k) * 18.dp.toPx()
                     alpha = k.coerceIn(0f, 1f)
                 }
-                .border(1.dp, gold, tray)
-                .background(Brush.verticalGradient(listOf(Color(0xFF3B1D0B), Color(0xFF24110A))), tray)
+                .token(Token.TRAY, painted = Modifier.border(1.dp, gold, tray)
+                    .background(Brush.verticalGradient(listOf(Color(0xFF3B1D0B), Color(0xFF24110A))), tray))
                 .clickable(indication = null, interactionSource = null) {}
                 .padding(horizontal = (14 * u).dp, vertical = (12 * u).dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(kind.title, Modifier.padding(bottom = 8.dp), style = roomTitle.copy(color = cream, fontSize = (24 * u).sp))
-                FlowRow(Modifier.fillMaxWidth().heightIn(max = 230.dp).verticalScroll(rememberScrollState()),
+                // The room under the last row is for the shadows of its tokens, the list would cut them.
+                FlowRow(Modifier.fillMaxWidth().heightIn(max = 236.dp).verticalScroll(rememberScrollState()).padding(bottom = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     when (kind) {
@@ -290,7 +293,7 @@ internal fun TableFilterTray(
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween,
+                Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically) {
                     Choice("любые", false) {
                         change(when (kind) {
@@ -326,8 +329,9 @@ private fun Choice(text: String, current: Boolean, count: Int? = null, click: ()
     val brush = if (current) Brush.verticalGradient(listOf(Color(0xFFF6D894), Color(0xFFC9973F)))
         else Brush.verticalGradient(listOf(Color(0xFF28140B), Color(0xFF231009)))
     Box(
-        Modifier.heightIn(min = 39.dp).widthIn(min = 48.dp).border(1.dp, gold.copy(alpha = .65f), shape)
-            .background(brush, shape).toggleable(current, role = Role.RadioButton) { tap(); click() }
+        Modifier.heightIn(min = 39.dp).widthIn(min = 48.dp)
+            .token(if (current) Token.CHOSEN else Token.CHOICE, painted = Modifier.border(1.dp, gold.copy(alpha = .65f), shape)
+                .background(brush, shape)).toggleable(current, role = Role.RadioButton) { tap(); click() }
             .padding(horizontal = 10.dp, vertical = 3.dp),
         contentAlignment = Alignment.Center,
     ) {
