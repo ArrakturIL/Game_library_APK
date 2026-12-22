@@ -107,7 +107,8 @@ internal fun Modifier.homePrint(z: Float, tabletop: String? = null, alpha: Float
             }
             drawn.trySend(Unit)
         }
-        if (!room.shown || print.picture == null) drawContent()
+        // Over the 3D room nothing is drawn, not even for the moment before the picture is ready: it would hang beside its plate.
+        if (!room.shown || print.slot == null || print.failed) drawContent()
     }
 }
 

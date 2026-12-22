@@ -40,8 +40,6 @@ import kotlinx.coroutines.launch
 
 private val CONTACT_PROPS = setOf("Weight", "Hourglass", "Meeple", "Die", "Age", "Cards", "Played", "Owner")
 
-/** A view that is not drawn at all never takes its picture: the room then came up as a bare wall for a few frames. */
-private const val UNSEEN = .004f
 /** How long the first look at the room waits for the covers on the side shelves. */
 private const val SIDES_WAIT_MS = 1_500L
 
@@ -199,6 +197,7 @@ internal fun HomeRoomSurface(tilt: State<Offset>, enabled: Boolean, content: @Co
         if (s != null && room.shown && HomeFilm.on) HomeFilm.run({ s.rendered }, s::filmReady) { sequence = it }
     }
     Box(Modifier.fillMaxSize().then(if (enabled) Modifier.homePicking(room) else Modifier)) {
+        // Never hidden, only covered: an invisible view takes no pictures, and the room came up as a bare wall for a few frames.
         engine?.let { s ->
             AndroidView(
                 factory = { ctx -> TextureView(ctx).apply {
@@ -209,7 +208,7 @@ internal fun HomeRoomSurface(tilt: State<Offset>, enabled: Boolean, content: @Co
                 modifier = Modifier.matchParentSize().onGloballyPositioned {
                     room.origin = it.positionInRoot()
                     room.surface = RoomRect(0f, 0f, it.size.width.toFloat(), it.size.height.toFloat())
-                }.graphicsLayer { alpha = if (room.shown) 1f else UNSEEN },
+                },
             )
         }
         CompositionLocalProvider(LocalHomeRoom provides room.takeIf { supported && !failed }) {

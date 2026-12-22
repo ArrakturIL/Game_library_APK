@@ -211,10 +211,10 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
             if (homeFrameReady(requiredStartupSpines, nodes) && draws.none { it.bare && it.on != null }) {
                 // Drawn is not yet seen: the view takes the pictures one by one, a little later.
                 if (whole++ == 0) Log.i(HOME_RENDERER_TAG, "Room is whole, ${sinceStart()} ms")
-                if (taken < 2 && whole < LONGEST_HANDOVER) { dirty = true; request(); return }
+                if (!HomeFilm.on && taken < 2 && whole < LONGEST_HANDOVER) { dirty = true; request(); return }
                 first = false
                 if (!HomeFilm.on) { light.push(); dirty = true; request() }
-                Log.i(HOME_RENDERER_TAG, "First Filament frame shown, ${sinceStart()} ms")
+                Log.i(HOME_RENDERER_TAG, "First Filament frame shown, ${sinceStart()} ms, $whole drawn, $taken taken")
                 shown()
             } else if (!startupWaitLogged) {
                 startupWaitLogged = true

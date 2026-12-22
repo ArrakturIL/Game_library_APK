@@ -129,7 +129,9 @@ private val unpaintedBoxes = mutableMapOf<Int, Bitmap>()
 
 /** A box whose finish is still being baked is already a solid one of its colour, not the flat drawing of 2D times. */
 private fun unpainted(color: Int): Bitmap = unpaintedBoxes.getOrPut(color) {
-    Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
+    // As dark as the leather is going to be, otherwise the row flashes when its finish arrives.
+    fun worn(shift: Int) = ((color shr shift and 255) * .42f + 12f).roundToInt() shl shift
+    Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).apply { eraseColor((255 shl 24) or worn(16) or worn(8) or worn(0)) }
 }
 
 private fun chestDraws(slot: Int, side: Boolean, rect: RoomRect, light: Float, finish: ChestFinish?, color: Int) = buildList {
