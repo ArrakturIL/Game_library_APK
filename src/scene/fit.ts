@@ -44,6 +44,6 @@ export function foilInk(ink: string): boolean {
 
 /** Кегль надписи на корешке: самое длинное слово должно влезть в высоту корешка целиком, без переноса посреди слова. */
 export function spineFont(title: string): number {
-  const longest = Math.max(...title.split(/\s+/).map((w) => w.length))
-  return Math.max(6, Math.min(9.5, 40 / (longest * 0.64)))
+  const longest = Math.max(...title.split(/\s+|(?<=-)/).map((w) => w.length))
+  return Math.max(6, Math.min(12.5, 47 / (longest * 0.56)))
 }

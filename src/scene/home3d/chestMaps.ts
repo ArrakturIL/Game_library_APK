@@ -96,7 +96,7 @@ export function bakeChest({ seed, color, w, h, r, lampDx, bare }: Omit<ChestSpec
   const board = fbm(seed, w, h, [2.2 * r, 0.9 * r, 0.33 * r, 0.11 * r], [0.4, 0.3, 0.2, 0.1])
   const tex = fbm(seed ^ 0x5eed, w, h, [1.3 * r, 0.45 * r, 0.22 * r, 0.11 * r], [0.3, 0.3, 0.2, 0.2])
   const cs = r * 6
-  const px0 = r * 3, py0 = h * 0.18, px1 = w - r * 3, py1 = h * 0.74
+  const px0 = r * 2.2, py0 = h * 0.165, px1 = w - r * 2.2, py1 = h * 0.835
   const rv = r * 2.4
   const brassC = [176, 128, 56]
   const plaqueC = [58, 40, 26]
@@ -144,8 +144,9 @@ export function bakeChest({ seed, color, w, h, r, lampDx, bare }: Omit<ChestSpec
     const down = y < h - 1 ? w : 0
     for (let x = 0; x < w; x++, i++) {
       let shade = clamp(1 - (cave[i] - norm[i]) * 1.6, 0.55, 1)
-      if (y >= seam) shade *= 0.9
-      if (Math.abs(y - seam) < r / 2) shade *= 0.45
+      const onPlate = !bare && x > px0 && x < px1 && y < py1
+      if (y >= seam && !onPlate) shade *= 0.9
+      if (Math.abs(y - seam) < r / 2 && !onPlate) shade *= 0.45
       const gx = (height[i + (x < w - 1 ? 1 : 0)] - height[i - (x > 0 ? 1 : 0)]) * 0.5 * k
       const gy = (height[i + down] - height[i + up]) * 0.5 * k
       const nl = 1 / Math.sqrt(gx * gx + gy * gy + 1)
