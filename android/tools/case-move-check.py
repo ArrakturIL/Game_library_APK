@@ -80,14 +80,26 @@ else:
         time.sleep(6)
         (out / "case-again.png").write_bytes(adb("exec-out", "screencap", "-p"))
     record("to-shelves", 5, lambda: adb("shell", "input", "keyevent", "KEYCODE_BACK"))
-    report.append("back on shelves: " + ("yes" if 'content-desc="Инструментарий"' in dump() else "NO"))
+    # The camera is still on its way after the film on the software GPU.
     time.sleep(10)
+    report.append("back on shelves: " + ("yes" if 'content-desc="Инструментарий"' in dump() else "NO"))
     (out / "room-after.png").write_bytes(adb("exec-out", "screencap", "-p"))
+    # The lit sheets need a real Android: their shaders fall back to the flat painting quietly.
+    for name, desc in (("sheet-add", "Добавить"), ("sheet-profile", "Профиль")):
+        spot = center(dump(), desc)
+        if spot is None:
+            report.append(f"{name}: button not found")
+            continue
+        adb("shell", "input", "tap", str(spot[0]), str(spot[1]))
+        time.sleep(8)
+        (out / f"{name}.png").write_bytes(adb("exec-out", "screencap", "-p"))
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        time.sleep(5)
 (out / "logcat.txt").write_bytes(adb("logcat", "-d", "-v", "time", timeout=60))
 
 log = (out / "logcat.txt").read_bytes()
 crash = b"FATAL EXCEPTION" in log
-report.extend(line.decode(errors="replace").strip() for line in log.splitlines() if b"CaseScene" in line)
+report.extend(line.decode(errors="replace").strip() for line in log.splitlines() if b"CaseScene" in line or b"W/Relief" in line)
 report.append("crash: " + ("YES" if crash else "no"))
 text = "\n".join(report)
 (out / "case.txt").write_text(text + "\n")
