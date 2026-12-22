@@ -116,13 +116,13 @@ internal fun ScoreTool(games: List<GameDocument>, startGame: GameDocument?, play
                             seats.forEach { seat ->
                                 Column(Modifier.width(55.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                     ImageMeeple(journalColor(seat.color), Modifier.size(22.dp))
-                                    PartyText(seat.name, 13, color = partyInk, lines = 1)
+                                    PartyText(seat.name, 14, color = partyInk, lines = 1)
                                 }
                             }
                             PartyText("+", 25, Modifier.width(32.dp).paperPress { open = Editor.PLAYERS }, partyInk)
                         }
                         for (r in 0 until rounds) Row(verticalAlignment = Alignment.CenterVertically) {
-                            PartyText((r + 1).toString(), 14, Modifier.width(29.dp).heightIn(min = 33.dp), partyInk)
+                            PartyText((r + 1).toString(), 16, Modifier.width(29.dp).heightIn(min = 33.dp), partyInk)
                             seats.forEach { seat ->
                                 Box(Modifier.size(55.dp, 34.dp).border(.35.dp, Color(0x44605D79))
                                     .clickable(role = Role.Button, onClickLabel = "Раунд ${r + 1}, ${seat.name}") {
@@ -145,12 +145,12 @@ internal fun ScoreTool(games: List<GameDocument>, startGame: GameDocument?, play
                             }
                         }
                     }
-                    PartyText(if (low) "побеждает меньший счёт" else "побеждает больший счёт", 13,
+                    PartyText(if (low) "побеждает меньший счёт" else "побеждает больший счёт", 15,
                         Modifier.paperPress { low = !low }.padding(6.dp), Color(0xFF6B4520))
                 }
             }
         }
-        if (warning && seats.isEmpty()) PartyText("Добавь игроков", 14)
+        if (warning && seats.isEmpty()) PartyText("Добавь игроков", 16)
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Bottom) {
         PartyRoundButton("↺", "Новый лист") {
@@ -261,7 +261,7 @@ private fun WriteParty(games: List<GameDocument>, players: List<PartyPlayer>, st
         if (seats.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             seats.forEach { p -> PaperChip((if (p.id in wins) "♛ " else "") + p.name, p.id in wins) { if (!wins.remove(p.id)) wins.add(p.id) } }
         }
-        if (seats.isNotEmpty()) PartyText("Тап по игроку — отметить победителя", 13, color = partyInk)
+        if (seats.isNotEmpty()) PartyText("Тап по игроку — отметить победителя", 15, color = partyInk)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PartyText("Минут", 16, color = partyInk)
             PaperField("", mins, { mins = it.filter(Char::isDigit).take(3) }, Modifier.weight(1f), number = true, placeholder = "—")
@@ -308,7 +308,7 @@ private fun PartyPlayerPicker(players: List<PartyPlayer>, chosen: List<String>, 
     var name by rememberSaveable { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     PartyPaper("Кто играет", close) {
-        if (players.isEmpty()) PartyText("Пока никого. Впиши имя — игрок запомнится со своим цветом.", 15, color = partyInk)
+        if (players.isEmpty()) PartyText("Пока никого. Впиши имя — игрок запомнится со своим цветом.", 17, color = partyInk)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             players.forEach { p -> PaperChip(p.name, p.id in chosen) { toggle(p) } }
         }

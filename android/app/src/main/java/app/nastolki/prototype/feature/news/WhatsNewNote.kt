@@ -161,7 +161,7 @@ internal fun WhatsNewNote(news: List<NewsEntry>, onClose: () -> Unit) = ReliefLi
 
 @Composable
 private fun NewsItem(text: String) = Row(Modifier.padding(bottom = 6.dp)) {
-    val style = paperInk.copy(color = noteInk, fontSize = 14.5.sp, lineHeight = (14.5 * 1.32).sp)
+    val style = paperInk.copy(color = noteInk, fontSize = 16.5.sp, lineHeight = (16.5 * 1.32).sp)
     Text("•", Modifier.width(18.dp), style = style.copy(color = noteMarker))
     Text(text, Modifier.weight(1f), style = style)
 }

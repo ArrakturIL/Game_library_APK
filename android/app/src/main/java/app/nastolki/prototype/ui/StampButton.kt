@@ -109,11 +109,14 @@ internal fun StampButton(
         contentAlignment = Alignment.Center,
     ) {
         // Read aloud and found by tests as written, shown in stamp capitals.
-        Text(if (caps) label.uppercase() else label, Modifier.clearAndSetSemantics { text = AnnotatedString(label) }, textAlign = TextAlign.Center, style = paperInk.copy(
-            fontFamily = roomKurale, fontSize = (textSize * if (label.length <= 2) 1.9f else if (tight) .8f else 1f).sp, lineHeight = (textSize * 1.2f).sp, letterSpacing = (textSize * .09f).sp,
-            color = if (press > .5f) ink.copy(red = ink.red * .8f, green = ink.green * .8f, blue = ink.blue * .8f) else ink,
-            textAlign = TextAlign.Center,
-        ))
+        // Two stamps stand side by side: at a larger phone font «ЗАГРУЗИТЬ» broke in the middle of the word.
+        FontScaleAtMost(1.1f) {
+            Text(if (caps) label.uppercase() else label, Modifier.clearAndSetSemantics { text = AnnotatedString(label) }, textAlign = TextAlign.Center, style = paperInk.copy(
+                fontFamily = roomKurale, fontSize = (textSize * if (label.length <= 2) 1.9f else if (tight) .8f else 1f).sp, lineHeight = (textSize * 1.2f).sp, letterSpacing = (textSize * .09f).sp,
+                color = if (press > .5f) ink.copy(red = ink.red * .8f, green = ink.green * .8f, blue = ink.blue * .8f) else ink,
+                textAlign = TextAlign.Center,
+            ))
+        }
     }
 }
 

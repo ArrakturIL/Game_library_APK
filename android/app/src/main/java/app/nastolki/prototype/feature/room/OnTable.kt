@@ -173,7 +173,7 @@ internal fun TableTitle(title: String, year: String, layout: RoomLayout, owner: 
                 lineHeight = 1f, twoLinesBelow = 13f)
             // GameOnTable.tsx <small>: «2015 г. · владелец: Аня» — on a shared shelf the owner is always shown.
             val small = listOfNotNull(year.takeIf(String::isNotBlank)?.let { "$it г." }, owner).joinToString(" · ")
-            if (small.isNotEmpty()) Text(small, style = roomCaption.copy(fontSize = (11 * u).sp, color = goldText))
+            if (small.isNotEmpty()) Text(small, style = roomCaption.copy(fontSize = (14 * u).sp, color = Color(0xFFF0D49A)))
         }
     }
 }
@@ -194,8 +194,8 @@ internal fun TableStats(game: GameDocument, layout: RoomLayout) {
     stats.forEachIndexed { i, (art, number, label) ->
         val right = i >= 2
         val y = (if (i % 2 == 0) 365f else 460f) + mid
-        // 65 cut the second line of «средняя / сложность» (owner, 18.12): medal 44 + two lines of 12.
-        Row(Modifier.roomPlace(layout.rect(if (right) 289f else 11f, y, 91f, 74f)),
+        // 65 cut the second line of «средняя / сложность» (owner, 18.12): medal 44 + two lines of 14.5.
+        Row(Modifier.roomPlace(layout.rect(if (right) 289f else 11f, y, 91f, 80f)),
             horizontalArrangement = Arrangement.spacedBy((4 * u).dp), verticalAlignment = Alignment.Top) {
             // In the 3D room both pictures are solids that [HomeOpened] puts in these same places.
             val icon = Modifier.size((39 * u).dp, (45 * u).dp).homeFallback()
@@ -210,7 +210,7 @@ internal fun TableStats(game: GameDocument, layout: RoomLayout) {
                         Modifier.homePrint(.48f, coin, arrives = true).widthIn(max = ((if (narrow) 34f else 31f) * u).dp)
                             .graphicsLayer { scaleX = if (narrow) .84f else 1f })
                 }
-                Text(label, Modifier.wrapContentWidth(unbounded = true).homePrint(.48f, coin, arrives = true), style = roomCaption.copy(fontFamily = roomHand, color = goldText, fontSize = (11.5f * u).sp, lineHeight = (12f * u).sp))
+                Text(label, Modifier.wrapContentWidth(unbounded = true).homePrint(.48f, coin, arrives = true), style = roomCaption.copy(fontFamily = roomHand, color = goldText, fontSize = (15f * u).sp, lineHeight = (14.5f * u).sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center))
             }
             if (right) RoomArt(art, icon)
         }
@@ -221,7 +221,7 @@ internal fun TableStats(game: GameDocument, layout: RoomLayout) {
             RoomArt(R.drawable.room_cards, Modifier.size((32 * u).dp, (36 * u).dp).homeObject("Cards", SLAB_Z + .12f, .10f, lit = true, arrives = true))
             // Shrinks before it cuts (owner, 18.12: «Детективы · К…»).
             FittedSceneText(f.categories.split(',').joinToString(" · ") { it.trim() },
-                roomCaption.copy(fontFamily = roomHand, color = goldText), 17f, 11f, u, Modifier.homePrint(SLAB_Z, arrives = true))
+                roomCaption.copy(fontFamily = roomHand, color = goldText), 18f, 12f, u, Modifier.homePrint(SLAB_Z, arrives = true))
         }
     }
 }
@@ -236,9 +236,9 @@ internal fun TableDlc(dlc: List<GameDocument>, base: GameDocument?, layout: Room
     val label = when { base != null -> "дополнение к"; dlc.size > 1 -> "дополнения:"; else -> "дополнение:" }
     Box(Modifier.roomPlace(layout.rect(30f, 596f + layout.selectedMid, 330f, 76f)), contentAlignment = Alignment.TopCenter) {
         FlowRow(Modifier.homePlate(1).homePrint(SLAB_Z, arrives = true).padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-            Text(label, style = roomCaption.copy(fontFamily = roomHand, fontSize = (14 * u).sp, color = goldText))
+            Text(label, style = roomCaption.copy(fontFamily = roomHand, fontSize = (16 * u).sp, color = goldText))
             for (g in targets) Text(g.title, Modifier.paperPress(label = "Положить на стол «${g.title}»") { onOpen(g) },
-                style = roomCaption.copy(fontFamily = roomKurale, fontSize = (14.5f * u).sp, color = Color(0xFFFFE3A3),
+                style = roomCaption.copy(fontFamily = roomKurale, fontSize = (16 * u).sp, color = Color(0xFFFFE3A3),
                     textDecoration = TextDecoration.Underline))
         }
     }
@@ -253,8 +253,8 @@ internal fun TableNote(note: String, layout: RoomLayout, onOpen: () -> Unit) {
         RoomArt(R.drawable.room_pin, Modifier.align(Alignment.TopCenter).size((22 * u).dp, (25 * u).dp)
             .homeObject("Pin", OPENED_Z + .06f, .058f, lit = true, arrives = true))
         Column(Modifier.homePrint(OPENED_Z, arrives = true).padding(start = (20 * u).dp, top = (29 * u).dp, end = (20 * u).dp, bottom = (15 * u).dp)) {
-            Text(note, style = paperInk.copy(fontSize = (13 * u).sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
-            Text("читать", Modifier.align(Alignment.End), style = paperInk.copy(fontSize = (11 * u).sp))
+            Text(note, style = paperInk.copy(fontSize = (15 * u).sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text("читать", Modifier.align(Alignment.End), style = paperInk.copy(fontSize = (14 * u).sp))
         }
     }
 }

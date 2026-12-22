@@ -1,6 +1,7 @@
 package app.nastolki.prototype
 
 import app.nastolki.prototype.feature.room.home3d.HomeFilm
+import app.nastolki.prototype.ui.FontScaleAtMost
 import app.nastolki.prototype.ui.Passing
 import app.nastolki.prototype.ui.LocalRoomLeans
 import app.nastolki.prototype.ui.relief.ReliefLight
@@ -258,7 +259,7 @@ internal fun LocalCatalog(store: CatalogStore, invite: String? = null, onInviteS
     RoomCamera(
         showTools = panel == "tools",
         sound = sound,
-        library = {
+        library = { FontScaleAtMost(1f) {
             Scaffold(snackbarHost = { SnackbarHost(toast) { PaperToast(it.visuals.message) } }, contentWindowInsets = WindowInsets.safeDrawing) { padding ->
                 Box(Modifier.fillMaxSize()) {
                     val marks = remember(pool, circle?.id, profile.accountId, ownIds) { shelfMarks(pool, circle != null, profile.accountId, ownIds) }
@@ -297,17 +298,17 @@ internal fun LocalCatalog(store: CatalogStore, invite: String? = null, onInviteS
                     }
                 }
             }
-        },
-        tools = { onCaseBounds, onCaseSeen ->
+        } },
+        tools = { onCaseBounds, onCaseSeen -> FontScaleAtMost(1.15f) {
             PlayRoom(games = shelfPool, startGame = pool.firstOrNull { it.id == playId },
                 active = panel == "tools", onCaseBounds = onCaseBounds, onCaseSeen = onCaseSeen, circleId = circle?.id,
                 room = store.journalRoom, onReturn = { panel = null })
-        },
+        } },
     )
-    Passing(Unit.takeIf { showIndex }) { RoomPaper("Картотека", { showIndex = false }) {
+    Passing(Unit.takeIf { showIndex }) { RoomPaper("Картотека", { showIndex = false }) { FontScaleAtMost(1.15f) {
         CatalogIndex(pool, if (q.isEmpty() && filters.isEmpty) null else matching.mapTo(HashSet()) { it.id }, pool.size, index, grouping, ::open,
             { filters = TableFilters(); query = "" }, Modifier.fillMaxSize())
-    } }
+    } } }
     Passing(panel?.takeIf { it != "tools" }) { shown -> when (shown) {
         "add" -> CatalogAddPicker({ panel = null }) { target ->
             if (target == "manual") { panel = null; edit(null) } else panel = target

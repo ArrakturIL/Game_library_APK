@@ -38,7 +38,7 @@ internal fun RoomHits(layout: RoomLayout, count: Int, canReset: Boolean, enabled
             append("Подходит ")
             withStyle(SpanStyle(color = Color(0xFFFFD47A))) { append("$count") }
             append(" ${gameWord(count)}")
-        }, style = roomCaption.copy(fontSize = (13.5f * u).sp))
+        }, style = roomCaption.copy(fontSize = (16 * u).sp))
         if (canReset) BrassReset(u, enabled, onReset, Modifier.padding(start = (8 * u).dp))
     }
 }
@@ -66,7 +66,7 @@ private fun BrassReset(u: Float, enabled: Boolean, onReset: () -> Unit, modifier
             .border(1.dp, Color(0xFF8A5A1E), shape)
             .padding(horizontal = (10 * u).dp, vertical = (2 * u).dp),
     ) {
-        Text("сбросить", style = roomCaption.copy(color = Color(0xFF3A1D06), fontSize = (12 * u).sp,
+        Text("сбросить", style = roomCaption.copy(color = Color(0xFF3A1D06), fontSize = (14 * u).sp,
             fontWeight = FontWeight.Bold, shadow = null))
     }
 }

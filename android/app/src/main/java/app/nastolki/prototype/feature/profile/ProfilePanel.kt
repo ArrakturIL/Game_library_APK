@@ -154,7 +154,7 @@ private fun FolderTabs(pager: PagerState, count: Int, go: (Int) -> Unit) {
 private fun FolderNote(acts: ProfileActs, circles: List<CatalogCircleState>, signed: Boolean, cloud: CloudSyncEngine, onView: (String) -> Unit) {
     val text = acts.note ?: acts.hint().ifEmpty { null }
     if (text != null) Text(text, Modifier.padding(horizontal = 22.dp, vertical = 6.dp),
-        style = paperInk.copy(fontSize = 13.sp, textAlign = TextAlign.Center,
+        style = paperInk.copy(fontSize = 15.5.sp, textAlign = TextAlign.Center,
             color = if (acts.error && acts.note != null) Color(0xFFFF9C80) else Color(0xFFF3D9A4)))
     if (circles.size < FOLDER_SLOTS) return
     FlowRow(Modifier.padding(horizontal = 22.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),

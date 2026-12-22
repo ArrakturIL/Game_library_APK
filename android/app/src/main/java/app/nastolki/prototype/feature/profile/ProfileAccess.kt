@@ -104,7 +104,7 @@ private fun ResetNote(acts: ProfileActs, cloud: CloudSyncEngine, reset: AccessRe
             withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Пароль сброшен") }
             append(" ${day(reset.at)} в ${clock(reset.at)}.")
             if (reset.by.isNotEmpty()) append("\nЧей код: ${reset.by}.")
-        }, style = paperInk.copy(fontSize = 13.5.sp, lineHeight = 17.sp, color = Color(0xFF4A1E08)))
+        }, style = paperInk.copy(fontSize = 15.5.sp, lineHeight = 19.5.sp, color = Color(0xFF4A1E08)))
         CompositionLocalProvider(LocalTightStamps provides true) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (reset.canDeny) PaperButton("Это не я", { acts.open("deny") }, Modifier.weight(1f), !acts.busy, red = true, small = true)
@@ -121,13 +121,13 @@ internal fun AccessRow(button: String, onClick: () -> Unit, enabled: Boolean = t
     Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(buildAnnotatedString(text), Modifier.weight(1f),
-            style = paperInk.copy(fontFamily = roomHand, fontSize = 15.5.sp, lineHeight = 18.sp, color = Color(0xFF26140A)))
+            style = paperInk.copy(fontFamily = roomHand, fontSize = 16.5.sp, lineHeight = 19.sp, color = Color(0xFF26140A)))
         CompositionLocalProvider(LocalTightStamps provides true) { PaperButton(button, onClick, enabled = enabled, link = true, small = true) }
     }
 }
 
 internal fun AnnotatedString.Builder.value(text: String) {
-    withStyle(SpanStyle(fontFamily = paperInk.fontFamily, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, color = Color(0xFF4A1E08))) { append(text) }
+    withStyle(SpanStyle(fontFamily = paperInk.fontFamily, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color(0xFF4A1E08))) { append(text) }
 }
 
 /** The code on a dark leather strip, large enough to read out. */

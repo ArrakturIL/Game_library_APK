@@ -84,7 +84,7 @@ internal fun ArtChoice(title: String, hint: String, selected: Boolean = false, i
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(title, style = paperInk.copy(fontFamily = roomHandTitle, fontSize = 21.sp, lineHeight = 23.sp, color = Color(0xFFF1E8D2),
                 shadow = Shadow(Color(0xFF1D0D03), Offset(0f, -1.5f), 0f)))
-            if (hint.isNotEmpty()) Text(hint, style = paperInk.copy(fontSize = 12.5.sp, lineHeight = 15.sp, color = Color(0xFFBDB6A8)))
+            if (hint.isNotEmpty()) Text(hint, style = paperInk.copy(fontSize = 15.sp, lineHeight = 18.5.sp, color = Color(0xFFE6DDC9)))
         }
     }
 }

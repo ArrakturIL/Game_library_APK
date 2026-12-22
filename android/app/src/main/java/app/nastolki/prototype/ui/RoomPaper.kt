@@ -76,7 +76,7 @@ internal fun ArtChoices(content: @Composable ColumnScope.() -> Unit) =
 @Composable
 internal fun PaperGroup(label: String, modifier: Modifier = Modifier) {
     Text(label.uppercase(), modifier.padding(top = 6.dp, bottom = 0.dp), style = paperInk.copy(
-        fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = .72.sp, color = Color(0xFF7A4A22)))
+        fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = .5.sp, color = Color(0xFF5E3412)))
 }
 
 /**

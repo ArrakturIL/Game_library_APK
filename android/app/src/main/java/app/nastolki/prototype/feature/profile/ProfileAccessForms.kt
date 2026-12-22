@@ -158,4 +158,4 @@ private fun Title(text: String) =
 
 @Composable
 private fun Body(text: String) =
-    Text(text, Modifier.padding(bottom = 6.dp), style = paperInk.copy(fontSize = 13.sp, lineHeight = 17.5.sp, color = Color(0xFF5A3416)))
+    Text(text, Modifier.padding(bottom = 6.dp), style = paperInk.copy(fontSize = 15.5.sp, lineHeight = 19.5.sp, color = Color(0xFF4A2A10)))

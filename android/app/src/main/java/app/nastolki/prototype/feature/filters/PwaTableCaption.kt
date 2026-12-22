@@ -1,6 +1,7 @@
 package app.nastolki.prototype.feature.filters
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -20,18 +21,19 @@ import app.nastolki.prototype.ui.roomHand
 @Composable
 internal fun PwaTableCaption(text: String, compact: Boolean, unit: Float, modifier: Modifier) {
     val density = LocalDensity.current
-    val outline = with(density) { (.35f * unit).dp.toPx() }
+    val outline = with(density) { (.5f * unit).dp.toPx() }
     val up = with(density) { unit.dp.toPx() }
-    val ink = Color(0xFFF3CE80)
+    val ink = Color(0xFFFFE0A0)
     val type = roomCaption.copy(
         fontFamily = roomHand,
-        fontSize = ((if (compact) 10.5f else 11.5f) * unit).sp,
+        fontSize = ((if (compact) 12.5f else 13.5f) * unit).sp,
         color = ink,
         letterSpacing = 0.sp,
         shadow = Shadow(Color.Black.copy(alpha = .85f), Offset(0f, -up)),
     )
+    // «сложность» is a hair wider than its slot: unbounded, or it loses its last letter.
     // The slot is a hair lower than the line: without Visible the tails of "у", "р" and "з" are cut off.
-    Box(modifier) {
+    Box(Modifier.wrapContentWidth(unbounded = true).then(modifier)) {
         Text(text, Modifier.clearAndSetSemantics { },
             style = type.copy(shadow = null, drawStyle = Stroke(width = outline)), maxLines = 1, overflow = TextOverflow.Visible)
         Text(text, style = type, maxLines = 1, overflow = TextOverflow.Visible)

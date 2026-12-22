@@ -67,7 +67,7 @@ internal fun PlayedPill(played: Boolean, unit: Float, change: () -> Unit, modifi
                 // GameOnTable.tsx #pl2 i: the "✓" character, 16px, Kurale.
                 if (played) Text("✓", style = TextStyle(fontFamily = roomKurale, fontSize = (16 * unit).sp, color = Color(0xFFFFE3A3)))
             }
-            Text("Уже играли", style = roomCaption.copy(fontFamily = roomHand, color = goldText, fontSize = (14 * unit).sp))
+            Text("Уже играли", style = roomCaption.copy(fontFamily = roomHand, color = goldText, fontSize = (16 * unit).sp))
         }
     }
 }

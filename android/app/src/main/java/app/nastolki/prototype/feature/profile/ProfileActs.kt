@@ -121,8 +121,8 @@ internal fun ProfileActs.Danger(kind: String, label: String, ask: String, red: B
 internal fun FolderLine(before: String, value: String, after: String = "") {
     Text(buildAnnotatedString {
         append(before)
-        withStyle(SpanStyle(fontFamily = roomKurale, fontSize = 16.sp, color = Color(0xFF4A1E08))) { append(value) }
+        withStyle(SpanStyle(fontFamily = roomKurale, fontSize = 17.sp, color = Color(0xFF4A1E08))) { append(value) }
         append(after)
-    }, style = paperInk.copy(fontFamily = roomHand, fontSize = 15.sp, color = Color(0xFF26140A),
+    }, style = paperInk.copy(fontFamily = roomHand, fontSize = 16.sp, color = Color(0xFF26140A),
         shadow = Shadow(Color(0xCC26140A), blurRadius = .5f)))
 }

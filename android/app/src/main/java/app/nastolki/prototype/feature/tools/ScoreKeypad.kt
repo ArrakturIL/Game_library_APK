@@ -48,7 +48,7 @@ internal fun ScoreKeypad(label: String, initial: String, close: (String) -> Unit
                 .clickable(enabled = false) {}
                 .padding(16.dp, 12.dp, 16.dp, 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                    PartyText(label, 15, color = Color(0xFFE9CF98))
+                    PartyText(label, 17, color = Color(0xFFE9CF98))
                     PartyText(value.ifBlank { "0" }, 30, face = "kurale_regular")
                 }
                 listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "±", "0", "⌫").chunked(3).forEach { row ->
@@ -72,11 +72,11 @@ internal fun ScoreKeypad(label: String, initial: String, close: (String) -> Unit
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.weight(1f).heightIn(min = 44.dp).border(1.dp, Color(0xB3E8BE6E), RoundedCornerShape(8.dp))
                         .paperPress { close(value) }, contentAlignment = Alignment.Center) {
-                        PartyText("Готово", 15, color = Color(0xFFF6D58E), face = "pt_serif_bold")
+                        PartyText("Готово", 17, color = Color(0xFFF6D58E), face = "pt_serif_bold")
                     }
                     Box(Modifier.weight(1f).heightIn(min = 44.dp).background(Color(0xFF7A4A22), RoundedCornerShape(8.dp))
                         .paperPress { view.feel(Feel.TICK); next(value) }, contentAlignment = Alignment.Center) {
-                        PartyText("Дальше →", 15, color = Color(0xFFFFE9BC), face = "pt_serif_bold")
+                        PartyText("Дальше →", 17, color = Color(0xFFFFE9BC), face = "pt_serif_bold")
                     }
                 }
             }
@@ -107,7 +107,7 @@ internal fun PartyRoundButton(sign: String, caption: String, click: () -> Unit) 
             ReliefArt(Relief.MEDALLION, Modifier.matchParentSize())
             PartyText(sign, 24, color = Color(0xFFF6D58E))
         }
-        PartyText(caption, 13, color = Color(0xFFF6D58E))
+        PartyText(caption, 15, color = Color(0xFFF6D58E))
     }
 }
 

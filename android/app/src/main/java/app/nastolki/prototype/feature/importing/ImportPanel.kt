@@ -87,7 +87,7 @@ internal fun ImportPanel(
         ArtChoices {
             val pending = plan
             if (pending == null) {
-                val step = paperInk.copy(fontSize = 15.sp, lineHeight = 20.sp)
+                val step = paperInk.copy(fontSize = 16.sp, lineHeight = 21.sp)
                 if (!fromFile) {
                     Text("1. Скопируй промпт и вставь в чат своего ИИ-помощника: Claude, ChatGPT, Gemini или другого.", style = step)
                     PaperBrownButton(if (copied) "Скопировано ✓" else "Скопировать промпт", {
@@ -98,7 +98,7 @@ internal fun ImportPanel(
                     Text(AI_IMPORT_PROMPT, Modifier.fillMaxWidth().height(84.dp)
                         .background(Color(0xF2FFFFFF), RoundedCornerShape(6.dp)).border(1.dp, Color(0x4D5A3714), RoundedCornerShape(6.dp))
                         .verticalScroll(rememberScrollState()).padding(8.dp, 6.dp),
-                        style = paperInk.copy(fontSize = 12.sp, lineHeight = 15.sp))
+                        style = paperInk.copy(fontSize = 14.5.sp, lineHeight = 18.sp))
                     Text("2. Дальше он сам объяснит, что сфотографировать, и соберёт файл со всеми играми.", style = step)
                     Text("3. Загрузи этот файл сюда или вставь ответ текстом.", style = step)
                 }

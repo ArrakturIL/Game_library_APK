@@ -64,7 +64,7 @@ internal fun GroupHint(s: GroupSuggestion, onAccept: () -> Unit, onDismiss: () -
     Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 8.dp)
         .background(Color(0x59FFF8E6), RoundedCornerShape(6.dp)).border(1.dp, Color(0x8C7A4A22), RoundedCornerShape(6.dp))
         .padding(horizontal = 10.dp, vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(hintText(s), style = paperInk.copy(fontSize = 12.5.sp, lineHeight = 16.sp, color = hintInk, textAlign = TextAlign.Center))
+        Text(hintText(s), style = paperInk.copy(fontSize = 15.sp, lineHeight = 18.5.sp, color = hintInk, textAlign = TextAlign.Center))
         FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
             PaperButton(if (s is GroupSuggestion.Dlc) "убрать в коробку" else "собрать", onAccept, link = true, small = true)
             PaperButton("не надо", onDismiss, link = true, small = true)

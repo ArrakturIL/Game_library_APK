@@ -122,9 +122,9 @@ internal fun FormRow(acts: ProfileActs, submit: String, enabled: Boolean, onSubm
 
 @Composable
 internal fun Hint(text: String, modifier: Modifier = Modifier, error: Boolean = false) =
-    Text(text, modifier, style = paperInk.copy(fontSize = 12.sp, lineHeight = 15.sp,
+    Text(text, modifier, style = paperInk.copy(fontSize = 14.sp, lineHeight = 17.sp,
         color = if (error) Color(0xFF9A2A10) else Color(0xFF6A4020)))
 
 @Composable
 private fun About(text: String) =
-    Text(text, Modifier.padding(bottom = 8.dp), style = paperInk.copy(fontSize = 13.sp, lineHeight = 17.5.sp, color = Color(0xFF5A3416)))
+    Text(text, Modifier.padding(bottom = 8.dp), style = paperInk.copy(fontSize = 15.5.sp, lineHeight = 19.5.sp, color = Color(0xFF4A2A10)))

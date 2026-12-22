@@ -250,7 +250,7 @@ internal fun LookupSheetContent(
                 if (camera != null && (batchMode || resolution == null && working == null)) camera { submitBarcode(it, fromCamera = true) }
                 Text(if (!batchMode) "Наведи на штрихкод на дне или боку коробки."
                     else "Води камерой по коробкам одну за другой. Найденные встанут на полки сами, остальные отложатся.",
-                    style = paperInk.copy(fontSize = 13.sp, color = Color(0xFF6A4020)))
+                    style = paperInk.copy(fontSize = 15.sp, color = Color(0xFF54300F)))
                 if (camera != null && resolution != null && !batchMode) {
                     PaperButton("Сканировать ещё", { resolution = null; typedCode = ""; carryCode = null }, link = true)
                 }

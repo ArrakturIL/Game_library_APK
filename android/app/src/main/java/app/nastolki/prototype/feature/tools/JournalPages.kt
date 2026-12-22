@@ -53,10 +53,10 @@ private fun JournalLine(click: (() -> Unit)? = null, content: @Composable Column
 private fun LineHead(title: String, left: String? = null, right: String? = null, meeple: String? = null) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = if (meeple != null) Alignment.CenterVertically else Alignment.Bottom,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        left?.let { PartyText(it, 13, Modifier.alpha(.75f), partyInk) }
+        left?.let { PartyText(it, 15, Modifier.alpha(.75f), partyInk) }
         meeple?.let { ImageMeeple(journalColor(it), Modifier.size(20.dp)) }
         PartyText(title, 20, Modifier.weight(1f), partyInk, "marck_script", start = true)
-        right?.let { PartyText(it, 13, Modifier.alpha(.75f), partyInk) }
+        right?.let { PartyText(it, 15, Modifier.alpha(.75f), partyInk) }
     }
 }
 
@@ -67,8 +67,8 @@ private fun Seats(seats: List<PartySeat>) {
         seats.forEach { s ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 ImageMeeple(journalColor(s.color), Modifier.size(14.dp))
-                PartyText(s.name, 15, color = if (s.win) winInk else partyInk)
-                s.score?.let { PartyText(journalScore(it), 13, Modifier.alpha(.85f), if (s.win) winInk else partyInk, "pt_serif") }
+                PartyText(s.name, 17, color = if (s.win) winInk else partyInk)
+                s.score?.let { PartyText(journalScore(it), 15, Modifier.alpha(.85f), if (s.win) winInk else partyInk, "pt_serif") }
                 if (s.win) PartyArt(R.drawable.play_laurel, Modifier.size(16.dp))
             }
         }
@@ -82,10 +82,10 @@ internal fun PlaysPage(plays: List<PartyPlay>, open: String?, setOpen: (String?)
     plays.forEach { p ->
         JournalLine({ setOpen(if (open == p.id) null else p.id) }) {
             LineHead(p.gameTitle, dayLabel(p.at), p.minutes?.let { "$it мин" })
-            p.ownerName?.let { PartyText(it, 13, color = partyInk) }
+            p.ownerName?.let { PartyText(it, 15, color = partyInk) }
             Seats(p.seats)
             if (open == p.id) Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                p.note?.let { PartyText(it, 15, color = partyInk, face = "pt_serif", start = true) }
+                p.note?.let { PartyText(it, 17, color = partyInk, face = "pt_serif", start = true) }
                 if (p.ownerName == null) PaperBrownButton("Вычеркнуть партию", { remove(p.id) }, Modifier.fillMaxWidth(), ghost = true)
             }
         }
@@ -163,7 +163,7 @@ internal fun GamesPage(plays: List<PartyPlay>, games: List<GameDocument>) {
     val old = games.filter { it.id in dusty }
     if (old.isNotEmpty()) {
         PartyText("Давно не доставали", 22, Modifier.padding(top = 8.dp), partyInk, "marck_script", start = true)
-        PartyText(old.take(40).joinToString(" · ") { it.title }, 15, Modifier.alpha(.85f), partyInk, start = true)
+        PartyText(old.take(40).joinToString(" · ") { it.title }, 17, Modifier.alpha(.85f), partyInk, start = true)
     }
 }
 

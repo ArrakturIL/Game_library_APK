@@ -92,7 +92,7 @@ internal fun SideShelf(
         contentAlignment = Alignment.BottomCenter) {
         Text(if (right) "встанут сами" else "отметь ♥ на столе", Modifier.padding(bottom = (10 * u).dp),
             textAlign = TextAlign.Center,
-            style = roomCaption.copy(fontFamily = roomHand, color = goldText.copy(alpha = .7f), fontSize = (9.5f * u).sp))
+            style = roomCaption.copy(fontFamily = roomHand, color = goldText.copy(alpha = .95f), fontSize = (12 * u).sp, lineHeight = (12.6f * u).sp))
     }
     val room = LocalHomeRoom.current
     val slots = List(items.take(floors.size).count { it.id != hidden }) { "Side_${it + if (right) 4 else 0}" }.toSet()
@@ -117,7 +117,7 @@ private fun SideSign(words: String, at: RoomRect, right: Boolean, u: Float) {
             .background(brass, CutCornerShape((3 * u).dp)))
         Box(Modifier.fillMaxSize().homePrint(.224f), contentAlignment = Alignment.Center) {
             // The lower lip of the cut catches the light, the cut itself is dark and wider than the thin pen: brass shines around it.
-            val cut = roomCaption.copy(fontFamily = roomHandTitle, fontSize = (11.6f * u).sp)
+            val cut = roomCaption.copy(fontFamily = roomHandTitle, fontSize = (13 * u).sp)
             Text(words, Modifier.offset(y = (.7f * u).dp).clearAndSetSemantics {}, maxLines = 1, softWrap = false,
                 style = cut.copy(color = Color(0xCCFFE9B0), shadow = null))
             Text(words, maxLines = 1, softWrap = false,

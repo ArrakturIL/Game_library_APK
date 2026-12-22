@@ -69,7 +69,7 @@ internal fun OpenedGame(
             .paperPress(label = "Играем: блокнот счёта") { acts.play(game) },
             horizontalAlignment = Alignment.CenterHorizontally) {
             RoomArt(R.drawable.room_quill, Modifier.size((50 * u).dp).homeObject("Quill", OPENED_Z, .04f, arrives = true))
-            Text("играем", Modifier.homePrint(OPENED_Z, arrives = true), style = roomCaption.copy(fontSize = (13 * u).sp, fontFamily = roomHand))
+            Text("играем", Modifier.homePrint(OPENED_Z, arrives = true), style = roomCaption.copy(fontSize = (16 * u).sp, fontFamily = roomHand))
         }
         // Captures an upward flick on the physical box without making the background or tools drag targets.
         Box(Modifier.roomPlace(layout.openBox).pointerInput(game.id) {

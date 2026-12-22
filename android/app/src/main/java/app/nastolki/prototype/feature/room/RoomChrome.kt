@@ -94,7 +94,7 @@ internal fun RoomHeader(layout: RoomLayout, count: Int, shelfName: String, enabl
         Text(count.toString(), Modifier.homePrint(.30f), style = roomCaption.copy(fontSize = (15 * u).sp, color = medalInk, shadow = null))
     }
     Box(Modifier.roomPlace(layout.medalCaption).chrome(), contentAlignment = Alignment.TopCenter) {
-        Text(gameWord(count), Modifier.homePrint(.30f), style = roomCaption.copy(fontSize = (10 * u).sp, color = Color(0xFFD9B77A)))
+        Text(gameWord(count), Modifier.homePrint(.30f), style = roomCaption.copy(fontSize = (13 * u).sp, color = Color(0xFFF0D49A)))
     }
 }
 
@@ -118,7 +118,7 @@ internal fun RoomBottom(layout: RoomLayout, enabled: Boolean, index: () -> Unit,
         }
         val name = profileName?.takeIf(String::isNotBlank)
         RoomNavControl(name ?: "Профиль", "profile", u, enabled, profile, Sfx.FOLDER,
-            accessibility = name?.let { "Профиль: $it" } ?: "Профиль", smallLabel = (name?.length ?: 0) > 9)
+            accessibility = name?.let { "Профиль: $it" } ?: "Профиль", smallLabel = (name?.length ?: 0) > 11)
     }
 }
 
@@ -150,7 +150,7 @@ internal fun RoomNavControl(label: String, glyph: String, unit: Float, enabled: 
             else if (glyph != "drawer") RoomGlyph(glyph, Modifier.homePrint(.39f, arrives = arrives).size((22 * unit).dp))
         }
         Text(label, Modifier.homePrint(.39f, arrives = arrives).padding(top = (2 * unit).dp), style = roomCaption.copy(
-            color = Color(0xFFF6D58E), fontFamily = roomHand, fontSize = ((if (smallLabel) 10.5f else 12f) * unit).sp),
+            color = Color(0xFFFFE0A0), fontFamily = roomHand, fontSize = ((if (smallLabel) 13f else 15f) * unit).sp),
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

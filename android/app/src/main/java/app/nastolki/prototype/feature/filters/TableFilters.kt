@@ -184,7 +184,7 @@ internal fun TableObjects(
                         Brush.verticalGradient(listOf(Color(0xFFF6D894), Color(0xFFC9973F))),
                         RoundedCornerShape(10.dp),
                     ).padding(horizontal = 4.dp), style = roomCaption.copy(
-                        fontSize = (9.5f * unit).sp, fontFamily = roomKurale,
+                        fontSize = (11.5f * unit).sp, fontFamily = roomKurale,
                         shadow = null, color = medalInk,
                     ), maxLines = 1)
                 }
@@ -338,8 +338,8 @@ private fun Choice(text: String, current: Boolean, count: Int? = null, click: ()
     ) {
         val ink = if (current) Color(0xFF3A1D06) else Color(0xFFF3CE80)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(text, style = roomCaption.copy(fontSize = 15.sp, shadow = null, color = ink))
-            if (count != null) Text(count.toString(), style = roomCaption.copy(fontSize = 10.sp, shadow = null, color = ink))
+            Text(text, style = roomCaption.copy(fontSize = 18.sp, shadow = null, color = ink))
+            if (count != null) Text(count.toString(), style = roomCaption.copy(fontSize = 13.sp, shadow = null, color = ink))
         }
     }
 }

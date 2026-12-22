@@ -74,14 +74,14 @@ internal fun PaperField(
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(8.dp)
     Column(modifier.fillMaxWidth().padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (label.isNotEmpty()) Text(label, style = paperInk.copy(fontSize = 12.sp, color = Color(0xFF6A4020)))
+        if (label.isNotEmpty()) Text(label, style = paperInk.copy(fontSize = 15.sp, color = Color(0xFF5E3412)))
         BasicTextField(
             value = value, onValueChange = onChange, enabled = enabled, singleLine = !multiline,
             minLines = if (multiline) 3 else 1, maxLines = if (multiline) 6 else 1,
             modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }
                 .semantics { contentDescription = "Поле: ${label.ifEmpty { placeholder }}" },
             textStyle = if (code) paperInk.copy(fontFamily = roomKurale, fontSize = 22.sp, letterSpacing = 1.7.sp, textAlign = TextAlign.Center)
-                else paperInk.copy(fontSize = 16.sp),
+                else paperInk.copy(fontSize = 18.sp),
             cursorBrush = SolidColor(paperBrown),
             visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
             keyboardOptions = KeyboardOptions(
@@ -105,7 +105,7 @@ internal fun PaperField(
                     .heightIn(min = if (multiline) 72.dp else 40.dp).padding(horizontal = 12.dp, vertical = 8.dp),
                     contentAlignment = if (multiline) Alignment.TopStart else Alignment.CenterStart) {
                     if (value.isEmpty() && placeholder.isNotEmpty()) Text(placeholder, Modifier.fillMaxWidth(),
-                        style = paperInk.copy(fontSize = 16.sp, color = Color(0x995A3416), textAlign = if (code) TextAlign.Center else TextAlign.Start))
+                        style = paperInk.copy(fontSize = 18.sp, color = Color(0x995A3416), textAlign = if (code) TextAlign.Center else TextAlign.Start))
                     input()
                 }
             },
@@ -137,7 +137,7 @@ internal fun PaperDelete(label: String, ask: String, onDelete: () -> Unit, modif
         })
         .paperPress(enabled) { tap(); if (sure) onDelete() else sure = true }
         .heightIn(min = 40.dp).padding(8.dp), contentAlignment = Alignment.Center) {
-        Text(if (sure) ask else label, style = paperInk.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold,
+        Text(if (sure) ask else label, style = paperInk.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Bold,
             color = if (sure) Color(0xFFFFF1CF) else Color(0xFF8A1F10), textAlign = TextAlign.Center))
     }
 }
@@ -173,7 +173,7 @@ internal fun PaperPickField(value: String?, placeholder: String, modifier: Modif
         })
         .heightIn(min = 44.dp).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
         // Same frame and ink as a typed field (PaperField), so a form reads as one sheet.
-        Text(value ?: placeholder, style = paperInk.copy(fontSize = 16.sp,
+        Text(value ?: placeholder, style = paperInk.copy(fontSize = 18.sp,
             color = if (value == null) Color(0x995A3416) else Color(0xFF3B2410)))
     }
 }
@@ -184,7 +184,7 @@ internal fun PaperToast(message: String) {
     Box(Modifier.fillMaxWidth().padding(bottom = 130.dp), contentAlignment = Alignment.Center) {
         Box(Modifier.widthIn(max = 330.dp).background(Color(0xEB140A04), RoundedCornerShape(8.dp))
             .border(1.dp, Color(0xFFD9A443), RoundedCornerShape(8.dp)).padding(horizontal = 14.dp, vertical = 8.dp)) {
-            Text(message, style = paperInk.copy(fontSize = 13.sp, color = Color(0xFFF3E9D7), textAlign = TextAlign.Center))
+            Text(message, style = paperInk.copy(fontSize = 15.sp, color = Color(0xFFF3E9D7), textAlign = TextAlign.Center))
         }
     }
 }
@@ -198,8 +198,8 @@ internal fun PaperListRow(title: String, sub: String = "", enabled: Boolean = tr
         .drawBehind { drawLine(Color(0x407A4A22), Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
         .padding(horizontal = 4.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = paperInk.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold))
-            if (sub.isNotBlank()) Text(sub, style = paperInk.copy(fontSize = 12.sp, color = Color(0xFF6A4020)))
+            Text(title, style = paperInk.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold))
+            if (sub.isNotBlank()) Text(sub, style = paperInk.copy(fontSize = 15.sp, color = Color(0xFF5E3412)))
         }
         if (onClick != null) Text("›", style = paperInk.copy(fontFamily = roomKurale, fontSize = 22.sp, color = Color(0xFF9C6A1C)))
     }

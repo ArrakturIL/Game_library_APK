@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -25,6 +27,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -82,7 +85,7 @@ import app.nastolki.prototype.ui.roomSerif
 import kotlinx.coroutines.launch
 
 /** Visible top edge of every card in a stack (PWA --st). */
-private val STRIP = 46.dp
+private val STRIP = 54.dp
 /** The next card's rounded corners show a little of this one below its strip. */
 private val CORNER = 26.dp
 /** How far up a card's soft shadow reaches on the one behind it. */
@@ -179,7 +182,7 @@ internal fun CatalogIndex(
                         Modifier.settleIn(if (enter) step else -1))
                 }
             }
-            if (sections.size > 6) Column(Modifier.width(22.dp).fillMaxHeight(), verticalArrangement = Arrangement.Center,
+            if (sections.size > 6) Column(Modifier.width(25.dp).fillMaxHeight(), verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 sections.forEachIndexed { index, (letter, _) ->
                     val latin = letter == LATIN_SECTION
@@ -187,18 +190,20 @@ internal fun CatalogIndex(
                         scope.launch { state.animateScrollToItem(index) }
                     }.padding(top = if (latin) 5.dp else 0.dp),
                         style = paperInk.copy(fontFamily = roomKurale, color = Color(0xFF8A3416),
-                            fontSize = if (latin) 8.5.sp else 12.5.sp, lineHeight = if (latin) 12.sp else 17.sp))
+                            fontSize = if (latin) 11.sp else 15.5.sp, lineHeight = if (latin) 14.sp else 20.sp))
                 }
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Subtitle(shown: Int, total: Int, filtered: Boolean, mode: GroupMode?, canGroup: Boolean, onReset: () -> Unit, onGroup: () -> Unit) {
-    val style = paperInk.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF7A4A22), textAlign = TextAlign.Center)
+    val style = paperInk.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF5E3412), textAlign = TextAlign.Center)
     val link = style.copy(color = Color(0xFF8A3416))
-    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.Center) {
+    // Wraps by whole pieces: in a plain row the link was squeezed into a column of letters at a large phone font.
+    FlowRow(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.Center) {
         val title = groupTitle(mode)
         when {
             title != null -> Text(title, style = style)
@@ -250,7 +255,7 @@ private fun IndexCard(row: IndexRow, tab: String?, w: Dp, top: Dp, mode: GroupMo
         // PWA positions the tab in % of the card box (600:315), not of the taller divider picture.
         if (tab != null) Box(Modifier.offset(x = w * .216f, y = w * .525f * .054f).size(w * .162f, w * .525f * .096f), contentAlignment = Alignment.Center) {
             val latin = tab == LATIN_SECTION
-            Text(tab, maxLines = 1, style = paperInk.copy(fontFamily = roomKurale, color = tabInk, fontSize = if (latin) 9.5.sp else 13.sp,
+            Text(tab, Modifier.wrapContentHeight(unbounded = true), maxLines = 1, style = paperInk.copy(fontFamily = roomKurale, color = tabInk, fontSize = if (latin) 11.sp else 14.sp, lineHeight = 14.sp,
                 textAlign = TextAlign.Center, shadow = Shadow(Color(0xA6FFECAA), androidx.compose.ui.geometry.Offset(0f, 1.5f), 0f)))
         }
         val line = Modifier.padding(start = 16.dp, end = 16.dp, top = (if (tab != null) w * .083f else 0.dp) + 6.dp)
@@ -265,13 +270,13 @@ private fun IndexCard(row: IndexRow, tab: String?, w: Dp, top: Dp, mode: GroupMo
 @Composable
 private fun CardLine(game: GameDocument, dlc: Int, checked: Boolean?, modifier: Modifier) {
     val f = game.fields()
-    Row(modifier.fillMaxWidth().height(36.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (checked != null) Box(Modifier.size(16.dp).border(1.5.dp, Color(0xFF7A4A22), CircleShape)
             .background(if (checked) Color(0x59E8B64C) else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
             if (checked) Text("✓", style = paperInk.copy(fontSize = 12.sp, lineHeight = 12.sp, color = Color(0xFF8A1F10)))
         }
         CardTitle(game.title, Modifier.weight(1f), if (checked == null && dlc > 0) " +$dlc" else "")
-        Column(Modifier.width(68.dp), horizontalAlignment = Alignment.End) {
+        Column(Modifier.widthIn(min = 84.dp), horizontalAlignment = Alignment.End) {
             MetaValue(range(f.minPlayers, f.maxPlayers), " игр.")
             MetaValue(range(f.minMinutes, f.maxMinutes), " мин")
         }
@@ -279,8 +284,8 @@ private fun CardLine(game: GameDocument, dlc: Int, checked: Boolean?, modifier: 
 }
 
 /**
- * The title on a card, whole (owner, 18.12: «Архитекторы Западного коро…» was cut): one line, shrinking from 16sp
- * to 12.5; if it is still too long, two lines from 13sp down to 10.5. Only past that does it end in «…».
+ * The title on a card, whole (owner, 18.12: «Архитекторы Западного коро…» was cut): one line, shrinking from 18.5sp
+ * to 16; if it is still too long, two lines from 16sp down to 12. Only past that does it end in «…».
  */
 @Composable
 private fun CardTitle(title: String, modifier: Modifier, suffix: String = "") = BoxWithConstraints(modifier) {
@@ -301,16 +306,16 @@ private fun CardTitle(title: String, modifier: Modifier, suffix: String = "") = 
     }, maxLines = lines, overflow = TextOverflow.Ellipsis, style = style(size))
 }
 
-private val cardTitleSizes = listOf(16f, 15f, 14f, 13f, 12.5f).map { it to 1 } + listOf(13f, 12f, 11f, 10.5f).map { it to 2 }
+private val cardTitleSizes = listOf(18.5f, 17.5f, 16.5f, 16f).map { it to 1 } + listOf(16f, 15f, 14f, 13f, 12f).map { it to 2 }
 
 @Composable
 private fun SeriesLine(series: CatalogItem.Series, open: Boolean, modifier: Modifier) {
     val n = series.entries.size
-    Row(modifier.fillMaxWidth().height(36.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         CardTitle(series.title, Modifier.weight(1f))
-        Column(Modifier.width(68.dp), horizontalAlignment = Alignment.End) {
-            Text("$n ${plural(n, "игра", "игры", "игр")}", maxLines = 1, style = paperInk.copy(fontFamily = roomSerif, color = metaInk, fontSize = 12.sp, lineHeight = 18.sp))
-            Text(if (open) "свернуть" else "открыть", maxLines = 1, style = paperInk.copy(fontFamily = roomSerif, color = Color(0xFF8A3416), fontSize = 10.5.sp, lineHeight = 18.sp))
+        Column(Modifier.widthIn(min = 84.dp), horizontalAlignment = Alignment.End) {
+            Text("$n ${plural(n, "игра", "игры", "игр")}", maxLines = 1, style = paperInk.copy(fontFamily = roomSerif, color = metaInk, fontSize = 14.5.sp, lineHeight = 21.sp))
+            Text(if (open) "свернуть" else "открыть", maxLines = 1, style = paperInk.copy(fontFamily = roomSerif, color = Color(0xFF8A3416), fontSize = 13.sp, lineHeight = 21.sp))
         }
     }
 }
@@ -320,9 +325,9 @@ private fun MetaValue(value: String, unit: String) {
     Text(buildAnnotatedString {
         if (value.isBlank()) append("—") else {
             append(value)
-            withStyle(SpanStyle(fontSize = 10.sp, color = metaInk.copy(alpha = .85f))) { append(unit) }
+            withStyle(SpanStyle(fontSize = 12.5.sp)) { append(unit) }
         }
-    }, maxLines = 1, style = paperInk.copy(fontFamily = roomSerif, color = metaInk, fontSize = 12.sp, lineHeight = 18.sp))
+    }, maxLines = 1, softWrap = false, style = paperInk.copy(fontFamily = roomSerif, color = metaInk, fontSize = 14.5.sp, lineHeight = 21.sp))
 }
 
 @Composable
@@ -333,14 +338,14 @@ private fun EmptyDrawer(hasGames: Boolean) {
             Box(Modifier.fillMaxWidth().height(w * .6f)) {
                 ReliefArt(Relief.DIVIDER, Modifier.fillMaxSize())
                 Box(Modifier.offset(x = w * .216f, y = w * .525f * .054f).size(w * .162f, w * .525f * .096f), contentAlignment = Alignment.Center) {
-                    Text("А", style = paperInk.copy(fontFamily = roomKurale, color = tabInk, fontSize = 13.sp))
+                    Text("А", Modifier.wrapContentHeight(unbounded = true), style = paperInk.copy(fontFamily = roomKurale, color = tabInk, fontSize = 14.sp, lineHeight = 14.sp))
                 }
                 Text(if (hasGames) "Под фильтры ничего не подходит" else "Пока пусто",
                     Modifier.padding(start = 16.dp, top = w * .083f + 14.dp),
-                    style = paperInk.copy(fontFamily = roomHand, color = titleInk, fontSize = 15.sp))
+                    style = paperInk.copy(fontFamily = roomHand, color = titleInk, fontSize = 17.sp))
             }
             Text(if (hasGames) "Сбрось фильтры, и карточки вернутся." else "Добавь игры — карточки встанут сюда по алфавиту.",
-                Modifier.fillMaxWidth().padding(top = 10.dp), style = paperInk.copy(fontSize = 12.5.sp, textAlign = TextAlign.Center))
+                Modifier.fillMaxWidth().padding(top = 10.dp), style = paperInk.copy(fontSize = 15.sp, textAlign = TextAlign.Center))
         }
     }
 }

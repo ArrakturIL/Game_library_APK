@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -86,7 +88,8 @@ private fun CircleCard(acts: ProfileActs, cloud: CloudSyncEngine, c: CatalogCirc
                 PaperButton("Поделиться", { acts.share(c.name, c.code) }, link = true, small = true)
             }
         }
-        Row(Modifier.padding(start = SCROLL), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // The question «Точно выйти?» is longer than the word it replaces: while it stands, the last stamp steps aside whole, not cut to «УД».
+        FlowRow(Modifier.padding(start = SCROLL), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             acts.Danger("leave:${c.id}", "Выйти", "Точно выйти?", small = true) {
                 cloud.leaveCircle(c.id); "Ты больше не в «${c.name}». Твои игры на месте"
             }
@@ -145,7 +148,7 @@ private fun CardTitle(text: String) = Text(text, maxLines = 1, overflow = TextOv
 
 @Composable
 private fun CardSub(text: String) = Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis,
-    style = paperInk.copy(fontSize = 11.5.sp, color = Color(0xFF6A4020)))
+    style = paperInk.copy(fontSize = 14.sp, color = Color(0xFF54300F)))
 
 internal val codeLeather = Brush.verticalGradient(listOf(Color(0xFF5A2C10), Color(0xFF3A1A08)))
 internal val codeInk = paperInk.copy(fontFamily = roomKurale, color = Color(0xFFFFE3A3))

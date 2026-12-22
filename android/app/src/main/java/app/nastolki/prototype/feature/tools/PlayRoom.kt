@@ -181,7 +181,7 @@ private fun PartyCase(plays: List<PartyPlay>, players: List<PartyPlayer>, onOpen
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             PartyPlate("Инструментарий", Modifier.fillMaxWidth(.78f).widthIn(max = 300.dp).height(56.dp).caseModel(CasePart.PLATE))
-            if (plays.isEmpty()) PartyText("Журнал пока пуст — запиши первую партию", 15, Modifier.padding(horizontal = 6.dp).casePrint(CasePart.WORDS))
+            if (plays.isEmpty()) PartyText("Журнал пока пуст — запиши первую партию", 17, Modifier.padding(horizontal = 6.dp).casePrint(CasePart.WORDS))
             else {
                 val month = remember(plays) { plays.count { it.at > System.currentTimeMillis() - 30 * DAY_MS } }
                 val champ = remember(plays, players) {
@@ -191,8 +191,8 @@ private fun PartyCase(plays: List<PartyPlay>, players: List<PartyPlayer>, onOpen
                         }
                 }
                 Column(Modifier.casePrint(CasePart.WORDS), horizontalAlignment = Alignment.CenterHorizontally) {
-                    PartyText("Последняя: ${plays.first().gameTitle}, ${dayLabel(plays.first().at)}", 15)
-                    PartyText("За месяц партий: $month" + (champ?.let { " · чаще всех побеждает $it" } ?: ""), 15)
+                    PartyText("Последняя: ${plays.first().gameTitle}, ${dayLabel(plays.first().at)}", 17)
+                    PartyText("За месяц партий: $month" + (champ?.let { " · чаще всех побеждает $it" } ?: ""), 17)
                 }
             }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
@@ -221,7 +221,7 @@ private fun PartyCase(plays: List<PartyPlay>, players: List<PartyPlayer>, onOpen
                     PartyArt(R.drawable.room_roundbtn, Modifier.matchParentSize())
                     RoomIcon(RoomIcon.LEFT, Color(0xFFF6D58E), Modifier.size(22.dp))
                 }
-                PartyText("К полкам", 13, Modifier.casePrint(CasePart.BACK_WORDS))
+                PartyText("К полкам", 15, Modifier.casePrint(CasePart.BACK_WORDS))
             }
         }
         stage?.let { ModelTools(it, onOpen) }
@@ -254,7 +254,7 @@ private fun PaintedTools(w: Dp, h: Dp, onOpen: (Tool) -> Unit) {
             .paperPress { pick(); onOpen(t) }, contentAlignment = Alignment.BottomCenter) {
             Box(Modifier.offset(y = 8.dp).background(Color(0xD1121E14), RoundedCornerShape(10.dp))
                 .border(1.dp, partyGold.copy(alpha = .55f), RoundedCornerShape(10.dp))
-                .padding(horizontal = 10.dp, vertical = 1.dp)) { PartyText(t.label, 14) }
+                .padding(horizontal = 10.dp, vertical = 1.dp)) { PartyText(t.label, 16) }
         }
     }
 }
