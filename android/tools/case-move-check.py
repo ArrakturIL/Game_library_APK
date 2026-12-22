@@ -61,10 +61,11 @@ def wait_for_case_scene(limit=300):
 
 
 package = "app.nastolki.prototype.compose"
-# Half the S24's real density: the layout is judged on the proportions of the owner's phone.
+# The proportions of the owner's phone, small: at half the S24's density the software GPU took up to ten seconds for a
+# frame of the case, and Android twice closed the app for a "stuck fence" before the way back was checked.
 adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
-adb("shell", "wm", "size", "824x1830")
-adb("shell", "wm", "density", "320")
+adb("shell", "wm", "size", "618x1373")
+adb("shell", "wm", "density", "240")
 time.sleep(2)
 adb("shell", "am", "force-stop", package)
 adb("logcat", "-c")
