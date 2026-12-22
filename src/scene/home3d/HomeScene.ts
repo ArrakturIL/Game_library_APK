@@ -66,6 +66,8 @@ const PAINTS: Record<string, [r: number, g: number, b: number][]> = {
   Hourglass: [[1.3, 1.3, 1.3], [1.3, 1.3, 1.3], [0.74, 0.8, 0.75]],
   Open: [[1, 1, 1]],
 }
+/** Под живой лампой орех шкафа выцветал: возвращаем ему прежний тёмный тёплый тон (замечание владельца, 22.12). */
+const WALNUT = new Color().setRGB(0.5, 0.35, 0.23)
 const kind = (node: string) => node.replace(/_.*$/, '')
 const SIGNS = ['Любимые', 'Частые']
 
@@ -135,9 +137,14 @@ export class HomeScene {
         mat.colorWrite = mat.depthWrite = false
         return
       }
-      if (cubby || slides || CHEST.test(name) || PAINTS[kind(name)]?.[i] || FADES.test(name)) m.material = (m.material as Material).clone()
+      const beam = name.startsWith('Beam_')
+      if (beam || cubby || slides || CHEST.test(name) || PAINTS[kind(name)]?.[i] || FADES.test(name)) m.material = (m.material as Material).clone()
       if (cubby) m.material = lampLit(m.material as MeshStandardMaterial)
       const mat = m.material as MeshBasicMaterial | MeshStandardMaterial
+      if (beam || (cubby && name.startsWith('Cubby_') && i === 1)) {
+        mat.color.multiply(WALNUT)
+        ;(mat as MeshStandardMaterial).roughness = 1 // блёклость шла от белёсого отблеска
+      }
       if (slides) {
         mat.clippingPlanes = this.slot
         mat.clipShadows = true

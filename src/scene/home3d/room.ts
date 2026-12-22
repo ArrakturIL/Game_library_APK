@@ -314,7 +314,7 @@ export class Room {
     if (o.node.startsWith('Slab_')) return slab(Number(o.node.slice(5)), o.rect)
     const [far, depth, lit] = OPENED[o.node] ?? [0.3, 0.05, false]
     const front = far + BAR_FRONT - 0.39
-    const z = /^(RoundButton_[34]|FindButton|Die)$/.test(o.node) && o.rect.y < table.rect.y + table.rect.h * 0.62 ? front : far
+    const z = /^(RoundButton_[34]|FindButton|Die)$/.test(o.node) && o.rect.y < table.rect.y + table.rect.h ? front : far
     this.seated.set(o.node, z)
     return [{ node: o.node, rect: o.rect, z, depth, lit }]
   }
