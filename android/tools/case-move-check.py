@@ -46,13 +46,18 @@ def wait_for_case_scene(limit=90):
     """The 3D room warms up hidden after start; on the software GPU that hogs the app for a while."""
     start = time.time()
     while time.time() - start < limit:
-        if b"CaseScene" in adb("logcat", "-d", "-s", "CaseScene:I"):
+        if b"ready in" in adb("logcat", "-d", "-s", "CaseScene:I"):
             return f"case scene warm after {time.time() - start:.0f} s"
         time.sleep(2)
     return "case scene: not ready in time"
 
 
 package = "app.nastolki.prototype.compose"
+# Half the S24's real density: the layout is judged on the proportions of the owner's phone.
+adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
+adb("shell", "wm", "size", "824x1830")
+adb("shell", "wm", "density", "320")
+time.sleep(2)
 adb("shell", "am", "force-stop", package)
 adb("logcat", "-c")
 adb("shell", "am", "start", "-W", "-n", package + "/app.nastolki.prototype.MainActivity")
