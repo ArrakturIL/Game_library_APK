@@ -20,6 +20,7 @@ LONGER = 290
 # The cover in the painted case, its corners from the top left clockwise.
 COVER = ((131.5, 525), (410.5, 521), (415.5, 852), (133, 851))
 COVER_SIZE = (584, 690)
+WIDE = {"room_ledger": 1000, "room_ledger_cover": 1000, "room_ribbon": 260}
 
 
 def longer(img, at, more):
@@ -60,10 +61,29 @@ def cover(case, k=1):
     return lid
 
 
+def ribbon(painting, k=1):
+    """The end of the painted bookmark with its stitches and notch, turned up: so it stands out of the closed pages."""
+    x0, y0, x1, y1 = (int(v * k) for v in (1010, 480, 1110, 660))
+    part = painting[y0:y1, x0:x1, :3]
+    b, g, r = (part[..., i].astype(np.float32) for i in range(3))
+    red = ((r > 45) & (g < r * .42) & (b < r * .42)).astype(np.uint8)
+    red = cv2.morphologyEx(red, cv2.MORPH_CLOSE, np.ones((int(4 * k), int(4 * k)), np.uint8))
+    lines, _ = cv2.findContours(red, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    mask = np.zeros(red.shape, np.uint8)
+    cv2.drawContours(mask, [max(lines, key=cv2.contourArea)], -1, 255, -1)
+    mask = cv2.GaussianBlur(cv2.erode(mask, np.ones((3, 3), np.uint8)), (0, 0), .35 * k)
+    x, y, w, h = cv2.boundingRect((mask > 127).astype(np.uint8))
+    end = np.dstack([part, mask])[y + h - int(w * 1.32):y + h, x:x + w][::-1]
+    # A shallower notch than the painted one: the word stands right under it.
+    notch = int(w * .66)
+    return np.concatenate([cv2.resize(end[:notch], (w, int(notch * .52)), interpolation=cv2.INTER_AREA), end[notch:]])
+
+
 def main(source):
     read = lambda n: cv2.imread(str(Path(source) / f"{n}.png"), cv2.IMREAD_UNCHANGED)
-    for name, img in (("room_ledger", page(read("ledger_open"), 4)), ("room_ledger_cover", cover(read("case"), 4))):
-        size = (1000, round(1000 * img.shape[0] / img.shape[1]))
+    for name, img in (("room_ledger", page(read("ledger_open"), 4)), ("room_ledger_cover", cover(read("case"), 4)),
+                      ("room_ribbon", ribbon(read("ledger_open"), 4))):
+        size = (WIDE[name], round(WIDE[name] * img.shape[0] / img.shape[1]))
         img = cv2.resize(img, size, interpolation=cv2.INTER_AREA)
         path = RES / f"{name}.webp"
         cv2.imwrite(str(path), img, [cv2.IMWRITE_WEBP_QUALITY, 82])

@@ -48,6 +48,7 @@ internal enum class Relief(val art: Int, val map: Int, val depth: Float, val res
     FOLDER(R.drawable.room_folder, R.drawable.relief_folder, 9f, .05f, .5f, .6f),
     FOLDER_PAGE(R.drawable.room_folder_page, R.drawable.relief_folder_page, 9f, .05f, .12f, .5f),
     LEDGER(R.drawable.room_ledger, R.drawable.relief_ledger, 10f, .12f, .5f, .6f),
+    RIBBON(R.drawable.room_ribbon, R.drawable.relief_ribbon, 3f, .4f, .8f, .6f),
     CARD(R.drawable.room_kc_card, R.drawable.relief_kc_card, 5.5f, .55f, .5f, .5f),
     DIVIDER(R.drawable.room_kc_div, R.drawable.relief_kc_div, 5.5f, .55f, .5f, .5f),
     PLAQUE(R.drawable.room_plaque, R.drawable.relief_plaque, 5f, .3f, .5f, .55f),

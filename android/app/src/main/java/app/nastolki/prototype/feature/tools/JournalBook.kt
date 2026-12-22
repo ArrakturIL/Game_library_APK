@@ -3,9 +3,10 @@ package app.nastolki.prototype.feature.tools
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.GenericShape
@@ -16,11 +17,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -60,7 +65,14 @@ private const val COVER_LEFT = .052f
 private const val COVER_WIDE = .934f
 private const val COVER_HIGH = .986f
 private const val HINGE = .035f
-private const val RIBBONS = 26
+/** Where the page begins right under the bookmarks: they come out from behind this edge. */
+private const val PAPER_EDGE = .0375f
+/** Room over the book for the bookmarks, dp; how far they stand out of the pages, the chosen one and the others; their width. */
+private const val RIBBONS = 40
+private const val PULLED = 60
+private const val TUCKED = 54
+private const val RIBBON_WIDE = 70
+private const val RIBBON_LONG = 260f / 260f
 
 private val slow = CubicBezierEasing(.45f, 0f, .2f, 1f)
 private fun part(k: Float, from: Float, to: Float) = ((k - from) / (to - from)).coerceIn(0f, 1f)
@@ -96,11 +108,8 @@ internal fun JournalSpread(title: String, tabs: List<String>, tab: Int, onTab: (
             val w = minOf(maxWidth + 17.dp, h * .78f)
             val x = if (w < maxWidth) (maxWidth - w) / 2 else (-12).dp
             Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).offset(x, RIBBONS.dp).size(w, h)) {
-                Book(opening, from) { Pages(tab, scrolls, opening, w, h, page) }
+                Book(opening, from) { Ribbons(tabs, tab, onTab, opening, h); Pages(tab, scrolls, opening, w, h, page) }
             }
-            Ribbons(tabs, tab, onTab, Modifier.align(Alignment.TopCenter).graphicsLayer {
-                alpha = opening.words; translationY = (opening.words - 1f) * 14.dp.toPx()
-            })
         }
         Box(Modifier.graphicsLayer { alpha = opening.words }) { action() }
     }
@@ -221,27 +230,44 @@ private fun Sheet(scroll: ScrollState, w: Dp, h: Dp, content: @Composable () -> 
         bottom = h * (1f - PAPER_BOTTOM) + 8.dp).fillMaxSize().verticalScroll(scroll)) { content() }
 }
 
-/** The bookmarks: they hang out of the book over the upper edge of its boards. */
+/** The bookmarks lie between the pages (owner, 22.12): only their ends stand out over the boards, the chosen one farther. */
 @Composable
-private fun Ribbons(tabs: List<String>, tab: Int, onTab: (Int) -> Unit, modifier: Modifier) {
+private fun BoxScope.Ribbons(tabs: List<String>, tab: Int, onTab: (Int) -> Unit, opening: BookOpening, h: Dp) {
     val sfx = rememberRoomSfx()
     val view = LocalView.current
-    val ribbon = remember {
-        GenericShape { size, _ ->
-            moveTo(0f, 0f); lineTo(size.width, 0f); lineTo(size.width, size.height)
-            lineTo(size.width * .5f, size.height * .82f); lineTo(0f, size.height); close()
-        }
-    }
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    val room = (PULLED + 8).dp
+    Row(Modifier.align(Alignment.TopCenter).offset(y = h * PAPER_EDGE - room).height(room).fillMaxWidth().clipToBounds(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.Bottom) {
         tabs.forEachIndexed { i, label ->
             val selected = i == tab
-            PartyText(label, 16, Modifier.clip(ribbon)
-                .background(Brush.verticalGradient(if (selected) listOf(Color(0xFFC33322), Color(0xFF8A1B10))
-                    else listOf(Color(0xFF8A2016), Color(0xFF5E110A))))
-                .paperPress(role = Role.Tab) {
-                    if (tab != i) { sfx.play(Sfx.PAGE, .32f, .95f + i * .05f); view.feel(Feel.TICK) }
-                    onTab(i)
-                }.padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = if (selected) 24.dp else 18.dp), Color(0xFFF6D9A8).copy(alpha = if (selected) 1f else .8f))
+            val out by animateDpAsState(if (selected) PULLED.dp else TUCKED.dp, tween(500, easing = slow), label = "bookmark")
+            Box(Modifier.width(RIBBON_WIDE.dp).height(PULLED.dp).graphicsLayer {
+                translationY = size.height - out.toPx() * opening.words
+            }.paperPress(role = Role.Tab) {
+                if (tab != i) { sfx.play(Sfx.PAGE, .32f, .95f + i * .05f); view.feel(Feel.TICK) }
+                onTab(i)
+            }) {
+                Ribbon(selected, { out })
+                PartyText(label, 16, Modifier.align(Alignment.TopCenter).padding(top = 20.dp),
+                    Color(0xFFFFE9BE).copy(alpha = if (selected) 1f else .82f), shadow = Shadow(Color(0xCC2A0503), Offset(0f, 1.5f), 2f))
+            }
         }
+    }
+}
+
+@Composable
+private fun BoxScope.Ribbon(bright: Boolean, out: () -> Dp) {
+    val dark by animateFloatAsState(if (bright) 0f else .34f, tween(500), label = "ribbon")
+    // The layer is a little larger than the ribbon, its shadow falls past the edges.
+    Box(Modifier.matchParentSize().wrapContentSize(Alignment.TopCenter, unbounded = true).size((RIBBON_WIDE + 12).dp, (RIBBON_WIDE * RIBBON_LONG).dp + 6.dp)
+        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            drawRect(Color(0xFF1A0302).copy(alpha = dark), blendMode = BlendMode.SrcAtop)
+            // The page over it keeps the light off the place where it goes in.
+            val edge = out().toPx() + 6.dp.toPx()
+            drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB0120201)), edge - 9.dp.toPx(), edge), blendMode = BlendMode.SrcAtop)
+        }) {
+        ReliefArt(Relief.RIBBON, Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp).fillMaxSize())
     }
 }

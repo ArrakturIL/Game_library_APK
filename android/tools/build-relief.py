@@ -218,10 +218,18 @@ def ledger():
     gold = brass(img, [(520, 0, 622, 56), (582, 0, 622, 90), (520, low - 58, 622, low), (582, low - 92, 622, low)], least=60) & ~paper
     swell = .10 * np.exp(-np.clip(x, 0, None) / 40.) + .12 * np.clip((565 - 40 - x) / 34., 0, 1)
     h = np.where(solid, .22 * rise(solid, 8) + fine * .5, 0)
-    h = np.where(paper, .24 + swell + fine * .18, h)
+    # No grain: on such an even height every step of it would show as a scratch.
+    h = np.where(paper, .24 + swell, h)
     h = np.where(spine, .30 + .22 * np.sqrt(np.clip(1 - ((x + 22) / 22.) ** 2, 0, 1)) + fine * .5, h)
     h = np.where(gold, .34 + .3 * rise(gold, 7) + fine * .4, h)
     return img, h, gold, np.where(gold, .85, np.where(paper, .08, .4))
+
+
+def ribbon():
+    """A bookmark: thin cloth with a hem, its weave and stitches out of the painting."""
+    img = ledger_art.ribbon(cv2.resize(painting("ledger_open"), None, fx=4, fy=4, interpolation=cv2.INTER_CUBIC), 4)
+    solid, fine = img[..., 3] > 120, detail(img, 1.6, 14)
+    return img, np.where(solid, .45 * rise(solid, 16) + fine * 1.6, 0), np.zeros_like(solid), np.full(solid.shape, .3)
 
 
 def sharp(size, thing, box=None):
@@ -235,7 +243,7 @@ RELIEFS = {
     "scorepad": scorepad, "note": note, "medal": medal, 
     # The app shows one folder with its spine on the left; the page with the name plate is a sheet lying in it.
     "folder": sharp((1414, 1762), folder, (703, 0, 1457, 940)), "folder_page": sharp((1202, 1575), folder, (47, 46, 688, 886)),
-    "ledger": sharp((1000, 1666), ledger),
+    "ledger": sharp((1000, 1666), ledger), "ribbon": sharp((260, 260), ribbon),
     "kc_card": sharp((1200, 630), lambda: card("kc_card")), "kc_div": sharp((1200, 720), lambda: card("kc_div")),
     "roundbtn": lambda: button("roundbtn", .2, .08), "redbtn": lambda: button("redbtn", .3, .45),
 }
@@ -256,7 +264,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for name in sys.argv[1:] or RELIEFS:
         path = OUT / f"relief_{name}.webp"
-        cv2.imwrite(str(path), build(name), [cv2.IMWRITE_WEBP_QUALITY, 92])
+        cv2.imwrite(str(path), build(name), [cv2.IMWRITE_WEBP_QUALITY, 101 if name in ("ledger", "ribbon") else 92])
         print(f"{path.name}: {path.stat().st_size // 1024} KB")
 
 
