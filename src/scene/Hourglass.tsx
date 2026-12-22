@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { animate, motion, useMotionValue } from 'motion/react'
 import { ToolShell } from './ToolShell'
-import { createSand } from './sand'
+import { runSand } from './sandPaint'
+import { reliefOn } from './relief/relief'
 import { play } from '../sound'
 import glass from '../assets/scene/hourglass_empty.webp'
 
@@ -11,7 +12,7 @@ const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.ceil(s % 60) ===
 
 /**
  * Песочные часы: тап переворачивает (как настоящие: сколько насыпалось вниз — столько теперь сыплется).
- * Песок рисуется кодом на canvas поверх пустой колбы (src/scene/sand.ts).
+ * Песок — настоящие песчинки в пустой колбе (sand.ts), рисует их sandPaint.ts.
  */
 export function Hourglass({ onClose }: { onClose: () => void }) {
   const [total, setTotal] = useState(() => Number(localStorage.getItem(KEY)) || 60)
@@ -25,23 +26,25 @@ export function Hourglass({ onClose }: { onClose: () => void }) {
   const lift = useMotionValue(1)
   const [upside, setUpside] = useState(false)
   const canvas = useRef<HTMLCanvasElement>(null)
-  const live = useRef({ top: 0, running: false, upside: false })
+  const live = useRef({ top: 0, running: false, upside: false, turning: false })
+  const sand = useRef<ReturnType<typeof runSand>>(undefined)
   useEffect(() => {
-    live.current = { top: total ? left / total : 0, running, upside }
-  }, [left, total, running, upside])
+    live.current = { top: total ? left / total : 0, running, upside, turning: flip }
+    sand.current?.wake()
+  }, [left, total, running, upside, flip])
   useEffect(() => {
     const img = new Image()
-    let stop: (() => void) | undefined
     let alive = true
     img.onload = () => {
-      if (alive && canvas.current) stop = createSand(canvas.current, img, () => live.current)
+      if (alive && canvas.current) sand.current = runSand(canvas.current, img, reliefOn(), () => ({ ...live.current, angle: rot.get() }))
     }
     img.src = glass
     return () => {
       alive = false
-      stop?.()
+      sand.current?.stop()
+      sand.current = undefined
     }
-  }, [])
+  }, [rot])
 
   useEffect(() => {
     if (!running) return
@@ -72,7 +75,7 @@ export function Hourglass({ onClose }: { onClose: () => void }) {
     setRunning(false)
     animate(lift, [1, 1.07, 1], { duration: 0.75, times: [0, 0.4, 1], ease: 'easeInOut' })
     const to = Math.round(rot.get() / 180) * 180 + 180
-    void animate(rot, to, { type: 'spring', stiffness: 170, damping: 15, mass: 0.9, restDelta: 0.5 }).then(() => {
+    void animate(rot, to, { type: 'spring', stiffness: 170, damping: 20, mass: 1, restDelta: 0.5 }).then(() => {
       setUpside((u) => !u)
       const nl = total - left
       setLeft(nl)
@@ -102,6 +105,7 @@ export function Hourglass({ onClose }: { onClose: () => void }) {
     <ToolShell title="Песочные часы" onClose={onClose} className="t-glass">
       <div className="glasswrap">
         <motion.button type="button" style={{ rotate: rot, scale: lift }} className={`hg${ring ? ' ring' : ''}`} onClick={turn} data-quiet aria-label="Перевернуть часы">
+          <img src={glass} alt="" draggable={false} />
           <canvas ref={canvas} />
         </motion.button>
         <div className="hgrow">

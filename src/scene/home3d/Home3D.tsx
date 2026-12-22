@@ -1,6 +1,6 @@
 import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react'
 import model from '../../assets/models/home_room.glb?url'
-import { diceSpin, openP } from '../openMove'
+import { diceSpin, drawerP, openP } from '../openMove'
 import { tiltX, tiltY } from '../tilt'
 import { setRoomSnapshot } from '../roomSnapshot'
 import { Room, type RoomInput } from './room'
@@ -56,6 +56,7 @@ export default function Home3D({ win, paused, onShown, onFail, ...input }: Props
           () => w?.removeEventListener('scroll', scroll),
           () => document.removeEventListener('visibilitychange', seen),
           openP.on('change', (v) => { r.progress = v; r.touch(); if (v === 0) requestAnimationFrame(() => r.measure()) }),
+          drawerP.on('change', (v) => { r.drawer = Math.max(0, v); r.touch() }),
           diceSpin.on('change', (v) => { r.spin = v; r.touch() }),
           tiltX.on('change', turn), tiltY.on('change', turn),
         )

@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { coverColorVersion, subscribeCoverColors } from '../data/coverColor'
+import { coverColorVersion, readableUrl, subscribeCoverColors } from '../data/coverColor'
 import { coverSrc, ensureThumbs, subscribeThumbs, thumbVersion } from '../data/coverThumb'
 import type { Game } from '../data/types'
 import { buzz, play } from '../sound'
 import { cssMatrix, FACES, faceMatrix, lit, pose, type Rect, settleOf, shadowOf, type Flight } from './boxFlight'
 import { blankArt, blankLid, chestSide, plain, printed } from './boxSkin'
 import { boxColors } from './layout'
+import { openBox } from './openBox'
 import { openP } from './openMove'
 
 /** Ширина обложки в вёрстке; дальше её только масштабирует полёт. */
@@ -20,6 +21,8 @@ interface Props {
   mid: number
   /** коробка лежит: по ней можно смахнуть вверх, чтобы вернуть на полку */
   resting: boolean
+  /** комната объёмная: коробку рисует она же, под тем же светом (home3d/opened.ts) */
+  solid: boolean
   onFlick: () => void
 }
 
@@ -53,7 +56,7 @@ function upright(flat: HTMLCanvasElement) {
 }
 
 /** Коробка в настоящем объёме: снимается с полки, летит, ложится на сукно и остаётся лежать (FlyingBox в OnTable.kt). */
-export function FlyingBox({ game, source, h, mid, resting, onFlick }: Props) {
+export function FlyingBox({ game, source, h, mid, resting, solid, onFlick }: Props) {
   useSyncExternalStore(subscribeCoverColors, coverColorVersion)
   useSyncExternalStore(subscribeThumbs, thumbVersion)
   const [face, ink] = boxColors(game)
@@ -93,20 +96,28 @@ export function FlyingBox({ game, source, h, mid, resting, onFlick }: Props) {
     return () => { alive = false }
   }, [paper])
 
+  useLayoutEffect(() => {
+    if (!solid) return
+    openBox.set({ ...openBox.get(), aspect, thick, source, land: 1 })
+  }, [solid, aspect, thick, source])
+  useEffect(() => () => openBox.set(undefined), [])
+
   const skins = useRef<(HTMLDivElement | null)[]>([])
   const px = Math.min(3.2, (window.devicePixelRatio || 1) * 1.06) * SPARE
   // Бока — тот же окованный сундук, что на полке. Печётся дольше крышки, поэтому отдельно: обложка доехала — бока не трогаем.
   useLayoutEffect(() => {
     const [w, hh, t] = size.map((v) => v * px)
     const side = chestSide(hh, t, face, game.title, false)
+    if (solid) return openBox.patch({ spine: chestSide(w, t, face, game.title, true), body: chestSide(w, t, face, game.title, false) })
     dress(skins.current, {
       spine: chestSide(w, t, face, game.title, true),
       cap: chestSide(w, t, face, game.title, false),
       side: upright(side),
       back: plain(w, hh, face),
     })
-  }, [size, px, face, game.title, fonts])
+  }, [size, px, face, game.title, fonts, solid])
   useLayoutEffect(() => {
+    if (solid) return
     if (shown) {
       const el = skins.current[FACES.findIndex((f) => f.skin === 'cover')]
       if (el) el.style.backgroundImage = `linear-gradient(135deg,rgba(255,234,194,.125),transparent 50%,rgba(11,6,4,.133)),url("${shown.src}")`
@@ -114,7 +125,30 @@ export function FlyingBox({ game, source, h, mid, resting, onFlick }: Props) {
     }
     const [w, hh] = size.map((v) => v * px)
     dress(skins.current, { cover: paper ? blankLid(w, hh, game.title, face, blank) : printed(w, hh, face, ink, game.title) })
-  }, [size, px, paper, face, ink, game.title, shown, fonts, blank])
+  }, [size, px, paper, face, ink, game.title, shown, fonts, blank, solid])
+  useLayoutEffect(() => {
+    if (!solid) return
+    const [w, hh] = size.map((v) => v * px)
+    const drawn = () => (paper ? blankLid(w, hh, game.title, face, blank) : printed(w, hh, face, ink, game.title))
+    if (!shown) return openBox.patch({ cover: drawn() })
+    let alive = true
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    img.onload = () => {
+      if (!alive) return
+      const c = document.createElement('canvas')
+      c.width = Math.round(w)
+      c.height = Math.round(hh)
+      const g = c.getContext('2d')!
+      g.imageSmoothingQuality = 'high'
+      g.drawImage(img, 0, 0, c.width, c.height)
+      openBox.patch({ cover: c })
+    }
+    img.onerror = () => alive && openBox.patch({ cover: drawn() })
+    if (!openBox.get()?.cover) openBox.patch({ cover: printed(w, hh, face, ink, game.title) })
+    img.src = readableUrl(shown.src)
+    return () => { alive = false }
+  }, [size, px, paper, face, ink, game.title, shown, fonts, blank, solid])
 
   const box = useRef<HTMLDivElement>(null)
   const shade = useRef<HTMLDivElement>(null)
@@ -124,6 +158,7 @@ export function FlyingBox({ game, source, h, mid, resting, onFlick }: Props) {
     const settle = settleOf(flight)
     let raf = 0
     const draw = () => {
+      if (solid) return openBox.patch({ land: land.current })
       const p = openP.get()
       const at = pose(flight, p, land.current, settle)
       if (box.current) box.current.style.transform = cssMatrix(at, BASE)
@@ -171,12 +206,12 @@ export function FlyingBox({ game, source, h, mid, resting, onFlick }: Props) {
       cancelAnimationFrame(raf)
       land.current = 1
     }
-  }, [aspect, thick, source, h, mid])
+  }, [aspect, thick, source, h, mid, solid])
 
   const from = useRef<number>(undefined)
   return (
     <div id="fly" aria-hidden="true">
-      <div className="fsh" ref={shade}><i /></div>
+      {!solid && <><div className="fsh" ref={shade}><i /></div>
       <div className="f3d" style={{ perspective: h * 1.5 }}>
         <div className="fbx" ref={box}>
           {FACES.map((f, i) => {
@@ -184,7 +219,7 @@ export function FlyingBox({ game, source, h, mid, resting, onFlick }: Props) {
             return <div key={i} ref={(el) => { skins.current[i] = el }} className="ff" style={{ width: w, height: hh, transform: faceMatrix(f.at, f.n, size) }}><i /></div>
           })}
         </div>
-      </div>
+      </div></>}
       {resting && (
         <div
           className="flick"

@@ -16,6 +16,8 @@ import { setupPwaUpdate } from './pwaUpdate'
 import { db } from './data/db'
 import { watchDb } from './data/dbWatch'
 import { startSounds } from './sound'
+import { supports3d } from './scene/webgl'
+import { startRelief } from './scene/relief/relief'
 
 setupPwaUpdate()
 watchDb(db)
@@ -26,3 +28,5 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 )
+
+if (supports3d()) startRelief()

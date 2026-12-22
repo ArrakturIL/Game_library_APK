@@ -1,13 +1,15 @@
 import { play } from '../sound'
 import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
 import { db } from '../data/db'
 import { MEEPLE_COLORS } from '../data/firstPlayer'
 import { addPlay, dayLabel, dustyIds, gameStats, listPlayers, listPlays, personStats, removePlay, removePlayer, updatePlayer, type Play, type PlaySeat, type Player } from '../data/plays'
 import type { Game, Library } from '../data/types'
 import { sharedPlays } from '../data/journalStore'
-import { GamePicker, Meeple, PlayerPicker, ToolShell } from './ToolShell'
+import { PaperSheet } from './Laid'
+import { JournalBook } from './JournalBook'
+import { GamePicker, Meeple, PlayerPicker } from './ToolShell'
 import laurel from '../assets/scene/laurel.webp'
 import quill from '../assets/scene/quill.webp'
 
@@ -18,54 +20,41 @@ const TABS: [Tab, string][] = [['plays', 'Партии'], ['people', 'Игрок
 /** Журнал партий: лента партий, игроки со счётом побед, игры по частоте и «давно не доставали». */
 export function Journal({ games, onClose, focus, circle }: { games: Game[]; circle?: Library; onClose: () => void; focus?: string }) {
   const [tab, setTabRaw] = useState<Tab>('plays')
-  const [dir, setDir] = useState(1)
-  const idx = (t: Tab) => TABS.findIndex(([x]) => x === t)
   const setTab = (t: Tab) => {
-    if (t !== tab) play('PAGE', 0.32, 0.95 + idx(t) * 0.05)
-    setDir(idx(t) >= idx(tab) ? 1 : -1)
+    if (t !== tab) play('PAGE', 0.32, 0.95 + TABS.findIndex(([x]) => x === t) * 0.05)
     setTabRaw(t)
   }
   const [open, setOpen] = useState<string | undefined>(focus)
   const [writing, setWriting] = useState(false)
+  const [adding, setAdding] = useState(false)
   const plays = useLiveQuery(async () =>
     [...await listPlays(db), ...await sharedPlays(db, circle)].sort((a, b) => b.at - a.at), [circle]) ?? []
   const players = useLiveQuery(() => listPlayers(db), []) ?? []
 
   return (
-    <ToolShell title="Журнал партий" onClose={onClose} className="t-journal">
-      <div className="ribbons" role="tablist">
-        {TABS.map(([t, label]) => (
-          <button key={t} type="button" role="tab" data-quiet aria-selected={tab === t} onClick={() => setTab(t)}>{label}</button>
-        ))}
-      </div>
-      <div className="jbook">
-        {/* листаем страницы: вперёд — лист уходит влево вокруг корешка, назад — возвращается */}
-        <AnimatePresence mode="wait" initial={false} custom={dir}>
-          <motion.div
-            key={tab}
-            className="jpage"
-            custom={dir}
-            variants={{
-              in: (d: number) => ({ rotateY: d > 0 ? 70 : -70, opacity: 0.2, transformOrigin: d > 0 ? '0% 50%' : '100% 50%' }),
-              show: { rotateY: 0, opacity: 1, transition: { type: 'spring', stiffness: 240, damping: 26 } },
-              out: (d: number) => ({ rotateY: d > 0 ? -70 : 70, opacity: 0, transformOrigin: d > 0 ? '0% 50%' : '100% 50%', transition: { duration: 0.2, ease: 'easeIn' } }),
-            }}
-            initial="in"
-            animate="show"
-            exit="out"
-          >
-            {tab === 'plays' && <PlaysPage plays={plays} open={open} setOpen={setOpen} />}
-            {tab === 'people' && <PeoplePage plays={plays} players={players} />}
-            {tab === 'games' && <GamesPage plays={plays} games={games} />}
-          </motion.div>
-        </AnimatePresence>
-      </div>
-      <button type="button" className="quill" onClick={() => setWriting(true)}>
-        <img src={quill} alt="" />
-        <em>Записать партию</em>
-      </button>
-      {writing && <WriteForm games={games} onClose={() => setWriting(false)} onSaved={(p) => { play('CLOSE', 0.5); setWriting(false); setTab('plays'); setOpen(p.id) }} />}
-    </ToolShell>
+    <JournalBook
+      title="Журнал партий"
+      tabs={TABS}
+      tab={tab}
+      onTab={setTab}
+      fromCase={!focus}
+      onClose={onClose}
+      action={
+        <button type="button" className="quill" onClick={() => setWriting(true)}>
+          <img src={quill} alt="" />
+          <em>Записать партию</em>
+        </button>
+      }
+      page={(t) =>
+        t === 'plays' ? <PlaysPage plays={plays} open={open} setOpen={setOpen} />
+        : t === 'people' ? <PeoplePage plays={plays} players={players} onAdd={() => setAdding(true)} />
+        : <GamesPage plays={plays} games={games} />}
+    >
+      <AnimatePresence>
+        {writing && <WriteForm key="write" games={games} onClose={() => setWriting(false)} onSaved={(p) => { play('CLOSE', 0.5); setWriting(false); setTabRaw('plays'); setOpen(p.id) }} />}
+        {adding && <PlayerPicker key="add" chosen={players.map((p) => p.id)} onToggle={() => {}} onClose={() => setAdding(false)} />}
+      </AnimatePresence>
+    </JournalBook>
   )
 }
 
@@ -105,10 +94,9 @@ function PlaysPage({ plays, open, setOpen }: { plays: VisiblePlay[]; open?: stri
   )
 }
 
-function PeoplePage({ plays, players }: { plays: Play[]; players: Player[] }) {
+function PeoplePage({ plays, players, onAdd }: { plays: Play[]; players: Player[]; onAdd: () => void }) {
   const stats = useMemo(() => personStats(plays, players), [plays, players])
   const [edit, setEdit] = useState<string | null>(null)
-  const [adding, setAdding] = useState(false)
   const byName = new Map(stats.map((s) => [s.name.toLowerCase(), s]))
   return (
     <>
@@ -141,8 +129,7 @@ function PeoplePage({ plays, players }: { plays: Play[]; players: Player[] }) {
         ))}
       </ul>
       {!players.length && !stats.length && <p className="empty">Игроки появятся, когда добавишь их в блокнот счёта или в запись партии.</p>}
-      <button type="button" className="btn" onClick={() => setAdding(true)}>Добавить игрока</button>
-      {adding && <PlayerPicker chosen={players.map((p) => p.id)} onToggle={() => {}} onClose={() => setAdding(false)} />}
+      <button type="button" className="btn" onClick={onAdd}>Добавить игрока</button>
     </>
   )
 }
@@ -187,8 +174,8 @@ function WriteForm({ games, onClose, onSaved }: { games: Game[]; onClose: () => 
     onSaved(p)
   }
   return (
-    <div className="tsheet" onClick={onClose}>
-      <div className="paper tall" onClick={(e) => e.stopPropagation()}>
+    <>
+      <PaperSheet onClose={onClose} tall>
         <h3>Новая партия</h3>
         <button type="button" className="field" onClick={() => setPick('game')}>{game?.title ?? 'Во что играли?'}</button>
         <label className="frow">Когда <input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
@@ -209,15 +196,18 @@ function WriteForm({ games, onClose, onSaved }: { games: Game[]; onClose: () => 
           <button type="button" className="btn ghost" onClick={onClose}>Отмена</button>
           <button type="button" className="btn" onClick={() => void save()}>Записать</button>
         </div>
-        {pick === 'game' && <GamePicker games={games} onPick={(g) => { setGame(g); setPick(null) }} onClose={() => setPick(null)} />}
+      </PaperSheet>
+      <AnimatePresence>
+        {pick === 'game' && <GamePicker key="game" games={games} onPick={(g) => { setGame(g); setPick(null) }} onClose={() => setPick(null)} />}
         {pick === 'players' && (
           <PlayerPicker
+            key="players"
             chosen={seats.map((s) => s.pid ?? '')}
             onToggle={(p) => setSeats((ss) => (ss.some((s) => s.pid === p.id) ? ss.filter((s) => s.pid !== p.id) : [...ss, { pid: p.id, name: p.name, color: p.color }]))}
             onClose={() => setPick(null)}
           />
         )}
-      </div>
-    </div>
+      </AnimatePresence>
+    </>
   )
 }

@@ -38,22 +38,6 @@ export function pickTeams(n: number, teams: number, rnd: Rnd = cryptoRnd): numbe
   return res
 }
 
-/**
- * «Пробежка» света лампы по миплам перед остановкой: последовательность [индекс, задержка мс].
- * Свет обходит игроков по кругу, замедляясь, и последним останавливается на победителе.
- */
-export function spinPath(n: number, winner: number, steps = 14): [number, number][] {
-  if (n < 2) return [[winner, 0]]
-  // сколько шагов до победителя так, чтобы обход закончился ровно на нём
-  const total = steps - ((steps - 1 - winner) % n + n) % n
-  const path: [number, number][] = []
-  for (let i = 0; i < total; i++) {
-    const t = i / Math.max(1, total - 1)
-    path.push([(winner - (total - 1 - i) + n * 100) % n, Math.round(70 + 330 * t * t)])
-  }
-  return path
-}
-
 /** Порядок обхода по кругу вокруг центра стола (как сидят игроки), начиная сверху по часовой. */
 export function clockwise(points: { x: number; y: number }[], cx: number, cy: number): number[] {
   const ang = (p: { x: number; y: number }) => (Math.atan2(p.y - cy, p.x - cx) + Math.PI * 2.5) % (Math.PI * 2)

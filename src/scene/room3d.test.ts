@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { Vector3 } from 'three'
 import { bounds, lit, outline, pose as boxPose, turn, type Flight } from './boxFlight'
 import { cuesBetween } from './case3d/caseSounds'
-import { END, LATCH, LID, LID_LANDS, TABLE_X, above, lid, pose } from './case3d/timeline'
+import { END, LATCH, LID, LEAN, LID_LANDS, TABLE_TOP, TABLE_X, above, lid, pose } from './case3d/timeline'
 import { DICE_STYLES, body, facePoint } from './diceSkin'
 import { CUBBY_W, GUTTER, ROW, RUN, cubbyLeft, railTop, runWidths, spineStart, windowHeight } from './home3d/cabinet'
 import { wrap } from './home3d/chestLabel'
+import { foldAt } from './pageFold'
+import { opening } from './journalOpening'
 import { projection } from './home3d/projection'
 
 // Те же проверки, что в android/app/src/test/.../room: сайт и APK обязаны считать комнату одинаково.
@@ -77,12 +79,15 @@ describe('полёт коробки', () => {
 describe('путь к кейсу', () => {
   const aspect = 412 / 915, frame = { height: 0.5, x: 0.5, y: 0.5 }
   const look = (t: number) => new Vector3(0, 0, -1).applyQuaternion(pose(t, aspect, frame).q)
-  it('начинает лицом к полкам, поворачивает вправо и кончает прямо над кейсом', () => {
+  it('начинает лицом к полкам, поворачивает вправо и кончает над кейсом, чуть под углом, как в APK', () => {
     expect(look(0).z).toBeCloseTo(-1, 5)
     expect(look(1.45).x).toBeGreaterThan(0.9)
-    expect(look(END).y).toBeCloseTo(-1, 4)
-    expect(pose(END, aspect, frame).eye.x).toBeCloseTo(TABLE_X, 2)
-    expect(above(aspect, frame).x).toBeCloseTo(TABLE_X, 5)
+    expect(look(END).y).toBeCloseTo(-Math.cos(LEAN), 4)
+    expect(look(END).x).toBeCloseTo(Math.sin(LEAN), 4)
+    // Камера отошла от стола ровно настолько, чтобы смотреть в его середину.
+    const { eye } = pose(END, aspect, frame)
+    expect(eye.distanceTo(above(aspect, frame))).toBeLessThan(0.01)
+    expect(eye.x + ((eye.y - TABLE_TOP) / Math.cos(LEAN)) * Math.sin(LEAN)).toBeCloseTo(TABLE_X, 1)
   })
   it('крышка закрыта до защёлки, не проходит сквозь стол и отскакивает только при открытии', () => {
     const open = lid(LID + 3)
@@ -114,5 +119,27 @@ describe('материал кубиков', () => {
         expect(v).toBeLessThanOrEqual(255)
       }
     }
+  })
+})
+
+describe('книга', () => {
+  it('сгиб идёт от свободного края за корешок', () => {
+    const sheet = { left: 0.1, right: 0.9, top: 0, bottom: 1 }
+    let was = Infinity
+    for (let t = 0; t <= 1.0001; t += 0.05) {
+      const f = foldAt(Math.min(1, t), 300, 400, sheet).fold
+      expect(f).toBeLessThan(was)
+      was = f
+    }
+    expect(foldAt(0, 300, 400, sheet).fold).toBeCloseTo(240, 5)
+    expect(was).toBeLessThan(0)
+  })
+  it('открывается по порядку: полёт, обложка, лист, надписи', () => {
+    for (const f of [opening.flight, opening.cover, opening.leaf, opening.words]) {
+      expect(f(0)).toBe(0)
+      expect(f(1)).toBeCloseTo(1, 6)
+    }
+    expect(opening.cover(0.3)).toBe(0)
+    expect(opening.leaf(0.5)).toBe(0)
   })
 })
