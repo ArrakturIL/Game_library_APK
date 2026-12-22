@@ -43,6 +43,22 @@ class FirstPlayerDrawTest {
         shot("20c-кто-первый-выбор")
     }
 
+    /** The whole draw frame by frame, to see how it moves; screens job only. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w412dp-h915dp-hdpi")
+    fun film() {
+        if (System.getProperty("nastolki.shots").isNullOrBlank()) return
+        compose.runOnUiThread { compose.activity.setContent { FirstPlayerTool {} } }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        listOf(.25f to .42f, .72f to .38f, .5f to .62f).forEachIndexed { i, (x, y) ->
+            compose.onRoot().performTouchInput { down(i, Offset(width * x, height * y)) }
+            for (k in 0..2) { compose.mainClock.advanceTimeBy(48); if (i == 0) shot("20f-бросок-$k") }
+        }
+        compose.mainClock.advanceTimeBy(2100)
+        for (k in 0 until 26) { compose.mainClock.advanceTimeBy(240); shot("20g-лампа-%02d".format(k)) }
+    }
+
     /** Frames for the PWA | APK check, only in the screens job. */
     private fun shot(name: String) {
         val dir = System.getProperty("nastolki.shots").orEmpty()
