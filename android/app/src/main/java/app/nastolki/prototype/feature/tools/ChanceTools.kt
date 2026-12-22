@@ -1,5 +1,7 @@
 package app.nastolki.prototype.feature.tools
 
+import app.nastolki.prototype.ui.relief.Relief
+import app.nastolki.prototype.ui.relief.ReliefArt
 import app.nastolki.prototype.ui.paperPress
 import app.nastolki.prototype.ui.Sfx
 import app.nastolki.prototype.ui.Feel
@@ -200,7 +202,7 @@ internal fun DicePartyTool(back: () -> Unit) {
             }
             Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (settled) Box(Modifier.size(62.dp), contentAlignment = Alignment.Center) {
-                    PartyArt(R.drawable.room_medal, Modifier.matchParentSize())
+                    ReliefArt(Relief.MEDAL, Modifier.matchParentSize())
                     PartyText(values.sum().toString(), 26, color = partyInk, face = "kurale_regular")
                 }
                 PartyText("Тап по сукну — бросить", 17)

@@ -78,7 +78,7 @@ private fun Seats(seats: List<PartySeat>) {
 @Composable
 internal fun PlaysPage(plays: List<PartyPlay>, open: String?, setOpen: (String?) -> Unit, remove: (String) -> Unit) {
     if (plays.isEmpty()) PartyText("Журнал пуст. Сыграй партию с блокнотом счёта или запиши её пером внизу.", 17,
-        Modifier.fillMaxWidth().padding(vertical = 20.dp).alpha(.75f), partyInk)
+        Modifier.fillMaxWidth().padding(horizontal = 36.dp, vertical = 20.dp).alpha(.75f), partyInk)
     plays.forEach { p ->
         JournalLine({ setOpen(if (open == p.id) null else p.id) }) {
             LineHead(p.gameTitle, dayLabel(p.at), p.minutes?.let { "$it мин" })
@@ -108,7 +108,7 @@ internal fun PeoplePage(plays: List<PartyPlay>, players: List<PartyPlayer>, stor
         JournalLine { LineHead(g.first().name, right = "гость · ${g.count(PartySeat::win)} из ${g.size}", meeple = g.first().color) }
     }
     if (players.isEmpty() && stats.isEmpty()) PartyText("Игроки появятся, когда добавишь их в блокнот счёта или в запись партии.", 17,
-        Modifier.fillMaxWidth().padding(vertical = 20.dp).alpha(.75f), partyInk)
+        Modifier.fillMaxWidth().padding(horizontal = 36.dp, vertical = 20.dp).alpha(.75f), partyInk)
     PaperBrownButton("Добавить игрока", add, Modifier.fillMaxWidth())
 }
 
@@ -157,7 +157,7 @@ internal fun GamesPage(plays: List<PartyPlay>, games: List<GameDocument>) {
         plays.groupBy { it.gameId ?: it.gameTitle.lowercase() }.values
             .sortedWith(compareByDescending<List<PartyPlay>> { it.size }.thenByDescending { it.first().at })
     }
-    if (grouped.isEmpty()) PartyText("Здесь будет, во что играете чаще всего.", 17, Modifier.fillMaxWidth().padding(vertical = 20.dp).alpha(.75f), partyInk)
+    if (grouped.isEmpty()) PartyText("Здесь будет, во что играете чаще всего.", 17, Modifier.fillMaxWidth().padding(horizontal = 36.dp, vertical = 20.dp).alpha(.75f), partyInk)
     grouped.forEach { g -> JournalLine { LineHead(g.first().gameTitle, right = "${g.size} × · ${dayLabel(g.maxOf(PartyPlay::at))}") } }
     val dusty = remember(games, plays) { dustyGameIds(games, plays) }
     val old = games.filter { it.id in dusty }

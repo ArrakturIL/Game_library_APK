@@ -6,6 +6,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import app.nastolki.prototype.ui.relief.Token
+import app.nastolki.prototype.ui.relief.token
+import app.nastolki.prototype.ui.relief.Relief
+import app.nastolki.prototype.ui.relief.ReliefArt
+import app.nastolki.prototype.ui.relief.ReliefLight
 import app.nastolki.prototype.ui.paperPress
 import app.nastolki.prototype.ui.roomTap
 
@@ -55,6 +60,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -78,6 +84,8 @@ import kotlin.math.min
 
 internal val partyGold = Color(0xFFFFE3A3)
 internal val partyInk = Color(0xFF3B2410)
+/** The thin hand is hard to read on shining brass: the ink soaks a little wider than the pen. */
+private val brassInk = Shadow(Color(0xFF26140A), blurRadius = 1f)
 internal val partyDeep = Color(0xFF18271D)
 
 /** [x]…[h]: the place in the painted case, for a phone without 3D; [item]: the model in the 3D one. */
@@ -212,7 +220,7 @@ private fun PaintedTools(w: Dp, h: Dp, onOpen: (Tool) -> Unit) {
 }
 
 @Composable
-internal fun PartyShell(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun PartyShell(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) = ReliefLight {
     Box(Modifier.fillMaxSize().background(Color(0xFF1D5A3E))) {
         PartyArt(R.drawable.play_felt, Modifier.matchParentSize(), ContentScale.Crop)
         Canvas(Modifier.matchParentSize()) {
@@ -243,17 +251,19 @@ internal fun PartyArt(@DrawableRes id: Int, modifier: Modifier = Modifier, scale
 @Composable
 internal fun PartyPlate(label: String, modifier: Modifier) {
     Box(modifier, contentAlignment = Alignment.Center) {
-        PartyArt(R.drawable.room_nameplate, Modifier.matchParentSize(), ContentScale.FillBounds)
+        ReliefArt(Relief.NAMEPLATE, Modifier.matchParentSize())
         PartyText(label, 26, Modifier.padding(horizontal = 24.dp), face = "marck_script")
     }
 }
 
 @Composable
 internal fun PartyText(value: String, size: Int, modifier: Modifier = Modifier, color: Color = partyGold,
-                       face: String = "bad_script", lines: Int = Int.MAX_VALUE, start: Boolean = false) {
+                       face: String = "bad_script", lines: Int = Int.MAX_VALUE, start: Boolean = false,
+                       shadow: Shadow? = null) {
     val context = LocalContext.current
     val font = remember(context, face) { partyFont(context, face) }
-    Text(value, modifier, style = TextStyle(color = color, fontSize = size.sp, fontFamily = font, textAlign = if (start) TextAlign.Start else TextAlign.Center),
+    Text(value, modifier, style = TextStyle(color = color, fontSize = size.sp, fontFamily = font, textAlign = if (start) TextAlign.Start else TextAlign.Center,
+        shadow = shadow),
         maxLines = lines)
 }
 
@@ -272,12 +282,12 @@ internal fun PartyButton(label: String, modifier: Modifier = Modifier, selected:
     val fill = if (selected) listOf(Color(0xFFF4D38A), Color(0xFFC9963F))
         else listOf(Color(0xFF6A3A18), Color(0xFF3A1C08))
     Box(modifier.heightIn(min = 44.dp).then(if (red) Modifier else Modifier
-        .background(Brush.verticalGradient(fill), shape).border(1.dp, Color(0xFFC9963F), shape))
+        .token(if (selected) Token.KEY_ON else Token.KEY, painted = Modifier.background(Brush.verticalGradient(fill), shape).border(1.dp, Color(0xFFC9963F), shape)))
         .paperPress(enabled) { tap(); click() }, contentAlignment = Alignment.Center) {
-        if (red) PartyArt(R.drawable.room_redbtn, Modifier.matchParentSize(), ContentScale.FillBounds)
+        if (red) ReliefArt(Relief.LACQUER, Modifier.matchParentSize())
         PartyText(label, if (red) 20 else 16, Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
             if (selected) partyInk else partyGold.copy(alpha = if (enabled) 1f else .45f),
-            if (red) "kurale_regular" else "bad_script")
+            if (red) "kurale_regular" else "bad_script", shadow = if (selected) brassInk else null)
     }
 }
 
@@ -290,13 +300,13 @@ internal fun PartyButton(label: String, modifier: Modifier = Modifier, selected:
 internal fun PartyPlaque(label: String, art: Int, modifier: Modifier = Modifier, click: () -> Unit) {
     val tap = roomTap(Sfx.CLICK, .2f, kind = Feel.TICK)
     val shape = RoundedCornerShape(14.dp)
-    Row(modifier.drawBehind { drawRoundRect(Color(0x99000000), androidx.compose.ui.geometry.Offset(0f, 3.dp.toPx()), size,
-            androidx.compose.ui.geometry.CornerRadius(14.dp.toPx())) }
-        .paperPress { tap(); click() }
-        .background(Brush.verticalGradient(listOf(Color(0xFF6E3F1C), Color(0xFF3E1F0A))), shape)
+    Row(modifier.paperPress { tap(); click() }.token(Token.BOARD, painted = Modifier.drawBehind {
+            drawRoundRect(Color(0x99000000), androidx.compose.ui.geometry.Offset(0f, 3.dp.toPx()), size,
+                androidx.compose.ui.geometry.CornerRadius(14.dp.toPx()))
+        }.background(Brush.verticalGradient(listOf(Color(0xFF6E3F1C), Color(0xFF3E1F0A))), shape)
         .border(1.5.dp, Brush.verticalGradient(listOf(Color(0xFFF4D38A), Color(0xFF9C6A23))), shape)
         .drawBehind { drawLine(Color(0x55FFE3A3), androidx.compose.ui.geometry.Offset(14.dp.toPx(), 2.5f.dp.toPx()),
-            androidx.compose.ui.geometry.Offset(size.width - 14.dp.toPx(), 2.5f.dp.toPx()), 1.dp.toPx()) }
+            androidx.compose.ui.geometry.Offset(size.width - 14.dp.toPx(), 2.5f.dp.toPx()), 1.dp.toPx()) })
         .heightIn(min = 54.dp).padding(start = 10.dp, end = 20.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PartyArt(art, Modifier.size(42.dp))

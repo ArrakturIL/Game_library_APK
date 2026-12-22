@@ -2,6 +2,9 @@ package app.nastolki.prototype.feature.tools
 
 import kotlinx.coroutines.launch
 
+import app.nastolki.prototype.ui.relief.Relief
+import app.nastolki.prototype.ui.relief.ReliefArt
+import app.nastolki.prototype.ui.relief.ReliefLight
 import app.nastolki.prototype.ui.paperPress
 import app.nastolki.prototype.ui.PaperBrownButton
 import app.nastolki.prototype.ui.PaperChip
@@ -96,7 +99,7 @@ internal fun ScoreTool(games: List<GameDocument>, startGame: GameDocument?, play
             val w = min(maxWidth.value, maxHeight.value * 521f / 800f).dp
             val h = w * (800f / 521f)
             Box(Modifier.size(w, h)) {
-                PartyArt(R.drawable.play_scorepad, Modifier.matchParentSize(), ContentScale.FillBounds)
+                ReliefArt(Relief.SCOREPAD, Modifier.matchParentSize())
                 Column(Modifier.offset(w * .095f, h * .215f).size(w * .815f, h * .695f)
                     .verticalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -231,7 +234,7 @@ private fun JournalBook(games: List<GameDocument>, plays: List<PartyPlay>, playe
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            PartyArt(R.drawable.room_panel, Modifier.matchParentSize(), ContentScale.FillBounds)
+            ReliefArt(Relief.PANEL, Modifier.matchParentSize())
             Column(Modifier.fillMaxSize().padding(start = 33.dp, end = 33.dp, top = 49.dp, bottom = 36.dp)) {
                 Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -354,16 +357,17 @@ private fun PartyPlayerPicker(players: List<PartyPlayer>, chosen: List<String>, 
 private fun PartyPaper(title: String, close: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     // A paper sheet laid over the journal: stamps here, not the journal's leather (owner, 17.12: «не понял»).
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        androidx.compose.runtime.CompositionLocalProvider(app.nastolki.prototype.ui.LocalLeatherButtons provides false) {
+        androidx.compose.runtime.CompositionLocalProvider(app.nastolki.prototype.ui.LocalLeatherButtons provides false) { ReliefLight {
         Box(Modifier.fillMaxWidth(.94f).widthIn(max = 400.dp).heightIn(max = 660.dp)) {
-            PartyArt(R.drawable.room_panel, Modifier.matchParentSize(), ContentScale.FillBounds)
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(38.dp, 44.dp, 38.dp, 54.dp),
+            ReliefArt(Relief.PANEL, Modifier.matchParentSize())
+            // Inside the frame: a long list must not run over its lower edge.
+            Column(Modifier.fillMaxWidth().padding(38.dp, 44.dp, 38.dp, 50.dp).verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PartyText(title, 26, color = partyInk, face = "marck_script")
                 content()
             }
         }
-        }
+        } }
     }
 }
 

@@ -6,6 +6,10 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.draw.clipToBounds
+import app.nastolki.prototype.ui.relief.Token
+import app.nastolki.prototype.ui.relief.token
+import app.nastolki.prototype.ui.relief.Relief
+import app.nastolki.prototype.ui.relief.ReliefArt
 import app.nastolki.prototype.ui.paperPress
 import app.nastolki.prototype.ui.Sfx
 import app.nastolki.prototype.ui.Feel
@@ -136,12 +140,14 @@ internal fun FirstPlayerTool(back: () -> Unit) {
     }
 
     PartyShell(mode.title, back) {
-        Row(Modifier.background(Color(0x8C140A04), RoundedCornerShape(22.dp)).border(1.dp, Color(0x99D9A443), RoundedCornerShape(22.dp))
+        Row(Modifier.token(Token.GROOVE, painted = Modifier.background(Color(0x8C140A04), RoundedCornerShape(22.dp))
+            .border(1.dp, Color(0x99D9A443), RoundedCornerShape(22.dp)))
             .padding(3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Pick.entries.forEach { m ->
                 val on = m == mode
                 PartyText(m.option + if (m == Pick.TEAMS && on) " ×$teams" else "", 16,
-                    Modifier.then(if (on) Modifier.background(Brush.verticalGradient(listOf(Color(0xFFF4D38A), Color(0xFFC9963F))), RoundedCornerShape(18.dp)) else Modifier)
+                    Modifier.then(if (on) Modifier.token(Token.KEY_ON,
+                        painted = Modifier.background(Brush.verticalGradient(listOf(Color(0xFFF4D38A), Color(0xFFC9963F))), RoundedCornerShape(18.dp))) else Modifier)
                         .paperPress(role = Role.Tab) { if (m == Pick.TEAMS && mode == Pick.TEAMS) teams = if (teams >= 4) 2 else teams + 1; mode = m; reset() }
                         .padding(horizontal = 14.dp, vertical = 5.dp), if (on) partyInk else Color(0xFFE8C98E))
             }
@@ -264,7 +270,7 @@ private fun FingerMeeple(at: Offset, color: Color, phase: Phase, lit: Boolean, w
         })
         number?.let { n ->
             Box(Modifier.offset((-21).dp, (-170).dp).size(42.dp), contentAlignment = Alignment.Center) {
-                PartyArt(R.drawable.room_medal, Modifier.matchParentSize())
+                ReliefArt(Relief.MEDAL, Modifier.matchParentSize())
                 PartyText("${n + 1}", 21, color = Color(0xFF4A2A08), face = "kurale_regular")
             }
         }

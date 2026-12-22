@@ -1,5 +1,10 @@
 package app.nastolki.prototype.feature.tools
 
+import app.nastolki.prototype.ui.relief.Token
+import app.nastolki.prototype.ui.relief.token
+import app.nastolki.prototype.ui.relief.ReliefLight
+import app.nastolki.prototype.ui.relief.Relief
+import app.nastolki.prototype.ui.relief.ReliefArt
 import app.nastolki.prototype.ui.paperPress
 import app.nastolki.prototype.ui.Feel
 import app.nastolki.prototype.ui.feel
@@ -30,7 +35,7 @@ import app.nastolki.prototype.R
 internal fun ScoreKeypad(label: String, initial: String, close: (String) -> Unit, next: (String) -> Unit) {
     val view = androidx.compose.ui.platform.LocalView.current
     var value by remember(label) { mutableStateOf(initial) }
-    Dialog(onDismissRequest = { close(value) }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = { close(value) }, properties = DialogProperties(usePlatformDefaultWidth = false)) { ReliefLight {
         Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = "Готово") { close(value) },
             contentAlignment = Alignment.BottomCenter) {
             Column(Modifier.widthIn(max = 420.dp).fillMaxWidth()
@@ -46,9 +51,10 @@ internal fun ScoreKeypad(label: String, initial: String, close: (String) -> Unit
                 listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "±", "0", "⌫").chunked(3).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { key ->
-                            Box(Modifier.weight(1f).height(52.dp).shadow(4.dp, CircleShape)
-                                .background(Brush.radialGradient(listOf(Color(0xFF6A3A18), Color(0xFF3A1C08))), CircleShape)
-                                .border(2.dp, Color(0xFFC9963F), CircleShape)
+                            Box(Modifier.weight(1f).height(52.dp)
+                                .token(Token.KEY, painted = Modifier.shadow(4.dp, CircleShape)
+                                    .background(Brush.radialGradient(listOf(Color(0xFF6A3A18), Color(0xFF3A1C08))), CircleShape)
+                                    .border(2.dp, Color(0xFFC9963F), CircleShape))
                                 .paperPress {
                                     view.feel(Feel.KEY)
                                     value = when (key) {
@@ -72,7 +78,7 @@ internal fun ScoreKeypad(label: String, initial: String, close: (String) -> Unit
                 }
             }
         }
-    }
+    } }
 }
 
 /** PWA .pad .who: a dashed circle with «+» over «Кто играет?». */
@@ -95,7 +101,7 @@ internal fun WhoPlays(open: () -> Unit) {
 internal fun PartyRoundButton(sign: String, caption: String, click: () -> Unit) {
     Column(Modifier.paperPress(onClick = click), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-            PartyArt(R.drawable.room_roundbtn, Modifier.matchParentSize())
+            ReliefArt(Relief.MEDALLION, Modifier.matchParentSize())
             PartyText(sign, 24, color = Color(0xFFF6D58E))
         }
         PartyText(caption, 13, color = Color(0xFFF6D58E))
