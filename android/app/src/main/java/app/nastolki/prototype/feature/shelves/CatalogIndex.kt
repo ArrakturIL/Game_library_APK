@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
@@ -84,6 +85,8 @@ import kotlinx.coroutines.launch
 private val STRIP = 46.dp
 /** The next card's rounded corners show a little of this one below its strip. */
 private val CORNER = 26.dp
+/** How far up a card's soft shadow reaches on the one behind it. */
+private val SHADE = 11.dp
 private val titleInk = Color(0xFF26140A)
 private val metaInk = Color(0xFF6E4220)
 private val tabInk = Color(0xFF4A2606)
@@ -134,6 +137,7 @@ internal fun CatalogIndex(
     // Only the stacks in sight when the drawer opens settle in; scrolling later must not replay it.
     val openedAt = remember { state.firstVisibleItemIndex }
     val seen = remember { mutableSetOf<String>() }
+    val sway = rememberCardSway()
     fun tap(row: IndexRow) {
         val m = mode
         when {
@@ -165,13 +169,13 @@ internal fun CatalogIndex(
             }
         }, onDismiss = { grouping.onDismiss(hint) })
         Row(Modifier.weight(1f).fillMaxWidth()) {
-            LazyColumn(state = state, modifier = Modifier.weight(1f).fillMaxHeight(),
+            LazyColumn(state = state, modifier = Modifier.weight(1f).fillMaxHeight().nestedScroll(sway),
                 contentPadding = PaddingValues(top = 2.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (sections.isEmpty()) item("empty") { EmptyDrawer(total > 0) }
                 itemsIndexed(sections, key = { _, it -> "section:${it.first}" }) { index, (letter, rows) ->
                     val step = index - openedAt
                     val enter = step in 0..5 && seen.add(letter)
-                    CardStack(letter, rows, last = letter == sections.last().first, mode, grouping.mine, ::tap,
+                    CardStack(letter, rows, last = letter == sections.last().first, mode, grouping.mine, sway, ::tap,
                         Modifier.settleIn(if (enter) step else -1))
                 }
             }
@@ -212,7 +216,7 @@ private fun Subtitle(shown: Int, total: Int, filtered: Boolean, mode: GroupMode?
 
 @Composable
 private fun CardStack(letter: String, rows: List<IndexRow>, last: Boolean, mode: GroupMode?, mine: Set<String>,
-    onTap: (IndexRow) -> Unit, modifier: Modifier = Modifier) {
+    sway: CardSway, onTap: (IndexRow) -> Unit, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val w = maxWidth
         val lead = w * .083f
@@ -221,7 +225,7 @@ private fun CardStack(letter: String, rows: List<IndexRow>, last: Boolean, mode:
         else tops.last() + STRIP + if (rows.size == 1) lead else 0.dp
         Box(Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(bottomStart = 10.dp, bottomEnd = 10.dp))) {
             rows.forEachIndexed { i, row -> IndexCard(row, if (i == 0) letter else null, w, tops[i], mode, mine,
-                covered = rows.getOrNull(i + 1)?.let { !it.indented || row.indented } == true, onTap) }
+                covered = rows.getOrNull(i + 1)?.let { !it.indented || row.indented } == true, sway, onTap) }
             if (!last) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = w * .035f).height(5.dp)
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x47461C0A)))))
         }
@@ -229,17 +233,17 @@ private fun CardStack(letter: String, rows: List<IndexRow>, last: Boolean, mode:
 }
 
 @Composable
-private fun IndexCard(row: IndexRow, tab: String?, w: Dp, top: Dp, mode: GroupMode?, mine: Set<String>, covered: Boolean, onTap: (IndexRow) -> Unit) {
+private fun IndexCard(row: IndexRow, tab: String?, w: Dp, top: Dp, mode: GroupMode?, mine: Set<String>, covered: Boolean, sway: CardSway, onTap: (IndexRow) -> Unit) {
     val tap = roomTap(Sfx.CARD, .34f)
     val press = remember(row.key) { MutableInteractionSource() }
     val h = if (tab != null) w * .6f else w * .525f
     val indent = if (row.indented) 14.dp else 0.dp
     val dim = mode != null && row is GameRow && row.game.id !in mine
     // Soft shadow of this card on the one above it (PWA drop-shadow 0 -2px 3px).
-    if (top > 0.dp) Box(Modifier.offset(x = indent, y = top - 4.dp).width(w - indent).padding(horizontal = w * .035f).height(4.dp)
-        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x4D281405)))))
+    if (top > 0.dp) Box(Modifier.offset(x = indent, y = top - SHADE).width(w - indent).padding(horizontal = w * .03f).height(SHADE + 3.dp)
+        .background(Brush.verticalGradient(0f to Color.Transparent, .55f to Color(0x1F281405), 1f to Color(0x73281405))))
     // The stack is lower than the card: the card keeps its height and is cut, not squeezed.
-    Box(Modifier.offset(x = indent, y = top).width(w - indent).wrapContentHeight(Alignment.Top, unbounded = true).height(h).graphicsLayer { alpha = if (dim) .55f else 1f }
+    Box(Modifier.offset(x = indent, y = top).width(w - indent).wrapContentHeight(Alignment.Top, unbounded = true).height(h).tipped(sway).graphicsLayer { alpha = if (dim) .55f else 1f }
         .liftOnPress(press, 3.dp, .015f)
         .clickable(press, null, role = Role.Button, onClickLabel = if (row is SeriesRow) "Открыть серию" else "Открыть игру") { tap(); onTap(row) }) {
         ReliefArt(if (tab != null) Relief.DIVIDER else Relief.CARD, Modifier.fillMaxSize(), if (covered) STRIP + CORNER else Dp.Infinity)
