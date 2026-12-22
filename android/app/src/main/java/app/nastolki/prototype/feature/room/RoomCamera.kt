@@ -85,7 +85,7 @@ internal fun RoomCamera(
         runCatching { CaseScene(context).also { it.onReady = { ready = true }; it.onShown = { shown = true }; it.start() } }
             .onSuccess { scene = it }.onFailure { broken = true }
     }
-    LaunchedEffect(Unit) { delay(1500); prepare() }
+    LaunchedEffect(Unit) { delay(3000); prepare() }
     DisposableEffect(Unit) { onDispose { scene?.destroy(); scene = null } }
     val clock = remember { Animatable(if (showTools) CaseTimeline.END else 0f) }
     var size by remember { mutableStateOf(IntSize(1, 1)) }

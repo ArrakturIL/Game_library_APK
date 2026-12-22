@@ -1,6 +1,9 @@
 package app.nastolki.prototype.feature.room.home3d
 
 import android.content.Context
+import android.graphics.SurfaceTexture
+import android.os.Process
+import android.os.SystemClock
 import android.util.Log
 import android.view.Choreographer
 import android.view.Surface
@@ -66,6 +69,9 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
     private var drawnAt = 0L
     private var first = true
     private var startupWaitLogged = false
+    /** Frames of the whole room drawn so far, and how many of them the view has already taken. */
+    private var whole = 0
+    private var taken = 0
     private var requiredStartupSpines: Set<String>? = null
     private var dirty = true
     private var meshesDirty = true
@@ -116,6 +122,7 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
                 }
             }
             helper.attachTo(view)
+            view.surfaceTextureListener = TakenPictures(view.surfaceTextureListener) { if (whole > 0) taken++ }
         }
     }
 
@@ -160,6 +167,7 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
             if (resources.asyncGetLoadProgress() < 1f) { request(); return }
             asset.releaseSourceData()
             loading = false
+            Log.i(HOME_RENDERER_TAG, "Models loaded, ${sinceStart()} ms")
         }
         val warming = warmed < 2
         if (viewport.width < 2 || viewport.height < 2 || draws.isEmpty()) return
@@ -199,12 +207,14 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
         // Do not hide the complete Compose cabinet behind a partially baked Filament shelf.
         // This is a startup-only fence; normal frames and idle scheduling are unchanged.
         if (first) {
-            val nodes = draws.mapTo(mutableSetOf(), HomeDraw::node)
-            if (homeFrameReady(requiredStartupSpines, nodes)) {
-                if (!HomeFilm.on) engine.flushAndWait()
+            val nodes = draws.filterNot(HomeDraw::bare).mapTo(mutableSetOf(), HomeDraw::node)
+            if (homeFrameReady(requiredStartupSpines, nodes) && draws.none { it.bare && it.on != null }) {
+                // Drawn is not yet seen: the view takes the pictures one by one, a little later.
+                if (whole++ == 0) Log.i(HOME_RENDERER_TAG, "Room is whole, ${sinceStart()} ms")
+                if (taken < 2 && whole < LONGEST_HANDOVER) { dirty = true; request(); return }
                 first = false
                 if (!HomeFilm.on) { light.push(); dirty = true; request() }
-                Log.i(HOME_RENDERER_TAG, "First Filament frame shown")
+                Log.i(HOME_RENDERER_TAG, "First Filament frame shown, ${sinceStart()} ms")
                 shown()
             } else if (!startupWaitLogged) {
                 startupWaitLogged = true
@@ -247,6 +257,26 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
         engine.destroy()
     }
 
+}
+
+/** Frames to wait for the view before trusting that it shows the room. */
+private const val LONGEST_HANDOVER = 30
+
+private fun sinceStart() = SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()
+
+private class TakenPictures(private val inner: TextureView.SurfaceTextureListener?, private val taken: () -> Unit) :
+    TextureView.SurfaceTextureListener {
+    override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
+        inner?.onSurfaceTextureAvailable(surface, width, height)
+    }
+    override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {
+        inner?.onSurfaceTextureSizeChanged(surface, width, height)
+    }
+    override fun onSurfaceTextureDestroyed(surface: SurfaceTexture) = inner?.onSurfaceTextureDestroyed(surface) ?: true
+    override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
+        inner?.onSurfaceTextureUpdated(surface)
+        taken()
+    }
 }
 
 private object HomeFilament {

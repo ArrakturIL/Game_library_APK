@@ -563,12 +563,15 @@ def main():
     label = material('Crisp text decal', tex=texture(Image.new('RGBA',(4,4),(0,0,0,0))),
                      blend=True, rough=.6)
     node('LabelPrototype', patch([quad(SQUARE)], label))
+    # Words and glyphs written on the things (HomePrint.kt): exactly the colours they were drawn in.
+    node('PrintPrototype', patch([quad(SQUARE)], material('Lettering', tex=texture(Image.new('RGBA', (4, 4), (0, 0, 0, 0))),
+                                                          flat=True, blend=True)))
 
     for prototype, prefix, count, unique in [
         ('Cubby', 'Cubby', 18, False), ('Beam', 'Beam', 20, False), ('Mask', 'Mask', 2, False),
         ('Medal', 'Medal', 3, False), ('RoundButton', 'RoundButton', 5, False),
         ('SpinePrototype', 'Spine', 52, True), ('SidePrototype', 'Side', 8, True),
-        ('LabelPrototype', 'Label', 60, True),
+        ('LabelPrototype', 'Label', 60, True), ('PrintPrototype', 'Print', 40, True),
     ]:
         proto = next(n for n in G['nodes'] if n['name'] == prototype)
         for i in range(count):

@@ -78,6 +78,7 @@ internal fun BookcaseWindow(
     visibleRows: Int,
     sceneUnit: Float,
     interactive: Boolean,
+    loading: Boolean,
     tilt: State<Offset>,
     state: LazyListState,
     bounds: MutableMap<String, androidx.compose.ui.geometry.Rect>,
@@ -87,8 +88,10 @@ internal fun BookcaseWindow(
     val home = LocalHomeRoom.current
     val useSceneLayout = home != null
     val filament = home?.shown == true
-    LaunchedEffect(home, filament, rows, hiddenId) {
+    LaunchedEffect(home, filament, rows, hiddenId, loading) {
         if (home == null || filament) return@LaunchedEffect
+        // An empty shelf is a whole room only when the library is known to be empty.
+        if (loading) { home.startupSpines = null; return@LaunchedEffect }
         snapshotFlow<Set<String>?> {
             val info = state.layoutInfo
             if (info.viewportSize.height == 0 || info.visibleItemsInfo.isEmpty()) return@snapshotFlow null
@@ -183,7 +186,7 @@ internal fun BookcaseWindow(
                                     val isVisible = hiddenId != id
                                     val isHit = hits == null || id in hits
                                     val press = remember(id) { MutableInteractionSource() }
-                                    Spine(game, unit = sceneUnit, filament = filament,
+                                    Spine(game, unit = sceneUnit, filament = useSceneLayout,
                                         lampDx = stand.lamps[index],
                                         openLeft = index == 0, openRight = index == cell.lastIndex,
                                         modifier = Modifier.width(stand.widths[index]).height(unity * spineHeight)

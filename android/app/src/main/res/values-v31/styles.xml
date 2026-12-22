@@ -1,0 +1,6 @@
+<resources>
+  <style name="PrototypeTheme" parent="PrototypeThemeBase">
+    <item name="android:windowSplashScreenBackground">@color/launch_dark</item>
+    <item name="android:windowSplashScreenAnimatedIcon">@drawable/launch_die</item>
+  </style>
+</resources>

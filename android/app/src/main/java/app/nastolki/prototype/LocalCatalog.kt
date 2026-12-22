@@ -142,7 +142,9 @@ internal fun LocalCatalog(store: CatalogStore, invite: String? = null, onInviteS
     var sound by remember { mutableStateOf(roomPrefs.getBoolean("sound", true)) }
     var local by remember { mutableStateOf<List<GameDocument>?>(null) }
     var readError by remember { mutableStateOf(false) }
-    LaunchedEffect(store, readRetry, viewId) {
+    LaunchedEffect(store, readRetry, viewId, shelfRestored) {
+        // Not before the last shelf is known: «Мои игры» were read and built only to be thrown away (owner, 22.12).
+        if (!shelfRestored) return@LaunchedEffect
         readError = false
         local = null
         store.observeLibrary(viewId).catch { readError = true }.collect { local = it }

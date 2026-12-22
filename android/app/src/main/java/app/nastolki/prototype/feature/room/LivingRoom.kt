@@ -279,7 +279,7 @@ internal fun LivingRoom(
         }) {
             HomeCabinet(layout, shelf)
             RoomArt(R.drawable.room_cab_frame, Modifier.roomPlace(layout.cabinet).homeFallback(), ContentScale.FillBounds)
-            BookcaseWindow(byId, rows, ids, flight?.id, highlightedId, layout.shelfRowsVisible, layout.unit, inputReady, tilt, shelf, bounds, { game ->
+            BookcaseWindow(byId, rows, ids, flight?.id, highlightedId, layout.shelfRowsVisible, layout.unit, inputReady, loading, tilt, shelf, bounds, { game ->
                 clickedFrom = bounds[game.id]?.let { game.id to it }
                 onSelect(game)
             }, Modifier.roomPlace(if (home != null) homeShelfWindow(layout) else layout.window))

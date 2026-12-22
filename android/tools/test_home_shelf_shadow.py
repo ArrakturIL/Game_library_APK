@@ -32,7 +32,7 @@ class ShelfShadowTest(unittest.TestCase):
 
     def test_nothing_on_the_shelves_or_the_table_is_left_out_of_the_light(self):
         for node in self.scene['nodes']:
-            if node['name'].startswith(('Mask', 'Shade_', 'Veil')):  # never seen
+            if node['name'].startswith(('Mask', 'Shade_', 'Veil', 'Print')):  # never seen
                 continue
             for part in self.scene['meshes'][node['mesh']]['primitives']:
                 self.assertNotIn('extensions', self.scene['materials'][part['material']], node['name'])

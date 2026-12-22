@@ -8,7 +8,7 @@ import app.nastolki.prototype.feature.room.home3d.homeFallback
 import app.nastolki.prototype.feature.room.home3d.homeObject
 import app.nastolki.prototype.feature.room.home3d.homePlate
 import app.nastolki.prototype.feature.room.home3d.SLAB_Z
-import app.nastolki.prototype.feature.room.home3d.homeTouch
+import app.nastolki.prototype.feature.room.home3d.homePrint
 import app.nastolki.prototype.feature.room.home3d.placed
 import app.nastolki.prototype.ui.paperInk
 import app.nastolki.prototype.ui.roomKurale
@@ -167,7 +167,7 @@ internal fun TableTitle(title: String, year: String, layout: RoomLayout, owner: 
     Box(Modifier.roomPlace(layout.detailTitle), contentAlignment = Alignment.Center) {
         RoomArt(R.drawable.room_nameplate, Modifier.matchParentSize().homeObject("Nameplate", OPENED_Z, .07f, arrives = true), ContentScale.FillBounds)
         // Lifted off the lower rim: with the owner added the small line sat on the brass edge (owner, 18.12).
-        Column(Modifier.homeTouch(OPENED_Z).padding(start = (34 * u).dp, end = (34 * u).dp, top = (10 * u).dp, bottom = (8 * u).dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.homePrint(OPENED_Z, arrives = true).padding(start = (34 * u).dp, end = (34 * u).dp, top = (10 * u).dp, bottom = (8 * u).dp), horizontalAlignment = Alignment.CenterHorizontally) {
             // A long title goes to two lines instead of being cut (owner, 18.12: «…Туманно»), clear of the crest on the rim.
             FittedSceneText(title, roomTitle, 24f, 10f, u, Modifier.heightIn(max = ((if (year.isBlank() && owner == null) 44f else 25f) * u).dp),
                 lineHeight = 1f, twoLinesBelow = 13f)
@@ -207,10 +207,10 @@ internal fun TableStats(game: GameDocument, layout: RoomLayout) {
                     val narrow = number.length >= 5
                     FittedSceneText(number, roomCaption.copy(color = medalInk, shadow = null, letterSpacing = (-.2f * u).sp),
                         medalFontSize(number), 8f, u,
-                        Modifier.homeTouch(.48f, coin).widthIn(max = ((if (narrow) 34f else 31f) * u).dp)
+                        Modifier.homePrint(.48f, coin, arrives = true).widthIn(max = ((if (narrow) 34f else 31f) * u).dp)
                             .graphicsLayer { scaleX = if (narrow) .84f else 1f })
                 }
-                Text(label, Modifier.homeTouch(.48f, coin).wrapContentWidth(unbounded = true), style = roomCaption.copy(fontFamily = roomHand, color = goldText, fontSize = (11.5f * u).sp, lineHeight = (12f * u).sp))
+                Text(label, Modifier.wrapContentWidth(unbounded = true).homePrint(.48f, coin, arrives = true), style = roomCaption.copy(fontFamily = roomHand, color = goldText, fontSize = (11.5f * u).sp, lineHeight = (12f * u).sp))
             }
             if (right) RoomArt(art, icon)
         }
@@ -221,7 +221,7 @@ internal fun TableStats(game: GameDocument, layout: RoomLayout) {
             RoomArt(R.drawable.room_cards, Modifier.size((32 * u).dp, (36 * u).dp).homeObject("Cards", SLAB_Z + .12f, .10f, lit = true, arrives = true))
             // Shrinks before it cuts (owner, 18.12: «Детективы · К…»).
             FittedSceneText(f.categories.split(',').joinToString(" · ") { it.trim() },
-                roomCaption.copy(fontFamily = roomHand, color = goldText), 17f, 11f, u, Modifier.homeTouch(SLAB_Z))
+                roomCaption.copy(fontFamily = roomHand, color = goldText), 17f, 11f, u, Modifier.homePrint(SLAB_Z, arrives = true))
         }
     }
 }
@@ -235,7 +235,7 @@ internal fun TableDlc(dlc: List<GameDocument>, base: GameDocument?, layout: Room
     val u = layout.unit
     val label = when { base != null -> "дополнение к"; dlc.size > 1 -> "дополнения:"; else -> "дополнение:" }
     Box(Modifier.roomPlace(layout.rect(30f, 596f + layout.selectedMid, 330f, 76f)), contentAlignment = Alignment.TopCenter) {
-        FlowRow(Modifier.homePlate(1).homeTouch(SLAB_Z).padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+        FlowRow(Modifier.homePlate(1).homePrint(SLAB_Z, arrives = true).padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
             Text(label, style = roomCaption.copy(fontFamily = roomHand, fontSize = (14 * u).sp, color = goldText))
             for (g in targets) Text(g.title, Modifier.paperPress(label = "Положить на стол «${g.title}»") { onOpen(g) },
                 style = roomCaption.copy(fontFamily = roomKurale, fontSize = (14.5f * u).sp, color = Color(0xFFFFE3A3),
@@ -252,7 +252,7 @@ internal fun TableNote(note: String, layout: RoomLayout, onOpen: () -> Unit) {
         RoomArt(R.drawable.room_note, Modifier.matchParentSize().homeObject("Note", OPENED_Z, .025f, arrives = true), ContentScale.FillBounds)
         RoomArt(R.drawable.room_pin, Modifier.align(Alignment.TopCenter).size((22 * u).dp, (25 * u).dp)
             .homeObject("Pin", OPENED_Z + .06f, .058f, lit = true, arrives = true))
-        Column(Modifier.homeTouch(OPENED_Z).padding(start = (20 * u).dp, top = (29 * u).dp, end = (20 * u).dp, bottom = (15 * u).dp)) {
+        Column(Modifier.homePrint(OPENED_Z, arrives = true).padding(start = (20 * u).dp, top = (29 * u).dp, end = (20 * u).dp, bottom = (15 * u).dp)) {
             Text(note, style = paperInk.copy(fontSize = (13 * u).sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
             Text("читать", Modifier.align(Alignment.End), style = paperInk.copy(fontSize = (11 * u).sp))
         }
@@ -267,9 +267,9 @@ internal fun TableAction(label: String, icon: String, modifier: Modifier, onClic
         RoomArt(R.drawable.room_roundbtn, Modifier.matchParentSize()
             .homeObject(if (icon == "heart") "RoundButton_0" else "RoundButton_1", OPENED_Z, .056f, arrives = true))
         // GameOnTable.tsx: pencil 20, heart 22; a favourite heart is filled red with a light rim.
-        if (icon == "heart") RoomIcon(RoomIcon.HEART, if (active) Color(0xFFFFD9A0) else Color(0xFFF6D58E), Modifier.homeTouch(OPENED_Z).size(22.dp),
+        if (icon == "heart") RoomIcon(RoomIcon.HEART, if (active) Color(0xFFFFD9A0) else Color(0xFFF6D58E), Modifier.homePrint(OPENED_Z, arrives = true).size(22.dp),
             fill = if (active) Color(0xFFD8402C) else null)
-        else RoomGlyph(icon, Modifier.homeTouch(OPENED_Z).size(20.dp))
+        else RoomGlyph(icon, Modifier.homePrint(OPENED_Z, arrives = true).size(20.dp))
     }
 }
 

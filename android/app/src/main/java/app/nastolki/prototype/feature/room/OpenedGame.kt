@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.sp
 import app.nastolki.prototype.R
 import app.nastolki.prototype.data.catalog.GameDocument
 import app.nastolki.prototype.feature.room.home3d.homeObject
-import app.nastolki.prototype.feature.room.home3d.homeTouch
+import app.nastolki.prototype.feature.room.home3d.homePrint
 import app.nastolki.prototype.feature.shelves.LocalShelfMarks
 import app.nastolki.prototype.ui.PlayedPill
 import app.nastolki.prototype.ui.RoomArt
@@ -69,7 +69,7 @@ internal fun OpenedGame(
             .paperPress(label = "Играем: блокнот счёта") { acts.play(game) },
             horizontalAlignment = Alignment.CenterHorizontally) {
             RoomArt(R.drawable.room_quill, Modifier.size((50 * u).dp).homeObject("Quill", OPENED_Z, .04f, arrives = true))
-            Text("играем", Modifier.homeTouch(OPENED_Z), style = roomCaption.copy(fontSize = (13 * u).sp, fontFamily = roomHand))
+            Text("играем", Modifier.homePrint(OPENED_Z, arrives = true), style = roomCaption.copy(fontSize = (13 * u).sp, fontFamily = roomHand))
         }
         // Captures an upward flick on the physical box without making the background or tools drag targets.
         Box(Modifier.roomPlace(layout.openBox).pointerInput(game.id) {
@@ -83,7 +83,7 @@ internal fun OpenedGame(
             RoomNavControl("На полку", "back", u, action = acts.close)
             if (own) PlayedPill(fields.played == "yes", u, { acts.played(game) },
                 Modifier.padding(bottom = (14 * u).dp).width((176 * u).dp).height((59 * u).dp),
-                Modifier.homeObject("FindButton", .40f, .080f, lit = true, arrives = true), Modifier.homeTouch(.40f))
+                Modifier.homeObject("FindButton", .40f, .080f, lit = true, arrives = true), Modifier.homePrint(.40f, arrives = true))
             RoomNavControl("Ещё раз", "die", u, enabled = canRoll, action = acts.roll)
         }
     }

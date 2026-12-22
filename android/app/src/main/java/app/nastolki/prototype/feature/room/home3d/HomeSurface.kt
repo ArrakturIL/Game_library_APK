@@ -30,12 +30,20 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.nastolki.prototype.feature.room.LocalRoomReady
 import app.nastolki.prototype.feature.shelves.chest.ChestCache
 import app.nastolki.prototype.ui.LocalRoomShown
 import app.nastolki.prototype.ui.RoomRect
 import android.util.Log
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val CONTACT_PROPS = setOf("Weight", "Hourglass", "Meeple", "Die", "Age", "Cards", "Played", "Owner")
+
+/** A view that is not drawn at all never takes its picture: the room then came up as a bare wall for a few frames. */
+private const val UNSEEN = .004f
+/** How long the first look at the room waits for the covers on the side shelves. */
+private const val SIDES_WAIT_MS = 1_500L
 
 internal val LocalHomeRoom = compositionLocalOf<HomeRoomState?> { null }
 
@@ -52,6 +60,13 @@ internal class HomeRoomState {
     /** The box of the opened game, from the moment it leaves the shelf until it is back. */
     var openBox by mutableStateOf<HomeOpenBox?>(null)
     var startupSpines by mutableStateOf<Set<String>?>(null)
+    /** Boxes the side shelves are going to hold, by side. Their covers may have to come from the network. */
+    val startupSides = mutableStateMapOf<Boolean, Set<String>>()
+    private val prints = mutableSetOf<Int>()
+
+    /** A free picture for a word or a glyph on the things, or null when all are in use. */
+    fun takePrint(): Int? = (0 until HOME_PRINTS).firstOrNull(prints::add)
+    fun freePrint(slot: Int) { prints.remove(slot) }
 
     fun put(key: Any, next: List<HomeDraw>) {
         if (parts[key] != next) parts[key] = next
@@ -84,18 +99,20 @@ internal class HomeRoomState {
     private var rested = emptyMap<String, HomeDraw>()
 
     /** Depths of the things beside an opened game, for their labels. */
-    private val openedDepths by derivedStateOf { opened(1f, resting()).associate { it.node to it.z } }
+    private val openedDepths by derivedStateOf { opened(1f, resting(printed = false)).associate { it.node to it.z } }
 
     fun depth(z: Float, tabletop: String?): Float = tabletop?.let { seats[it]?.z ?: openedDepths[it] } ?: z
 
     /** [frame] for the scene: leaning the phone changes only the camera, so the same list is handed over again. */
     val picture by derivedStateOf { frame() }
 
-    private fun resting(): List<HomeDraw> {
+    private fun resting(printed: Boolean = true): List<HomeDraw> {
         val seated = seats
         return listOf(HomeDraw("Wall", surface.copy(left = -surface.width * .11f, top = -8f,
             width = surface.width * 1.22f, height = surface.height + 16f), -.70f, .03f)) +
-            (parts.values.flatten() + sliding?.invoke().orEmpty()).map { seated[it.node] ?: it }
+            (parts.values.flatten() + sliding?.invoke().orEmpty()).mapNotNull {
+                if (it.on == null) seated[it.node] ?: it else if (printed) it.copy(z = depth(it.z, it.on)) else null
+            }
     }
 
     /** What an opened game adds to the room at [p] of its opening. */
@@ -134,6 +151,7 @@ internal fun HomeRoomSurface(tilt: State<Offset>, enabled: Boolean, content: @Co
     var engine by remember { mutableStateOf<HomeScene?>(null) }
     var failed by remember { mutableStateOf(false) }
     var sequence by remember { mutableStateOf(Offset.Zero) }
+    var patient by remember { mutableStateOf(true) }
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val onScreen by rememberUpdatedState(LocalRoomShown.current)
@@ -152,6 +170,7 @@ internal fun HomeRoomSurface(tilt: State<Offset>, enabled: Boolean, content: @Co
             lifecycle.removeObserver(observer)
             room.shown = false
             room.startupSpines = null
+            room.startupSides.clear()
             engine = null
             s?.destroy()
         }
@@ -161,13 +180,19 @@ internal fun HomeRoomSurface(tilt: State<Offset>, enabled: Boolean, content: @Co
     }
     LaunchedEffect(engine) {
         val s = engine ?: return@LaunchedEffect
+        launch { delay(SIDES_WAIT_MS); patient = false }
         snapshotFlow {
             val raw = if (HomeFilm.on) sequence else tilt.value
-            Triple(room.picture, HomeTilt(raw.x, -raw.y), room.startupSpines)
+            Triple(room.picture, HomeTilt(raw.x, -raw.y),
+                room.startupSpines?.plus(if (patient) room.startupSides.values.flatten() else emptyList()))
         }.collect { (nodes, pose, startupSpines) ->
             if (HomeFilm.on || pose.significantFrom(room.tilt)) room.tilt = pose
             s.update(nodes, room.tilt, force = HomeFilm.on, startupSpines = startupSpines)
         }
+    }
+    val ready = LocalRoomReady.current
+    LaunchedEffect(room.shown, supported, failed, onScreen) {
+        if (room.shown || !supported || failed || !onScreen) ready()
     }
     LaunchedEffect(engine, room.shown) {
         val s = engine
@@ -184,7 +209,7 @@ internal fun HomeRoomSurface(tilt: State<Offset>, enabled: Boolean, content: @Co
                 modifier = Modifier.matchParentSize().onGloballyPositioned {
                     room.origin = it.positionInRoot()
                     room.surface = RoomRect(0f, 0f, it.size.width.toFloat(), it.size.height.toFloat())
-                }.graphicsLayer { alpha = if (room.shown) 1f else 0f },
+                }.graphicsLayer { alpha = if (room.shown) 1f else UNSEEN },
             )
         }
         CompositionLocalProvider(LocalHomeRoom provides room.takeIf { supported && !failed }) {

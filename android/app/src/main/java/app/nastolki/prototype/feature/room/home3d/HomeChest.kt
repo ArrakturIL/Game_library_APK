@@ -51,6 +51,7 @@ internal class HomeChestBaker(private val context: Context, private val density:
 
     suspend fun bake(spec: HomeChestSpec): ChestFinish {
         finishes.get(spec)?.let { return it }
+        withContext(Dispatchers.IO) { ChestDisk.read(context, spec) }?.let { finishes.put(spec, it); return it }
         val (w, h) = spec.width to spec.height
         val photo = if (spec.cover.isBlank()) null else withContext(Dispatchers.IO) { catalogCover(context, spec.cover) }
         // Compose and Android's glyph caches cannot be shared across worker threads.
@@ -58,7 +59,10 @@ internal class HomeChestBaker(private val context: Context, private val density:
         else ChestCache.titleMask(spec.title, w, h, spec.unit, measurer, density)
         return withContext(Dispatchers.Default) {
             finishes.get(spec) ?: boxFinish(spec.title, spec.color, w, h, spec.unit, spec.lampDx, photo, mask)
-                .also { finishes.put(spec, it) }
+                .also {
+                    finishes.put(spec, it)
+                    if (photo != null || spec.cover.isBlank()) ChestDisk.write(context, spec, it)
+                }
         }
     }
 
@@ -108,7 +112,7 @@ internal fun Modifier.homeChest(game: GameDocument, slot: Int, unit: Float, visi
     val f = finish
     place.push = {
         val r = place.rect
-        room.put(key, if (!visible || r == null || f == null) emptyList() else chestDraws(slot, side, r, light, f))
+        room.put(key, if (!visible || r == null) emptyList() else chestDraws(slot, side, r, light, f, body.toArgb()))
     }
     SideEffect { place.push() }
     return onGloballyPositioned { coords ->
@@ -118,14 +122,21 @@ internal fun Modifier.homeChest(game: GameDocument, slot: Int, unit: Float, visi
         // in the same frame, and the scene's masks cut what is past the crown and the plinth.
         place.rect = RoomRect(at.x, at.y, coords.size.width.toFloat(), coords.size.height.toFloat())
         place.push()
-    }.drawWithContent { if (!room.shown || finish == null) drawContent() }
+    }.drawWithContent { if (!room.shown) drawContent() }
 }
 
-private fun chestDraws(slot: Int, side: Boolean, rect: RoomRect, light: Float, finish: ChestFinish) = buildList {
+private val unpaintedBoxes = mutableMapOf<Int, Bitmap>()
+
+/** A box whose finish is still being baked is already a solid one of its colour, not the flat drawing of 2D times. */
+private fun unpainted(color: Int): Bitmap = unpaintedBoxes.getOrPut(color) {
+    Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
+}
+
+private fun chestDraws(slot: Int, side: Boolean, rect: RoomRect, light: Float, finish: ChestFinish?, color: Int) = buildList {
     val z = if (side) HOME_SIDE_Z else HOME_SPINE_Z
     add(HomeDraw(if (side) "Side_$slot" else "Spine_$slot", rect, z, if (side) .24f else .20f,
-        light, image = finish.front, lit = true))
-    if (finish.label != null) add(HomeDraw("Label_${if (side) 52 + slot else slot}", rect, z + .002f, .01f,
+        light, image = finish?.front ?: unpainted(color), lit = true, bare = finish == null))
+    if (finish?.label != null) add(HomeDraw("Label_${if (side) 52 + slot else slot}", rect, z + .002f, .01f,
         light, image = finish.label))
 }
 

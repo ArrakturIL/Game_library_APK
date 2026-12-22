@@ -28,10 +28,11 @@ internal fun BoxColorProvider(games: List<GameDocument>, content: @Composable ()
     val context = LocalContext.current.applicationContext
     val colors = remember { mutableStateMapOf<String, Int?>() }
     val urls = remember(games) { games.map { it.fields().coverUrl }.filter(String::isNotBlank).distinct() }
+    // Known colours are there before the first box: painted in the palette first, every box was baked twice.
+    remember(context, urls) { persistedCoverColors(context, urls.filterNot(colors::containsKey)).also(colors::putAll) }
     LaunchedEffect(context, urls) {
         val desired = urls.toHashSet()
         colors.keys.filterNot(desired::contains).forEach { colors.remove(it) }
-        colors.putAll(withContext(Dispatchers.IO) { persistedCoverColors(context, urls) })
         for (url in urls) if (!colors.containsKey(url)) {
             colors[url] = withContext(Dispatchers.IO) { cachedOrComputeCoverColor(context, url) }
         }

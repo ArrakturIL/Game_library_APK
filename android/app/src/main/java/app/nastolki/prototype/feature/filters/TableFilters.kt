@@ -1,7 +1,7 @@
 package app.nastolki.prototype.feature.filters
 
 import app.nastolki.prototype.feature.room.home3d.homeHit
-import app.nastolki.prototype.feature.room.home3d.homeTouch
+import app.nastolki.prototype.feature.room.home3d.homePrint
 import app.nastolki.prototype.feature.room.home3d.homeObject
 import app.nastolki.prototype.feature.room.home3d.LocalHomeRoom
 import app.nastolki.prototype.ui.paperPress
@@ -150,8 +150,9 @@ internal fun TableObjects(
             val label = listOf("игроки", "время", "сложность", "возраст", "категории", "играли", "чьи")[index]
             val mesh = listOf("Meeple", "Hourglass", "Weight", "Age", "Cards", "Played", "Owner")[index]
             val press = remember(kind) { MutableInteractionSource() }
+            val faded = if (value == null && !filters.isEmpty) .55f else 1f
             Column(Modifier.width((art.slotWidth * unit).dp).height((58 * unit).dp)
-                .alpha(if (value == null && !filters.isEmpty) .55f else 1f)
+                .alpha(faded)
                 .homeHit(.60f, enabled, mesh) { itemTap(); onFilter(kind) }
                 .liftOnPress(press, 4.dp, .06f)
                 .semantics { contentDescription = label }
@@ -165,14 +166,14 @@ internal fun TableObjects(
                 }
                 Box(imageBox, contentAlignment = Alignment.Center) {
                     RoomArt(kind.art, Modifier.matchParentSize().homeObject(mesh, .60f, .125f,
-                        light = if (value == null && !filters.isEmpty) .55f else 1f, lit = true))
+                        light = faded, lit = true))
                     if (isMedal) {
-                        Text(if (kind == FilterKind.OWNER) "☺" else "✓", Modifier.homeTouch(.60f, mesh),
+                        Text(if (kind == FilterKind.OWNER) "☺" else "✓", Modifier.homePrint(.60f, mesh, faded),
                             style = roomCaption.copy(fontSize = (art.medalGlyphSize * unit).sp,
                                 shadow = null, color = medalInk, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
                     }
                 }
-                val caption = Modifier.homeTouch(.60f, mesh).padding(top = (2 * unit).dp)
+                val caption = Modifier.homePrint(.60f, mesh, faded).padding(top = (2 * unit).dp)
                 if (value == null) {
                     PwaTableCaption(label, hasOwners, unit, caption)
                 } else {
@@ -201,7 +202,7 @@ internal fun TableObjects(
             })
             // The caption gets the height its neighbours have left; with more, the die and its word stood above the line.
             PwaTableCaption("случайно", hasOwners, unit,
-                Modifier.homeTouch(.60f, "Die").padding(top = (2 * unit).dp).height(((56 - art.imageHeight) * unit).dp))
+                Modifier.homePrint(.60f, "Die").padding(top = (2 * unit).dp).height(((56 - art.imageHeight) * unit).dp))
         }
     }
 }

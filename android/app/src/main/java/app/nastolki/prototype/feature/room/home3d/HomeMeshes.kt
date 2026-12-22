@@ -25,6 +25,12 @@ internal data class HomeDraw(
     /** Belongs to the opened game and comes in with it, see [HomeMove.arriving]. */
     val arrives: Boolean = false,
     val model: HomeModel? = null,
+    /** Stands in for something that is still being painted. */
+    val bare: Boolean = false,
+    /** Moves with the cabinet, whatever the node's name. */
+    val staged: Boolean = false,
+    /** Lettering: the thing it is written on, or an empty name when its own depth is already right. */
+    val on: String? = null,
 )
 
 /** Move and reuse a bounded pool; neither layer creation nor texture decoding runs in the render loop. */
@@ -40,7 +46,9 @@ internal class HomeMeshes(
     private val sampler = TextureSampler(TextureSampler.MinFilter.LINEAR, TextureSampler.MagFilter.LINEAR,
         TextureSampler.WrapMode.CLAMP_TO_EDGE).apply { anisotropy = 4f }
 
-    fun update(draws: List<HomeDraw>, p: HomeProjection) {
+    fun update(all: List<HomeDraw>, p: HomeProjection) {
+        // Lettering without a picture yet is still drawn by Compose.
+        val draws = all.filterNot { it.bare && it.image == null }
         val names = draws.mapTo(mutableSetOf(), HomeDraw::node)
         for (previous in (active.keys - names)) {
             scene.removeEntity(seen.getValue(previous))
@@ -66,11 +74,16 @@ internal class HomeMeshes(
                     renderable.setPriority(handle, 1)
                     renderable.getMaterialInstanceAt(handle, 0).setColorWrite(false)
                 }
+                // Lettering is never cut by the relief it is written on. Only what goes away with the cabinet can be covered.
+                if (d.on != null) {
+                    renderable.setPriority(handle, if (d.staged) 4 else 7)
+                    renderable.getMaterialInstanceAt(handle, 0).setDepthCulling(d.staged)
+                }
                 scene.addEntity(id)
                 // Under its twin's shadow the thing itself would be dark all over.
                 renderable.setCastShadows(handle, d.lit && !twin)
                 // Soft (variance) shadows also draw every receiver into the map: a plate that must not cast may not receive.
-                renderable.setReceiveShadows(handle, !twin && !d.node.startsWith("Mask_") && (d.lit || !d.arrives))
+                renderable.setReceiveShadows(handle, !twin && d.on == null && !d.node.startsWith("Mask_") && (d.lit || !d.arrives))
             }
             if (prev != d) {
                 val mat = renderable.getMaterialInstanceAt(handle, 0)
@@ -94,6 +107,7 @@ internal class HomeMeshes(
                 .setParameter("baseColorFactor", r * d.light, g * d.light, b * d.light, alpha)
         // These lie on the sloped felt of an opened game and face the lamp.
         if (d.node.startsWith("Stat_")) return paint(0, .8f)
+        if (d.on != null) return renderable.getMaterialInstanceAt(handle, 0).setParameter("baseColorFactor", 1f, 1f, 1f, d.light)
         when (d.node) {
             "Note" -> paint(0, .5f)
             // Its light is how dark it is.

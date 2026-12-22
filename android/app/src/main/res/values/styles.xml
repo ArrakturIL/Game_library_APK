@@ -1,8 +1,11 @@
 <resources>
-  <style name="PrototypeTheme" parent="android:style/Theme.Material.NoActionBar">
-    <item name="android:windowBackground">#23170F</item>
+  <!-- The launch picture (LaunchCover.kt paints the same colour). -->
+  <color name="launch_dark">#1C0F09</color>
+  <style name="PrototypeThemeBase" parent="android:style/Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@color/launch_dark</item>
     <item name="android:statusBarColor">@android:color/transparent</item>
     <item name="android:navigationBarColor">@android:color/transparent</item>
     <item name="android:windowLightStatusBar">false</item>
   </style>
+  <style name="PrototypeTheme" parent="PrototypeThemeBase" />
 </resources>

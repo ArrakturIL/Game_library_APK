@@ -33,8 +33,10 @@ internal class HomeMove(
         draw.node == "Wall" -> draw.copy(rect = scaled(draw.rect, surface.width / 2f, surface.height / 2f, 1f + .08f * p, 0f),
             z = draw.z - CABINET_BACK * p)
         draw.node == "Table" -> laid(draw, p, surface)
+        // The medals come in their own way; what is written on them shows once they are there.
+        draw.arrives && !draw.on.isNullOrEmpty() -> draw.copy(light = draw.light * ((arrived(p) - .85f) / .15f).coerceIn(0f, 1f))
         draw.arrives -> arriving(draw, p, surface)
-        CABINET.any(draw.node::startsWith) ->
+        draw.staged || CABINET.any(draw.node::startsWith) ->
             draw.copy(rect = scaled(draw.rect, pivotX, pivotY, 1f + p, shift * p), z = draw.z - CABINET_BACK * p)
         else -> draw
     }
