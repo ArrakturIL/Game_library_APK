@@ -19,6 +19,16 @@ class TiltFollowerTest {
         }
     }
 
+    @Test fun theLeanHasNoWallWhereAPhoneIsUsuallyHeld() {
+        assertEquals(0f, softLean(0f), 0f)
+        var before = softLean(-3f)
+        for (i in -29..30) {
+            val now = softLean(i / 10f)
+            assertTrue("still moving at $i", now > before && now < 1f && now - before < .101f)
+            before = now
+        }
+    }
+
     @Test fun betweenReadingsTheRoomKeepsMovingEvenly() {
         val room = TiltFollower()
         room.point(Offset(1f, 0f))

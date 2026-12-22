@@ -31,6 +31,16 @@ class HomeMoveTest {
         assertEquals(layout.worldOriginY + (layout.cabinet.top - layout.worldOriginY) * 2f + layout.selectionShift, box.top, .01f)
     }
 
+    @Test fun everythingNailedToTheCabinetGoesWithIt() {
+        val at = RoomRect(20f, 180f, 57f, 17f)
+        val shelf = move.at(draw("Beam_5", at, .19f), 1f, screen)
+        for (node in listOf("Cubby_0", "Mask_0", "Spine_3", "Side_1", "Label_52", "Sign_0", "Sign_1")) {
+            val part = move.at(draw(node, at, .19f), 1f, screen)
+            assertEquals(node, shelf.rect, part.rect)
+            assertEquals(node, shelf.z, part.z, 0f)
+        }
+    }
+
     @Test fun theEnlargedTablePassesInFrontOfTheWholeCabinet() {
         val crown = move.at(draw("Beam_5", layout.cabinet, .19f), 1f, screen)
         val table = move.at(draw("Table", layout.table, .48f).copy(depth = TABLE_DEPTH), 1f, screen)

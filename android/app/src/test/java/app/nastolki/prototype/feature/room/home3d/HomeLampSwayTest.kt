@@ -12,12 +12,14 @@ class HomeLampSwayTest {
         return frames
     }
 
-    @Test fun theLampSwingsPastTheHandAndThenStopsAskingForFrames() {
+    @Test fun theLampFollowsTheHandWithoutSwingingPastAndThenRests() {
         val lamp = HomeLampSway()
         val tilt = HomeTilt(.5f, 0f)
         var peak = 0f
+        lamp.step(tilt, 1f / 60f)
+        assertTrue("it starts gently: ${lamp.x}", lamp.x < .01f)
         repeat(120) { lamp.step(tilt, 1f / 60f); peak = maxOf(peak, lamp.x) }
-        assertTrue("it hangs on a chain, not on a rail: $peak", peak > .6f)
+        assertTrue("the shadows must not jerk back: $peak", peak < .515f)
         assertTrue(lamp.run(tilt, 10f, 60) < 480)
         assertEquals(.5f, lamp.x, 0f)
         assertFalse(lamp.step(tilt, 1f / 60f))
