@@ -9,13 +9,20 @@ import org.junit.Test
 class HomeMoveTest {
     private val layout = RoomLayout(412f, 915f)
     private val screen = RoomRect(0f, 0f, 412f, 915f)
-    private val move = HomeMove({ 1f }, 206f, layout.worldOriginY, layout.selectionShift, layout.focusedTable)
+    private val move = HomeMove({ 1f }, 206f, layout.worldOriginY, layout.selectionShift, layout.focusedTable,
+        layout.cabinet, HomeOpened(layout, 1f, HomePoint(0f, 0f)))
     private fun draw(node: String, rect: RoomRect, z: Float) = HomeDraw(node, rect, z, .1f)
 
-    @Test fun theTableEndsWhereTheFlatRoomPutsIt() {
-        val table = move.at(draw("Table", layout.table, .48f), 1f, screen)
-        assertEquals(layout.focusedTable.left, table.rect.left, .01f)
-        assertEquals(layout.focusedTable.bottom, table.rect.bottom, .01f)
+    @Test fun theFeltKeepsItsLinesOfTheFlatRoomThoughItGoesDeep() {
+        val table = move.at(draw("Table", layout.table, .48f).copy(depth = TABLE_DEPTH), 1f, screen)
+        val lens = HomeProjection(screen.width, screen.height)
+        fun line(share: Float, back: Float): Float {
+            val y = lens.unproject(206f, table.rect.centerY + share * table.rect.height, table.z).y
+            return lens.project(HomeVector(0f, y, table.z - back * table.depth), HomeTilt()).y
+        }
+        val flat = layout.focusedTable
+        assertEquals(flat.centerY + FELT_NEAR * flat.height, line(FELT_NEAR, FELT_FRONT), 2f)
+        assertEquals(flat.centerY - FELT_FAR * flat.height, line(-FELT_FAR, FELT_BACK), 2f)
     }
 
     @Test fun theCabinetGrowsTwiceAroundTheSamePointAsTheComposeLayer() {
@@ -26,7 +33,8 @@ class HomeMoveTest {
 
     @Test fun theEnlargedTablePassesInFrontOfTheWholeCabinet() {
         val crown = move.at(draw("Beam_5", layout.cabinet, .19f), 1f, screen)
-        val tableBack = .48f - .42f
+        val table = move.at(draw("Table", layout.table, .48f).copy(depth = TABLE_DEPTH), 1f, screen)
+        val tableBack = table.z - table.depth
         assertTrue(crown.z < tableBack)
     }
 
