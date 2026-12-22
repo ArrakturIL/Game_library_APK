@@ -361,6 +361,10 @@ def lamp_panel(name, art):
     return i
 
 
+# They lie so close to the felt that a shadow map cannot reliably tell the two apart.
+SHADED = ('Age', 'Cards', 'Played', 'Owner', 'Die')
+
+
 def main():
     wood = material('Walnut', (.17, .062, .029, 1))
     gold = material('Brass', (.64, .31, .09, 1), metal=.65, rough=.31)
@@ -531,6 +535,14 @@ def main():
                 mid = add('meshes', name=name,
                           primitives=[dict(source[0], material=unique_id), *source[1:]])
             G['scenes'][0]['nodes'].append(add('nodes', name=name, mesh=mid))
+
+    # Shadow-only twins (HomeShades moves them towards the lamp): the same geometry in a material of their own,
+    # because the app turns its colour and depth off.
+    shade = material('Shadow only', (0, 0, 0, 1), flat=True)
+    for name in SHADED:
+        solid = next(n for n in G['nodes'] if n['name'] == name)
+        parts = [dict(part, material=shade) for part in G['meshes'][solid['mesh']]['primitives']]
+        node('Shade_' + name, *parts)
 
     G['buffers'] = [{'byteLength': len(DATA)}]
     doc = json.dumps(G, separators=(',', ':')).encode()

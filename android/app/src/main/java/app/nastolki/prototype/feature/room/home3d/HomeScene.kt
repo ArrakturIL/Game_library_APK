@@ -173,6 +173,7 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
         camera.setProjection(HomeProjection.FOV, viewport.width.toDouble() / viewport.height, .02, 40.0, Camera.Fov.VERTICAL)
         camera.lookAt(eye.x.toDouble(), eye.y.toDouble(), eye.z.toDouble(), 0.0, 0.0, 0.0, 0.0, 1.0, 0.0)
         val swinging = if (HomeFilm.on) { light.settle(tilt); false } else light.swing(tilt, frameTimeNanos)
+        meshes.shades.follow(light.lamp)
         if (!HomeFilm.on && !warming && !first && pace.late(frameTimeNanos, swinging)) {
             HomeLight.lighten(view)
             Log.i(HOME_RENDERER_TAG, "Slow frames: corners are no longer darkened")

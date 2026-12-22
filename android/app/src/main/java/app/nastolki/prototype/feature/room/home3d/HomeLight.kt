@@ -120,9 +120,12 @@ internal class HomeLight(private val engine: Engine, private val scene: Scene) {
         return moving
     }
 
+    /** Where the low lamp hangs now. */
+    val lamp get() = HomeVector(-7f, .9f + 1.2f * sway.y, 4f + 1.4f * sway.x)
+
     private fun place() {
         manager.setPosition(manager.getInstance(overhead), .7f - 1.3f * sway.x, 4.1f, 2.6f + .5f * sway.y)
-        manager.setPosition(manager.getInstance(low), -7f, .9f + 1.2f * sway.y, 4f + 1.4f * sway.x)
+        lamp.let { manager.setPosition(manager.getInstance(low), it.x, it.y, it.z) }
     }
 
     fun destroy() {

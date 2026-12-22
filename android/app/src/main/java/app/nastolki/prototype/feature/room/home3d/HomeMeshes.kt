@@ -30,6 +30,7 @@ internal class HomeMeshes(
 ) {
     private val transform = engine.transformManager
     private val renderable = engine.renderableManager
+    val shades = HomeShades(engine, scene, asset)
     private val seen = mutableMapOf<String, Int>()
     private val active = mutableMapOf<String, HomeDraw>()
     private val bound = mutableMapOf<Pair<String, String>, Pair<Bitmap, Texture>>()
@@ -41,6 +42,7 @@ internal class HomeMeshes(
         for (previous in (active.keys - names)) {
             scene.removeEntity(seen.getValue(previous))
             active.remove(previous)
+            shades.remove(previous)
         }
         for (d in draws) {
             val id = seen.getOrPut(d.node) { asset.getFirstEntityByName(d.node) }
@@ -49,6 +51,7 @@ internal class HomeMeshes(
             if (handle == 0) continue
             val model = matrix(p, d)
             transform.setTransform(transform.getInstance(id), model)
+            val twin = shades.put(d.node, model)
             val prev = active[d.node]
             if (prev == null) {
                 // The wall and the table are painted in a channel of their own, before
@@ -60,8 +63,9 @@ internal class HomeMeshes(
                     renderable.getMaterialInstanceAt(handle, 0).setColorWrite(false)
                 }
                 scene.addEntity(id)
-                renderable.setCastShadows(handle, d.lit)
-                renderable.setReceiveShadows(handle, !d.node.startsWith("Mask_"))
+                // Under its twin's shadow the thing itself would be dark all over.
+                renderable.setCastShadows(handle, d.lit && !twin)
+                renderable.setReceiveShadows(handle, !twin && !d.node.startsWith("Mask_"))
             }
             if (prev != d) {
                 val mat = renderable.getMaterialInstanceAt(handle, 0)
@@ -121,6 +125,7 @@ internal class HomeMeshes(
     }
 
     fun clear() {
+        shades.clear()
         active.keys.forEach { scene.removeEntity(seen.getValue(it)) }
         bound.values.forEach { engine.destroyTexture(it.second) }
         active.clear()
