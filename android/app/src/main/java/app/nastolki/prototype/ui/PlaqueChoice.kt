@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
@@ -35,6 +36,11 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.nastolki.prototype.R
+import app.nastolki.prototype.ui.relief.Relief
+import app.nastolki.prototype.ui.relief.ReliefArt
+import app.nastolki.prototype.ui.relief.ReliefSlice
+import app.nastolki.prototype.ui.relief.relief
+import app.nastolki.prototype.ui.relief.rememberRelief
 
 /**
  * A choice in a sheet as a wooden plaque with brass corners (owner chose variant А for «Добавить», 12.12): the
@@ -45,14 +51,15 @@ import app.nastolki.prototype.R
 internal fun ArtChoice(title: String, hint: String, selected: Boolean = false, icon: String? = null, onClick: () -> Unit) {
     val tap = roomTap(Sfx.CARD, .3f)
     val plaque = ImageBitmap.imageResource(R.drawable.room_plaque)
-    val medal = ImageBitmap.imageResource(R.drawable.room_roundbtn)
+    val carved = rememberRelief(Relief.PLAQUE)
+    val corner = with(LocalDensity.current) { ReliefSlice(Offset(120f, 70f), Offset(30.dp.toPx(), 18.dp.toPx())) }
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val press by animateFloatAsState(if (pressed) 1f else 0f, spring(.6f, 1400f), label = "plaque")
     Row(
         Modifier.fillMaxWidth().heightIn(min = 76.dp)
             .graphicsLayer { translationY = press * 2.5f * density; scaleX = 1f - press * .012f; scaleY = 1f - press * .012f }
-            .drawBehind {
+            .then(if (carved != null) Modifier.glow(selected).relief(carved, corner).held { press } else Modifier.drawBehind {
                 if (selected) drawRoundRect(Color(0x80FFC864), Offset(-3.dp.toPx(), 0f), Size(size.width + 6.dp.toPx(), size.height),
                     CornerRadius(14.dp.toPx()))
                 drawRoundRect(Color(0x4D000000), Offset(5.dp.toPx(), (4f - 2.5f * press).dp.toPx()),
@@ -63,14 +70,14 @@ internal fun ArtChoice(title: String, hint: String, selected: Boolean = false, i
                     CornerRadius(6.dp.toPx()))
                 if (press > 0f) drawRoundRect(Color.Black.copy(alpha = .22f * press), Offset(6.dp.toPx(), 5.dp.toPx()),
                     Size(size.width - 12.dp.toPx(), size.height - 10.dp.toPx()), CornerRadius(8.dp.toPx()))
-            }
+            })
             .clickable(source, null, role = Role.Button) { tap(); onClick() }
             .padding(start = 18.dp, end = 28.dp, top = 21.dp, bottom = 25.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) Box(Modifier.padding(end = 12.dp).size(50.dp), contentAlignment = Alignment.Center) {
+            ReliefArt(Relief.MEDALLION, Modifier.matchParentSize())
             Canvas(Modifier.matchParentSize()) {
-                drawImage(medal, dstSize = IntSize(size.width.toInt(), size.height.toInt()))
                 choiceIcon(icon)
             }
         }
@@ -80,6 +87,18 @@ internal fun ArtChoice(title: String, hint: String, selected: Boolean = false, i
             if (hint.isNotEmpty()) Text(hint, style = paperInk.copy(fontSize = 12.5.sp, lineHeight = 15.sp, color = Color(0xFFBDB6A8)))
         }
     }
+}
+
+/** The chosen plaque stands in a warm light. */
+private fun Modifier.glow(on: Boolean) = if (!on) this else drawBehind {
+    drawRoundRect(Color(0x80FFC864), Offset(-3.dp.toPx(), 0f), Size(size.width + 6.dp.toPx(), size.height), CornerRadius(14.dp.toPx()))
+}
+
+/** Darker while a finger holds it, as the painted one. */
+private fun Modifier.held(press: () -> Float) = drawBehind {
+    val k = press()
+    if (k > 0f) drawRoundRect(Color.Black.copy(alpha = .22f * k), Offset(6.dp.toPx(), 5.dp.toPx()),
+        Size(size.width - 12.dp.toPx(), size.height - 10.dp.toPx()), CornerRadius(8.dp.toPx()))
 }
 
 /** The painted plaque a little less saturated, so the sheet is not all honey (owner, 12.12). */

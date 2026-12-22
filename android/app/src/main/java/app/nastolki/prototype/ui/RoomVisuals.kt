@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.nastolki.prototype.R
+import app.nastolki.prototype.ui.relief.Relief
+import app.nastolki.prototype.ui.relief.ReliefArt
 
 internal val roomKurale = FontFamily(Font(R.font.kurale_regular))
 internal val roomHand = FontFamily(Font(R.font.bad_script))
@@ -87,7 +89,7 @@ internal fun RoomTool(
     val touch = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 52.dp)
         .paperPress(enabled) { tap(); onClick() }
     if (icon == null) Box(touch, contentAlignment = Alignment.Center) {
-        RoomArt(if (red) R.drawable.room_redbtn else R.drawable.room_plaque, Modifier.matchParentSize(), ContentScale.FillBounds)
+        ReliefArt(if (red) Relief.LACQUER else Relief.PLAQUE, Modifier.matchParentSize())
         Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (searchMark) RoomIcon(RoomIcon.SEARCH, calmIvory, Modifier.size(17.dp))

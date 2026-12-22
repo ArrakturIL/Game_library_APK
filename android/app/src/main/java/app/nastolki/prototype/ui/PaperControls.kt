@@ -52,6 +52,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.nastolki.prototype.ui.relief.Token
+import app.nastolki.prototype.ui.relief.token
 
 /*
  * Paper controls shared by every sheet, as in src/index.css: the field (.pf-field / .fld), the two-tap danger
@@ -93,13 +95,13 @@ internal fun PaperField(
                         if (focused) drawRoundRect(Color(0x73C9973F), Offset(-2.dp.toPx(), -2.dp.toPx()),
                             Size(size.width + 4.dp.toPx(), size.height + 4.dp.toPx()), CornerRadius(10.dp.toPx()))
                     }
-                    .background(Color(0xD9FFFAEC), shape)
-                    // inset shadow along the top edge (box-shadow: inset 0 2px 3px)
-                    .drawBehind {
-                        drawRoundRect(Brush.verticalGradient(0f to Color(0x2E5A3214), .25f to Color.Transparent, endY = size.height),
-                            cornerRadius = CornerRadius(8.dp.toPx()))
-                    }
-                    .border(1.dp, if (focused) Color(0xFF8A3416) else Color(0x8C7A4A22), shape)
+                    .token(if (focused) Token.TYPING else Token.FIELD, painted = Modifier.background(Color(0xD9FFFAEC), shape)
+                        // inset shadow along the top edge (box-shadow: inset 0 2px 3px)
+                        .drawBehind {
+                            drawRoundRect(Brush.verticalGradient(0f to Color(0x2E5A3214), .25f to Color.Transparent, endY = size.height),
+                                cornerRadius = CornerRadius(8.dp.toPx()))
+                        }
+                        .border(1.dp, if (focused) Color(0xFF8A3416) else Color(0x8C7A4A22), shape))
                     .heightIn(min = if (multiline) 72.dp else 40.dp).padding(horizontal = 12.dp, vertical = 8.dp),
                     contentAlignment = if (multiline) Alignment.TopStart else Alignment.CenterStart) {
                     if (value.isEmpty() && placeholder.isNotEmpty()) Text(placeholder, Modifier.fillMaxWidth(),
@@ -163,13 +165,12 @@ internal fun PaperPickField(value: String?, placeholder: String, modifier: Modif
     val shape = RoundedCornerShape(8.dp)
     Box(modifier.fillMaxWidth().padding(bottom = 6.dp)
         .paperPress(label = placeholder) { tap(); onClick() }
-        .background(Color(0xD9FFFAEC), shape)
-        .drawBehind {
+        .token(Token.FIELD, painted = Modifier.background(Color(0xD9FFFAEC), shape).drawBehind {
             drawRoundRect(Brush.verticalGradient(0f to Color(0x2E5A3214), .25f to Color.Transparent, endY = size.height),
                 cornerRadius = CornerRadius(8.dp.toPx()))
             drawRoundRect(Color(0x997A4A22), cornerRadius = CornerRadius(8.dp.toPx()),
                 style = Stroke(1.dp.toPx()))
-        }
+        })
         .heightIn(min = 44.dp).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
         // Same frame and ink as a typed field (PaperField), so a form reads as one sheet.
         Text(value ?: placeholder, style = paperInk.copy(fontSize = 16.sp,

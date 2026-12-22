@@ -25,6 +25,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.nastolki.prototype.R
+import app.nastolki.prototype.ui.relief.Relief
+import app.nastolki.prototype.ui.relief.ReliefArt
 
 @Composable
 internal fun RoomCloseButton(
@@ -38,7 +40,7 @@ internal fun RoomCloseButton(
         modifier.semantics { contentDescription = label }.paperPress { tap(); close() },
         contentAlignment = Alignment.Center,
     ) {
-        if (brass) RoomArt(R.drawable.room_roundbtn, Modifier.matchParentSize(), ContentScale.FillBounds)
+        if (brass) ReliefArt(Relief.MEDALLION, Modifier.matchParentSize())
         // CSS .pclose: the "×" character, 22px, in the page font.
         Text("×", style = TextStyle(fontFamily = roomSerif, fontSize = 22.sp, color = Color(0xFFF6D58E)))
     }
