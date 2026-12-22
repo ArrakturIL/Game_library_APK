@@ -43,10 +43,9 @@ internal class SandThread {
 
 /** Hands the cells of the automaton to [SAND_SHADER]. Null before Android 13: there the grains are drawn flat, as they were. */
 internal class SandPaint private constructor(
-    private val cols: Int, private val rows: Int, private val shader: RuntimeShader, private val glints: Bitmap, private val inside: BooleanArray,
+    private val cols: Int, private val rows: Int, private val shader: RuntimeShader, private val paint: Paint, private val glints: Bitmap, private val inside: BooleanArray,
     private val originY: Float,
 ) {
-    private val paint = Paint().also { it.shader = shader }
     private val map = Bitmap.createBitmap(cols, rows, Bitmap.Config.ARGB_8888)
     private val pixels = IntArray(cols * rows)
     private var floorBelow = true
@@ -156,7 +155,7 @@ internal class SandPaint private constructor(
             return runCatching {
                 val shader = RuntimeShader(SAND_SHADER)
                 shader.setInputShader("walls", tiled(walls(cols, rows, origin, inside), BitmapShader.FILTER_MODE_LINEAR))
-                SandPaint(cols, rows, shader, glints, inside, origin.y)
+                SandPaint(cols, rows, shader, Paint().also { it.shader = shader }, glints, inside, origin.y)
             }.onFailure { Log.w("Sand", "the sand stays flat", it) }.getOrNull()
         }
 
