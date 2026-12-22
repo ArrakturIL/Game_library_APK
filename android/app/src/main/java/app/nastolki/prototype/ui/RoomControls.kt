@@ -45,14 +45,17 @@ internal fun RoomCloseButton(
 }
 
 @Composable
-internal fun PlayedPill(played: Boolean, unit: Float, change: () -> Unit, modifier: Modifier = Modifier) {
+internal fun PlayedPill(played: Boolean, unit: Float, change: () -> Unit, modifier: Modifier = Modifier,
+    /** Where the lacquered plate and what is written on it go in the 3D room. */
+    plate: Modifier = Modifier, lettering: Modifier = Modifier,
+) {
     val tap = roomTap(Sfx.TOKEN, .32f, kind = Feel.CONFIRM)
     Box(
         modifier.toggleable(played, role = Role.Checkbox, onValueChange = { tap(); change() }),
         contentAlignment = Alignment.Center,
     ) {
-        RoomArt(R.drawable.room_redbtn, Modifier.matchParentSize(), ContentScale.FillBounds)
-        Row(horizontalArrangement = Arrangement.spacedBy((8 * unit).dp), verticalAlignment = Alignment.CenterVertically) {
+        RoomArt(R.drawable.room_redbtn, Modifier.matchParentSize().then(plate), ContentScale.FillBounds)
+        Row(lettering, horizontalArrangement = Arrangement.spacedBy((8 * unit).dp), verticalAlignment = Alignment.CenterVertically) {
             val shape = RoundedCornerShape((5 * unit).dp)
             Box(
                 Modifier.size((24 * unit).dp).background(Color(0x40000000), shape)

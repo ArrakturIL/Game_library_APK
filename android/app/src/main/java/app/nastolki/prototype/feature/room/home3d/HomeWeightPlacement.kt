@@ -8,16 +8,6 @@ private val weightFoot = arrayOf(
 )
 private val polarities = floatArrayOf(-1f, 1f)
 
-private class FeltPlane(p: HomeProjection, table: HomeDraw) {
-    private val rect = table.rect
-    // Actual inner felt edge from build-home-scene.py, not the art rectangle.
-    val nearY = p.unproject(rect.centerX, rect.centerY + .120f * rect.height, table.z).y
-    val nearZ = table.z - .075f * table.depth
-    val farZ = table.z - .951f * table.depth
-    val rise = (p.unproject(rect.centerX, rect.centerY - .419f * rect.height, table.z).y - nearY) / (nearZ - farZ)
-    fun yAt(z: Float) = nearY + rise * (nearZ - z)
-}
-
 private inline fun forWeightFoot(weight: HomeDraw, vertex: (screenY: Float, localDepth: Float) -> Unit) {
     for ((y, ry, rz) in weightFoot) {
         for (sign in polarities) {

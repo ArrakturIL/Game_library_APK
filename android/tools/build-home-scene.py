@@ -173,7 +173,7 @@ def edge(im):
 
 def object_(name, art, side, inset=.93):
     # The largest controls display at over 400 physical pixels on Android.
-    cap = {'Plaque': 640, 'FindButton': 480, 'Drawer': 360}.get(name, 240)
+    cap = {'Nameplate': 900, 'Plaque': 640, 'Note': 560, 'FindButton': 480, 'Drawer': 360}.get(name, 240)
     im = image(art, cap=cap, trim=True)
     front = edge(im)
     back = [(x*inset, y*inset, -1) for x, y, _ in front]
@@ -325,8 +325,24 @@ def medals():
         x, y, _ = v
         return (x + .5, .5 - y)
     parts = [weight_mesh(face, brass, project), weight_mesh(rim, back, project)]
-    for name in ('Played', 'Owner'):
+    for name in ('Played', 'Owner') + STATS:
         node(name, *parts)
+
+
+def open_box():
+    """The box of the opened game. The app paints each part: the lid, the spine that stood on the shelf, the rest."""
+    rim, drop = .492, -.03
+    top = [(x * rim * 2, y * rim * 2, 0) for x, y, _ in SQUARE]
+    shoulder = [(x, y, drop) for x, y, _ in SQUARE]
+    foot = [(x, y, -1) for x, y, _ in SQUARE]
+    blank = texture(Image.new('RGB', (4, 4), (255, 255, 255)))
+    lid = material('Open box lid', tex=blank, rough=.8)
+    spine = material('Open box spine', tex=blank, rough=.8)
+    body = material('Open box body', tex=blank, rough=.85)
+    node('Open_Cover', patch([quad(top)], lid))
+    # Its picture starts at the lid and runs down to the felt.
+    node('Open_Spine', patch([quad([foot[0], foot[1], shoulder[1], shoulder[0]])], spine))
+    node('Open_Body', patch(walls(top, shoulder) + walls(shoulder, foot)[1:] + [quad(foot[::-1])], body))
 
 
 def chain(name, material_id, ratio):
@@ -362,13 +378,16 @@ def lamp_panel(name, art):
 
 
 # They lie so close to the felt that a shadow map cannot reliably tell the two apart.
-SHADED = ('Age', 'Cards', 'Played', 'Owner', 'Die')
+STATS = tuple(f'Stat_{i}' for i in range(4))
+SHADED = ('Age', 'Cards', 'Played', 'Owner', 'Die') + STATS
 
 
 def main():
     wood = material('Walnut', (.17, .062, .029, 1))
     gold = material('Brass', (.64, .31, .09, 1), metal=.65, rough=.31)
     red = material('Red wood', (.45, .029, .013, 1), rough=.39)
+    paper = material('Parchment edge', (.42, .27, .12, 1), rough=.9)
+    feather = material('Feather edge', (.30, .20, .11, 1), rough=.9)
     pad = material('Green felt', (.04, .13, .077, 1), rough=1)
     wall = material('Painted wall', tex=texture(image('room', 896, opaque=True)), rough=1, lit_texture=True, paint_light=.45)
     # Extend only the edge UVs beyond 0..1 (clamp), without shifting the
@@ -436,8 +455,12 @@ def main():
         ('Plaque','plaque',wood), ('Medal','medal',gold),
         ('Drawer','drawer',wood),
         ('RoundButton','roundbtn',gold), ('FindButton','redbtn',red),
+        ('Nameplate','nameplate',wood), ('Note','note',paper), ('Pin','pin',gold), ('Quill','quill',feather),
     ]:
         object_(name, art, side)
+    open_box()
+    # Darkens the shelves behind an opened game; the app sets how much.
+    node('Veil', patch([quad(SQUARE)], material('Dusk over the shelves', (.003, .0015, .0006, 1), flat=True, blend=True)))
     age(wood)
     cards()
     medals()
@@ -513,7 +536,7 @@ def main():
 
     for prototype, prefix, count, unique in [
         ('Cubby', 'Cubby', 18, False), ('Beam', 'Beam', 20, False), ('Mask', 'Mask', 2, False),
-        ('Medal', 'Medal', 3, False), ('RoundButton', 'RoundButton', 3, False),
+        ('Medal', 'Medal', 3, False), ('RoundButton', 'RoundButton', 5, False),
         ('SpinePrototype', 'Spine', 52, True), ('SidePrototype', 'Side', 8, True),
         ('LabelPrototype', 'Label', 60, True),
     ]:

@@ -42,6 +42,12 @@ internal class HomeProjection(private val width: Float, private val height: Floa
         return HomeVector((x - width / 2f) * plane, (height / 2f - y) * plane, z)
     }
 
+    /** The size of one screen pixel in the room at the depth [z]. */
+    fun perPixel(z: Float) = (distance - z) / focal
+
+    /** How far a thing at [z] shrinks when it is moved back to [to]. */
+    fun shrink(z: Float, to: Float) = (distance - z) / (distance - to)
+
     fun project(v: HomeVector, tilt: HomeTilt): HomePoint {
         val eye = eye(tilt)
         val forward = (origin - eye).normalized()

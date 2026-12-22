@@ -4,6 +4,7 @@ import app.nastolki.prototype.feature.room.home3d.HomeCabinet
 import app.nastolki.prototype.feature.room.home3d.HomeFilmScenes
 import app.nastolki.prototype.feature.room.home3d.HomeOpening
 import app.nastolki.prototype.feature.room.home3d.HomeStageBox
+import app.nastolki.prototype.feature.room.home3d.TABLE_DEPTH
 import app.nastolki.prototype.feature.room.home3d.homeWholeSurface
 import app.nastolki.prototype.feature.room.home3d.LocalHomeRoom
 import app.nastolki.prototype.feature.room.home3d.homeFallback
@@ -83,8 +84,6 @@ import app.nastolki.prototype.data.catalog.GameDocument
 import app.nastolki.prototype.feature.shelves.shelfRows
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-
-private data class Flight(val id: String, val source: RoomRect, val game: GameDocument, val spine: Bitmap)
 
 @Composable
 internal fun LivingRoom(
@@ -292,9 +291,10 @@ internal fun LivingRoom(
                 SideShelf(left, false, layout.cabinet, flight?.id, inputReady, ids, openSide)
                 SideShelf(frequent, true, layout.cabinet, flight?.id, inputReady, ids, openSide)
             }
-            if (lifted) Box(Modifier.roomPlace(layout.cabinet).graphicsLayer { alpha = progress() }.background(Color(0xFF0A0502).copy(alpha = .62f)))
+            // The 3D room has a dusk of its own: this one would also lie over the plates in front of the shelves.
+            if (lifted && home?.shown != true) Box(Modifier.roomPlace(layout.cabinet).graphicsLayer { alpha = progress() }.background(Color(0xFF0A0502).copy(alpha = .62f)))
         }
-        RoomArt(R.drawable.catalog_table, Modifier.roomPlace(layout.table).homeObject("Table", .48f, .42f, lit = true).graphicsLayer {
+        RoomArt(R.drawable.catalog_table, Modifier.roomPlace(layout.table).homeObject("Table", .48f, TABLE_DEPTH, lit = true).graphicsLayer {
             // Sub-pixel move from the resting table to the focused one.
             val at = layout.table.to(layout.focusedTable, progress())
             transformOrigin = TransformOrigin(0f, 0f)
@@ -351,47 +351,9 @@ internal fun LivingRoom(
         }
 
         if (flight != null && activeGame != null) {
-            val selected = activeGame
-            if (arrived) {
-                Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = "Вернуть коробку на полку") { onClose() })
-            }
-            val boxTarget = layout.openBox
-            FlyingBox(selected, flight!!.source, flight!!.spine, layout, progress)
-            if (arrived) FadeIn {
-                val fields = selected.fields()
-                val mid = layout.selectedMid
-                val u = layout.unit
-                TableTitle(selected.title, fields.year, layout, LocalShelfMarks.current.owners[selected.id])
-                TableStats(selected, layout)
-                TableDlc(dlc[selected.id].orEmpty(), selected.expansionOf?.let(byId::get), layout, onSelect)
-                if (fields.note.isNotBlank()) TableNote(fields.note, layout) { onInfo(selected) }
-                val isLiked = favorites.any { it.id == selected.id }
-                TableAction(if (isLiked) "Убрать из любимых" else "В любимые", "heart",
-                    Modifier.roomPlace(layout.rect(330f, 94f + mid, 46f, 46f)),
-                    { prefs.toggleFavorite(selected.id); shelfChanges++ }, active = isLiked)
-                if (selected.id in ownIds) TableAction("Править игру", "edit", Modifier.roomPlace(layout.rect(330f, 150f + mid, 46f, 46f)),
-                    { onEdit(selected) })
-                if (fields.note.isBlank()) Column(Modifier.roomPlace(layout.rect(12f, 146f + mid, 62f, 72f))
-                    .paperPress(label = "Играем: блокнот счёта") { onPlay(selected) },
-                    horizontalAlignment = Alignment.CenterHorizontally) {
-                    RoomArt(R.drawable.room_quill, Modifier.size((50 * u).dp))
-                    Text("играем", style = roomCaption.copy(fontSize = (13 * u).sp, fontFamily = roomHand))
-                }
-                // Captures an upward flick on the physical box without making the background or tools drag targets.
-                Box(Modifier.roomPlace(boxTarget).pointerInput(selected.id) {
-                    var moved = 0f
-                    detectVerticalDragGestures(onDragStart = { moved = 0f }, onDragEnd = { if (moved < -42.dp.toPx()) onClose() }) { change, drag ->
-                        moved += drag
-                        change.consume()
-                    }
-                })
-                Row(Modifier.roomPlace(layout.tools), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                    RoomNavControl("На полку", "back", u, action = onClose)
-                    if (selected.id in ownIds) PlayedPill(fields.played == "yes", u, { onPlayed(selected) },
-                        Modifier.padding(bottom = (14 * u).dp).width((176 * u).dp).height((59 * u).dp))
-                    RoomNavControl("Ещё раз", "die", u, enabled = rollId == null, action = onRoll)
-                }
-            }
+            OpenedGame(flight!!, activeGame, layout, progress, arrived, OpenedLinks(dlc[activeGame.id].orEmpty(), activeGame.expansionOf?.let(byId::get)),
+                own = activeGame.id in ownIds, liked = favorites.any { it.id == activeGame.id }, canRoll = rollId == null,
+                acts = OpenedActs(onClose, onSelect, onInfo, onEdit, onPlay, onPlayed, onRoll) { prefs.toggleFavorite(it.id); shelfChanges++ })
         }
     }
 }

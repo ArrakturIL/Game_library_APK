@@ -1,6 +1,13 @@
 package app.nastolki.prototype.feature.room
 
 import app.nastolki.prototype.ui.paperPress
+import app.nastolki.prototype.feature.room.home3d.HomeMove
+import app.nastolki.prototype.feature.room.home3d.HomeOpenBox
+import app.nastolki.prototype.feature.room.home3d.LocalHomeRoom
+import app.nastolki.prototype.feature.room.home3d.homeFallback
+import app.nastolki.prototype.feature.room.home3d.homeObject
+import app.nastolki.prototype.feature.room.home3d.homeTouch
+import app.nastolki.prototype.feature.room.home3d.placed
 import app.nastolki.prototype.ui.paperInk
 import app.nastolki.prototype.ui.roomKurale
 import androidx.compose.ui.text.style.TextDecoration
@@ -111,20 +118,41 @@ internal fun FlyingBox(game: GameDocument, source: RoomRect, spine: Bitmap, layo
             land.snapTo(0f); land.animateTo(1f, tween(650, easing = LinearEasing))
         }
     }
+    val home = LocalHomeRoom.current
+    if (home != null) {
+        val px = LocalDensity.current.density
+        DisposableEffect(home, game.id) { onDispose { home.openBox = null } }
+        SideEffect {
+            home.openBox = HomeOpenBox(BoxFlight(skin.aspect, thick, home.placed(source, px), home.placed(target, px)),
+                listOf(skin.cover, skin.spine, skin.side), progress, { land.value })
+        }
+    }
     val density = LocalDensity.current.density
     // The same 3D box stays on the felt with its cover glued on the lid (owner, 16.12): no swap to a flat picture.
-    Canvas(Modifier.fillMaxSize().clearAndSetSemantics { }) {
+    Canvas(Modifier.fillMaxSize().homeFallback().clearAndSetSemantics { }) {
         fun px(r: RoomRect) = RoomRect(r.left * density, r.top * density, r.width * density, r.height * density)
         painter.draw(this, BoxFlight(skin.aspect, thick, px(source), px(target)), skin, progress(), land.value)
     }
 }
 
-/** The table details appear with a short fade instead of popping in when the box lands. */
+/** How far in front of the shelves the plate, the note and the buttons of an opened game stand. */
+// They are far above the table, and their shadows would lie across it as bands: hence no lit = true for the plates.
+internal const val OPENED_Z = .30f
+
+/**
+ * The table details appear with a short fade instead of popping in when the box lands. In the 3D room their plates
+ * slide in with [progress] instead, and the lettering shows once they are nearly there.
+ */
 @Composable
-internal fun FadeIn(content: @Composable () -> Unit) {
+internal fun FadeIn(progress: () -> Float, content: @Composable () -> Unit) {
     val k = remember { Animatable(0f) }
     LaunchedEffect(Unit) { k.animateTo(1f, tween(320)) }
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = k.value; translationY = (1f - k.value) * 6f * density }) { content() }
+    val home = LocalHomeRoom.current
+    Box(Modifier.fillMaxSize().graphicsLayer {
+        val solid = home?.shown == true
+        alpha = if (solid) ((HomeMove.arrived(progress()) - .85f) / .15f).coerceIn(0f, 1f) else k.value
+        translationY = if (solid) 0f else (1f - k.value) * 6f * density
+    }) { content() }
 }
 
 private fun rangeValue(a: String, b: String): String? = when {
@@ -138,9 +166,9 @@ private fun rangeValue(a: String, b: String): String? = when {
 internal fun TableTitle(title: String, year: String, layout: RoomLayout, owner: String? = null) {
     val u = layout.unit
     Box(Modifier.roomPlace(layout.detailTitle), contentAlignment = Alignment.Center) {
-        RoomArt(R.drawable.room_nameplate, Modifier.matchParentSize(), ContentScale.FillBounds)
+        RoomArt(R.drawable.room_nameplate, Modifier.matchParentSize().homeObject("Nameplate", OPENED_Z, .07f, arrives = true), ContentScale.FillBounds)
         // Lifted off the lower rim: with the owner added the small line sat on the brass edge (owner, 18.12).
-        Column(Modifier.padding(start = (34 * u).dp, end = (34 * u).dp, top = (10 * u).dp, bottom = (8 * u).dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.homeTouch(OPENED_Z).padding(start = (34 * u).dp, end = (34 * u).dp, top = (10 * u).dp, bottom = (8 * u).dp), horizontalAlignment = Alignment.CenterHorizontally) {
             // A long title goes to two lines instead of being cut (owner, 18.12: «…Туманно»), clear of the crest on the rim.
             FittedSceneText(title, roomTitle, 24f, 10f, u, Modifier.heightIn(max = ((if (year.isBlank() && owner == null) 44f else 25f) * u).dp),
                 lineHeight = 1f, twoLinesBelow = 13f)
@@ -170,19 +198,22 @@ internal fun TableStats(game: GameDocument, layout: RoomLayout) {
         // 65 cut the second line of «средняя / сложность» (owner, 18.12): medal 44 + two lines of 12.
         Row(Modifier.roomPlace(layout.rect(if (right) 289f else 11f, y, 91f, 74f)),
             horizontalArrangement = Arrangement.spacedBy((4 * u).dp), verticalAlignment = Alignment.Top) {
-            if (!right) RoomArt(art, Modifier.size((39 * u).dp, (45 * u).dp))
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            // In the 3D room both pictures are solids that [HomeOpened] puts in these same places.
+            val icon = Modifier.size((39 * u).dp, (45 * u).dp).homeFallback()
+            val coin = "Stat_$i"
+            if (!right) RoomArt(art, icon)
+            Column(Modifier.width((44 * u).dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size((44 * u).dp), contentAlignment = Alignment.Center) {
-                    RoomArt(R.drawable.room_medal, Modifier.matchParentSize())
+                    RoomArt(R.drawable.room_medal, Modifier.matchParentSize().homeFallback())
                     val narrow = number.length >= 5
                     FittedSceneText(number, roomCaption.copy(color = medalInk, shadow = null, letterSpacing = (-.2f * u).sp),
                         medalFontSize(number), 8f, u,
-                        Modifier.widthIn(max = ((if (narrow) 34f else 31f) * u).dp)
+                        Modifier.homeTouch(.48f, coin).widthIn(max = ((if (narrow) 34f else 31f) * u).dp)
                             .graphicsLayer { scaleX = if (narrow) .84f else 1f })
                 }
-                Text(label, style = roomCaption.copy(fontFamily = roomHand, color = goldText, fontSize = (11.5f * u).sp, lineHeight = (12f * u).sp))
+                Text(label, Modifier.homeTouch(.48f, coin).wrapContentWidth(unbounded = true), style = roomCaption.copy(fontFamily = roomHand, color = goldText, fontSize = (11.5f * u).sp, lineHeight = (12f * u).sp))
             }
-            if (right) RoomArt(art, Modifier.size((39 * u).dp, (45 * u).dp))
+            if (right) RoomArt(art, icon)
         }
     }
     if (f.categories.isNotBlank()) Box(Modifier.roomPlace(layout.rect(30f, 548f + mid, 330f, 42f)), contentAlignment = Alignment.Center) {
@@ -221,9 +252,10 @@ internal fun TableDlc(dlc: List<GameDocument>, base: GameDocument?, layout: Room
 internal fun TableNote(note: String, layout: RoomLayout, onOpen: () -> Unit) {
     val u = layout.unit
     Box(Modifier.roomPlace(layout.rect(30f, 84f + layout.selectedMid, 262f, 128f)).paperPress(label = "Открыть заметку", onClick = onOpen)) {
-        RoomArt(R.drawable.room_note, Modifier.matchParentSize(), ContentScale.FillBounds)
-        RoomArt(R.drawable.room_pin, Modifier.align(Alignment.TopCenter).size((22 * u).dp, (25 * u).dp))
-        Column(Modifier.padding(start = (20 * u).dp, top = (29 * u).dp, end = (20 * u).dp, bottom = (15 * u).dp)) {
+        RoomArt(R.drawable.room_note, Modifier.matchParentSize().homeObject("Note", OPENED_Z, .025f, arrives = true), ContentScale.FillBounds)
+        RoomArt(R.drawable.room_pin, Modifier.align(Alignment.TopCenter).size((22 * u).dp, (25 * u).dp)
+            .homeObject("Pin", OPENED_Z + .06f, .058f, lit = true, arrives = true))
+        Column(Modifier.homeTouch(OPENED_Z).padding(start = (20 * u).dp, top = (29 * u).dp, end = (20 * u).dp, bottom = (15 * u).dp)) {
             Text(note, style = paperInk.copy(fontSize = (13 * u).sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
             Text("читать", Modifier.align(Alignment.End), style = paperInk.copy(fontSize = (11 * u).sp))
         }
@@ -235,11 +267,12 @@ internal fun TableAction(label: String, icon: String, modifier: Modifier, onClic
     val tap = roomTap(Sfx.TOKEN, .26f, if (active) .9f else 1.1f)
     Box(modifier.semantics { contentDescription = label }.paperPress { tap(); onClick() },
         contentAlignment = Alignment.Center) {
-        RoomArt(R.drawable.room_roundbtn, Modifier.matchParentSize())
+        RoomArt(R.drawable.room_roundbtn, Modifier.matchParentSize()
+            .homeObject(if (icon == "heart") "RoundButton_0" else "RoundButton_1", OPENED_Z, .056f, arrives = true))
         // GameOnTable.tsx: pencil 20, heart 22; a favourite heart is filled red with a light rim.
-        if (icon == "heart") RoomIcon(RoomIcon.HEART, if (active) Color(0xFFFFD9A0) else Color(0xFFF6D58E), Modifier.size(22.dp),
+        if (icon == "heart") RoomIcon(RoomIcon.HEART, if (active) Color(0xFFFFD9A0) else Color(0xFFF6D58E), Modifier.homeTouch(OPENED_Z).size(22.dp),
             fill = if (active) Color(0xFFD8402C) else null)
-        else RoomGlyph(icon, Modifier.size(20.dp))
+        else RoomGlyph(icon, Modifier.homeTouch(OPENED_Z).size(20.dp))
     }
 }
 

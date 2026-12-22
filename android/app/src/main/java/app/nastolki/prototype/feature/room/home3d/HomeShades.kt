@@ -16,6 +16,8 @@ internal class HomeShades(private val engine: Engine, private val scene: Scene, 
     private val twins = mutableMapOf<String, Int>()
     private val models = mutableMapOf<String, FloatArray>()
 
+    private var lift = LIFT
+
     /** Takes over the shadow of [node] standing at [model]; false when it has no twin and casts its own. */
     fun put(node: String, model: FloatArray): Boolean {
         if (node !in SHADED) return false
@@ -35,24 +37,28 @@ internal class HomeShades(private val engine: Engine, private val scene: Scene, 
         return true
     }
 
+    /** On the felt under an opened game the things lie close to its box, and a high twin would spot the lid. */
+    fun lie(slope: Float) { lift = LIFT + (OPEN_LIFT - LIFT) * slope }
+
     fun remove(node: String) { if (models.remove(node) != null) scene.removeEntity(twins.getValue(node)) }
 
     /** Follows the [lamp]: the outline holds only as long as both stay on its rays. */
     fun follow(lamp: HomeVector) {
-        for ((node, model) in models) transform.setTransform(transform.getInstance(twins.getValue(node)), towards(lamp, model))
+        for ((node, model) in models) transform.setTransform(transform.getInstance(twins.getValue(node)), towards(lamp, model, lift))
     }
 
     fun clear() { models.keys.toList().forEach(::remove) }
 
     internal companion object {
-        val SHADED = setOf("Age", "Cards", "Played", "Owner", "Die")
+        val SHADED = setOf("Age", "Cards", "Played", "Owner", "Die", "Stat_0", "Stat_1", "Stat_2", "Stat_3")
         /** Room units above the thing itself; the felt is some eight units away from the lamp. */
         const val LIFT = .8f
+        const val OPEN_LIFT = .22f
 
-        /** [model] scaled about the [lamp] so that its middle comes [LIFT] closer. */
-        fun towards(lamp: HomeVector, model: FloatArray): FloatArray {
+        /** [model] scaled about the [lamp] so that its middle comes [lift] closer. */
+        fun towards(lamp: HomeVector, model: FloatArray, lift: Float = LIFT): FloatArray {
             val way = HomeVector(model[12], model[13], model[14]) - lamp
-            val k = 1f - LIFT / sqrt(way.dot(way))
+            val k = 1f - lift / sqrt(way.dot(way))
             val at = floatArrayOf(lamp.x, lamp.y, lamp.z)
             return FloatArray(16) { i ->
                 val row = i % 4

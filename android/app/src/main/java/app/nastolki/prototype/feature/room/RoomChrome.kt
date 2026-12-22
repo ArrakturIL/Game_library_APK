@@ -133,12 +133,16 @@ internal fun RoomNavControl(label: String, glyph: String, unit: Float, enabled: 
                 "drawer" -> "Drawer"
                 "add" -> "RoundButton_1"
                 "profile" -> "RoundButton_2"
+                "back" -> "RoundButton_3"
+                "die" -> "RoundButton_4"
                 else -> null
             }
+            // These two belong to an opened game.
+            val arrives = glyph == "back" || glyph == "die"
             val art = Modifier.matchParentSize()
             RoomArt(if (glyph == "drawer") R.drawable.room_drawer else R.drawable.room_roundbtn,
-                if (mesh != null) art.homeObject(mesh, .39f, .063f, lit = true) else art)
-            if (glyph == "die") RoomArt(R.drawable.room_die, Modifier.size((30 * unit).dp))
+                if (mesh != null) art.homeObject(mesh, .39f, .063f, lit = true, arrives = arrives) else art)
+            if (glyph == "die") RoomArt(R.drawable.room_die, Modifier.size((30 * unit).dp).homeObject("Die", .55f, .14f, lit = true, arrives = true))
             else if (glyph != "drawer") RoomGlyph(glyph, Modifier.homeTouch(.39f).size((22 * unit).dp))
         }
         Text(label, Modifier.homeTouch(.39f).padding(top = (2 * unit).dp), style = roomCaption.copy(

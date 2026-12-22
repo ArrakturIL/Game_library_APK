@@ -49,6 +49,8 @@ internal class HomeRoomState {
     /** The central shelves at the current scroll position, and the way the room moves when a box is opened. */
     var sliding by mutableStateOf<(() -> List<HomeDraw>)?>(null)
     var move by mutableStateOf<HomeMove?>(null)
+    /** The box of the opened game, from the moment it leaves the shelf until it is back. */
+    var openBox by mutableStateOf<HomeOpenBox?>(null)
     var startupSpines by mutableStateOf<Set<String>?>(null)
 
     fun put(key: Any, next: List<HomeDraw>) {
@@ -74,24 +76,45 @@ internal class HomeRoomState {
     private val seats by derivedStateOf {
         val nodes = parts.values.flatten()
         val table = nodes.firstOrNull { it.node == "Table" }
-        nodes.filter { it.node in CONTACT_PROPS }.associate { it.node to (seated(table, it) ?: it) }
+        nodes.filter { it.node in CONTACT_PROPS && !it.arrives }.associate { it.node to (seated(table, it) ?: it) }
+            .also { if ("Meeple" in it) rested = it }
     }
 
-    fun depth(z: Float, tabletop: String?): Float = tabletop?.let(seats::get)?.z ?: z
+    /** The filter objects as they last stood: they leave the composition the moment a game is picked, not the table. */
+    private var rested = emptyMap<String, HomeDraw>()
+
+    /** Depths of the things beside an opened game, for their labels. */
+    private val openedDepths by derivedStateOf { opened(1f, resting()).associate { it.node to it.z } }
+
+    fun depth(z: Float, tabletop: String?): Float = tabletop?.let { seats[it]?.z ?: openedDepths[it] } ?: z
 
     /** [frame] for the scene: leaning the phone changes only the camera, so the same list is handed over again. */
     val picture by derivedStateOf { frame() }
 
+    private fun resting(): List<HomeDraw> {
+        val seated = seats
+        return listOf(HomeDraw("Wall", surface.copy(left = -surface.width * .11f, top = -8f,
+            width = surface.width * 1.22f, height = surface.height + 16f), -.70f, .03f)) +
+            (parts.values.flatten() + sliding?.invoke().orEmpty()).map { seated[it.node] ?: it }
+    }
+
+    /** What an opened game adds to the room at [p] of its opening. */
+    private fun opened(p: Float, still: List<HomeDraw>): List<HomeDraw> {
+        val move = move ?: return emptyList()
+        if (surface.width < 1f || surface.height < 1f) return emptyList()
+        val table = still.firstOrNull { it.node == "Table" }?.let { move.at(it, p, surface) } ?: return emptyList()
+        val lens = HomeProjection(surface.width, surface.height)
+        val props = if ("Meeple" in seats) emptyList() else move.opened.props(lens, p, table, rested) { seated(table, it) ?: it }
+        return props + openBox?.let { homeOpenBox(lens, it, table, surface.width, surface.height) }.orEmpty() +
+            if (p > 0f) listOf(move.dusk(p)) else emptyList()
+    }
+
     fun frame(): List<HomeDraw> {
         if (surface.width < 1f || surface.height < 1f) return emptyList()
-        val nodes = parts.values.flatten() + sliding?.invoke().orEmpty()
-        val seated = seats
-        val still = listOf(HomeDraw("Wall", surface.copy(left = -surface.width * .11f, top = -8f,
-            width = surface.width * 1.22f, height = surface.height + 16f), -.70f, .03f)) +
-            nodes.map { seated[it.node] ?: it }
+        val still = resting()
         val opening = move ?: return still
         val p = opening.progress()
-        return if (p <= 0f) still else still.map { opening.at(it, p, surface) }
+        return (if (p <= 0f) still else still.map { opening.at(it, p, surface) }) + opened(p, still)
     }
 
     fun projectedDelta(rect: RoomRect, z: Float): HomePoint {
@@ -173,7 +196,7 @@ internal fun HomeRoomSurface(tilt: State<Offset>, enabled: Boolean, content: @Co
 /** Registers the measured artwork, leaving Compose clicks/semantics and a 2D fallback in the same place. */
 @Composable
 internal fun Modifier.homeObject(node: String, z: Float, depth: Float, light: Float = 1f,
-    lit: Boolean = false, angle: Float = 0f, showFallback: Boolean = false): Modifier {
+    lit: Boolean = false, angle: Float = 0f, showFallback: Boolean = false, arrives: Boolean = false): Modifier {
     val room = LocalHomeRoom.current ?: return this
     val stage = LocalHomeStage.current
     val key = remember(node) { Any() }
@@ -181,7 +204,7 @@ internal fun Modifier.homeObject(node: String, z: Float, depth: Float, light: Fl
     DisposableEffect(room, key) { onDispose { room.parts.remove(key) } }
     // Observe measured bounds during composition. Reading them only in SideEffect
     // leaves stationary art unregistered until something else causes recomposition.
-    val draws = rect?.let { listOf(HomeDraw(node, homeArtBounds(node, it), z, depth, light, angle = angle, lit = lit)) }.orEmpty()
+    val draws = rect?.let { listOf(HomeDraw(node, homeArtBounds(node, it), z, depth, light, angle = angle, lit = lit, arrives = arrives)) }.orEmpty()
     androidx.compose.runtime.SideEffect { room.put(key, draws) }
     return onGloballyPositioned { coords ->
         val at = room.placeOf(coords, stage)

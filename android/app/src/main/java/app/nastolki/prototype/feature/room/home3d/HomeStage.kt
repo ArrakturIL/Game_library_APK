@@ -15,6 +15,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
+import app.nastolki.prototype.ui.RoomRect
 
 /** The part of the room that a Compose layer enlarges when a game is opened. */
 internal class HomeStage {
@@ -56,4 +57,10 @@ internal fun Modifier.homeWholeSurface(room: HomeRoomState?, stageOrigin: Offset
         val placed = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
         layout(constraints.maxWidth, constraints.maxHeight) { placed.place(0, -top) }
     }
+}
+
+/** A rectangle of the room's stage in dp as pixels of the 3D surface. */
+internal fun HomeRoomState.placed(r: RoomRect, px: Float): RoomRect {
+    val at = move?.origin ?: HomePoint(0f, 0f)
+    return RoomRect(at.x + r.left * px, at.y + r.top * px, r.width * px, r.height * px)
 }

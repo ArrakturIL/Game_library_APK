@@ -22,6 +22,9 @@ internal data class HomeDraw(
     val normal: Bitmap? = null,
     val metal: Bitmap? = null,
     val lit: Boolean = false,
+    /** Belongs to the opened game and comes in with it, see [HomeMove.arriving]. */
+    val arrives: Boolean = false,
+    val model: HomeModel? = null,
 )
 
 /** Move and reuse a bounded pool; neither layer creation nor texture decoding runs in the render loop. */
@@ -44,12 +47,13 @@ internal class HomeMeshes(
             active.remove(previous)
             shades.remove(previous)
         }
+        draws.firstOrNull { it.node == "Table" }?.let { shades.lie(((it.depth - TABLE_DEPTH) / 1.2f).coerceIn(0f, 1f)) }
         for (d in draws) {
             val id = seen.getOrPut(d.node) { asset.getFirstEntityByName(d.node) }
             if (id == 0) continue
             val handle = renderable.getInstance(id)
             if (handle == 0) continue
-            val model = matrix(p, d)
+            val model = d.model?.m ?: matrix(p, d)
             transform.setTransform(transform.getInstance(id), model)
             val twin = shades.put(d.node, model)
             val prev = active[d.node]
@@ -87,11 +91,17 @@ internal class HomeMeshes(
         fun paint(part: Int, r: Float, g: Float = r, b: Float = r, alpha: Float = 1f) =
             renderable.getMaterialInstanceAt(handle, part)
                 .setParameter("baseColorFactor", r * d.light, g * d.light, b * d.light, alpha)
+        // These lie on the sloped felt of an opened game and face the lamp.
+        if (d.node.startsWith("Stat_")) return paint(0, .8f)
         when (d.node) {
+            "Note" -> paint(0, .5f)
+            // Its light is how dark it is.
+            "Veil" -> renderable.getMaterialInstanceAt(handle, 0).setParameter("baseColorFactor", .003f, .0015f, .0006f, d.light)
             "Meeple" -> paint(0, .9f)
             "Die" -> paint(0, 1.1f)
             "Age" -> { paint(0, 1.3f); paint(1, .17f, .062f, .029f); paint(2, .72f, .40f, .098f) }
             "Played", "Owner" -> { paint(0, 1.2f); paint(1, .45f, .23f, .063f) }
+            "Open_Cover", "Open_Spine", "Open_Body" -> paint(0, 1f)
             // Each card has its own printed face and a narrow stock edge.
             "Cards" -> for (part in 0 until 6 step 2) { paint(part, 1.1f); paint(part + 1, .34f, .29f, .22f) }
             "Weight" -> { paint(0, 1.3f); paint(1, 1.3f) }
