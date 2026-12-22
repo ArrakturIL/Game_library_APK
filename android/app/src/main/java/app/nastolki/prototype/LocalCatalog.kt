@@ -296,9 +296,9 @@ internal fun LocalCatalog(store: CatalogStore, invite: String? = null, onInviteS
                 }
             }
         },
-        tools = { onCaseBounds ->
+        tools = { onCaseBounds, onCaseSeen ->
             PlayRoom(games = shelfPool, startGame = pool.firstOrNull { it.id == playId },
-                active = panel == "tools", onCaseBounds = onCaseBounds, circleId = circle?.id,
+                active = panel == "tools", onCaseBounds = onCaseBounds, onCaseSeen = onCaseSeen, circleId = circle?.id,
                 room = store.journalRoom, onReturn = { panel = null })
         },
     )

@@ -23,7 +23,12 @@ internal object CaseTimeline {
     const val TABLE_X = 2.05f
     const val TABLE_TOP = .78f
     const val CASE_LENGTH = .56f
-    const val CASE_HEIGHT = .075f + .035f
+    /** The upper edge of the open case over the table. */
+    const val CASE_HEIGHT = .075f
+    /** How far the camera leans back from straight down: the front of the case and the thickness of the things show. */
+    val LEAN = Math.toRadians(22.0).toFloat()
+    /** The near side of the case is closer to the eye and comes out wider than its place in the layout. */
+    private const val ROOM = .9f
     const val TAP = .45f
     const val TURN_START = .55f
     const val TURN_END = 1.55f
@@ -44,7 +49,7 @@ internal object CaseTimeline {
 
     data class Pose(val eye: Vec3, val forward: Vec3, val up: Vec3)
 
-    fun pose(t: Float, aspect: Float, frame: Frame = Frame()): Pose {
+    fun pose(t: Float, aspect: Float, frame: Frame = Frame(), leanX: Float = 0f, leanY: Float = 0f): Pose {
         val turn = ease(clamp((t - TURN_START) / (TURN_END - TURN_START)))
         var q = Quat.IDENTITY.slerp(standing, turn)
         var eye = Vec3(0f, EYE - sin(PI.toFloat() * turn) * .03f, 0f)
@@ -57,19 +62,51 @@ internal object CaseTimeline {
             eye = bezier(Vec3(0f, EYE, 0f), c1, c2, end, e)
             q = standing.slerp(leaning, ease(clamp((walk - .08f) / .92f)))
         }
-        return Pose(eye, q.rotate(Vec3(0f, 0f, -1f)), q.rotate(Vec3(0f, 1f, 0f)))
+        val pose = Pose(eye, q.rotate(Vec3(0f, 0f, -1f)), q.rotate(Vec3(0f, 1f, 0f)))
+        val leans = ease(clamp((t - WALK_END) / (END - WALK_END)))
+        return if (leans <= 0f || leanX == 0f && leanY == 0f) pose else leaned(pose, distance(frame), leanX * leans, leanY * leans)
     }
 
-    /** Camera right above the case, so the case fills [Frame.caseHeight] of the view at the given spot. */
-    fun above(aspect: Float, frame: Frame): Vec3 {
-        val half = tan(Math.toRadians(FOV / 2)).toFloat()
-        val height = CASE_LENGTH / frame.caseHeight / (2f * half)
-        val viewH = 2f * half * height
-        // Screen up is +X (towards wall B), screen right is +Z.
-        val x = TABLE_X + (frame.centerY - .5f) * viewH
-        val z = -(frame.centerX - .5f) * viewH * aspect
-        return Vec3(x, TABLE_TOP + .001f + CASE_HEIGHT + height, z)
+    /** The phone leans: the eye moves aside, still looking at the same spot of the case. */
+    private fun leaned(p: Pose, away: Float, x: Float, y: Float): Pose {
+        val right = p.forward.cross(p.up)
+        val eye = p.eye + right * (x.coerceIn(-1f, 1f) * away * .10f) + p.up * (y.coerceIn(-1f, 1f) * away * .05f)
+        val forward = (p.eye + p.forward * away + eye * -1f).normalized()
+        return Pose(eye, forward, forward.cross(p.up).cross(forward).normalized())
     }
+
+    /** From the eye to the middle of the case when the camera has stopped. */
+    private fun distance(frame: Frame) =
+        CASE_LENGTH * cos(LEAN) / (frame.caseHeight * ROOM) / (2f * tan(Math.toRadians(FOV / 2)).toFloat())
+
+    /** Camera over the case, so the case fills [Frame.caseHeight] of the view at the given spot. */
+    fun above(aspect: Float, frame: Frame): Vec3 {
+        val away = distance(frame)
+        val viewH = 2f * tan(Math.toRadians(FOV / 2)).toFloat() * away
+        // Screen up is +X (towards wall B), screen right is +Z.
+        return Vec3(TABLE_X, TABLE_TOP + .001f + CASE_HEIGHT, 0f) + back * away + up * ((frame.centerY - .5f) * viewH) +
+            Vec3(0f, 0f, -(frame.centerX - .5f) * viewH * aspect)
+    }
+
+    /** Where [v] lands on screen, as x,y fractions of the view. */
+    fun onScreen(v: Vec3, p: Pose, aspect: Float): Pair<Float, Float> {
+        val half = tan(Math.toRadians(FOV / 2)).toFloat()
+        val ray = v + p.eye * -1f
+        val depth = ray.dot(p.forward)
+        return Pair(.5f + ray.dot(p.forward.cross(p.up)) / depth / (half * aspect) / 2, .5f - ray.dot(p.up) / depth / half / 2)
+    }
+
+    /** The way the eye looks through the point [x],[y] of the view; as long as one unit of depth. */
+    fun ray(x: Float, y: Float, p: Pose, aspect: Float): Vec3 {
+        val half = tan(Math.toRadians(FOV / 2)).toFloat()
+        return p.forward + p.forward.cross(p.up) * ((x - .5f) * 2 * half * aspect) + p.up * ((.5f - y) * 2 * half)
+    }
+
+    /** A point of the case painting (pixels, 900 wide) at the height [h] over the table. */
+    fun inCase(x: Float, y: Float, h: Float) =
+        Vec3(TABLE_X - (y - 558.5f) * CASE_PIXEL, TABLE_TOP + .001f + h, (x - 450f) * CASE_PIXEL)
+
+    const val CASE_PIXEL = CASE_LENGTH / 1117f
 
     /**
      * Where the shelves picture (wall A) lands on screen: corners top-left, top-right, bottom-right, bottom-left as
@@ -79,23 +116,20 @@ internal object CaseTimeline {
         val p = pose(t, aspect, frame)
         val half = tan(Math.toRadians(FOV / 2)).toFloat()
         val h = WALL_DISTANCE * half; val w = h * aspect
-        val right = cross(p.forward, p.up)
+        val right = p.forward.cross(p.up)
         val corners = listOf(Vec3(-w, EYE + h, -WALL_DISTANCE), Vec3(w, EYE + h, -WALL_DISTANCE),
             Vec3(w, EYE - h, -WALL_DISTANCE), Vec3(-w, EYE - h, -WALL_DISTANCE))
         val out = FloatArray(8)
         corners.forEachIndexed { i, c ->
             val v = c + p.eye * -1f
-            val depth = dot(v, p.forward)
+            val depth = v.dot(p.forward)
             if (depth < .3f) return null
-            out[i * 2] = .5f + dot(v, right) / depth / (half * aspect) / 2
-            out[i * 2 + 1] = .5f - dot(v, p.up) / depth / half / 2
+            out[i * 2] = .5f + v.dot(right) / depth / (half * aspect) / 2
+            out[i * 2 + 1] = .5f - v.dot(p.up) / depth / half / 2
         }
         if (out.filterIndexed { i, _ -> i % 2 == 0 }.all { it > 1.02f } || out.filterIndexed { i, _ -> i % 2 == 0 }.all { it < -.02f }) return null
         return out
     }
-
-    private fun cross(a: Vec3, b: Vec3) = Vec3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x)
-    private fun dot(a: Vec3, b: Vec3) = a.x * b.x + a.y * b.y + a.z * b.z
 
     /**
      * Lid opening angle in radians. Unlatched, it springs up, slows while passing upright (never stops), falls back
@@ -158,8 +192,10 @@ internal object CaseTimeline {
     fun reveal(t: Float) = clamp((t - 3.75f) / .35f)
 
     private val standing = Quat.axis(Vec3(0f, 1f, 0f), -PI.toFloat() / 2) * Quat.axis(Vec3(1f, 0f, 0f), -.18f)
-    // Looking straight down, the top of the screen towards wall B (+X).
-    private val leaning = Quat.basis(right = Vec3(0f, 0f, 1f), up = Vec3(1f, 0f, 0f), back = Vec3(0f, 1f, 0f))
+    // Looking down from the viewer's side of the table, the top of the screen towards wall B (+X).
+    private val up = Vec3(cos(LEAN), sin(LEAN), 0f)
+    private val back = Vec3(-sin(LEAN), cos(LEAN), 0f)
+    private val leaning = Quat.basis(right = Vec3(0f, 0f, 1f), up = up, back = back)
 
     fun clamp(x: Float) = min(1f, max(0f, x))
     fun ease(x: Float) = if (x < .5f) 4 * x * x * x else 1 - (-2 * x + 2).pow(3) / 2
@@ -173,6 +209,9 @@ internal object CaseTimeline {
 internal data class Vec3(val x: Float, val y: Float, val z: Float) {
     operator fun plus(o: Vec3) = Vec3(x + o.x, y + o.y, z + o.z)
     operator fun times(k: Float) = Vec3(x * k, y * k, z * k)
+    fun dot(o: Vec3) = x * o.x + y * o.y + z * o.z
+    fun cross(o: Vec3) = Vec3(y * o.z - z * o.y, z * o.x - x * o.z, x * o.y - y * o.x)
+    fun normalized() = this * (1f / sqrt(dot(this)))
 }
 
 internal data class Quat(val x: Float, val y: Float, val z: Float, val w: Float) {

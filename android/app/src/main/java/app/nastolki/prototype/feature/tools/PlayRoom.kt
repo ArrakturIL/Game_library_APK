@@ -13,7 +13,15 @@ import app.nastolki.prototype.ui.Feel
 
 import app.nastolki.prototype.ui.Sfx
 
-import app.nastolki.prototype.feature.room.case3d.LocalCaseBackdrop
+import app.nastolki.prototype.feature.room.case3d.CaseItem
+import app.nastolki.prototype.feature.room.case3d.CasePart
+import app.nastolki.prototype.feature.room.case3d.CaseStage
+import app.nastolki.prototype.feature.room.case3d.LocalCaseStage
+import app.nastolki.prototype.feature.room.case3d.caseModel
+import app.nastolki.prototype.feature.room.case3d.casePrint
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.unit.Dp
 
 import app.nastolki.prototype.ui.RoomIcon
 
@@ -72,22 +80,24 @@ internal val partyGold = Color(0xFFFFE3A3)
 internal val partyInk = Color(0xFF3B2410)
 internal val partyDeep = Color(0xFF18271D)
 
-private enum class Tool(val label: String, val x: Float, val y: Float, val w: Float, val h: Float) {
-    FIRST("Кто первый", .095f, .103f, .388f, .320f),
-    SCORE("Счёт", .54f, .064f, .359f, .432f),
-    JOURNAL("Журнал", .09f, .465f, .369f, .397f),
-    DICE("Кубики", .555f, .542f, .326f, .108f),
-    GLASS("Часы", .526f, .693f, .398f, .147f),
+/** [x]…[h]: the place in the painted case, for a phone without 3D; [item]: the model in the 3D one. */
+private enum class Tool(val label: String, val item: CaseItem, val x: Float, val y: Float, val w: Float, val h: Float) {
+    FIRST("Кто первый", CaseItem.FIRST, .095f, .103f, .388f, .320f),
+    SCORE("Счёт", CaseItem.SCORE, .54f, .064f, .359f, .432f),
+    JOURNAL("Журнал", CaseItem.JOURNAL, .09f, .465f, .369f, .397f),
+    DICE("Кубики", CaseItem.DICE, .555f, .542f, .326f, .108f),
+    GLASS("Часы", CaseItem.GLASS, .526f, .693f, .398f, .147f),
 }
 
 @Composable
 internal fun PlayRoom(games: List<GameDocument>, startGame: GameDocument? = null, active: Boolean = true,
-    onCaseBounds: (Rect) -> Unit = {}, circleId: String? = null, room: JournalRoom? = null, onReturn: () -> Unit) {
+    onCaseBounds: (Rect) -> Unit = {}, onCaseSeen: (Boolean) -> Unit = {}, circleId: String? = null, room: JournalRoom? = null, onReturn: () -> Unit) {
     val context = LocalContext.current
     val journal = remember(context, room) { if (room == null) PartyJournal(context) else PartyJournal(context, room) }
     var tool by rememberSaveable(startGame?.id) { mutableStateOf(if (startGame == null) null else Tool.SCORE) }
     var focus by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(journal) { journal.ensureLocal() }
+    LaunchedEffect(tool) { onCaseSeen(tool == null) }
     val state by remember(journal, circleId) { journal.visible(circleId) }.collectAsState(JournalVisible())
     val plays = state.plays
     val players = state.players
@@ -115,16 +125,15 @@ private fun PartyCase(plays: List<PartyPlay>, players: List<PartyPlayer>, onOpen
             if (travel > size.width * .25f) liveBack()
         }) { change, delta -> change.consume(); travel += delta }
     }) {
-        val backdrop = LocalCaseBackdrop.current
-        if (backdrop != null) Image(backdrop, null, Modifier.matchParentSize(), contentScale = ContentScale.FillBounds)
-        else {
+        val stage = LocalCaseStage.current
+        if (stage == null) {
             PartyArt(R.drawable.room_room, Modifier.matchParentSize(), ContentScale.Crop)
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color(0x77100502), Color(0xBD0A0502)))))
         }
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            PartyPlate("Инструментарий", Modifier.fillMaxWidth(.78f).widthIn(max = 300.dp).height(56.dp))
-            if (plays.isEmpty()) PartyText("Журнал пока пуст — запиши первую партию", 15, Modifier.padding(horizontal = 6.dp))
+            PartyPlate("Инструментарий", Modifier.fillMaxWidth(.78f).widthIn(max = 300.dp).height(56.dp).caseModel(CasePart.PLATE))
+            if (plays.isEmpty()) PartyText("Журнал пока пуст — запиши первую партию", 15, Modifier.padding(horizontal = 6.dp).casePrint(CasePart.WORDS))
             else {
                 val month = remember(plays) { plays.count { it.at > System.currentTimeMillis() - 30 * DAY_MS } }
                 val champ = remember(plays, players) {
@@ -133,7 +142,7 @@ private fun PartyCase(plays: List<PartyPlay>, players: List<PartyPlayer>, onOpen
                             players.find { it.id == id }?.name ?: plays.flatMap(PartyPlay::seats).find { it.pid.ifBlank { it.name } == id }?.name
                         }
                 }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.casePrint(CasePart.WORDS), horizontalAlignment = Alignment.CenterHorizontally) {
                     PartyText("Последняя: ${plays.first().gameTitle}, ${dayLabel(plays.first().at)}", 15)
                     PartyText("За месяц партий: $month" + (champ?.let { " · чаще всех побеждает $it" } ?: ""), 15)
                 }
@@ -143,36 +152,61 @@ private fun PartyCase(plays: List<PartyPlay>, players: List<PartyPlayer>, onOpen
                 val h = w * (1296f / 1044f)
                 // Same painted table, from above: the felt fills the case's footprint. With the 3D frame behind,
                 // the table and the open case are already there.
-                if (backdrop == null) PartyArt(R.drawable.catalog_table,
+                if (stage == null) PartyArt(R.drawable.catalog_table,
                     Modifier.requiredSize(w * 4.0f, h * 2.06f).offset(y = h * .365f), ContentScale.FillBounds)
-                if (backdrop == null) Canvas(Modifier.requiredSize(w * 1.04f, h * .91f).offset(y = h * .10f)) {
+                if (stage == null) Canvas(Modifier.requiredSize(w * 1.04f, h * .91f).offset(y = h * .10f)) {
                     drawRoundRect(Brush.radialGradient(listOf(Color(0xBB0D140A), Color.Transparent),
                         center = center, radius = size.height * .65f),
                         cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
                 }
                 Box(Modifier.size(w, h).onGloballyPositioned { onCaseBounds(it.boundsInRoot()) }) {
-                    val pick = roomTap(Sfx.SPINE, .34f, .9f)
-                    if (backdrop == null) PartyArt(R.drawable.room_case, Modifier.matchParentSize(), ContentScale.FillBounds)
-                    Tool.entries.forEach { t ->
-                        Box(Modifier.offset(w * t.x, h * t.y).size(w * t.w, h * t.h)
-                            .semantics { contentDescription = t.label }
-                            .paperPress { pick(); onOpen(t) }, contentAlignment = Alignment.BottomCenter) {
-                            Box(Modifier.offset(y = 8.dp).background(Color(0xD1121E14), RoundedCornerShape(10.dp))
-                                .border(1.dp, partyGold.copy(alpha = .55f), RoundedCornerShape(10.dp))
-                                .padding(horizontal = 10.dp, vertical = 1.dp)) { PartyText(t.label, 14) }
-                        }
+                    if (stage == null) {
+                        PartyArt(R.drawable.room_case, Modifier.matchParentSize(), ContentScale.FillBounds)
+                        PaintedTools(w, h, onOpen)
                     }
                 }
             }
             val backTap = roomTap(Sfx.CLICK, .22f, .9f)
             Column(Modifier.align(Alignment.Start).paperPress { backTap(); back() },
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(54.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(54.dp).caseModel(CasePart.BACK), contentAlignment = Alignment.Center) {
                     PartyArt(R.drawable.room_roundbtn, Modifier.matchParentSize())
                     RoomIcon(RoomIcon.LEFT, Color(0xFFF6D58E), Modifier.size(22.dp))
                 }
-                PartyText("К полкам", 13)
+                PartyText("К полкам", 13, Modifier.casePrint(CasePart.BACK_WORDS))
             }
+        }
+        stage?.let { ModelTools(it, onOpen) }
+    }
+}
+
+/** The tools of the 3D case are models with their captions on them: here are only their touches and their names. */
+@Composable
+private fun BoxScope.ModelTools(stage: CaseStage, onOpen: (Tool) -> Unit) {
+    val pick = roomTap(Sfx.SPINE, .34f, .9f)
+    val spots = remember(stage.size, stage.frame) { Tool.entries.associateWith { it.item.onScreen(stage.aspect, stage.frame) } }
+    BoxWithConstraints(Modifier.matchParentSize()) {
+        spots.forEach { (tool, spot) ->
+            val touch = remember { MutableInteractionSource() }
+            val held by touch.collectIsPressedAsState()
+            LaunchedEffect(held) { stage.scene.press(tool.item, held) }
+            Box(Modifier.offset(maxWidth * spot.left, maxHeight * spot.top).size(maxWidth * spot.width, maxHeight * spot.height)
+                .semantics { contentDescription = tool.label }
+                .clickable(touch, null, role = Role.Button) { pick(); onOpen(tool) })
+        }
+    }
+}
+
+@Composable
+private fun PaintedTools(w: Dp, h: Dp, onOpen: (Tool) -> Unit) {
+    val pick = roomTap(Sfx.SPINE, .34f, .9f)
+    Tool.entries.forEach { t ->
+        Box(Modifier.offset(w * t.x, h * t.y).size(w * t.w, h * t.h)
+            .semantics { contentDescription = t.label }
+            .paperPress { pick(); onOpen(t) }, contentAlignment = Alignment.BottomCenter) {
+            Box(Modifier.offset(y = 8.dp).background(Color(0xD1121E14), RoundedCornerShape(10.dp))
+                .border(1.dp, partyGold.copy(alpha = .55f), RoundedCornerShape(10.dp))
+                .padding(horizontal = 10.dp, vertical = 1.dp)) { PartyText(t.label, 14) }
         }
     }
 }

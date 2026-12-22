@@ -112,7 +112,8 @@ internal fun Modifier.homePrint(z: Float, tabletop: String? = null, alpha: Float
     }
 }
 
-private fun printed(shot: Bitmap): Bitmap {
+/** The picture as the scene needs it, see [printPixels]. */
+internal fun printed(shot: Bitmap): Bitmap {
     val soft = shot.copy(Bitmap.Config.ARGB_8888, false)
     val px = IntArray(soft.width * soft.height)
     soft.getPixels(px, 0, soft.width, 0, 0, soft.width, soft.height)

@@ -37,7 +37,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.IntSize
 import app.nastolki.prototype.feature.room.case3d.CaseFilm
 import app.nastolki.prototype.ui.LocalRoomShown
-import app.nastolki.prototype.feature.room.case3d.LocalCaseBackdrop
+import app.nastolki.prototype.feature.room.case3d.CaseStage
+import app.nastolki.prototype.feature.room.case3d.LocalCaseStage
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.withFrameNanos
 import app.nastolki.prototype.feature.room.case3d.CaseScene
@@ -50,9 +51,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 private enum class Station { SHELVES, MOVING, TOOLS }
 
-/** A transparent stand-in for the 3D still: the tools layer then draws only its labels. */
-private val clearStill by lazy { ImageBitmap(1, 1) }
-
 /**
  * Shelves ⇄ toolbox (owner, 11.12): the camera turns 90° to the second table, walks up, leans over the case and
  * the lid opens; the way back runs the same path in reverse. 3D through Filament; if it cannot start, a plain
@@ -63,7 +61,7 @@ internal fun RoomCamera(
     showTools: Boolean,
     sound: Boolean,
     library: @Composable BoxScope.() -> Unit,
-    tools: @Composable BoxScope.(onCaseBounds: (Rect) -> Unit) -> Unit,
+    tools: @Composable BoxScope.(onCaseBounds: (Rect) -> Unit, onCaseSeen: (Boolean) -> Unit) -> Unit,
 ) {
     val context = LocalContext.current
     val sounds = remember(context) { CaseSounds(context) }
@@ -78,14 +76,15 @@ internal fun RoomCamera(
     var scene by remember { mutableStateOf<CaseScene?>(null) }
     var ready by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf(false) }
-    var backdrop by remember { mutableStateOf<ImageBitmap?>(null) }
+    // One of the tools may cover the case: then nobody sees it and it does not draw.
+    var caseSeen by remember { mutableStateOf(true) }
     var closing by remember { mutableStateOf(false) }
     fun prepare() {
         if (scene != null || broken) return
         runCatching { CaseScene(context).also { it.onReady = { ready = true }; it.onShown = { shown = true }; it.start() } }
             .onSuccess { scene = it }.onFailure { broken = true }
     }
-    LaunchedEffect(Unit) { delay(3000); prepare() }
+    LaunchedEffect(Unit) { delay(if (showTools) 300 else 3000); prepare() }
     DisposableEffect(Unit) { onDispose { scene?.destroy(); scene = null } }
     val clock = remember { Animatable(if (showTools) CaseTimeline.END else 0f) }
     var size by remember { mutableStateOf(IntSize(1, 1)) }
@@ -111,11 +110,6 @@ internal fun RoomCamera(
             if (CaseFilm.on) CaseFilm.step(clock, CaseTimeline.END, scene)
             else clock.animateTo(CaseTimeline.END, tween(((CaseTimeline.END - start) * 1000).toInt(), easing = LinearEasing)) {
                 if (playSound) sounds.advance(value)
-            }
-            scene?.takeIf { !broken }?.let { room ->
-                val seen = room.rendered
-                withTimeoutOrNull(800) { while (room.rendered <= seen + 1) withFrameNanos { } }
-                backdrop = room.snapshot()?.asImageBitmap()
             }
             station = Station.TOOLS
             chrome = 1f
@@ -152,7 +146,9 @@ internal fun RoomCamera(
                 content = library)
         }
         val room = scene
-        if (station == Station.MOVING && room != null && !broken) CaseTransition(room, t, frame, closing)
+        // Once built the 3D case stays under the toolbox: it is the case itself, not a picture of it.
+        if (station != Station.SHELVES && room != null && ready && !broken)
+            CaseTransition(room, t, frame, closing, active = station == Station.MOVING || caseSeen)
         if (showTools || station != Station.SHELVES) Box(
             Modifier.matchParentSize()
                 .then(if (station != Station.TOOLS) Modifier.clearAndSetSemantics {} else Modifier)
@@ -166,10 +162,9 @@ internal fun RoomCamera(
                 // Gives the second room the whole plane for hit testing, including empty felt.
                 .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } },
         ) {
-            // On the very first trip there is no 3D still yet: while the live 3D room is on screen the tools layer
-            // must not paint its fallback picture of the case over it (owner, 12.12: a static picture flashed).
-            val still = backdrop ?: if (station == Station.MOVING && !broken) clearStill else null
-            CompositionLocalProvider(LocalCaseBackdrop provides still) { tools { caseBounds = it } }
+            // Until the 3D view has its first frame it is on its way: the painted case must not flash (owner, 12.12).
+            val stage = room?.takeIf { !broken && (shown || station == Station.MOVING) }?.let { CaseStage(it, size, frame) }
+            CompositionLocalProvider(LocalCaseStage provides stage) { tools({ caseBounds = it }, { caseSeen = it }) }
         }
         if (station == Station.MOVING) Box(Modifier.matchParentSize().pointerInput(Unit) {
             awaitPointerEventScope {
