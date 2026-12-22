@@ -11,6 +11,11 @@ import app.nastolki.prototype.ui.relief.token
 import app.nastolki.prototype.ui.relief.Relief
 import app.nastolki.prototype.ui.relief.ReliefArt
 import app.nastolki.prototype.ui.relief.ReliefLight
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import app.nastolki.prototype.ui.LocalPassage
+import app.nastolki.prototype.ui.Passage
+import app.nastolki.prototype.ui.Passing
 import app.nastolki.prototype.ui.paperPress
 import app.nastolki.prototype.ui.roomTap
 
@@ -105,23 +110,58 @@ internal fun PlayRoom(games: List<GameDocument>, startGame: GameDocument? = null
     var tool by rememberSaveable(startGame?.id) { mutableStateOf(if (startGame == null) null else Tool.SCORE) }
     var focus by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(journal) { journal.ensureLocal() }
-    LaunchedEffect(tool) { onCaseSeen(tool == null) }
     val state by remember(journal, circleId) { journal.visible(circleId) }.collectAsState(JournalVisible())
     val plays = state.plays
     val players = state.players
     val back: () -> Unit = { if (tool == null) onReturn() else { tool = null; focus = null } }
     BackHandler(enabled = active, onBack = back)
-    when (tool) {
-        null -> PartyCase(plays, players, { tool = it }, onCaseBounds, onReturn)
-        Tool.FIRST -> FirstPlayerTool(back)
-        Tool.SCORE -> ScoreTool(games, startGame, players, journal, {}, back) { id ->
-            focus = id
-            tool = Tool.JOURNAL
+    // The case stays under a tool that is on its way out of it or back into it, and rests while one covers it.
+    var covered by remember { mutableStateOf(tool != null) }
+    LaunchedEffect(covered) { onCaseSeen(!covered) }
+    val stage = LocalCaseStage.current
+    if (!covered) PartyCase(plays, players, { tool = it }, onCaseBounds, onReturn)
+    Passing(tool, { if (it == Tool.JOURNAL) JOURNAL_IN else TOOL_IN }, { if (it == Tool.JOURNAL) JOURNAL_OUT else TOOL_OUT }) { shown ->
+        val passage = LocalPassage.current
+        val whole by remember(passage) { derivedStateOf { (passage?.at?.value ?: 1f) >= 1f } }
+        LaunchedEffect(whole, tool) { if (shown == tool) covered = whole else if (tool == null) covered = false }
+        DisposableEffect(Unit) { onDispose { covered = false } }
+        ToolWay(shown, passage, stage) {
+            when (shown) {
+                Tool.FIRST -> FirstPlayerTool(back)
+                Tool.SCORE -> ScoreTool(games, startGame, players, journal, {}, back) { id ->
+                    focus = id
+                    tool = Tool.JOURNAL
+                }
+                Tool.JOURNAL -> JournalTool(games, plays, players, journal, focus, {}, if (focus == null) stage?.closedBook() else null, back)
+                Tool.DICE -> DicePartyTool(back)
+                Tool.GLASS -> GlassPartyTool(back)
+            }
         }
-        Tool.JOURNAL -> JournalTool(games, plays, players, journal, focus, {}, back)
-        Tool.DICE -> DicePartyTool(back)
-        Tool.GLASS -> GlassPartyTool(back)
     }
+}
+
+/** Milliseconds a tool takes to come out of the case and to go back (owner, 22.12: slower and softer; it was a cut). */
+private const val TOOL_IN = 700
+private const val TOOL_OUT = 480
+
+/** A tool grows out of its nest and goes back into it; the journal has a way of its own. */
+@Composable
+private fun ToolWay(tool: Tool, passage: Passage?, stage: CaseStage?, content: @Composable () -> Unit) {
+    if (tool == Tool.JOURNAL || passage == null) return content()
+    val nest = stage?.let { tool.item.onScreen(it.aspect, it.frame) }
+    val pivot = TransformOrigin(nest?.let { it.left + it.width / 2 } ?: .5f, nest?.let { it.top + it.height / 2 } ?: .5f)
+    Box(Modifier.fillMaxSize().graphicsLayer {
+        val k = passage.eased
+        transformOrigin = pivot
+        scaleX = .8f + .2f * k; scaleY = .8f + .2f * k
+        alpha = (passage.at.value * 1.8f).coerceIn(0f, 1f)
+    }) { content() }
+}
+
+/** The leather of the closed book in the case, in the pixels of the window. */
+private fun CaseStage.closedBook(): Rect {
+    val spot = CaseItem.JOURNAL.onScreen(aspect, frame, listOf(78f to 521f, 415f to 521f, 415f to 853f, 78f to 853f))
+    return Rect(Offset(spot.left * size.width, spot.top * size.height), androidx.compose.ui.geometry.Size(spot.width * size.width, spot.height * size.height))
 }
 
 @Composable
@@ -220,10 +260,10 @@ private fun PaintedTools(w: Dp, h: Dp, onOpen: (Tool) -> Unit) {
 }
 
 @Composable
-internal fun PartyShell(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) = ReliefLight {
-    Box(Modifier.fillMaxSize().background(Color(0xFF1D5A3E))) {
-        PartyArt(R.drawable.play_felt, Modifier.matchParentSize(), ContentScale.Crop)
-        Canvas(Modifier.matchParentSize()) {
+internal fun PartyShell(title: String, onClose: () -> Unit, felt: () -> Float = { 1f }, words: () -> Float = { 1f }, content: @Composable ColumnScope.() -> Unit) = ReliefLight {
+    Box(Modifier.fillMaxSize()) {
+        PartyArt(R.drawable.play_felt, Modifier.matchParentSize().graphicsLayer { alpha = felt() }.background(Color(0xFF1D5A3E)), ContentScale.Crop)
+        Canvas(Modifier.matchParentSize().graphicsLayer { alpha = felt() }) {
             drawRect(Brush.radialGradient(
                 listOf(Color(0x33FFD68C), Color.Transparent),
                 Offset(size.width * .50f, size.height * .40f), size.width * .73f))
@@ -233,7 +273,7 @@ internal fun PartyShell(title: String, onClose: () -> Unit, content: @Composable
         }
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            BoxWithConstraints(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) {
+            BoxWithConstraints(Modifier.fillMaxWidth().height(56.dp).graphicsLayer { alpha = words() }, contentAlignment = Alignment.Center) {
                 PartyPlate(title, Modifier.width((maxWidth - 86.dp).coerceAtMost(300.dp)).height(56.dp))
                 RoomCloseButton(onClose, Modifier.align(Alignment.CenterEnd).size(44.dp),
                     label = "Закрыть инструментарий")

@@ -15,6 +15,9 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ledger_art
+
 ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "src/assets/scene"
 OUT = Path(os.environ.get("RELIEF_OUT", ROOT / "android/app/src/main/res/drawable-nodpi"))
@@ -201,6 +204,26 @@ def folder():
     return img, h, gold, np.where(gold, .85, np.where(leather, .4, .1))
 
 
+def ledger():
+    """The journal open on the table: leather boards, a block of paper that swells towards the spine, brass corners."""
+    img = ledger_art.page(painting("ledger_open"))
+    shape, fine = img.shape[:2], detail(img, 1.3, 10)
+    solid = img[..., 3] > 120
+    x = np.arange(shape[1], dtype=np.float32)[None] - (622 - ledger_art.SPINE)
+    paper = rounded(shape, (40, 27, 565, shape[0] - 26), 22)
+    paper[:, :40] = False
+    spine = np.zeros(shape, bool)
+    spine[:, :40] = solid[:, :40]
+    low = shape[0]
+    gold = brass(img, [(520, 0, 622, 56), (582, 0, 622, 90), (520, low - 58, 622, low), (582, low - 92, 622, low)], least=60) & ~paper
+    swell = .10 * np.exp(-np.clip(x, 0, None) / 40.) + .12 * np.clip((565 - 40 - x) / 34., 0, 1)
+    h = np.where(solid, .22 * rise(solid, 8) + fine * .5, 0)
+    h = np.where(paper, .24 + swell + fine * .18, h)
+    h = np.where(spine, .30 + .22 * np.sqrt(np.clip(1 - ((x + 22) / 22.) ** 2, 0, 1)) + fine * .5, h)
+    h = np.where(gold, .34 + .3 * rise(gold, 7) + fine * .4, h)
+    return img, h, gold, np.where(gold, .85, np.where(paper, .08, .4))
+
+
 def sharp(size, thing, box=None):
     """As large as the sharper picture the app shows; with a box only that piece of it."""
     x0, y0, x1, y1 = box or (0, 0, None, None)
@@ -212,6 +235,7 @@ RELIEFS = {
     "scorepad": scorepad, "note": note, "medal": medal, 
     # The app shows one folder with its spine on the left; the page with the name plate is a sheet lying in it.
     "folder": sharp((1414, 1762), folder, (703, 0, 1457, 940)), "folder_page": sharp((1202, 1575), folder, (47, 46, 688, 886)),
+    "ledger": sharp((1000, 1666), ledger),
     "kc_card": sharp((1200, 630), lambda: card("kc_card")), "kc_div": sharp((1200, 720), lambda: card("kc_div")),
     "roundbtn": lambda: button("roundbtn", .2, .08), "redbtn": lambda: button("redbtn", .3, .45),
 }
@@ -230,7 +254,7 @@ def build(name):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    for name in RELIEFS:
+    for name in sys.argv[1:] or RELIEFS:
         path = OUT / f"relief_{name}.webp"
         cv2.imwrite(str(path), build(name), [cv2.IMWRITE_WEBP_QUALITY, 92])
         print(f"{path.name}: {path.stat().st_size // 1024} KB")

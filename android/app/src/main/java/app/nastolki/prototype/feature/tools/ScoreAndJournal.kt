@@ -5,7 +5,11 @@ import kotlinx.coroutines.launch
 import app.nastolki.prototype.ui.relief.Relief
 import app.nastolki.prototype.ui.relief.ReliefArt
 import app.nastolki.prototype.ui.relief.ReliefLight
+import app.nastolki.prototype.ui.Passing
+import app.nastolki.prototype.ui.laid
+import app.nastolki.prototype.ui.rememberSheetPassage
 import app.nastolki.prototype.ui.paperPress
+import androidx.compose.ui.geometry.Rect
 import app.nastolki.prototype.ui.PaperBrownButton
 import app.nastolki.prototype.ui.PaperChip
 import app.nastolki.prototype.ui.PaperField
@@ -177,7 +181,7 @@ internal fun ScoreTool(games: List<GameDocument>, startGame: GameDocument?, play
         Spacer(Modifier.width(48.dp))
         }
     }
-    when(open) {
+    Passing(open) { editor -> when (editor) {
         Editor.GAME -> PartyGamePicker(games, { open = null }) { g -> gameId = g.id; title = g.title; open = null }
         Editor.PLAYERS -> PartyPlayerPicker(players, seats.map(PartyPlayer::id), store, refresh, ::toggle) { open = null }
         Editor.SCORE -> {
@@ -193,70 +197,40 @@ internal fun ScoreTool(games: List<GameDocument>, startGame: GameDocument?, play
                 else { focusRow++; if (focusRow >= rounds && rounds < 100) rounds = focusRow + 1; focusSeat = seats.first().id }
             }
         }
-        else -> Unit
-    }
+    } }
 }
 
 /** The journal is a leather ledger: its buttons stay leather (owner, 16.12); everywhere else on paper they are stamps. */
 @Composable
 internal fun JournalTool(games: List<GameDocument>, plays: List<PartyPlay>, players: List<PartyPlayer>, store: PartyJournal,
-                         focus: String?, refresh: () -> Unit, back: () -> Unit) =
+                         focus: String?, refresh: () -> Unit, from: Rect? = null, back: () -> Unit) =
     androidx.compose.runtime.CompositionLocalProvider(app.nastolki.prototype.ui.LocalLeatherButtons provides true) {
-        JournalBook(games, plays, players, store, focus, refresh, back)
+        JournalBook(games, plays, players, store, focus, refresh, from, back)
     }
 
 @Composable
 private fun JournalBook(games: List<GameDocument>, plays: List<PartyPlay>, players: List<PartyPlayer>, store: PartyJournal,
-                        focus: String?, refresh: () -> Unit, back: () -> Unit) {
-    val tabs = listOf("Партии", "Игроки", "Игры")
+                        focus: String?, refresh: () -> Unit, from: Rect?, back: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    val sfx = rememberRoomSfx()
-    val view = androidx.compose.ui.platform.LocalView.current
     var expanded by rememberSaveable(focus) { mutableStateOf(focus) }
     var add by rememberSaveable { mutableStateOf(false) }
     var addPlayer by rememberSaveable { mutableStateOf(false) }
     var removePlay by rememberSaveable { mutableStateOf<String?>(null) }
-    PartyShell("Журнал партий", back) {
-        val ribbon = remember {
-            GenericShape { size, _ ->
-                moveTo(0f, 0f); lineTo(size.width, 0f); lineTo(size.width, size.height)
-                lineTo(size.width * .5f, size.height * .82f); lineTo(0f, size.height); close()
+    JournalSpread("Журнал партий", listOf("Партии", "Игроки", "Игры"), tab, { tab = it }, from, back,
+        action = { PartyPlaque("Записать партию", R.drawable.room_quill, Modifier.padding(top = 6.dp)) { add = true } }) { page ->
+        Column {
+            when (page) {
+                0 -> PlaysPage(plays, expanded, { expanded = it }) { removePlay = it }
+                1 -> PeoplePage(plays, players, store, refresh) { addPlayer = true }
+                else -> GamesPage(plays, games)
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            tabs.forEachIndexed { i, label ->
-                val selected = i == tab
-                PartyText(label, 16, Modifier.alpha(if (selected) 1f else .75f).clip(ribbon)
-                    .background(Brush.verticalGradient(if (selected) listOf(Color(0xFFC33322), Color(0xFF8A1B10))
-                        else listOf(Color(0xFF9A2418), Color(0xFF6E140C))))
-                    .paperPress(role = Role.Tab) { if (tab != i) { sfx.play(Sfx.PAGE, .32f, .95f + i * .05f); view.feel(Feel.TICK) }; tab = i }.padding(start = 14.dp, end = 14.dp, top = 6.dp,
-                        bottom = if (selected) 14.dp else 10.dp), Color(0xFFF6D9A8))
-            }
-        }
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            ReliefArt(Relief.PANEL, Modifier.matchParentSize())
-            Column(Modifier.fillMaxSize().padding(start = 33.dp, end = 33.dp, top = 49.dp, bottom = 36.dp)) {
-                Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    AnimatedContent(tab, transitionSpec = {
-                        (fadeIn(tween(260)) + scaleIn(tween(260), .96f)) togetherWith (fadeOut(tween(160)) + scaleOut(tween(160), .96f))
-                    }, label = "journal page") { page ->
-                        Column {
-                            when (page) {
-                                0 -> PlaysPage(plays, expanded, { expanded = it }) { removePlay = it }
-                                1 -> PeoplePage(plays, players, store, refresh) { addPlayer = true }
-                                else -> GamesPage(plays, games)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        PartyPlaque("Записать партию", R.drawable.room_quill, Modifier.padding(top = 6.dp)) { add = true }
     }
-    if (add) WriteParty(games, players, store, refresh, null, emptyList(), close = { add = false },
-        onSaved = { add = false; tab = 0; expanded = it; refresh() })
-    if (addPlayer) PartyPlayerPicker(players, emptyList(), store, refresh, {}) { addPlayer = false }
+    Passing(Unit.takeIf { add }) {
+        WriteParty(games, players, store, refresh, null, emptyList(), close = { add = false },
+            onSaved = { add = false; tab = 0; expanded = it; refresh() })
+    }
+    Passing(Unit.takeIf { addPlayer }) { PartyPlayerPicker(players, emptyList(), store, refresh, {}) { addPlayer = false } }
     // As in the PWA journal: «Вычеркнуть партию» strikes it at once, no system dialog.
     LaunchedEffect(removePlay) { removePlay?.let { id -> store.erase(id); removePlay = null; refresh() } }
 }
@@ -307,11 +281,11 @@ private fun WriteParty(games: List<GameDocument>, players: List<PartyPlayer>, st
             }, Modifier.weight(1f), enabled = game != null && !saving)
         }
     }
-    if (pick == Editor.GAME) PartyGamePicker(games, { pick = null }) { game = it; pick = null }
-    if (pick == Editor.PLAYERS) PartyPlayerPicker(players, seats.map(PartyPlayer::id), store, refresh, {
+    Passing(pick) { shown -> if (shown == Editor.GAME) PartyGamePicker(games, { pick = null }) { game = it; pick = null }
+    else PartyPlayerPicker(players, seats.map(PartyPlayer::id), store, refresh, {
         val index = seats.indexOfFirst { s -> s.id == it.id }
         if (index >= 0) { seats.removeAt(index); wins.remove(it.id) } else if (seats.size < 10) seats.add(it)
-    }) { pick = null }
+    }) { pick = null } }
 }
 
 @Composable
@@ -358,7 +332,7 @@ private fun PartyPaper(title: String, close: () -> Unit, content: @Composable Co
     // A paper sheet laid over the journal: stamps here, not the journal's leather (owner, 17.12: «не понял»).
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         androidx.compose.runtime.CompositionLocalProvider(app.nastolki.prototype.ui.LocalLeatherButtons provides false) { ReliefLight {
-        Box(Modifier.fillMaxWidth(.94f).widthIn(max = 400.dp).heightIn(max = 660.dp)) {
+        Box(Modifier.fillMaxWidth(.94f).widthIn(max = 400.dp).heightIn(max = 660.dp).laid(rememberSheetPassage())) {
             ReliefArt(Relief.PANEL, Modifier.matchParentSize())
             // Inside the frame: a long list must not run over its lower edge.
             Column(Modifier.fillMaxWidth().padding(38.dp, 44.dp, 38.dp, 50.dp).verticalScroll(rememberScrollState()),

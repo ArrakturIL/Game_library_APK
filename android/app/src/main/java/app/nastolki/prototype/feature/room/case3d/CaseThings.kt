@@ -138,11 +138,12 @@ internal enum class CaseItem(val node: String, val left: Float, val top: Float, 
     JOURNAL("journal", 84f, 524f, 411f, 971f, .06f), DICE("dice", 503f, 613f, 789f, 756f, .07f),
     GLASS("glass", 476f, 778f, 828f, 973f, .08f);
 
-    /** The part of the screen it takes when the camera has stopped, a little of the felt included. */
-    fun onScreen(aspect: Float, frame: CaseTimeline.Frame): CaseSpot {
+    private val corners get() = listOf(left to top, right to top, right to bottom, left to bottom)
+
+    /** The part of the screen it takes when the camera has stopped, a little of the felt included; or a part of it, by its [corners]. */
+    fun onScreen(aspect: Float, frame: CaseTimeline.Frame, corners: List<Pair<Float, Float>> = this.corners): CaseSpot {
         val pose = CaseTimeline.pose(CaseTimeline.END, aspect, frame)
-        val points = listOf(left to top, right to top, right to bottom, left to bottom)
-            .map { (x, y) -> CaseTimeline.onScreen(CaseTimeline.inCase(x, y, height), pose, aspect) }
+        val points = corners.map { (x, y) -> CaseTimeline.onScreen(CaseTimeline.inCase(x, y, height), pose, aspect) }
         val x = points.minOf { it.first }
         val y = points.minOf { it.second }
         return CaseSpot(x, y, points.maxOf { it.first } - x, points.maxOf { it.second } - y)
