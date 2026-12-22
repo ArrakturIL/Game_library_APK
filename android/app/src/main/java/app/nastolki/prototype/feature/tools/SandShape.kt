@@ -23,6 +23,16 @@ internal fun glassHalfWidth(y: Float): Float {
     val i = profile.indexOfFirst { it.first >= y }.coerceAtLeast(1)
     val (y0, w0) = profile[i - 1]
     val (y1, w1) = profile[i]
-    val t = ((y - y0) / (y1 - y0)).coerceIn(0f, 1f)
-    return w0 + (w1 - w0) * t * t * (3f - 2f * t)
+    // One smooth curve through the measured points: straight or stepped pieces between them would show at the sand's edge.
+    fun lean(k: Int): Float {
+        val a = profile[(k - 1).coerceAtLeast(0)]
+        val b = profile[(k + 1).coerceAtMost(profile.lastIndex)]
+        return (b.second - a.second) / (b.first - a.first)
+    }
+    val span = y1 - y0
+    val t = ((y - y0) / span).coerceIn(0f, 1f)
+    val t2 = t * t
+    val t3 = t2 * t
+    return ((2 * t3 - 3 * t2 + 1) * w0 + (t3 - 2 * t2 + t) * span * lean(i - 1) + (3 * t2 - 2 * t3) * w1 +
+        (t3 - t2) * span * lean(i)).coerceAtLeast(0f)
 }

@@ -3,11 +3,14 @@ package app.nastolki.prototype.feature.tools
 import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.Build
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -43,10 +46,14 @@ internal class SandRenderer(resources: Resources) {
     private val image = bitmap.asImageBitmap()
     private val orders = arrayOfNulls<IntArray>(16)
     private val total: Int
+    private val body: SandPaint?
     private var inTop = 0
     private var ready = false
     private var sweep = false
     private var dirty = true
+    private var stale = true
+    private val thread = SandThread()
+    private var quiet = 1f
     var busy = false
         private set
 
@@ -65,6 +72,7 @@ internal class SandRenderer(resources: Resources) {
             }
         }
         total = (minOf(top, bottom) * .72f).roundToInt()
+        body = SandPaint.of(COLS, ROWS, Offset(X0, Y0), highlights.asAndroidBitmap(), inside)
     }
 
     fun step(dt: Float, frame: SandFrame) {
@@ -75,28 +83,39 @@ internal class SandRenderer(resources: Resources) {
         val (gx, gy) = gravity(frame.angle)
         val k = ((atan2(gy, gx) / (PI / 4)).roundToInt() + 8) % 8
         val (px, py) = DIRS[k]; val (ax, ay) = DIRS[(k + 1) % 8]; val (bx, by) = DIRS[(k + 7) % 8]
+        val before = inTop
         var moved = 0
         repeat((dt * 240f).roundToInt().coerceIn(1, 6)) {
             // Sweep across each layer alternately one way and the other, or the sand drifts to one side.
             sweep = !sweep
             val o = k * 2 + if (sweep) 1 else 0
             val order = orders[o] ?: buildOrder(k, sweep).also { orders[o] = it }
+            // Straight down first: a whole column follows the grain that left it, so the upper sand sinks in the middle.
+            for (i in order) if (grid[i].toInt() != 0 && move(i, i % COLS + px, i / COLS + py, target)) moved++
             for (i in order) {
                 if (grid[i].toInt() == 0) continue
                 val c = i % COLS; val r = i / COLS
-                if (move(i, c + px, r + py, target)) { moved++; continue }
                 val first = random.nextBoolean()
                 if (move(i, c + if (first) ax else bx, r + if (first) ay else by, target) ||
                     move(i, c + if (first) bx else ax, r + if (first) by else ay, target)) moved++
             }
         }
-        busy = moved > 0
+        // On a long timer a grain passes only every few frames: the thread holds through such pauses.
+        quiet = if (inTop != before) 0f else quiet + dt
+        thread.step(dt, frame.running && quiet < .25f)
+        busy = moved > 0 || thread.to > 0f
         if (moved > 0) dirty = true
     }
 
     fun draw(scope: DrawScope, frame: SandFrame) = with(scope) {
         if (!ready) step(0f, frame)
-        if (dirty) paintGrains(frame)
+        if (dirty) {
+            if (Build.VERSION.SDK_INT >= 33) body?.cells(grid, up = gravity(frame.angle).second < 0f)
+            stale = true; dirty = false
+        }
+        val (gx, gy) = gravity(frame.angle)
+        if (body?.draw(this, Offset(X0, Y0), Offset(gx, gy), thread) == true) return@with
+        if (stale) paintGrains(frame)
         val px = size.width / GLASS_W
         val dst = Rect(X0 * px, Y0 * px, (X0 + COLS) * px, (Y0 + ROWS) * px)
         val at = IntOffset(dst.left.roundToInt(), dst.top.roundToInt())
@@ -139,8 +158,8 @@ internal class SandRenderer(resources: Resources) {
         // Keys drawn once per cell: a comparator that rolls dice on every call breaks the sort.
         val key = FloatArray(grid.size) { (it % COLS) * gx + (it / COLS) * gy + random.nextFloat() * .8f }
         fun floorFirst(list: List<Int>) = list.sortedByDescending { key[it] }
-        floorFirst(top).take(target).forEach { grid[it] = (1 + random.nextInt(TONES.size)).toByte() }
-        floorFirst(bottom).take(total - target).forEach { grid[it] = (1 + random.nextInt(TONES.size)).toByte() }
+        floorFirst(top).take(target).forEach { grid[it] = (1 + random.nextInt(GRAINS)).toByte() }
+        floorFirst(bottom).take(total - target).forEach { grid[it] = (1 + random.nextInt(GRAINS)).toByte() }
         inTop = target.coerceAtMost(top.size)
         ready = true; dirty = true; busy = false
     }
@@ -176,14 +195,14 @@ internal class SandRenderer(resources: Resources) {
             val c = i % COLS + ux; val r = i / COLS + uy
             // A grain with open air above it is on the surface and catches the light.
             val open = c !in 0 until COLS || r !in 0 until ROWS || grid[r * COLS + c].toInt() == 0
-            val tone = TONES[g - 1]; val k = shade[i] * if (open) 1.12f else 1f
+            val tone = TONES[g % TONES.size]; val k = shade[i] * if (open) 1.12f else 1f
             val red = ((tone shr 16 and 255) * k).toInt().coerceAtMost(255)
             val green = ((tone shr 8 and 255) * k).toInt().coerceAtMost(255)
             val blue = ((tone and 255) * k).toInt().coerceAtMost(255)
             pixels[i] = (255 shl 24) or (red shl 16) or (green shl 8) or blue
         }
         bitmap.setPixels(pixels, 0, COLS, 0, 0, COLS, ROWS)
-        dirty = false
+        stale = false
     }
 
     private companion object {
@@ -191,6 +210,7 @@ internal class SandRenderer(resources: Resources) {
         const val Y0 = 118f
         const val COLS = 144
         const val ROWS = 304
+        const val GRAINS = 126
         // Directions by angle, counter-clockwise from +x, in grid steps (y down).
         val DIRS = listOf(1 to 0, 1 to 1, 0 to 1, -1 to 1, -1 to 0, -1 to -1, 0 to -1, 1 to -1)
         val TONES = intArrayOf(0xE6BC73, 0xC99347, 0xDDB066, 0xB98540, 0xEDCB8A, 0xCFA05A, 0xD4A257, 0xF1D08A)
