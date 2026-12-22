@@ -15,6 +15,8 @@ import app.nastolki.prototype.ui.roomTap
 
 import app.nastolki.prototype.ui.Sfx
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -114,8 +116,12 @@ private fun SideSign(words: String, at: RoomRect, right: Boolean, u: Float) {
         Box(Modifier.fillMaxSize().homeObject("Sign_${if (right) 1 else 0}", z = .222f, depth = .03f, lit = true)
             .background(brass, CutCornerShape((3 * u).dp)))
         Box(Modifier.fillMaxSize().homePrint(.224f), contentAlignment = Alignment.Center) {
-            Text(words, maxLines = 1, softWrap = false, style = roomCaption.copy(fontFamily = roomHandTitle, color = Color(0xFF3A1C05),
-                fontSize = (10.5f * u).sp, shadow = Shadow(Color(0xB3FFE9B0), Offset(0f, 1.6f * u), .6f)))
+            // The lower lip of the cut catches the light, the cut itself is dark and wider than the thin pen: brass shines around it.
+            val cut = roomCaption.copy(fontFamily = roomHandTitle, fontSize = (11.6f * u).sp)
+            Text(words, Modifier.offset(y = (.7f * u).dp).clearAndSetSemantics {}, maxLines = 1, softWrap = false,
+                style = cut.copy(color = Color(0xCCFFE9B0), shadow = null))
+            Text(words, maxLines = 1, softWrap = false,
+                style = cut.copy(color = Color(0xFF2A1203), shadow = Shadow(Color(0xFF2A1203), blurRadius = 1.6f * u)))
         }
     }
 }
