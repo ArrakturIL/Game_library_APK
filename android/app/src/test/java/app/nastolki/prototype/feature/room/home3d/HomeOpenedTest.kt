@@ -71,4 +71,16 @@ class HomeOpenedTest {
         assertTrue(move.at(plate, HomeMove.ARRIVES_AT, screen).rect.bottom < layout.detailTitle.top)
         assertEquals(plate, move.at(plate, 1f, screen))
     }
+
+    @Test fun aPlateOfAnyWidthIsWholeAndKeepsItsCorners() {
+        for (width in listOf(20f, 90f, 330f)) {
+            val r = RoomRect(10f, 500f, width, 40f)
+            val (left, middle, right) = homeSlab(0, r, 12f)
+            assertEquals(r.left, left.rect.left, 0f)
+            assertEquals(left.rect.right, middle.rect.left, .01f)
+            assertEquals(middle.rect.right, right.rect.left, .01f)
+            assertEquals(r.right, right.rect.right, .01f)
+            assertEquals(left.rect.width, right.rect.width, 0f)
+        }
+    }
 }
