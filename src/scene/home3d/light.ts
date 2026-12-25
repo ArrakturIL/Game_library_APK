@@ -43,12 +43,15 @@ function spot(color: [number, number, number], candela: number, reach: number, i
   return l
 }
 
+/** середина сукна: нижняя лампа всегда светит на неё */
+const FELT: Vec = [0, -1.23, 0.62]
+
 export class Lamps {
   readonly sway = new LampSway()
   /** над шкафом: карниз, полки и стойки затеняют коробки за собой */
-  private over = spot([1, 0.86, 0.66], 208 / Math.PI, 16, 0.5, 1, 1)
+  private over = spot([1, 0.86, 0.66], 290 / Math.PI, 16, 0.5, 1, 1)
   /** слева и низко: предметы на столе бросают длинные тени */
-  private low = spot([1, 0.84, 0.62], 900 / Math.PI, 19, 0.23, 0.34, 4)
+  private low = spot([1, 0.84, 0.62], 1750 / Math.PI, 19, 0.23, 0.34, 4)
   /** где сейчас нижняя лампа */
   at: Vec = [-7, 1.31, 4]
 
@@ -65,14 +68,15 @@ export class Lamps {
 
   place() {
     const { x, y } = this.sway
-    this.over.position.set(0.7 - 0.8 * x, 4.1, 2.77 + 0.3 * y)
+    // Ход лампы вдвое с лишним шире, чем в APK: на сайте тени стояли почти неподвижно (владелец, 24.12).
+    this.over.position.set(0.7 - 1.6 * x, 4.1, 2.77 + 0.7 * y)
     this.over.target.position.copy(this.over.position)
     this.over.target.position.x -= 0.13
     this.over.target.position.y -= 0.82
     this.over.target.position.z -= 0.55
-    this.at = [-7, 1.31 + 0.72 * y, 4 + 0.85 * x]
+    this.at = [-7, 1.31 + 1.5 * y, 4 + 2 * x]
     this.low.position.set(...this.at)
-    this.low.target.position.set(this.at[0] + 0.856, this.at[1] - 0.31, this.at[2] - 0.413)
+    this.low.target.position.set(...FELT)
   }
 
   dispose() {
