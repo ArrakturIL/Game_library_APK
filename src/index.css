@@ -291,31 +291,7 @@ header>*{position:absolute}
 .face.dim{filter:brightness(.32) saturate(.4)}
 .side .hint{font-style:normal;font-size:8px;line-height:1.15;text-align:center;color:rgba(243,207,134,.55);padding:0 3px 10px}
 
-/* Картотека: кремовые карточки с вкладкой-буквой и линовкой (под будущую нарисованную карточку) */
-.sheet.kt{display:flex;flex-direction:column;padding:58px 34px 56px}
-.sheet.kt>h2{margin-bottom:2px}
-.kt-sub{text-align:center;font-size:12.5px;font-weight:700;color:#7A4A22;margin-bottom:8px}
 .lnk{margin-left:8px;background:linear-gradient(#F2D08A,#C9973F);border:1px solid #8A5A1E;border-radius:14px;padding:2px 10px;font-size:12px;font-weight:700;color:#3A1D06;text-decoration:none;text-align:center;box-shadow:inset 0 1px 0 rgba(255,245,210,.8),0 2px 0 rgba(70,35,10,.45)}
-.kt-body{flex:1;min-height:0;display:flex;gap:4px}
-.kt-body .scroll{flex:1;overflow-y:auto;scrollbar-width:none;position:relative;padding:12px 2px 18px;-webkit-mask-image:linear-gradient(transparent,#000 10px,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(transparent,#000 10px,#000 calc(100% - 18px),transparent)}
-.kt-body .scroll::-webkit-scrollbar{display:none}
-.kt-body .scroll.sway .kc{transform:perspective(1000px) rotateX(var(--lean));transform-origin:50% 100%}
-.kt-empty p{text-align:center;font-size:13px;color:#7A4A22;margin:14px 0 0;padding:0 10px}
-.kt-empty .kc{margin-bottom:0}
-.kgroup{position:relative}
-/* Карточка не растягивается: пропорции рисунка (600×315 и 600×360), видна только верхняя кромка — как в ящике картотеки. */
-.kdiv,.kc{position:relative;display:block;width:100%;background:center top/100% auto no-repeat;filter:drop-shadow(0 -2px 3px rgba(40,20,5,.3))}
-.kdiv{aspect-ratio:600/360;background-image:url(./assets/scene/kc_div.webp);margin-bottom:calc(30px - 60%);pointer-events:none}
-.kdiv .tab{position:absolute;left:22.3%;width:14.9%;top:3.2%;height:5.4%;display:flex;align-items:center;justify-content:center;font-family:Kurale;font-size:13px;color:#4A2606;text-shadow:0 1px 0 rgba(255,236,170,.65)}
-.kc{aspect-ratio:600/315;background-image:url(./assets/scene/kc_card.webp);margin-bottom:calc(38px - 52.5%);padding:8px 14px 0 14px;text-align:left;color:#3B2410}
-.kgroup:last-child .kc:last-child{margin-bottom:0}
-.kc{display:flex;align-items:flex-start;gap:8px}
-.kc b{flex:1;min-width:0;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:26px}
-.kc span{flex:none;font-size:11.5px;color:#7A4A22;line-height:26px}
-.kc:active{filter:drop-shadow(0 -2px 3px rgba(40,20,5,.3)) brightness(.95)}
-.kc .hrt{font-style:normal;color:#A3261A;margin-right:4px;font-size:12px}
-.kt-az{display:flex;flex-direction:column;justify-content:center;gap:1px;width:16px;overflow-y:auto;scrollbar-width:none}
-.kt-az button{font-family:Kurale;font-size:11px;line-height:14px;color:#8A3416}
 
 
 /* «Любимая» на столе: круглая кнопка справа над «править» (слева её закрывала заметка) */
@@ -437,7 +413,6 @@ header>*{position:absolute}
 .rb em{font-size:12px}
 .side .lbl{font-size:11px;letter-spacing:0}
 .fline{font-size:15px}
-.kc b{font-size:15px}
 /* подписи под предметами на столе: не слипаются — каждая в своей колонке, по центру, без переноса */
 #felt .f .c{font-size:11.5px;letter-spacing:0;white-space:nowrap;max-width:none}
 #felt.many .f .c{font-size:10.5px}
@@ -455,41 +430,6 @@ header>*{position:absolute}
 .fsync .pf-hint{flex:1;margin:0}
 .fsync .pf-link{flex:none;padding:3px 10px;font-size:13px}
 
-/* Картотека, ровная раскладка: у каждой карточки одинаковая видимая кромка (--st), вкладка буквы стоит в своём просвете и не наезжает на текст. */
-.sheet.kt .kc{display:block;padding:7px 16px 0;margin-bottom:calc(var(--st) - 52.5%)}
-.sheet.kt .kgroup:not(:last-child) .kc:last-child{margin-bottom:calc(var(--st) + var(--gap) - 52.5%)}
-.sheet.kt .kgroup:last-child .kc:last-child{margin-bottom:0}
-.sheet.kt .kdiv{margin-bottom:calc(12px - 51.7%)}
-.sheet.kt .kc b{display:block;overflow:hidden;text-overflow:clip;font-size:15.5px}
-.sheet.kt .km{display:grid;color:#6E4220;font-family:'PT Serif';font-size:11.5px}
-.sheet.kt .km i{font-style:normal;white-space:nowrap}
-.sheet.kt .km small{font-size:10px;opacity:.85}
-/* Каждая буква — своя стопка с просветом; название до двух строк слева, параметры столбиком справа */
-.sheet.kt{--st:46px;--gap:0px}
-.sheet.kt .kgroup{overflow:hidden;padding-top:2px;margin-bottom:12px;border-radius:0 0 10px 10px}
-.sheet.kt .kgroup::after{content:'';position:absolute;left:3px;right:3px;bottom:0;height:5px;background:linear-gradient(transparent,rgba(70,35,10,.28));border-radius:0 0 8px 8px;pointer-events:none}
-.sheet.kt .kgroup:last-child{margin-bottom:0}
-.sheet.kt .kgroup:last-child::after{display:none}
-.sheet.kt .kc{display:flex;gap:8px;align-items:flex-start;padding-top:6px}
-.sheet.kt .kc b{flex:1;min-width:0;height:36px;line-height:18px;white-space:normal;font-size:15px;display:flex;align-items:center}
-.sheet.kt .kc b>span{display:block}
-.sheet.kt .km{flex:none;width:68px;grid-template-rows:18px 18px;align-content:center;height:36px;text-align:right}
-/* указатель букв: ровный столбик, латиница отдельно под чертой */
-.sheet.kt .kt-az{width:22px;gap:0}
-.sheet.kt .kt-az button{font-size:12.5px;line-height:17px;padding:0}
-.sheet.kt .kt-az button.lat{margin-top:5px;padding-top:4px;border-top:1px solid rgba(138,52,22,.45);font-size:8.5px;line-height:12px;letter-spacing:-.2px}
-.sheet.kt .kdiv .tab{white-space:nowrap}
-.sheet.kt .kdiv .tab.lat{font-size:9.5px;letter-spacing:-.3px}
-.sheet.kt .kt-t{display:block;font-size:inherit;line-height:inherit;color:inherit;flex:none}
-.sheet.kt .kt-t{flex:1 1 auto;min-width:0;width:100%}
-/* вкладка: проценты по вертикали считаются от высоты разделителя (360), не от ширины — латунь на 18–55 px рисунка */
-.sheet.kt .kdiv .tab{top:5.4%;height:9.6%;left:21.6%;width:16.2%;line-height:1;padding-top:1px}
-/* первая карточка стопки — сама разделитель с вкладкой (рисунок 600×360: латунь сверху, карточка с 50 px) */
-.sheet.kt .kc.first{aspect-ratio:600/360;background-image:url(./assets/scene/kc_div.webp);padding-top:calc(8.3% + 6px);margin-bottom:calc(var(--st) + 8.3% - 60%)}
-.sheet.kt .kgroup .kc.first:last-child{margin-bottom:calc(var(--st) + 8.3% - 60%)}
-.sheet.kt .kgroup:last-child .kc.first:last-child,.sheet.kt .kt-empty .kc.first{margin-bottom:0}
-.sheet.kt .kc .tab{position:absolute;top:5.4%;height:9.6%;left:21.6%;width:16.2%;display:flex;align-items:center;justify-content:center;font-family:Kurale;font-size:13px;line-height:1;padding-top:1px;color:#4A2606;text-shadow:0 1px 0 rgba(255,236,170,.65);white-space:nowrap}
-.sheet.kt .kc .tab.lat{font-size:9.5px;letter-spacing:-.3px}
 
 /* Стол с игрой: значок + медаль, подпись ровно под медалью; медали не заходят на коробку (коробка ~107–285 px) */
 #stats .st{gap:4px;align-items:flex-start}
@@ -566,6 +506,7 @@ header{top:var(--top)}
 .sheet{top:calc(40px + var(--top));bottom:calc(30px + var(--bot))}
 .sheet.small{top:calc(150px + var(--mid));bottom:auto}
 #toast{bottom:calc(142px + var(--bot))}
+#toast:empty{transition:none}
 #ftray{bottom:calc(318px + var(--h) - 844px - var(--mid) + var(--cut))}
 /* надпись пустых полок — основным шрифтом приложения, как остальные таблички */
 #empty .eplate,#empty .eplate p{font-family:Kurale;font-weight:400}
@@ -855,22 +796,7 @@ header{top:max(var(--top), calc(env(safe-area-inset-top) / var(--s, 1) - 2px))}
  color:var(--ink);font-family:Kurale,serif;font-weight:400;font-size:15px;-webkit-text-stroke:0;padding:6px 11px}
 :is(.chip.on):not(.t-journal :not(.tsheet *)):not(.kp *):not(:has(img)){--ink:#9A1F14;background:rgba(154,31,20,.12);border-width:2.2px}
 
-/* Картотека: серии и дополнения. Стопка серии раскрывается; игры серии и дополнения — со сдвигом вправо. */
 .lnk:disabled{opacity:.45}
-.kt-act{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:-2px 0 8px}
-.kt-act .lnk{margin-left:0}
-.kt-sub .lnk{margin:0;padding:6px 0;border:0;border-radius:0;background:none;box-shadow:none;font-size:inherit;color:#8A2F14}
-.kt-name input{flex:1 1 100%;min-width:0;font-family:'PT Serif';font-weight:700;font-size:16px;color:#3B2410;background:rgba(255,248,230,.55);border:1px solid rgba(122,74,34,.45);border-radius:6px;padding:6px 9px;outline:0}
-.kt-hint{margin:0 4px 8px;padding:7px 10px 8px;border:1px dashed rgba(122,74,34,.55);border-radius:6px;background:rgba(255,248,230,.35);text-align:center}
-.kt-hint p{margin:0 0 6px;font-size:12.5px;line-height:1.3;color:#5A3416}
-.kt-hint div{display:flex;justify-content:center;gap:6px}
-.kt-hint .lnk{margin-left:0}
-.sheet.kt .kc.ksub{margin-left:14px;width:calc(100% - 14px)}
-.sheet.kt .kc.off{opacity:.55}
-.sheet.kt .kc .kchk{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;margin-right:6px;vertical-align:-2px;border:1.5px solid #7A4A22;border-radius:50%;font-style:normal;font-size:12px;line-height:1;color:#8A1F10}
-.sheet.kt .kc.on .kchk{background:rgba(232,182,76,.35)}
-.sheet.kt .kc .kplus{font-style:normal;font-family:Kurale;font-size:12px;color:#8A3416;white-space:nowrap}
-.sheet.kt .kser .km i.kfold{font-size:10.5px;color:#8A3416}
 /* Дополнения на столе: латунная плашка под категориями; названия — кнопки, тап кладёт на стол эту игру. */
 #stats .st.dlcs{pointer-events:auto;left:50%;right:auto;top:596px;transform:translate(-50%,-150px) scale(.3);display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:2px 8px;padding:4px 12px;border-radius:12px;background:linear-gradient(rgba(28,14,5,.72),rgba(18,9,3,.8));box-shadow:inset 0 0 0 1px rgba(232,190,110,.55),0 2px 6px rgba(0,0,0,.6);width:max-content;max-width:330px}
 #stage.open #stats .st.dlcs{transform:translateX(-50%)}
@@ -1012,19 +938,6 @@ input[data-lit=baked],textarea[data-lit=baked]{background-color:transparent!impo
 .choice .ct span{font-size:15px;color:#E6DDC9;line-height:1.25}
 .preview li{font-size:16px}.preview li small{font-size:14px}
 #news ul{font-size:16.5px}
-/* картотека */
-.kt-sub{font-size:15px;color:#5E3412}
-.sheet.kt .kt-sub .lnk{font-size:15px}
-.sheet.kt{--st:54px;padding-left:30px;padding-right:28px}
-.sheet.kt .kc{padding-left:16px;padding-right:12px;gap:5px}
-.sheet.kt .kc b{font-size:18.5px;height:44px;line-height:20px;-webkit-text-stroke:.45px currentColor}
-.sheet.kt .km{font-size:14.5px;color:#4F2C10;width:84px;grid-template-rows:21px 21px;height:44px}
-.sheet.kt .km small{font-size:12.5px;opacity:1}
-.sheet.kt .kt-az{width:25px}
-.sheet.kt .kt-az button{font-size:16px;line-height:20.5px;-webkit-text-stroke:.3px currentColor}
-.sheet.kt .kt-az button.lat{font-size:12px;line-height:14px}
-.sheet.kt .kc .tab{font-size:15px}.sheet.kt .kc .tab.lat{font-size:12px}
-.sheet.kt .kser .km i.kfold{font-size:13px}
 /* поднос фильтров */
 #ftray .opts button,#ftray .fbtns button{font-size:18px;color:#FFE0A0}
 #ftray .opts button small{font-size:13px;opacity:.9}
@@ -1064,3 +977,60 @@ input[data-lit=baked],textarea[data-lit=baked]{background-color:transparent!impo
 .jbook .empty{opacity:.95}
 .jbook .empty,.ribbons button,.quill,#fp .modes button,#fp .hint,.pad .hint,.pad .low,.pad .who,.jl1 .d,.jl1 .m,.accrow p,.kpv,#play .sum{-webkit-text-stroke:.35px currentColor}
 .jl1 .d,.jl1 .m,.seats small{opacity:.95}
+
+/* Картотека: выдвинутый ящик, как в APK (CardDrawer.kt). Размеры стенок считает cardDrawer.ts. */
+.sheet.kt{left:4px;right:4px;top:calc(26px + var(--top));bottom:calc(3px + var(--bot));padding:0;background:none;filter:none}
+.sheet.kt::before{content:'';position:absolute;inset:-120px;background:rgba(11,5,2,.55);pointer-events:none}
+.kwalls,.kwalls>*{position:absolute;inset:0;pointer-events:none}
+.kwalls svg{fill:none}
+.kwood{background:linear-gradient(rgba(255,179,92,.32),rgba(255,179,92,.08) 20%,transparent 40%),url(./assets/scene/drawer_wood.webp) 10px 0/226px auto}
+.khollow{background:linear-gradient(rgba(9,3,1,.95),rgba(12,4,1,.86))}
+.sheet.kt .pclose{right:9px;top:-26px;z-index:4}
+.kin{position:absolute;top:0;padding-top:21px;display:flex;flex-direction:column}
+.kt-sub{margin:0 10px 8px;text-align:center;text-wrap:balance;font-size:14.4px;font-weight:700;line-height:1.3;color:#E8B64C;text-shadow:0 1px 2px #000}
+.kt-sub .lnk{margin:0;padding:6px 0;border:0;border-radius:0;background:none;box-shadow:none;font-size:inherit;color:#FFDF9A;text-shadow:inherit;text-decoration:underline;text-underline-offset:3px}
+.knote{position:relative;margin:0 var(--in) 6px;padding:12px 10px 9px;background:url(./assets/scene/kc_card.webp) center/100% 100% no-repeat;text-align:center;color:#3B2410}
+.kt-act{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.knote .lnk{margin-left:0}
+.kt-name input{flex:1 1 100%;min-width:0;font-family:'PT Serif';font-weight:700;font-size:16px;color:#3B2410;background:rgba(255,248,230,.55);border:1px solid rgba(122,74,34,.45);border-radius:6px;padding:6px 9px;outline:0}
+.sheet .kt-name{height:auto;flex-direction:row}
+.kt-hint p{margin:0 0 6px;font-size:14px;line-height:1.3;color:#4A2A10}
+.kt-hint div{display:flex;justify-content:center;gap:6px}
+.kt-body{position:relative;flex:1;min-height:0;display:flex}
+.sheet .kt-body .scroll{flex:1;position:relative;overflow:hidden auto;padding:28px 0 54px;-webkit-mask-image:none;mask-image:none}
+/* свет лампы до задней стенки не достаёт */
+.kt-body::after{content:'';position:absolute;inset:0 var(--in);background:linear-gradient(#0A0301,transparent 13px),linear-gradient(rgba(24,8,0,.28),transparent 60%);pointer-events:none}
+.kgroup{position:relative}
+.fresh .kgroup{animation:kIn .38s calc(60ms + var(--i)*55ms) cubic-bezier(.2,1.3,.4,1) backwards}
+@keyframes kIn{from{opacity:0;transform:translateY(-26px)}}
+/* Карточка не растягивается: видна только верхняя кромка, остальное уходит за следующую. */
+.kc{--h:160px;transform-origin:50% 100%;position:relative;display:flex;align-items:flex-start;gap:8px;width:100%;height:var(--h);margin-bottom:calc(54px - var(--h));padding:6px 16px 0;text-align:left}
+.kgroup .kc:last-child{margin-bottom:calc(77px - var(--h))}
+.kgroup:last-child .kc:last-child,.kt-empty .kc:first-child{margin-bottom:0}
+.kc.ksub{margin-left:14px;width:calc(100% - 14px)}
+.kc.off{opacity:.55}
+.kc:active{transform:translateY(-3px)}
+.kfit,.kpaper{position:absolute;inset:0}
+.kfit::before{content:'';position:absolute;left:2%;right:2%;top:-11px;height:15px;background:linear-gradient(transparent,rgba(42,16,2,.18) 50%,rgba(42,16,2,.6))}
+.kpaper{background:url(./assets/scene/kc_card.webp) center/100% 100% no-repeat;filter:var(--dye)}
+.kpaper>canvas.lit{filter:var(--dye)}
+.kd0{--dye:saturate(.92) brightness(1.03)}.kd1{--dye:saturate(.8) sepia(.06) brightness(1.06)}.kd2{--dye:brightness(.99)}.kd3{--dye:saturate(.88) sepia(.04) brightness(1.04)}.kd4{--dye:saturate(.75) sepia(.08) brightness(1.07)}
+.kc .tab{position:absolute;top:-21.3px;width:20.5%;height:24.3px;display:flex;align-items:center;justify-content:center;background:url(./assets/scene/kc_tab.webp) center/100% 100% no-repeat;font-family:Kurale;font-weight:700;font-size:15px;line-height:1;color:#4A2606;text-shadow:0 1px 0 rgba(255,236,170,.65);white-space:nowrap}
+.kc .tab.lat{font-size:13px}
+.at0{left:9%}.at1{left:33%}.at2{left:57%}
+.kc b{position:relative;flex:1;min-width:0;height:44px;display:flex;align-items:center;overflow:hidden;font-size:18.5px;line-height:1.08;-webkit-text-stroke:.45px currentColor}
+.kt-t{flex:1 1 auto;min-width:0;width:100%}
+.km{position:relative;flex:none;display:grid;grid-template-rows:21px 21px;align-content:center;width:84px;height:44px;text-align:right;font-family:'PT Serif';font-size:14.5px;line-height:21px;color:#5E3818}
+.km i{font-style:normal;white-space:nowrap}
+.km small{font-size:12.5px}
+.km i.kfold{font-size:13px;color:#8A3416}
+.kc .hrt{font-style:normal;color:#A3261A;margin-right:4px;font-size:12px}
+.kc .kchk{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;margin-right:6px;vertical-align:-2px;border:1.5px solid #7A4A22;border-radius:50%;font-style:normal;font-size:12px;line-height:1;color:#8A1F10}
+.kc.on .kchk{background:rgba(232,182,76,.35)}
+.kc .kplus{font-style:normal;font-family:Kurale;font-size:14px;color:#8A3416;white-space:nowrap}
+.kt-empty p{margin:12px 12px 0;text-align:center;font-weight:700;font-size:15px;line-height:1.3;color:#E8B64C;text-shadow:0 1px 2px #000}
+.kt-az{position:absolute;z-index:1;display:flex;flex-direction:column}
+.kt-az button{display:flex;align-items:center;justify-content:center;width:100%;padding:0;font-family:Kurale;line-height:1;color:#F0C566;text-shadow:0 1px 2px #000}
+.kfront{position:absolute;left:0;right:0;bottom:0;z-index:3;background:url(./assets/scene/drawer_front.webp) center/100% 100% no-repeat}
+.kfront::before{content:'';position:absolute;z-index:-2;left:10px;width:364px;top:-16px;height:21px;background:linear-gradient(transparent,rgba(20,5,0,.65) 77%)}
+.sheet .kfront h2{position:absolute;left:30.6%;top:41.1%;width:41.2%;height:26.2%;margin:0;display:flex;align-items:center;justify-content:center;line-height:1;color:#3A1C08}

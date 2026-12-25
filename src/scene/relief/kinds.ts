@@ -4,7 +4,8 @@ import folderPage from '../../assets/scene/folder_page.webp'
 import ledger from '../../assets/scene/ledger_page.webp'
 import ribbon from '../../assets/scene/ribbon.webp'
 import card from '../../assets/scene/kc_card.webp'
-import divider from '../../assets/scene/kc_div.webp'
+import tab from '../../assets/scene/kc_tab.webp'
+import drawerFront from '../../assets/scene/drawer_front.webp'
 import plaque from '../../assets/scene/plaque.webp'
 import nameplate from '../../assets/scene/nameplate.webp'
 import medallion from '../../assets/scene/roundbtn.webp'
@@ -18,7 +19,8 @@ import folderPageMap from '../../assets/relief/folder_page.webp'
 import ledgerMap from '../../assets/relief/ledger.webp'
 import ribbonMap from '../../assets/relief/ribbon.webp'
 import cardMap from '../../assets/relief/kc_card.webp'
-import dividerMap from '../../assets/relief/kc_div.webp'
+import tabMap from '../../assets/relief/kc_tab.webp'
+import drawerFrontMap from '../../assets/relief/drawer_front.webp'
 import plaqueMap from '../../assets/relief/plaque.webp'
 import nameplateMap from '../../assets/relief/nameplate.webp'
 import medallionMap from '../../assets/relief/roundbtn.webp'
@@ -37,7 +39,8 @@ export const FOLDER_PAGE = art(folderPage, folderPageMap, 9, 0.05, 0.12, 0.5)
 export const LEDGER = art(ledger, ledgerMap, 10, 0.12, 0.5, 0.6)
 export const RIBBON = art(ribbon, ribbonMap, 3, 0.4, 0.8, 0.6)
 export const CARD = art(card, cardMap, 5.5, 0.55, 0.5, 0.5)
-export const DIVIDER = art(divider, dividerMap, 5.5, 0.55, 0.5, 0.5)
+export const TAB = art(tab, tabMap, 5, 0.55, 0.5, 0.55)
+export const DRAWER_FRONT = art(drawerFront, drawerFrontMap, 9, 0.25, 0.8, 0.8)
 export const PLAQUE: Art = { ...art(plaque, plaqueMap, 5, 0.3, 0.5, 0.55), calm: true, slice: [120, 70, 30, 18] }
 export const NAMEPLATE = art(nameplate, nameplateMap, 5, 0.3, 0.7, 0.6)
 export const MEDALLION = art(medallion, medallionMap, 4.5, 0.28, 0.2, 0.55)
@@ -67,10 +70,10 @@ export const isArt = (k: Kind): k is Art => 'map' in k
 
 /** Что из чего сделано: первое подошедшее правило. */
 export const RULES: readonly (readonly [string, Kind])[] = [
-  ['.sheet, .tsheet .paper:not(.pad .paper)', PANEL],
+  ['.sheet:not(.kt), .tsheet .paper:not(.pad .paper)', PANEL],
   ['.fbook', FOLDER], ['.fleaf', FOLDER_PAGE],
   ['.jbook .jlies, .jbook .jsheet', LEDGER], ['.jrib i', RIBBON],
-  ['.kdiv, .kc.first', DIVIDER], ['.kc', CARD],
+  ['.kc .tab', TAB], ['.kpaper, .knote', CARD], ['.kfront', DRAWER_FRONT],
   ['.choice', PLAQUE], ['.choice .ci, .pclose, .tool .tbar .rb .i', MEDALLION],
   ['.tool .plate, #fp .plate', NAMEPLATE],
   ['.dsum, #fp .num', MEDAL],
