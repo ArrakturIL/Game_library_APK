@@ -226,7 +226,8 @@ private fun MetaValue(value: String, unit: String) {
 @Composable
 internal fun EmptyDrawer(hasGames: Boolean, w: Dp) {
     Column(Modifier.width(w)) {
-        Box(Modifier.fillMaxWidth().height(w * CARD_HIGH)) {
+        // The only card stands at the back, where the drawer is narrower.
+        Box(Modifier.fillMaxWidth().height(w * CARD_HIGH).graphicsLayer { scaleX = DrawerShape.shrink(.1f) }) {
             IndexTab("А", 0, w)
             ReliefArt(Relief.CARD, Modifier.fillMaxSize())
             Text(if (hasGames) "Под фильтры ничего не подходит" else "Пока пусто", Modifier.padding(start = 16.dp, top = 14.dp),

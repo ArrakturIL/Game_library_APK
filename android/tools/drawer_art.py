@@ -103,7 +103,7 @@ def tab(divider):
 
 def wood(drawer):
     """A quiet piece of the field, mirrored into a tile without seams."""
-    piece = drawer[897:1067, 135:470, :3]
+    piece = drawer[897:1067, 170:470, :3]
     row = np.concatenate([piece, piece[:, ::-1]], 1)
     return np.concatenate([row, row[::-1]])
 
