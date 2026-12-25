@@ -10,14 +10,14 @@ import { RELIEF, TOKEN } from './shaders'
  */
 interface Lit { el: HTMLElement; kind: Kind; canvas: HTMLCanvasElement; baked: boolean; seen: boolean; url?: string }
 
-/** Телефон держат под углом около сорока градусов — это покой. */
-const HELD = 0.82
+/** Насколько низко может опуститься лампа, когда телефон кладут на стол. */
+const LOW = 0.82
 const SOFT = 0.7
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 
 /** Лампа над верхом окна в точках самого предмета и куда склонился взгляд. */
 export function lampOver(left: number, top: number, w: number, h: number, tx: number, ty: number) {
-  const y = clamp(HELD - ty, -0.4, HELD)
+  const y = clamp(-ty, -0.4, LOW) // покой — телефон в руке, наклон ноль
   return { lamp: [w * (0.5 + tx * 0.24) - left, h * (-0.05 + y * 0.1) - top, w * 0.9] as const, lean: [tx * 0.36, y * 0.25] as const }
 }
 
