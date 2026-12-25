@@ -281,10 +281,12 @@ export class CaseScene {
   }
 
   private draw() {
-    const p = leaned(pose(this.t, this.aspect, this.place), this.t, this.place, this.tilt.x, -this.tilt.y)
+    const p = leaned(pose(this.t, this.aspect, this.place), this.t, this.place, this.tilt.x, this.tilt.y)
     this.camera.position.copy(p.eye)
     this.camera.quaternion.copy(p.q)
-    this.lamp.position.set(LAMP.x - 0.1 * this.sway.y, LAMP.y, LAMP.z + 0.17 * this.sway.x)
+    // Лампа ходит шире, чем в APK, и навстречу взгляду: раньше сдвиг тени и сдвиг камеры гасили друг друга,
+    // и тень казалась нарисованной (владелец, 24.12).
+    this.lamp.position.set(LAMP.x + 0.6 * this.sway.y, LAMP.y, LAMP.z - 1.1 * this.sway.x)
     if (this.lid) this.lid.rotation.x = -lid(this.t, this.closing)
     if (this.latch) this.latch.rotation.x = latch(this.t)
     this.seat()

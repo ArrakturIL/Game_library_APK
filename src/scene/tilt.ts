@@ -1,7 +1,7 @@
 import { motionValue } from 'motion/react'
 
 /**
- * Наклон телефона, −1…1 по каждой оси, как в APK (rememberRoomTilt). Android отдаёт датчик сразу;
+ * Наклон телефона, −1…1 по каждой оси, как в APK (rememberRoomTilt), но считая от того, как телефон держат. Android отдаёт датчик сразу;
  * iPhone просит разрешение по нажатию, поэтому там наклон включается галочкой в профиле.
  */
 export const tiltX = motionValue(0)
@@ -20,18 +20,36 @@ export const tiltOn = () => localStorage.getItem(KEY) === '1'
 
 let listening = false
 let last = 0
-const clamp = (v: number) => Math.max(-1, Math.min(1, v))
+
+const RAD = Math.PI / 180
+/** Так телефон обычно держат в руке: в этом положении комната стоит прямо, а не упирается в край наклона. */
+const REST = 45 * RAD
+/** Рука дрожит: такие сдвиги (треть градуса) комнату не трогают. */
+const PLAY = 0.012
+
+/** Мягкий предел: к единице подходим плавно, без стенки, у которой свет и тени замирали (softLean в APK). */
+export const softLean = (v: number) => v / Math.cbrt(1 + Math.abs(v) ** 3)
+
+/** Углы датчика → наклон. Считаем по направлению тяжести: у вертикали gamma прыгает через край, а она нет. */
+export function leanOf(beta: number, gamma: number): [x: number, y: number] {
+  const side = Math.asin(Math.cos(beta * RAD) * Math.sin(gamma * RAD))
+  const up = Math.asin(Math.sin(beta * RAD))
+  return [softLean(side / 0.28), softLean((up - REST) / 0.5)]
+}
+
+const aim = [0, 0]
+const loose = (from: number, to: number) => Math.min(to + PLAY, Math.max(to - PLAY, from))
 
 function onTurn(e: DeviceOrientationEvent) {
   if (e.beta === null || e.gamma === null) return
   const now = performance.now()
   const k = 1 - Math.exp(-Math.min(200, now - last) / 320)
   last = now
-  const rad = Math.PI / 180
-  // За вертикалью gamma прыгает через край: такой кадр просто пропускаем.
-  if (Math.abs(e.beta) > 80) return
-  tiltX.set(tiltX.get() + (clamp((e.gamma * rad) / 0.48) - tiltX.get()) * k)
-  tiltY.set(tiltY.get() + (clamp((e.beta * rad) / 0.65) - tiltY.get()) * k)
+  const [x, y] = leanOf(e.beta, e.gamma)
+  aim[0] = loose(aim[0], x)
+  aim[1] = loose(aim[1], y)
+  tiltX.set(tiltX.get() + (aim[0] - tiltX.get()) * k)
+  tiltY.set(tiltY.get() + (aim[1] - tiltY.get()) * k)
 }
 
 function listen() {
@@ -61,6 +79,7 @@ export async function setTilt(on: boolean): Promise<boolean> {
   localStorage.setItem(KEY, '0')
   window.removeEventListener('deviceorientation', onTurn)
   listening = false
+  aim[0] = aim[1] = 0
   tiltX.set(0)
   tiltY.set(0)
   return false

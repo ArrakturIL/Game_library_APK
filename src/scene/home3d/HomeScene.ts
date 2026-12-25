@@ -68,6 +68,8 @@ const PAINTS: Record<string, [r: number, g: number, b: number][]> = {
 }
 /** Под живой лампой орех шкафа выцветал: возвращаем ему прежний тёмный тёплый тон (замечание владельца, 22.12). */
 const WALNUT = new Color().setRGB(0.5, 0.35, 0.23)
+/** стенки ниш светлее шкафа: на совсем тёмных тень от лампы не видна */
+const NICHE = new Color().setRGB(0.23, 0.075, 0.031)
 const kind = (node: string) => node.replace(/_.*$/, '')
 const SIGNS = ['Любимые', 'Частые']
 
@@ -94,12 +96,13 @@ export class HomeScene {
     r.toneMapping = NoToneMapping
     r.shadowMap.enabled = true
     r.shadowMap.type = PCFShadowMap
-    // Тени пересчитываем, только когда что-то сдвинулось; наклон телефона их не меняет.
+    // Тени пересчитываем, только когда что-то сдвинулось: предмет или лампа.
     r.shadowMap.autoUpdate = false
     r.localClippingEnabled = true
     this.scene.background = new Color().setRGB(0.026, 0.014, 0.009)
-    // Рассеянный свет Filament уже поделён на π, в three — нет.
-    this.scene.add(new AmbientLight(new Color().setRGB(1, 0.92, 0.82), 0.54 * Math.PI))
+    // Рассеянный свет Filament уже поделён на π, в three — нет. Его здесь меньше, а ламп больше, чем в APK (0.54):
+    // общая яркость та же, но тени на сукне и в нишах темнее, иначе их не видно.
+    this.scene.add(new AmbientLight(new Color().setRGB(1, 0.92, 0.82), 0.22 * Math.PI))
     this.scene.matrixWorldAutoUpdate = true
   }
 
@@ -141,8 +144,10 @@ export class HomeScene {
       if (beam || cubby || slides || CHEST.test(name) || PAINTS[kind(name)]?.[i] || FADES.test(name)) m.material = (m.material as Material).clone()
       if (cubby) m.material = lampLit(m.material as MeshStandardMaterial)
       const mat = m.material as MeshBasicMaterial | MeshStandardMaterial
-      if (beam || (cubby && name.startsWith('Cubby_') && i === 1)) {
-        mat.color.multiply(WALNUT)
+      const wall = name.startsWith('Cubby_') && i === 1
+      if (beam || wall) {
+        if (wall) mat.color.copy(NICHE)
+        else mat.color.multiply(WALNUT)
         ;(mat as MeshStandardMaterial).roughness = 1 // блёклость шла от белёсого отблеска
       }
       if (slides) {
