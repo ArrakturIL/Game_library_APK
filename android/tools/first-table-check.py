@@ -37,6 +37,8 @@ def dump():
 def tap(desc):
     m = re.search(r'(?:text|content-desc)="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(desc), dump())
     if not m:
+        picture("lost")
+        (out / "logcat.txt").write_bytes(adb("logcat", "-d", "-v", "time", timeout=90))
         raise SystemExit(f"not on the screen: {desc}")
     x1, y1, x2, y2 = map(int, m.groups())
     adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
@@ -70,6 +72,7 @@ def send(device, events):
     adb("shell", ";".join(f"sendevent {device} {t} {c} {v}" for t, c, v in events))
 
 
+adb("install", "-r", str(next(Path("android/app/build/outputs/apk/debug").glob("*.apk"))), timeout=120)
 subprocess.run(["adb", "root"], capture_output=True)
 time.sleep(3)
 adb("wait-for-device")
