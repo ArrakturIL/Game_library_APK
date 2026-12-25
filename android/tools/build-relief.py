@@ -178,17 +178,6 @@ def button(name, inner, dome):
     return img, h, gold, np.where(gold, .85, .95 if dome > .2 else .3)
 
 
-def card(name):
-    img = painting(name)
-    solid, fine = img[..., 3] > 120, detail(img, 1.2, 9)
-    tab = np.zeros_like(solid)
-    if name == "kc_div":
-        tab[:54, 110:240] = solid[:54, 110:240]
-    h = np.where(solid, .55 * rise(solid, 5) + fine * .5, 0)
-    h = np.where(tab, .55 + .45 * rise(tab, 9) + fine * .3, h)
-    return img, h, tab, np.where(tab, .85, .12)
-
-
 def folder():
     """Leather boards, a page on each, three pockets with brass clips, a brass plate for the name."""
     img = painting("folder")
@@ -244,7 +233,6 @@ RELIEFS = {
     # The app shows one folder with its spine on the left; the page with the name plate is a sheet lying in it.
     "folder": sharp((1414, 1762), folder, (703, 0, 1457, 940)), "folder_page": sharp((1202, 1575), folder, (47, 46, 688, 886)),
     "ledger": sharp((1000, 1666), ledger), "ribbon": sharp((260, 260), ribbon),
-    "kc_card": sharp((1200, 630), lambda: card("kc_card")), "kc_div": sharp((1200, 720), lambda: card("kc_div")),
     "roundbtn": lambda: button("roundbtn", .2, .08), "redbtn": lambda: button("redbtn", .3, .45),
 }
 

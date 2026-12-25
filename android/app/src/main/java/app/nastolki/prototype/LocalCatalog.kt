@@ -11,6 +11,7 @@ import app.nastolki.prototype.feature.card.CatalogForm
 import app.nastolki.prototype.feature.lookup.EnrichmentSheet
 import app.nastolki.prototype.feature.lookup.EnrichmentHint
 import app.nastolki.prototype.feature.lookup.rememberCatalogEnrichment
+import app.nastolki.prototype.feature.shelves.CardDrawerWindow
 import app.nastolki.prototype.feature.shelves.CatalogIndex
 import app.nastolki.prototype.feature.shelves.rememberIndexGrouping
 import app.nastolki.prototype.feature.lookup.LookupPanel
@@ -37,7 +38,6 @@ import app.nastolki.prototype.feature.shelves.shelfMarks
 import kotlinx.coroutines.flow.first
 import app.nastolki.prototype.feature.room.RoomCamera
 import app.nastolki.prototype.feature.filters.roomOwners
-import app.nastolki.prototype.ui.RoomPaper
 import app.nastolki.prototype.feature.filters.TableFilterTray
 import app.nastolki.prototype.feature.filters.TableFilters
 import app.nastolki.prototype.feature.filters.chooseRoomGame
@@ -305,7 +305,7 @@ internal fun LocalCatalog(store: CatalogStore, invite: String? = null, onInviteS
                 room = store.journalRoom, onReturn = { panel = null })
         } },
     )
-    Passing(Unit.takeIf { showIndex }) { RoomPaper("Картотека", { showIndex = false }) { FontScaleAtMost(1.15f) {
+    Passing(Unit.takeIf { showIndex }) { CardDrawerWindow({ showIndex = false }) { FontScaleAtMost(1.15f) {
         CatalogIndex(pool, if (q.isEmpty() && filters.isEmpty) null else matching.mapTo(HashSet()) { it.id }, pool.size, index, grouping, ::open,
             { filters = TableFilters(); query = "" }, Modifier.fillMaxSize())
     } } }

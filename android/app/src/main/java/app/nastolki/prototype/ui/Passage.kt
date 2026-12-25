@@ -84,10 +84,10 @@ internal fun rememberSheetPassage(): Passage {
     return passage
 }
 
-/** The sheet is laid on the table: it slides up from the edge and straightens out of a slight turn. */
-internal fun Modifier.laid(passage: Passage): Modifier = graphicsLayer {
+/** The sheet is laid on the table: it slides up from the edge and straightens out of a slight [turn]. */
+internal fun Modifier.laid(passage: Passage, turn: Float = -3f): Modifier = graphicsLayer {
     val k = passage.eased
     translationY = (1f - k) * size.height * .3f
-    rotationZ = (1f - k) * -3f
+    rotationZ = (1f - k) * turn
     alpha = (passage.at.value * 2.4f).coerceIn(0f, 1f)
 }

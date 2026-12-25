@@ -108,7 +108,7 @@ print(text)
 # a sheet over the 3D room is the heaviest thing here and has taken the whole software-GPU system down.
 if at is not None:
     try:
-        for name, desc in (("sheet-add", "Добавить"), ("sheet-profile", "Профиль")):
+        for name, desc in (("sheet-index", "Картотека"), ("sheet-add", "Добавить"), ("sheet-profile", "Профиль")):
             spot = center(start_page, desc)
             if spot is None:
                 print(f"{name}: button not found")
