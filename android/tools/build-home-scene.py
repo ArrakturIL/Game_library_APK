@@ -15,7 +15,7 @@ import os
 import struct
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 import case_items
 import case_shapes
@@ -201,7 +201,10 @@ def object_(name, art, side, inset=.93):
         face = patch(home_round_control.bands(), f)
     else:
         face = patch([quad(SQUARE)], f)
-    node(name, face, patch(walls(front, back), side))
+    rim = walls(front, back)
+    if name == 'Drawer':
+        rim, side = [(q, [(0, 1), (0, 0), (1, 0), (1, 1)]) for q, _ in rim], boards_of('Drawer front rim', (.80, .70, .60, 1))
+    node(name, face, patch(rim, side))
 
 
 def cuboid(x0, x1, y0, y1, z0, z1):
@@ -210,10 +213,34 @@ def cuboid(x0, x1, y0, y1, z0, z1):
             quad([(x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0)]), quad([(x1, y0, z1), (x1, y0, z0), (x1, y1, z0), (x1, y1, z1)])]
 
 
-def drawer_box(wood, gold):
+def planks(faces):
+    """The same faces with the painted grain running along each board, from the front to the back."""
+    out = []
+    for q, _ in faces:
+        a, b = ([q[j][i] - q[0][i] for i in range(3)] for j in (1, 2))
+        n = [abs(a[1]*b[2]-a[2]*b[1]), abs(a[2]*b[0]-a[0]*b[2]), abs(a[0]*b[1]-a[1]*b[0])]
+        side = n.index(max(n))
+        # A rim is as thin as the board: its strip of the paint is stretched, or it would be one flat colour.
+        out.append((q, [(-z, .5-y) if side == 0 else (-z, (x*7) % 1) if side == 1 else (x+.5, .5-y) for x, y, z in q]))
+    return out
+
+
+def boards_of(name, color):
+    """The table's painted apron without its shade: plain walnut with the grain along the board."""
+    grain = image('table_cut', 640, crop=(103, 400, 1569, 500), opaque=True)
+    # Keep the grain, drop the pools of light painted along the table.
+    low = grain.filter(ImageFilter.GaussianBlur(14))
+    grain = Image.merge('RGB', [ImageChops.add(ImageChops.subtract(a, b, .5, 128), Image.new('L', a.size, tone), 1, -128)
+                                for a, b, tone in zip(grain.split(), low.split(), (122, 74, 46))])
+    return material(name, color=color, tex=texture(grain), rough=1)
+
+
+def drawer_box():
     """What comes out of the wall behind the drawer's front: its sides and the cards standing in it."""
-    paper = material('Card edge', (.62, .42, .20, 1), rough=.9)
-    face = material('Card in the drawer', tex=texture(image('kc_card', cap=256, trim=True, opaque=True)), rough=.9)
+    board = boards_of('Drawer boards', (.80, .70, .60, 1))
+    paper = material('Card edge', (.50, .33, .15, 1), rough=1)
+    face = material('Card in the drawer', color=(.95, .75, .54, 1), tex=texture(image('kc_card', cap=512, trim=True, opaque=True)), rough=1)
+    brass = material('Painted brass tab', tex=texture(image('kc_div', crop=(125, 17, 232, 58))), cutout=True, rough=.5)
     boards = cuboid(-.5, -.455, -.5, .46, -1, 0) + cuboid(.455, .5, -.5, .46, -1, 0) + cuboid(-.455, .455, -.5, .44, -1, -.965)
     cards, edges, tabs = [], [], []
     for k in range(13):
@@ -225,8 +252,8 @@ def drawer_box(wood, gold):
         edges += rest
         if lead:
             x = (-.27, 0, .25)[k // 4 % 3]
-            tabs += cuboid(x - .09, x + .09, top - .02, top + .085, z - .026, z + .004)
-    node('DrawerBox', patch(boards, wood), patch(cards, face), patch(edges, paper), patch(tabs, gold))
+            tabs += cuboid(x - .115, x + .115, top - .02, top + .095, z - .004, z + .004)[:1]
+    node('DrawerBox', patch(planks(boards), board), patch(cards, face), patch(edges, paper), patch(tabs, brass))
 
 
 def signs():
@@ -488,11 +515,12 @@ def main():
 
     # Use the actual cabinet fascia in the same direction the wood runs.
     # A cab_row shelf crop included the middle upright and the lamp spill.
-    def cabinet_face(name, crop, cap=704):
-        return material(name, tex=texture(image('cab_frame', cap, crop=crop, opaque=True)), rough=.6)
+    # The paint already holds its own light: a second lamp on top bleached it, and a gloss laid a grey veil over it.
+    def cabinet_face(name, crop, cap=704, tone=1):
+        return material(name, tex=texture(image('cab_frame', cap, crop=crop, opaque=True)), color=(.60*tone, .48*tone, .38*tone, 1), rough=1)
 
     post = cabinet_face('Cabinet upright — walnut', (202, 114, 218, 1101))
-    cornice = cabinet_face('Cabinet crown — walnut', (26, 40, 1064, 99))
+    cornice = cabinet_face('Cabinet crown — walnut', (26, 40, 1064, 99), tone=.8)
     plinth = cabinet_face('Cabinet plinth — walnut', (23, 1117, 1062, 1157))
     rail = cabinet_face('Cabinet shelf front — walnut', (240, 352, 522, 369), 320)
     with Image.open(ART / 'cab_row.webp') as source:
@@ -500,9 +528,10 @@ def main():
     # The narrow side cubbies have their own painting: the middle panel squeezed to half its width turned the
     # thin lamp into an orange slab over "Любимые" and "Частые".
     side_panel = lamp_panel('Side cubby back', image('cab_frame', 384, crop=(80, 100, 199, 330), opaque=True))
+    niche = material('Cubby walls — walnut', (.105, .034, .014, 1), rough=1)
     back = [(x*.94, y*.90, -1) for x, y, _ in SQUARE]
-    node('Cubby', patch([quad(back)], panel), patch(walls(SQUARE, back), wood))
-    node('SideCubbyPrototype', patch([quad(back)], side_panel), patch(walls(SQUARE, back), wood))
+    node('Cubby', patch([quad(back)], panel), patch(walls(SQUARE, back), niche))
+    node('SideCubbyPrototype', patch([quad(back)], side_panel), patch(walls(SQUARE, back), niche))
     block('Beam', rail, wood)
     # Depth only (HomeMeshes turns its colour off): rows sliding past the crown or the plinth end there.
     node('Mask', patch([quad(SQUARE)], material('Shelf window mask', (0, 0, 0, 1), flat=True)))
@@ -547,7 +576,7 @@ def main():
     ]:
         object_(name, art, side)
     signs()
-    drawer_box(wood, gold)
+    drawer_box()
     open_box()
     slab(gold, material('Dark lacquer', (.030, .011, .0036, 1), rough=.45), wood)
     # Darkens the shelves behind an opened game; the app sets how much.
