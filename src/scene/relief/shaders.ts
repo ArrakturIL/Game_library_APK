@@ -14,6 +14,7 @@ uniform vec2 lean;     // how far the eye leans, px sideways per px of height
 uniform vec3 lamp;     // px from the top left corner
 uniform vec2 drop;     // how high the thing itself lies over what is under it, 0..1, and how dark its shadow is
 uniform float calm;      // 1 = less honey, more walnut: paler brass, a cool glaze over the wood
+uniform vec3 dye;        // paper of another year: saturation and brightness off 1, share of sepia
 
 float side(float p, float whole, float source, float a, float b) {
     if (a <= 0.0) return p * source / whole;
@@ -99,9 +100,12 @@ vec4 paint_(vec2 xy) {
     float room = smoothstep(0.15, 0.75, -back.y) * 0.55 + smoothstep(0.35, 0.9, back.x * 0.7 + back.y * 0.5) * 0.18;
     color += metal * (shine * vec3(1.0, 0.80, 0.46) * 0.55 + room * color * 0.9 * (1.0 - 0.6 * cover));
     color += (1.0 - metal) * shine * vec3(1.0, 0.86, 0.66) * 0.16;
+    float grey = dot(color, vec3(0.213, 0.715, 0.072));
+    color = mix(vec3(grey), color, 1.0 + dye.x);
+    color = mix(color, vec3(dot(color, vec3(0.393, 0.769, 0.189)), dot(color, vec3(0.349, 0.686, 0.168)), dot(color, vec3(0.272, 0.534, 0.131))), dye.z) * (1.0 + dye.y);
     float a = float(paint.a);
     float under = cover * drop.y * (1.0 - a);
-    return vec4(vec3(min(color, vec3(1.0)) * a), float(a + under));
+    return vec4(vec3(clamp(color, 0.0, 1.0) * a), float(a + under));
 }
 `
 

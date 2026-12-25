@@ -29,8 +29,9 @@ import lacquerMap from '../../assets/relief/redbtn.webp'
 import scorepadMap from '../../assets/relief/scorepad.webp'
 import noteMap from '../../assets/relief/note.webp'
 
-/** Рисунок с картой высот. Числа из Relief.kt: глубина в точках, на какой высоте лежат слова, насколько вещь приподнята и как темна её тень. */
-export interface Art { art: string; map: string; depth: number; rest: number; lift: number; shadow: number; calm?: boolean; slice?: readonly [number, number, number, number] }
+/** many — таких на листе сотни: освещаем один раз, дальше всем ставим один и тот же готовый рисунок.
+ * Рисунок с картой высот. Числа из Relief.kt: глубина в точках, на какой высоте лежат слова, насколько вещь приподнята и как темна её тень. */
+export interface Art { art: string; map: string; depth: number; rest: number; lift: number; shadow: number; calm?: boolean; dye?: readonly [number, number, number]; many?: boolean; slice?: readonly [number, number, number, number] }
 const art = (a: string, map: string, depth: number, rest: number, lift: number, shadow: number): Art => ({ art: a, map, depth, rest, lift, shadow })
 
 export const PANEL = art(panel, panelMap, 12, 0, 0.5, 0.6)
@@ -39,7 +40,9 @@ export const FOLDER_PAGE = art(folderPage, folderPageMap, 9, 0.05, 0.12, 0.5)
 export const LEDGER = art(ledger, ledgerMap, 10, 0.12, 0.5, 0.6)
 export const RIBBON = art(ribbon, ribbonMap, 3, 0.4, 0.8, 0.6)
 export const CARD = art(card, cardMap, 5.5, 0.55, 0.5, 0.5)
-export const TAB = art(tab, tabMap, 5, 0.55, 0.5, 0.55)
+export const TAB: Art = { ...art(tab, tabMap, 5, 0.55, 0.5, 0.55), many: true }
+/** Карточки куплены в разные годы, оттенок выбирает dye() в cardDrawer.ts. Те же числа — в .kd0….kd4. */
+const PAPERS = ([[-0.08, 0.03, 0], [-0.2, 0.06, 0.06], [0, -0.01, 0], [-0.12, 0.04, 0.04], [-0.25, 0.07, 0.08]] as const).map((dye): Art => ({ ...CARD, dye, many: true }))
 export const DRAWER_FRONT = art(drawerFront, drawerFrontMap, 9, 0.25, 0.8, 0.8)
 export const PLAQUE: Art = { ...art(plaque, plaqueMap, 5, 0.3, 0.5, 0.55), calm: true, slice: [120, 70, 30, 18] }
 export const NAMEPLATE = art(nameplate, nameplateMap, 5, 0.3, 0.7, 0.6)
@@ -73,7 +76,7 @@ export const RULES: readonly (readonly [string, Kind])[] = [
   ['.sheet:not(.kt), .tsheet .paper:not(.pad .paper)', PANEL],
   ['.fbook', FOLDER], ['.fleaf', FOLDER_PAGE],
   ['.jbook .jlies, .jbook .jsheet', LEDGER], ['.jrib i', RIBBON],
-  ['.kc .tab', TAB], ['.kpaper, .knote', CARD], ['.kfront', DRAWER_FRONT],
+  ['.kc .tab', TAB], ...PAPERS.map((p, i) => [`.kd${i}`, p] as const), ['.knote', CARD], ['.kfront', DRAWER_FRONT],
   ['.choice', PLAQUE], ['.choice .ci, .pclose, .tool .tbar .rb .i', MEDALLION],
   ['.tool .plate, #fp .plate', NAMEPLATE],
   ['.dsum, #fp .num', MEDAL],

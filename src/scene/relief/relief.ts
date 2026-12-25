@@ -47,7 +47,7 @@ function load(shade: Shade, k: Art) {
 }
 
 /** Рисует предмет [w]×[h] точек в [canvas] с полем [margin]; false — картинки ещё не пришли. */
-export function paintRelief(k: Kind, canvas: HTMLCanvasElement, w: number, h: number, margin: number, dots: number, at: { left: number; top: number; scale: number }): boolean {
+export function paintRelief(k: Kind, canvas: HTMLCanvasElement, w: number, h: number, margin: number, dots: number, at: { left: number; top: number; scale: number }, tilt = [tiltX.get(), tiltY.get()]): boolean {
   const shade = Shade.get()
   if (!shade) return false
   const pics = isArt(k) ? ready.get(k.art) : null
@@ -55,11 +55,11 @@ export function paintRelief(k: Kind, canvas: HTMLCanvasElement, w: number, h: nu
   const cw = Math.round((w + 2 * margin) * dots)
   const ch = Math.round((h + 2 * margin) * dots)
   if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch }
-  const { lamp, lean } = lampOver(at.left / at.scale, at.top / at.scale, innerWidth / at.scale, innerHeight / at.scale, tiltX.get(), tiltY.get())
+  const { lamp, lean } = lampOver(at.left / at.scale, at.top / at.scale, innerWidth / at.scale, innerHeight / at.scale, tilt[0], tilt[1])
   if (isArt(k))
     return shade.draw(RELIEF, canvas, -margin, -margin, dots, {
       art: pics!.art, heights: pics!.map, size: [w, h], artSize: pics!.size, slice: k.slice ?? [0, 0, 0, 0],
-      depth: k.depth, rest: k.rest, lean, lamp, drop: [k.lift, k.shadow * SOFT], calm: k.calm ? 1 : 0,
+      depth: k.depth, rest: k.rest, lean, lamp, drop: [k.lift, k.shadow * SOFT], calm: k.calm ? 1 : 0, dye: k.dye ?? [0, 0, 0],
     })
   return shade.draw(TOKEN, canvas, -margin, -margin, dots, {
     size: [w, h], radius: Math.min(k.radius, w / 2, h / 2), high: k.high, rim: k.rim, lean, lamp,
@@ -116,6 +116,70 @@ function paint(t: Lit) {
   })
 }
 
+/** Готовые рисунки для того, чего на листе сотни: ключ — вещь и её размер. */
+const prints = new Map<string, Promise<string | null>>()
+let queue: Promise<unknown> = Promise.resolve()
+
+/** Освещает вещь один раз, как если бы она лежала посреди экрана. По одной за кадр, чтобы открытие не запиналось. */
+function print(k: Art, w: number, h: number, dots: number, scale: number): Promise<string | null> {
+  const key = [k.art, k.dye, Math.round(w / 40), Math.round(h / 8), dots.toFixed(2)].join()
+  let p = prints.get(key)
+  if (!p) {
+    p = queue.then(async () => {
+      const shade = Shade.get()
+      if (!shade || !(await load(shade, k))) return null
+      await new Promise(requestAnimationFrame)
+      const canvas = document.createElement('canvas')
+      if (!paintRelief(k, canvas, w, h, marginOf(k), dots, { left: (innerWidth - w * scale) / 2, top: innerHeight * 0.4, scale }, [0, 0])) return null
+      const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done))
+      if (!blob) return null
+      const img = new Image()
+      img.src = URL.createObjectURL(blob)
+      await img.decode()
+      return img.src
+    }).catch(() => null)
+    queue = p
+    prints.set(key, p)
+  }
+  return p
+}
+
+function dress(el: HTMLElement, k: Art) {
+  if (el.querySelector(':scope > .lit')) return
+  const img = new Image()
+  img.className = 'lit'
+  img.alt = ''
+  img.setAttribute('aria-hidden', 'true')
+  el.prepend(img)
+  many.push([el, img, k])
+  if (many.length === 1) requestAnimationFrame(dressAll)
+}
+let many: [HTMLElement, HTMLImageElement, Art][] = []
+
+/** Меряем один раз на вид вещи, а не каждую карточку. */
+function dressAll() {
+  const all = many
+  many = []
+  const sizes = new Map<Art, readonly [number, number]>()
+  for (const [el, , k] of all) {
+    if (sizes.has(k) || !el.offsetHeight) continue
+    sizes.set(k, [el.offsetWidth, el.offsetHeight])
+  }
+  const stage = Math.max(1, document.querySelector<HTMLElement>('#stage')?.getBoundingClientRect().width ?? 390) / 390
+  for (const [k, [w, h]] of sizes) {
+    const margin = marginOf(k)
+    void print(k, w, h, Math.min(3, Math.max(1, window.devicePixelRatio || 1) * stage), stage).then((url) => {
+      if (!url) return
+      for (const [el, img, kind] of all) {
+        if (kind !== k || !el.isConnected) continue
+        img.style.cssText = `left:${-margin}px;top:${-margin}px;width:calc(100% + ${2 * margin}px);height:calc(100% + ${2 * margin}px)`
+        img.src = url
+        el.dataset.lit = 'live'
+      }
+    })
+  }
+}
+
 const kindOf = (el: HTMLElement) => RULES.find(([where]) => el.matches(where))?.[1]
 const ALL = RULES.map(([where]) => where).join(', ')
 
@@ -144,6 +208,7 @@ export function startRelief(): void {
   }
   const take = (el: HTMLElement) => {
     const kind = kindOf(el)
+    if (kind && isArt(kind) && kind.many) return dress(el, kind)
     const known = things.get(el)
     if (!kind) {
       // Вкладку отжали: на ней больше ничего не лежит.
@@ -195,9 +260,14 @@ export function startRelief(): void {
 
   // Предмет приехал на место или его прокрутили: лампа от него теперь в другой стороне.
   let rest = 0
+  const relight = () => {
+    // Под открытым листом света не видно: перерисовываем только то, что на самом листе.
+    const sheet = document.querySelector('.sheet')
+    things.forEach((t) => { if (t.seen && !t.baked && (!sheet || sheet.contains(t.el))) mark(t) })
+  }
   const settle = () => {
     window.clearTimeout(rest)
-    rest = window.setTimeout(() => things.forEach((t) => t.seen && !t.baked && mark(t)), 160)
+    rest = window.setTimeout(relight, 160)
   }
   document.addEventListener('scroll', settle, { capture: true, passive: true })
   document.addEventListener('animationend', settle, true)
@@ -211,7 +281,7 @@ export function startRelief(): void {
     if (now - then < 30 || Math.abs(at[0] - last[0]) + Math.abs(at[1] - last[1]) < 0.012) return
     then = now
     last = at
-    things.forEach((t) => t.seen && !t.baked && mark(t))
+    relight()
   }
   tiltX.on('change', lean)
   tiltY.on('change', lean)
