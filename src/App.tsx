@@ -83,6 +83,8 @@ export default function App() {
   const [searching, setSearching] = useState(false)
   /** Игровой стол (второй экран справа, свайп влево) */
   const [play, setPlay] = useState(false)
+  // Под открытым листом комната стоит: иначе она целиком рисуется заново на каждую дрожь телефона.
+  const [covered, setCovered] = useState(false)
   const [playStart, setPlayStart] = useState<{ tool: Tool; game?: { id?: string; title: string } }>()
   // Инструментарий выезжает справа за пальцем (тянем влево); отпустили — доезжает или прячется обратно.
   const toPlay = useMemo(
@@ -242,6 +244,12 @@ export default function App() {
   const [links, setLinks] = useState(() => loadLinks())
   const [groupNo, setGroupNo] = useState(() => loadDismissed())
   const catalogOpen = form?.mode === 'catalog'
+  const anyForm = !!form
+  useEffect(() => {
+    if (!anyForm) return
+    const t = window.setTimeout(() => setCovered(true), 350)
+    return () => { window.clearTimeout(t); setCovered(false) }
+  }, [anyForm])
   useEffect(() => {
     if (!catalogOpen || !games?.length) return
     let alive = true
@@ -524,7 +532,7 @@ export default function App() {
             hiddenId={phase !== 'idle' ? selId : undefined}
             busy={phase === 'sel' || phase === 'open'}
             win={win}
-            paused={play}
+            paused={play || (covered && !!form)}
             onShown={(on) => setRoom3d((s) => (s === 'off' ? s : on ? 'on' : 'wait'))}
             onFail={() => setRoom3d('off')}
           />

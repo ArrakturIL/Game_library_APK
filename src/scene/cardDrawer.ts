@@ -54,7 +54,7 @@ export function useCardDepth(box: RefObject<HTMLElement | null>, shape: DrawerSh
   useEffect(() => {
     const el = box.current
     if (!el) return
-    let cards: { el: HTMLElement; top: number; paper: HTMLElement; name: HTMLElement; facts: HTMLElement | null }[] = []
+    let cards: { el: HTMLElement; top: number; aside: number; paper: HTMLElement; name: HTMLElement; facts: HTMLElement | null }[] = []
     let frame = 0
     const place = () => {
       frame = 0
@@ -67,24 +67,31 @@ export function useCardDepth(box: RefObject<HTMLElement | null>, shape: DrawerSh
         else j = m
       }
       const head = shape.lip + BEHIND - el.clientHeight - el.scrollTop
+      const was = seen.current
       seen.current = []
       // Прямо в transform: переменная CSS на прокрутке заставляла бы пересчитывать стили всех карточек.
       for (; i < cards.length && cards[i].top < to; i++) {
         const c = cards[i]
         const s = shrink((head + c.top) / shape.lip)
         const aside = ((1 - s) * shape.cards) / 2
+        seen.current.push(c.el)
+        if (Math.abs(aside - c.aside) < 0.3) continue // меньше точки экрана: карточку не перерисовываем
+        c.aside = aside
         c.paper.style.transform = `scaleX(${s.toFixed(4)})`
         c.name.style.transform = `translateX(${aside.toFixed(2)}px)`
         if (c.facts) c.facts.style.transform = `translateX(${(-aside).toFixed(2)}px)`
-        seen.current.push(c.el)
       }
+      // Видимые карточки — отдельные слои: на прокрутке они едут готовыми, а не рисуются заново.
+      const now = new Set(seen.current)
+      for (const c of was) if (!now.has(c)) c.style.willChange = ''
+      for (const c of now) if (!c.style.willChange) c.style.willChange = 'transform'
     }
     const measure = () => {
       // Всё чтение разом и до записи, иначе браузер пересчитывал бы раскладку на каждой карточке.
       cards = [...el.querySelectorAll<HTMLElement>('.kgroup')].flatMap((g) => {
         const at = g.offsetTop
         return [...g.querySelectorAll<HTMLElement>('.kc')].map((c) => ({
-          el: c, top: at + c.offsetTop, paper: c.querySelector<HTMLElement>('.kfit')!, name: c.querySelector('b')!, facts: c.querySelector<HTMLElement>('.km'),
+          el: c, top: at + c.offsetTop, aside: -1, paper: c.querySelector<HTMLElement>('.kfit')!, name: c.querySelector('b')!, facts: c.querySelector<HTMLElement>('.km'),
         }))
       })
       place()

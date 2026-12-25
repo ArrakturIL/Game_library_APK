@@ -35,17 +35,19 @@ type Mode = { step: 'pick'; sel: string[] } | { step: 'name'; sel: string[]; nam
 
 /** Ужать шрифт названия, пока оно не влезет в свои две строки (не меньше 12px); совсем длинное встаёт в три. */
 function fitTitles(root: HTMLElement | null) {
-  root?.querySelectorAll<HTMLElement>('.kc b').forEach((el) => {
+  // Сначала меряем всех, потом меняем всех: вперемешку браузер считал бы раскладку заново на каждой карточке.
+  let left = [...(root?.querySelectorAll<HTMLElement>('.kc b') ?? [])].flatMap((el) => {
     const t = el.querySelector<HTMLElement>('.kt-t')
-    if (!t) return
-    el.style.fontSize = ''
-    let fs = parseFloat(getComputedStyle(el).fontSize)
-    const over = () => t.scrollWidth > el.clientWidth + 1 || t.offsetHeight > fs * 2.16 + 8
-    while (over() && fs > 12) {
-      fs -= 0.5
-      el.style.fontSize = `${fs}px`
-    }
+    if (t && el.style.fontSize) el.style.fontSize = ''
+    return t ? [{ el, t }] : []
   })
+  if (!left.length) return
+  for (let fs = parseFloat(getComputedStyle(left[0].el).fontSize); fs > 12; ) {
+    left = left.filter(({ el, t }) => t.scrollWidth > el.clientWidth + 1 || t.offsetHeight > fs * 2.16 + 8)
+    if (!left.length) return
+    fs -= 0.5
+    for (const { el } of left) el.style.fontSize = `${fs}px`
+  }
 }
 
 /** Значение в колонке: число с единицей; не знаем — строка пустая, как на незаполненной карточке. */
@@ -108,7 +110,7 @@ export function CatalogSheet({ games: all, matches, favs, mine, suggestion, onDi
   useLayoutEffect(() => {
     fitTitles(scroll.current)
     let alive = true
-    void document.fonts?.ready.then(() => alive && fitTitles(scroll.current))
+    if (document.fonts?.status !== 'loaded') void document.fonts?.ready.then(() => alive && fitTitles(scroll.current))
     return () => { alive = false }
   }, [groups, open, mode])
 
