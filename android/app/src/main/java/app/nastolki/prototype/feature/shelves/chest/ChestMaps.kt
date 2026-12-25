@@ -18,10 +18,13 @@ internal class ChestMaps(val w: Int, val h: Int, val albedo: IntArray, val relie
 
 /** Where the title goes on a face [w]×[h] px at [r] px per unit: the plaque, inset from its rim. */
 internal fun chestTextArea(w: Int, h: Int, r: Float): FloatArray {
-    val cx = w / 2f; val cy = h * .46f
-    val across = w - r * 10.5f; val along = h * .50f
+    val cx = w / 2f; val cy = h * .5f
+    val across = w - r * 7f; val along = h * .62f
     return floatArrayOf(cx - across / 2f, cy - along / 2f, cx + across / 2f, cy + along / 2f)
 }
+
+/** The plaque itself: left, top, right, bottom. */
+private fun chestPlaque(w: Int, h: Int, r: Float) = floatArrayOf(r * 2.2f, h * .165f, w - r * 2.2f, h * .835f)
 
 internal fun chestMaps(seed: Long, face: Int, w: Int, h: Int, r: Float, text: Plane): ChestMaps {
     val rnd = Seeded(seed)
@@ -29,7 +32,7 @@ internal fun chestMaps(seed: Long, face: Int, w: Int, h: Int, r: Float, text: Pl
     val board = fbm(rnd, w, h, floatArrayOf(2.2f * r, .9f * r, .33f * r, .11f * r), floatArrayOf(.4f, .3f, .2f, .1f))
     val plaqueTex = fbm(Seeded(seed xor 0x5eed), w, h, floatArrayOf(1.3f * r, .45f * r, .22f * r, .11f * r), floatArrayOf(.3f, .3f, .2f, .2f))
     val cs = r * 6f
-    val px0 = r * 3f; val py0 = h * .18f; val px1 = w - r * 3f; val py1 = h * .74f
+    val (px0, py0, px1, py1) = chestPlaque(w, h, r)
     val height = Plane(w, h)
     val metal = Plane(w, h)
     val col = Array(3) { Plane(w, h) }
@@ -91,14 +94,17 @@ private fun pack(height: Plane, metal: Plane, col: Array<Plane>, r: Float, w: In
     // Slopes per pixel shrink as the texture gets finer: keep the relief the same depth in units.
     val k = r / 3f
     val seam = (h * .80f).toInt()
+    val (px0, _, px1, py1) = chestPlaque(w, h, r)
     val albedo = IntArray(w * h)
     val relief = IntArray(w * h)
     for (y in 0 until h) for (x in 0 until w) {
         val i = y * w + x
         val ao = (1f - (cave.v[i] - norm.v[i]) * 1.6f).coerceIn(.55f, 1f)
         var shade = ao
-        if (y >= seam) shade *= .9f
-        if (abs(y - seam) < r / 2f) shade *= .45f
+        // The lid seam runs under the plaque, not across the words.
+        val onPlate = x > px0 && x < px1 && y < py1
+        if (y >= seam && !onPlate) shade *= .9f
+        if (abs(y - seam) < r / 2f && !onPlate) shade *= .45f
         fun ch(c: Int) = (col[c].v[i] * shade).toInt().coerceIn(0, 255)
         albedo[i] = (0xFF shl 24) or (ch(0) shl 16) or (ch(1) shl 8) or ch(2)
         val gx = (height[x + 1, y] - height[x - 1, y]) * .5f * k

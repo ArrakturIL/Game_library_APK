@@ -1,12 +1,17 @@
 package app.nastolki.prototype
 
 import app.nastolki.prototype.feature.room.home3d.HomeFilm
+import app.nastolki.prototype.ui.FontScaleAtMost
+import app.nastolki.prototype.ui.Passing
+import app.nastolki.prototype.ui.LocalRoomLeans
+import app.nastolki.prototype.ui.relief.ReliefLight
 import app.nastolki.prototype.ui.BoxColorProvider
 import app.nastolki.prototype.ui.PaperToast
 import app.nastolki.prototype.feature.card.CatalogForm
 import app.nastolki.prototype.feature.lookup.EnrichmentSheet
 import app.nastolki.prototype.feature.lookup.EnrichmentHint
 import app.nastolki.prototype.feature.lookup.rememberCatalogEnrichment
+import app.nastolki.prototype.feature.shelves.CardDrawerWindow
 import app.nastolki.prototype.feature.shelves.CatalogIndex
 import app.nastolki.prototype.feature.shelves.rememberIndexGrouping
 import app.nastolki.prototype.feature.lookup.LookupPanel
@@ -33,7 +38,6 @@ import app.nastolki.prototype.feature.shelves.shelfMarks
 import kotlinx.coroutines.flow.first
 import app.nastolki.prototype.feature.room.RoomCamera
 import app.nastolki.prototype.feature.filters.roomOwners
-import app.nastolki.prototype.ui.RoomPaper
 import app.nastolki.prototype.feature.filters.TableFilterTray
 import app.nastolki.prototype.feature.filters.TableFilters
 import app.nastolki.prototype.feature.filters.chooseRoomGame
@@ -141,7 +145,9 @@ internal fun LocalCatalog(store: CatalogStore, invite: String? = null, onInviteS
     var sound by remember { mutableStateOf(roomPrefs.getBoolean("sound", true)) }
     var local by remember { mutableStateOf<List<GameDocument>?>(null) }
     var readError by remember { mutableStateOf(false) }
-    LaunchedEffect(store, readRetry, viewId) {
+    LaunchedEffect(store, readRetry, viewId, shelfRestored) {
+        // Not before the last shelf is known: «Мои игры» were read and built only to be thrown away (owner, 22.12).
+        if (!shelfRestored) return@LaunchedEffect
         readError = false
         local = null
         store.observeLibrary(viewId).catch { readError = true }.collect { local = it }
@@ -253,16 +259,17 @@ internal fun LocalCatalog(store: CatalogStore, invite: String? = null, onInviteS
     RoomCamera(
         showTools = panel == "tools",
         sound = sound,
-        library = {
+        library = { FontScaleAtMost(1f) {
             Scaffold(snackbarHost = { SnackbarHost(toast) { PaperToast(it.visuals.message) } }, contentWindowInsets = WindowInsets.safeDrawing) { padding ->
                 Box(Modifier.fillMaxSize()) {
                     val marks = remember(pool, circle?.id, profile.accountId, ownIds) { shelfMarks(pool, circle != null, profile.accountId, ownIds) }
-                    CompositionLocalProvider(LocalShelfMarks provides marks) { BoxColorProvider(pool) {
+                    val covered = panel != null || showIndex || editorOpen || infoOpen
+                    CompositionLocalProvider(LocalShelfMarks provides marks, LocalRoomLeans provides !covered) { BoxColorProvider(pool) {
                         LivingRoom(
                             shelfPool, matching, filters, local == null && !readError && filmGames.isEmpty(), readError && filmGames.isEmpty(), filmGames.isNotEmpty(),
                             selectedId, rollId, searchOpen, query, sound, shelf,
                             onQuery = { query = it }, onSearch = { if (searchOpen) closeSearch() else searchOpen = true },
-                            onSelect = ::open, onClose = { selectedId = null }, onIndex = { showIndex = true },
+                            onSelect = ::open, onClose = { selectedId = null }, onIndex = { showIndex = true }, indexOpen = showIndex,
                             onAdd = { panel = "add" }, onInfo = { infoOpen = true }, onEdit = ::edit,
                             onPlay = { playId = it.id; selectedId = null; panel = "tools" }, onPlayed = ::togglePlayed,
                             onFilter = { openFilter = it }, onRoll = ::roll,
@@ -284,36 +291,36 @@ internal fun LocalCatalog(store: CatalogStore, invite: String? = null, onInviteS
                     } }
                     if (panel == null && selectedId == null && rollId == null && !searchOpen && q.isBlank() && filters.isEmpty)
                         EnrichmentHint(enrichment.offers.size, padding) { enrichment.clearError(); panel = "suggestions" }
-                    openFilter?.let { kind ->
+                    Passing(openFilter, { 480 }, { 300 }) { kind ->
                         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-                            TableFilterTray(kind, filters, tags, pool, { filters = it }, { openFilter = null }, owners)
+                            ReliefLight { TableFilterTray(kind, filters, tags, pool, { filters = it }, { openFilter = null }, owners) }
                         }
                     }
                 }
             }
-        },
-        tools = { onCaseBounds ->
+        } },
+        tools = { onCaseBounds, onCaseSeen -> FontScaleAtMost(1.15f) {
             PlayRoom(games = shelfPool, startGame = pool.firstOrNull { it.id == playId },
-                active = panel == "tools", onCaseBounds = onCaseBounds, circleId = circle?.id,
+                active = panel == "tools", onCaseBounds = onCaseBounds, onCaseSeen = onCaseSeen, circleId = circle?.id,
                 room = store.journalRoom, onReturn = { panel = null })
-        },
+        } },
     )
-    if (showIndex) RoomPaper("Картотека", { showIndex = false }) {
+    Passing(Unit.takeIf { showIndex }) { CardDrawerWindow({ showIndex = false }) { FontScaleAtMost(1.15f) {
         CatalogIndex(pool, if (q.isEmpty() && filters.isEmpty) null else matching.mapTo(HashSet()) { it.id }, pool.size, index, grouping, ::open,
             { filters = TableFilters(); query = "" }, Modifier.fillMaxSize())
-    }
-    when (panel) {
+    } } }
+    Passing(panel?.takeIf { it != "tools" }) { shown -> when (shown) {
         "add" -> CatalogAddPicker({ panel = null }) { target ->
             if (target == "manual") { panel = null; edit(null) } else panel = target
         }
-        "import", "file" -> ImportPanel(panel == "file", ownGames, { panel = null }, store::importLibrary) {
+        "import", "file" -> ImportPanel(shown == "file", ownGames, { panel = null }, store::importLibrary) {
             panel = null
             viewId = PERSONAL_LIBRARY
             writeSequence++
             enrichment.afterImport()
             scope.launch { toast.showSnackbar("Добавлено: ${it.added}. Дополнено: ${it.supplemented}.") }
         }
-        "scan", "bgg", "collection" -> LookupPanel(panel.orEmpty(), store, ownGames, close = { panel = null },
+        "scan", "bgg", "collection" -> LookupPanel(shown, store, ownGames, close = { panel = null },
             onDraft = { found ->
                 panel = null
                 edit(null)
@@ -338,20 +345,19 @@ internal fun LocalCatalog(store: CatalogStore, invite: String? = null, onInviteS
             roomPrefs.edit().putBoolean("sound", sound).apply()
         }, onExport = { export.launch("nastolki.json") }, close = { panel = null; profileInvite = null },
             onView = { viewId = it; panel = null; profileInvite = null }, invite = profileInvite)
-        null -> Unit
         else -> Unit
-    }
+    } }
 
-    if (editorOpen) MaterialTheme(colorScheme = catalogVellum) {
+    Passing(Unit.takeIf { editorOpen }) { MaterialTheme(colorScheme = catalogVellum) {
         CatalogForm(draft, { draft = it; message = null }, editorId != null, writeBusy, message,
             onCancel = { editorOpen = false }, onSave = ::save, onDelete = if (editorId != null) ({
                 // The form's own two-tap «Убрать из библиотеки» already asked (PWA .del); no system dialog.
                 pendingDeleteId = editorId
                 editorOpen = false
             }) else null)
-    }
+    } }
 
-    if (infoOpen && selected != null) CatalogNote(selected.fields().note) { infoOpen = false }
+    Passing(selected?.takeIf { infoOpen }?.fields()?.note) { note -> CatalogNote(note) { infoOpen = false } }
     WhatsNewOnce(local != null && panel == null && selectedId == null && rollId == null && !searchOpen && !showIndex &&
         !infoOpen && !editorOpen && openFilter == null && pendingDeleteId == null, ownGames.isNotEmpty() || profile.signedIn)
     LaunchedEffect(pendingDelete) {

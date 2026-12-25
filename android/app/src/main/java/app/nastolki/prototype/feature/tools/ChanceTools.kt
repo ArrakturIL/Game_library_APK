@@ -1,5 +1,7 @@
 package app.nastolki.prototype.feature.tools
 
+import app.nastolki.prototype.ui.relief.Relief
+import app.nastolki.prototype.ui.relief.ReliefArt
 import app.nastolki.prototype.ui.paperPress
 import app.nastolki.prototype.ui.Sfx
 import app.nastolki.prototype.ui.Feel
@@ -78,8 +80,11 @@ internal fun GlassPartyTool(back: () -> Unit) {
     var tick by remember { mutableLongStateOf(0L) }
     LaunchedEffect(end) {
         if (end == 0L) return@LaunchedEffect
+        val until = end
         while (true) {
-            left = remainingSand(end, SystemClock.elapsedRealtime())
+            // The glass was turned or the time changed since the last look: that is not «Время!».
+            if (end != until) break
+            left = remainingSand(until, SystemClock.elapsedRealtime())
             if (left == 0L) {
                 end = 0L; ring = true
                 sfx.play(Sfx.SAND_END, .32f)
@@ -116,7 +121,7 @@ internal fun GlassPartyTool(back: () -> Unit) {
     PartyShell("Песочные часы", back) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             val h = (maxHeight - 8.dp).coerceAtMost(440.dp)
-            Box(Modifier.size(h * (246f / 500f), h)
+            Box(Modifier.size(h * (GLASS_W / GLASS_H), h)
                 .graphicsLayer { rotationZ = angle.value }
                 .semantics { contentDescription = "Перевернуть часы" }.paperPress(onClick = turn)) {
                 PartyArt(R.drawable.play_hourglass_empty, Modifier.matchParentSize(), androidx.compose.ui.layout.ContentScale.FillBounds)
@@ -126,6 +131,7 @@ internal fun GlassPartyTool(back: () -> Unit) {
                 // Frames only while sand runs or grains are still in the air.
                 LaunchedEffect(end != 0L, flipping) {
                     var last = 0L
+                    sand.wake()
                     while (current.running || flipping || sand.busy) withFrameNanos { now ->
                         if (last != 0L) sand.step(((now - last) / 1e9f).coerceAtMost(.05f), current)
                         last = now; tick = now
@@ -200,7 +206,7 @@ internal fun DicePartyTool(back: () -> Unit) {
             }
             Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (settled) Box(Modifier.size(62.dp), contentAlignment = Alignment.Center) {
-                    PartyArt(R.drawable.room_medal, Modifier.matchParentSize())
+                    ReliefArt(Relief.MEDAL, Modifier.matchParentSize())
                     PartyText(values.sum().toString(), 26, color = partyInk, face = "kurale_regular")
                 }
                 PartyText("Тап по сукну — бросить", 17)

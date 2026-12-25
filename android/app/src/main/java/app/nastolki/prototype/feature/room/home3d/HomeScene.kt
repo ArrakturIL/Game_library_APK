@@ -1,6 +1,9 @@
 package app.nastolki.prototype.feature.room.home3d
 
 import android.content.Context
+import android.graphics.SurfaceTexture
+import android.os.Process
+import android.os.SystemClock
 import android.util.Log
 import android.view.Choreographer
 import android.view.Surface
@@ -11,8 +14,6 @@ import com.google.android.filament.Engine
 import com.google.android.filament.EntityManager
 import com.google.android.filament.Filament
 import com.google.android.filament.IndirectLight
-import com.google.android.filament.LightManager
-import com.google.android.filament.Material
 import com.google.android.filament.SwapChain
 import com.google.android.filament.ToneMapper
 import com.google.android.filament.View
@@ -22,7 +23,10 @@ import com.google.android.filament.gltfio.AssetLoader
 import com.google.android.filament.gltfio.Gltfio
 import com.google.android.filament.gltfio.ResourceLoader
 import com.google.android.filament.gltfio.UbershaderProvider
+import app.nastolki.prototype.ui.ROOM_FRAME_NANOS
 import java.nio.ByteBuffer
+
+internal const val HOME_RENDERER_TAG = "HomeRenderer"
 
 /** One Filament view for the home room. Texture/geometry changes and meaningful sensor events request a frame. */
 internal class HomeScene(context: Context, private val shown: () -> Unit) : Choreographer.FrameCallback {
@@ -47,27 +51,14 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
         val buffer = ByteBuffer.allocateDirect(bytes.size).put(bytes).apply { rewind() }
         checkNotNull(loader.createAsset(buffer)) { "Не удалось загрузить сцену комнаты" }
     }
-    private val feltShadow = optionalFeltShadow({ Log.w(HOME_RENDERER_TAG, "Felt shadow material unavailable", it) }) {
-        context.assets.open("scene/home_felt_shadow.filamat").use { source ->
-            val bytes = source.readBytes()
-            val payload = ByteBuffer.allocateDirect(bytes.size).put(bytes).apply { rewind() }
-            val material = Material.Builder().payload(payload, bytes.size).build(engine)
-            try {
-                material to material.defaultInstance
-            } catch (error: Exception) {
-                engine.destroyMaterial(material)
-                throw error
-            }
-        }
-    }
-    private val meshes = HomeMeshes(engine, scene, asset, feltShadow?.second)
+    private val meshes = HomeMeshes(engine, scene, asset)
     private val lamps = HomeLamps(engine, scene)
     private val choreographer = Choreographer.getInstance()
     private val grading = ColorGrading.Builder().toneMapper(ToneMapper.Linear()).build(engine)
-    private val indirect = IndirectLight.Builder().irradiance(1, floatArrayOf(.82f, .68f, .49f))
-        .intensity(1.3f).build(engine)
-    private val key = entities.create()
-    private val fill = entities.create()
+    private val indirect = IndirectLight.Builder().irradiance(1, floatArrayOf(1f, .92f, .82f))
+        .intensity(.54f).build(engine)
+    private val light = HomeLight(engine, scene)
+    private val pace = HomePace()
     private var ui: UiHelper? = null
     private var chain: SwapChain? = null
     private var viewport = Viewport(0, 0, 1, 1)
@@ -75,8 +66,12 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
     private var active = true
     private var loading = true
     private var warmed = 0
+    private var drawnAt = 0L
     private var first = true
     private var startupWaitLogged = false
+    /** Frames of the whole room drawn so far, and how many of them the view has already taken. */
+    private var whole = 0
+    private var taken = 0
     private var requiredStartupSpines: Set<String>? = null
     private var dirty = true
     private var meshesDirty = true
@@ -91,22 +86,13 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
         view.camera = camera
         view.colorGrading = grading
         view.antiAliasing = View.AntiAliasing.FXAA
-        view.setShadowType(View.ShadowType.VSM)
-        view.vsmShadowOptions = View.VsmShadowOptions().apply { msaaSamples = 4; lightBleedReduction = .24f }
+        HomeLight.prepare(engine, view)
         renderer.clearOptions = renderer.clearOptions.apply {
             clear = true
             clearColor = doubleArrayOf(.026, .014, .009, 1.0)
         }
         camera.setExposure(1f)
         scene.indirectLight = indirect
-        LightManager.Builder(LightManager.Type.DIRECTIONAL).color(1f, .8f, .58f).intensity(2.75f)
-            .direction(.25f, -.67f, -.51f).castShadows(true)
-            .shadowOptions(LightManager.ShadowOptions().apply { mapSize = 1024; blurWidth = 20f })
-            .build(engine, key)
-        LightManager.Builder(LightManager.Type.POINT).color(1f, .64f, .36f).intensityCandela(6f)
-            .position(0f, 1.1f, 2.5f).falloff(9f).build(engine, fill)
-        scene.addEntity(key)
-        scene.addEntity(fill)
         resources.asyncBeginLoad(asset)
         request()
     }
@@ -136,6 +122,7 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
                 }
             }
             helper.attachTo(view)
+            view.surfaceTextureListener = TakenPictures(view.surfaceTextureListener) { if (whole > 0) taken++ }
         }
     }
 
@@ -180,22 +167,32 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
             if (resources.asyncGetLoadProgress() < 1f) { request(); return }
             asset.releaseSourceData()
             loading = false
+            Log.i(HOME_RENDERER_TAG, "Models loaded, ${sinceStart()} ms")
         }
         val warming = warmed < 2
         if (viewport.width < 2 || viewport.height < 2 || draws.isEmpty()) return
         val target = if (warming) warm else chain?.takeIf { ui?.isReadyToRender == true } ?: return
         if (!dirty && !warming) return
+        if (frameTimeNanos - drawnAt < ROOM_FRAME_NANOS) { request(); return }
+        drawnAt = frameTimeNanos
         val projection = HomeProjection(viewport.width.toFloat(), viewport.height.toFloat())
         if (meshesDirty) { meshes.update(draws, projection); lamps.update(draws, projection); meshesDirty = false }
         val eye = projection.eye(tilt)
         camera.setProjection(HomeProjection.FOV, viewport.width.toDouble() / viewport.height, .02, 40.0, Camera.Fov.VERTICAL)
         camera.lookAt(eye.x.toDouble(), eye.y.toDouble(), eye.z.toDouble(), 0.0, 0.0, 0.0, 0.0, 1.0, 0.0)
+        val swinging = if (HomeFilm.on) { light.settle(tilt); false } else light.swing(tilt, frameTimeNanos)
+        meshes.shades.follow(light.lamp)
+        if (!HomeFilm.on && !warming && !first && pace.late(frameTimeNanos, swinging)) {
+            HomeLight.lighten(view)
+            Log.i(HOME_RENDERER_TAG, "Slow frames: corners are no longer darkened")
+        }
         view.viewport = if (warming) Viewport(0, 0, 90, 200) else viewport
         if (!renderer.beginFrame(target, frameTimeNanos)) { request(); return }
         renderer.render(view)
         renderer.endFrame()
         if (warming) { warmed++; request(); return }
-        dirty = false
+        dirty = swinging
+        if (swinging) request()
         if (HomeFilm.on) {
             engine.flushAndWait()
             filmedDraws = draws
@@ -210,11 +207,14 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
         // Do not hide the complete Compose cabinet behind a partially baked Filament shelf.
         // This is a startup-only fence; normal frames and idle scheduling are unchanged.
         if (first) {
-            val nodes = draws.mapTo(mutableSetOf(), HomeDraw::node)
-            if (homeFrameReady(requiredStartupSpines, nodes)) {
-                if (!HomeFilm.on) engine.flushAndWait()
+            val nodes = draws.filterNot(HomeDraw::bare).mapTo(mutableSetOf(), HomeDraw::node)
+            if (homeFrameReady(requiredStartupSpines, nodes) && draws.none { it.bare && it.on != null }) {
+                // Drawn is not yet seen: the view takes the pictures one by one, a little later.
+                if (whole++ == 0) Log.i(HOME_RENDERER_TAG, "Room is whole, ${sinceStart()} ms")
+                if (!HomeFilm.on && taken < 2 && whole < LONGEST_HANDOVER) { dirty = true; request(); return }
                 first = false
-                Log.i(HOME_RENDERER_TAG, "First Filament frame shown; felt material=" + (feltShadow != null))
+                if (!HomeFilm.on) { light.push(); dirty = true; request() }
+                Log.i(HOME_RENDERER_TAG, "First Filament frame shown, ${sinceStart()} ms, $whole drawn, $taken taken")
                 shown()
             } else if (!startupWaitLogged) {
                 startupWaitLogged = true
@@ -240,15 +240,14 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
         engine.destroySwapChain(warm)
         meshes.clear()
         lamps.destroy()
+        light.destroy()
         loader.destroyAsset(asset)
-        feltShadow?.first?.let(engine::destroyMaterial)
         resources.destroy()
         loader.destroy()
         materials.destroyMaterials()
         materials.destroy()
         scene.indirectLight = null
         engine.destroyIndirectLight(indirect)
-        for (light in listOf(key, fill)) { engine.destroyEntity(light); entities.destroy(light) }
         engine.destroyColorGrading(grading)
         engine.destroyRenderer(renderer)
         engine.destroyView(view)
@@ -258,6 +257,26 @@ internal class HomeScene(context: Context, private val shown: () -> Unit) : Chor
         engine.destroy()
     }
 
+}
+
+/** Frames to wait for the view before trusting that it shows the room. */
+private const val LONGEST_HANDOVER = 30
+
+private fun sinceStart() = SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()
+
+private class TakenPictures(private val inner: TextureView.SurfaceTextureListener?, private val taken: () -> Unit) :
+    TextureView.SurfaceTextureListener {
+    override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
+        inner?.onSurfaceTextureAvailable(surface, width, height)
+    }
+    override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {
+        inner?.onSurfaceTextureSizeChanged(surface, width, height)
+    }
+    override fun onSurfaceTextureDestroyed(surface: SurfaceTexture) = inner?.onSurfaceTextureDestroyed(surface) ?: true
+    override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
+        inner?.onSurfaceTextureUpdated(surface)
+        taken()
+    }
 }
 
 private object HomeFilament {

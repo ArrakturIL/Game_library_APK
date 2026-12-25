@@ -6,7 +6,7 @@ import app.nastolki.prototype.feature.room.home3d.HOME_SIDE_BOX_WIDTH
 import app.nastolki.prototype.feature.room.home3d.HOME_SIDE_WIDTH
 import app.nastolki.prototype.feature.room.home3d.homeCubbyLeft
 import app.nastolki.prototype.feature.room.home3d.homeRailTop
-import app.nastolki.prototype.feature.room.home3d.homeTouch
+import app.nastolki.prototype.feature.room.home3d.homePrint
 import app.nastolki.prototype.feature.room.home3d.homeHit
 import app.nastolki.prototype.feature.room.home3d.LocalHomeRoom
 import app.nastolki.prototype.feature.room.home3d.homeChest
@@ -15,6 +15,8 @@ import app.nastolki.prototype.ui.roomTap
 
 import app.nastolki.prototype.ui.Sfx
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,6 +39,10 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.foundation.shape.CutCornerShape
+import app.nastolki.prototype.feature.room.home3d.homeObject
+import app.nastolki.prototype.ui.roomHandTitle
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.lerp
@@ -77,18 +84,19 @@ internal fun SideShelf(
     val u = cabinet.width / 390f
     val useSceneLayout = LocalHomeRoom.current != null
     val column = cabinet.left + (if (useSceneLayout) homeCubbyLeft(if (right) 3 else 0) else if (right) 318.5f else 17.5f) * u
-    Box(Modifier.roomPlace(RoomRect(column - 6 * u, cabinet.top + 17 * u, 66 * u, 20 * u)).homeTouch(.191f), contentAlignment = Alignment.Center) {
-        Text(if (right) "Частые" else "Любимые", style = roomCaption.copy(fontFamily = roomHand, color = goldText, fontSize = (11 * u).sp))
-    }
+    SideSign(if (right) "Частые" else "Любимые", RoomRect(column - 1.5f * u, cabinet.top + 18.2f * u, 57 * u, 17.5f * u), right, u)
     val floors = sideFloors.filter { it * u <= cabinet.height }.mapIndexed { row, floor ->
         if (useSceneLayout) homeRailTop(row) else floor - 1f
     }
-    if (items.isEmpty()) Box(Modifier.roomPlace(RoomRect(column, cabinet.top + (floors[0] - 52) * u, 54 * u, 52 * u)).homeTouch(.12f),
+    if (items.isEmpty()) Box(Modifier.roomPlace(RoomRect(column, cabinet.top + (floors[0] - 52) * u, 54 * u, 52 * u)).homePrint(.12f),
         contentAlignment = Alignment.BottomCenter) {
         Text(if (right) "встанут сами" else "отметь ♥ на столе", Modifier.padding(bottom = (10 * u).dp),
             textAlign = TextAlign.Center,
-            style = roomCaption.copy(fontFamily = roomHand, color = goldText.copy(alpha = .7f), fontSize = (9.5f * u).sp))
+            style = roomCaption.copy(fontFamily = roomHand, color = goldText.copy(alpha = .95f), fontSize = (12 * u).sp, lineHeight = (12.6f * u).sp))
     }
+    val room = LocalHomeRoom.current
+    val slots = List(items.take(floors.size).count { it.id != hidden }) { "Side_${it + if (right) 4 else 0}" }.toSet()
+    SideEffect { room?.startupSides?.set(right, slots) }
     items.take(floors.size).forEachIndexed { i, game ->
         if (game.id == hidden) return@forEachIndexed
         // Nearly the cubby's width (owner, 19.12: at 42 the boxes filled less than half the shelf); 3 more for the side.
@@ -97,6 +105,24 @@ internal fun SideShelf(
         val inset = if (useSceneLayout) (HOME_SIDE_WIDTH - width) * .5f else .5f
         val at = RoomRect(column + inset * u, cabinet.top + (floors[i] - height) * u, width * u, height * u)
         FaceBox(game, at, u, interactive, right, i + if (right) 4 else 0, matches == null || game.id in matches, choose)
+    }
+}
+
+/** A brass plate screwed to the cabinet, the words cut into it (owner, 22.12: plain words on the wood made no sense). */
+@Composable
+private fun SideSign(words: String, at: RoomRect, right: Boolean, u: Float) {
+    val brass = Brush.verticalGradient(listOf(Color(0xFFE9C77A), Color(0xFFB98438), Color(0xFF8E5F20)))
+    Box(Modifier.roomPlace(at)) {
+        Box(Modifier.fillMaxSize().homeObject("Sign_${if (right) 1 else 0}", z = .222f, depth = .03f, lit = true)
+            .background(brass, CutCornerShape((3 * u).dp)))
+        Box(Modifier.fillMaxSize().homePrint(.224f), contentAlignment = Alignment.Center) {
+            // The lower lip of the cut catches the light, the cut itself is dark and wider than the thin pen: brass shines around it.
+            val cut = roomCaption.copy(fontFamily = roomHandTitle, fontSize = (13 * u).sp)
+            Text(words, Modifier.offset(y = (.7f * u).dp).clearAndSetSemantics {}, maxLines = 1, softWrap = false,
+                style = cut.copy(color = Color(0xCCFFE9B0), shadow = null))
+            Text(words, maxLines = 1, softWrap = false,
+                style = cut.copy(color = Color(0xFF2A1203), shadow = Shadow(Color(0xFF2A1203), blurRadius = 1.6f * u)))
+        }
     }
 }
 

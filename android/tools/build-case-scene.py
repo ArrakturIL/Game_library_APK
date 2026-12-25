@@ -2,26 +2,34 @@
 """Builds the 3D room for the "to the toolbox" camera move: android/app/src/main/assets/scene/case_room.glb.
 
 Same layout as the approved video draft (11.12): wall A (the shelves screen, texture swapped at runtime),
-wall B with a table under a lamp, a closed case on the table. Units are metres-ish, Y up, camera starts at
-(0, 1.2, 0) looking down -Z. Node names used by the app: WallA, LidHinge, LatchPivot.
+wall B with a table under a lamp, a closed case on the table; the case and the things in it are solid (case_items.py).
+Units are metres-ish, Y up, camera starts at (0, 1.2, 0) looking down -Z. Node names used by the app: WallA, LidHinge,
+LatchPivot, Item_*, Plate, Back, Words, BackWords.
 
-Run from the repo root: python3 android/tools/build-case-scene.py
-Needs: pip install pygltflib pillow fonttools brotli
+Run from the repo root: python3 android/tools/build-case-scene.py  (CASE_GLB=path writes elsewhere)
+Needs: pip install pygltflib pillow opencv-python-headless shapely mapbox_earcut
 """
-import io, math, os, struct
+import io, math, os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
-from fontTools.ttLib import TTFont
 import pygltflib as G
+
+import case_items as items
+from case_shapes import Mesh, rounded, solid, world
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SCENE = os.path.join(ROOT, 'src/assets/scene')
-OUT = os.path.join(ROOT, 'android/app/src/main/assets/scene/case_room.glb')
+FONTS = os.path.join(ROOT, 'android/app/src/main/res/font')
+OUT = os.environ.get('CASE_GLB', os.path.join(ROOT, 'android/app/src/main/assets/scene/case_room.glb'))
 FOV, ASP, EYE = 50.0, 390 / 844, 1.2
 DA = 3.0
 HA = 2 * DA * math.tan(math.radians(FOV / 2)); WA = HA * ASP
 DB, TX, TOP = 3.2, 2.05, 0.78
-CL = 0.56; CW = CL * 900 / 1117; CT = 0.075; LT = 0.035
+CT = items.CASE_TOP
+# Towards wall B and to the left of the case: things throw their shadows down and to the right.
+LAMP = (TX + .75, 2.25, -.8)
+# Share of the painting that shines by itself; the rest answers to the lamp.
+GLOW = .16
 
 
 def lin(r, g, b, a=1.):
@@ -50,10 +58,13 @@ def bleed(im):
     return Image.fromarray(out, 'RGBA')
 
 
+def flat(im):
+    """The picture without its transparency, the cut-out edge spread outwards."""
+    return bleed(im).convert('RGB')
+
+
 def font(size):
-    woff = os.path.join(ROOT, 'node_modules/@fontsource/marck-script/files/marck-script-cyrillic-400-normal.woff2')
-    f = TTFont(woff); f.flavor = None; buf = io.BytesIO(); f.save(buf); buf.seek(0)
-    return ImageFont.truetype(buf, size)
+    return ImageFont.truetype(os.path.join(FONTS, 'marck_script.ttf'), size)
 
 
 def lid_texture():
@@ -211,11 +222,67 @@ def quat_x(a): return (math.sin(a / 2), 0, 0, math.cos(a / 2))
 def quat_y(a): return (0, math.sin(a / 2), 0, math.cos(a / 2))
 
 
+def merged(parts):
+    """One mesh per material: fewer things to draw."""
+    out = {}
+    for mesh, kind in parts:
+        p, n, uv, idx = mesh.arrays()
+        old = out.get(kind)
+        out[kind] = (p, n, uv, idx) if old is None else (
+            np.concatenate([old[0], p]), np.concatenate([old[1], n]), np.concatenate([old[2], uv]), np.concatenate([old[3], idx + len(old[0])]))
+    return out
+
+
+def thing(b, mats, name, parts, parent, pivot=(0, 0, 0)):
+    """A node that turns and lifts about [pivot] with one mesh per material under it."""
+    root = b.node(name, t=pivot, parent=parent)
+    for kind, (p, n, uv, idx) in merged(parts).items():
+        b.node(f'{name}.{kind}', b.mesh(p - np.array(pivot, np.float32), n, uv, idx, mats[kind]), parent=root)
+    return root
+
+
+def name_plate(b, mats, parent):
+    """Things the screen puts in place by itself, one unit wide, lying at the origin: the name plate, the round
+    button and the two pictures of words."""
+    im = img('nameplate.webp'); w, h = im.size
+    d = ImageDraw.Draw(im); f = font(78)
+    d.text((w / 2, h / 2 + 5), 'Инструментарий', font=f, anchor='mm', fill=(26, 11, 3, 255))
+    d.text((w / 2, h / 2), 'Инструментарий', font=f, anchor='mm', fill=(255, 227, 163, 255))
+    button = img('roundbtn.webp')
+    d = ImageDraw.Draw(button); k = button.width / 54
+    d.line([(30.5 * k, 19.5 * k), (22.5 * k, 27 * k), (30.5 * k, 34.5 * k)], fill=(246, 213, 142, 255), width=int(2.6 * k), joint='curve')
+    return im, button
+
+
+def slab(im, depth, tolerance=1.2):
+    """A cut-out picture as a plate [depth] of its width thick, one unit wide, lying face up around the origin."""
+    import cv2
+    a = np.pad((np.asarray(im)[..., 3] > 120).astype(np.uint8), 2)
+    lines, _ = cv2.findContours(a, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    ring = items.simplify([(p[0][0] - 1.5, p[0][1] - 1.5) for p in max(lines, key=cv2.contourArea)], tolerance)
+    w, h = im.size; unit = 1 / w; scale = items.SCALE
+    top, side = solid(ring, 0, depth * w * scale, 5, swell=2.5 * scale, top_uv=lambda x, y: (x / w, y / h))
+    mid = world(w / 2, h / 2)
+    for mesh in (top, side):
+        mesh.pos = [tuple((np.array(p) - mid) * unit / scale) for p in mesh.pos]
+    return [(top, 'face'), (side, 'face')]
+
+
 def main():
     b = B()
+    b.g.samplers.append(G.Sampler(magFilter=9729, minFilter=9987, wrapS=33071, wrapT=33071))
+    art = img('case.webp'); mask = items.brass_mask(art)
     t_wall = b.texture(wall_texture(), 'JPEG'); t_floor = b.texture(floor_texture(), 'JPEG')
-    t_felt = b.texture(img('felt.webp').convert('RGB'), 'JPEG'); t_case = b.texture(img('case.webp').resize((720, 894), Image.LANCZOS))
-    t_lid = b.texture(lid_texture().resize((720, 894), Image.LANCZOS)); t_blank = b.texture(Image.new('RGB', (4, 4), (40, 24, 12)), 'JPEG')
+    t_felt = b.texture(img('felt.webp').convert('RGB'), 'JPEG'); t_blank = b.texture(Image.new('RGB', (4, 4), (40, 24, 12)), 'JPEG')
+    t_art = b.texture(flat(art), 'JPEG')
+    t_lid = b.texture(flat(lid_texture()).resize((720, 894), Image.LANCZOS), 'JPEG')
+    t_lining = b.texture(flat(lining_texture()).resize((720, 894), Image.LANCZOS), 'JPEG')
+    t_wood = b.texture(items.wood_strip(art), 'JPEG')
+    t_ivory = b.texture(items.dice_faces(), 'JPEG')
+    height = items.felt_height()
+    t_nest = b.texture(items.felt_picture(img('felt.webp'), height), 'JPEG')
+    sheet, cells, widths = items.tag_faces(os.path.join(FONTS, 'bad_script.ttf'))
+    t_tag = b.texture(sheet, 'JPEG')
     m_wallA = b.material(tex=t_blank, unlit=True, name='WallA')
     m_wall = b.material(color=(.53, .53, .53, 1), tex=t_wall, rough=.8, emissive=(.75, .7, .65))
     m_wall_dim = b.material(color=(.53, .53, .53, 1), tex=t_wall, rough=.8, emissive=(.41, .38, .35))
@@ -223,17 +290,16 @@ def main():
     m_felt = b.material(color=(.29, .66, .47, 1), tex=t_felt, rough=.95)
     m_wood = b.material(color=lin(150, 92, 60), tex=t_floor, rough=.45, metal=.05)
     m_dark = b.material(color=lin(110, 70, 48), tex=t_floor, rough=.5)
-    # The painted case already carries its own light and shadow: unlit keeps the picture's exact colours and contrast
-    # (owner, 12.12: the lit version looked washed out next to case.webp).
-    # BLEND, not MASK: the picture's soft painted edge stays soft (owner, 12.12: MASK left a ragged black outline).
-    m_inside = b.material(tex=t_case, unlit=True, blend=True)
-    m_lid = b.material(tex=t_lid, unlit=True, blend=True)
-    t_lining = b.texture(lining_texture().transpose(Image.FLIP_TOP_BOTTOM).resize((720, 894), Image.LANCZOS))
-    m_lid_in = b.material(tex=t_lining, unlit=True, blend=True)
-    m_body = b.material(color=lin(92, 46, 22), rough=.5, metal=.05)
     m_brass = b.material(color=lin(215, 170, 90), rough=.4, metal=.7)
     m_shade = b.material(color=lin(40, 85, 60), rough=.6, metal=.2, double=True)
     m_bulb = b.material(color=lin(255, 240, 200), unlit=True)
+    def paint(tex, rough, glow, **kw): return b.material(tex=tex, rough=rough, emissive=(glow,) * 3, **kw)
+    mats = dict(art=paint(t_art, .72, GLOW), pages=paint(t_art, .95, .5), brass=paint(t_art, .34, GLOW * .8, metal=.55), wood=paint(t_wood, .45, GLOW * .6),
+                paper=b.material(color=lin(205, 172, 118), rough=.9), sheet=b.material(color=lin(222, 214, 208), tex=t_art, rough=1.), lid=paint(t_lid, .45, GLOW), lining=paint(t_lining, .8, GLOW),
+                nest=paint(t_nest, .97, GLOW * .8), ivory=b.material(color=lin(228, 220, 214), tex=t_ivory, rough=.3, emissive=(.1,) * 3), tag=paint(t_tag, .85, .45),
+                ribbon=b.material(tex=t_art, rough=.6, emissive=(.3,) * 3, double=True),
+                brass_plain=b.material(color=lin(196, 150, 78), rough=.35, metal=.7),
+                glass=b.material(color=(.62, .68, .62, .30), rough=.06, blend=True, name='Glass'))
 
     b.node('WallA', b.mesh(*plane(WA, HA), m_wallA), t=(0, EYE, -DA))
     # Wall A goes on behind the shelves picture too, so a phone wider than the picture never shows a hole.
@@ -244,33 +310,45 @@ def main():
     table = b.node('Table', t=(TX, 0, 0))
     def part(w, h, d, m, x, y, z): b.node(None, b.mesh(*box(w, h, d), m), t=(x, y, z), parent=table)
     # The table reaches far towards wall B: from above the open case its far rim stays out of sight (owner, 12.12).
-    FX = .2
-    fp, fn, fu, fi = box(1.0 + 2 * FX, .02, 1.3); fu = fu * np.array([3.6, 2.2])
-    b.node('Felt', b.mesh(fp, fn, fu, fi, m_felt), t=(FX, TOP - .01, 0), parent=table)
-    part(1.12 + 2 * FX, .05, .06, m_wood, FX, TOP + .005, .68); part(1.12 + 2 * FX, .05, .06, m_wood, FX, TOP + .005, -.68)
-    part(.06, .05, 1.42, m_wood, .56 + 2 * FX, TOP + .005, 0); part(.06, .05, 1.42, m_wood, -.56, TOP + .005, 0)
-    part(1.12 + 2 * FX, .1, 1.42, m_dark, FX, TOP - .07, 0)
-    for x, z in ((.5 + 2 * FX, .62), (-.5, .62), (.5 + 2 * FX, -.62), (-.5, -.62)):
+    # And towards the viewer: the camera leans over the case from the front and the table goes on under the button.
+    FX, NEAR = .2, .22
+    long, mid = 1.12 + 2 * FX + NEAR, FX - NEAR / 2
+    fp, fn, fu, fi = box(long - .12, .02, 1.3); fu = fu * np.array([4.1, 2.2])
+    b.node('Felt', b.mesh(fp, fn, fu, fi, m_felt), t=(mid, TOP - .01, 0), parent=table)
+    part(long, .05, .06, m_wood, mid, TOP + .005, .68); part(long, .05, .06, m_wood, mid, TOP + .005, -.68)
+    part(.06, .05, 1.42, m_wood, .56 + 2 * FX, TOP + .005, 0); part(.06, .05, 1.42, m_wood, -.56 - NEAR, TOP + .005, 0)
+    part(long, .1, 1.42, m_dark, mid, TOP - .07, 0)
+    for x, z in ((.5 + 2 * FX, .62), (-.5 - NEAR, .62), (.5 + 2 * FX, -.62), (-.5 - NEAR, -.62)):
         part(.07, TOP - .1 + .26, .07, m_dark, x, (TOP - .12 - .26) / 2, z)
 
-    # The case: local -Z = top of the case picture (hinge), +X = its right side; turned so its top faces wall B.
+    # The case: local -Z = its hinge, +X = its right side; turned so its top faces wall B.
     case = b.node('Case', t=(TX, TOP + .001, 0), r=quat_y(-math.pi / 2))
-    # Bodies sit inside the picture's rounded corners, so no square corner shows behind them.
-    b.node(None, b.mesh(*box(CW * .88, CT, CL * .88), m_body), t=(0, CT / 2, 0), parent=case)
-    ip, inn, iu, ii = plane(CW, CL)
-    b.node('Inside', b.mesh(ip, inn, iu, ii, m_inside), t=(0, CT + .0005, 0), r=quat_x(-math.pi / 2), parent=case)
-    hinge = b.node('LidHinge', t=(0, CT, -CL / 2), parent=case)
-    b.node(None, b.mesh(*box(CW * .88, LT, CL * .88), m_body), t=(0, LT / 2, CL / 2), parent=hinge)
-    b.node('LidTop', b.mesh(*plane(CW, CL), m_lid), t=(0, LT + .0005, CL / 2), r=quat_x(-math.pi / 2), parent=hinge)
-    # The lining is the full size of the lid, its hinge edge on the hinge: no gap when the lid lies open.
-    b.node('LidLining', b.mesh(*plane(CW, CL), m_lid_in), t=(0, -.0005, CL / 2), r=quat_x(math.pi / 2), parent=hinge)
-    b.node('LatchPivot', t=(0, CT + LT * .5, CL / 2 + .006), parent=case)
-    # The painted case has its own latch; the pivot stays as an empty node for the timeline.
+    plate, hasp = items.latch(mask)
+    thing(b, mats, 'Box', items.frame() + items.corners(mask, CT, .022) + plate, case)
+    thing(b, mats, 'Nest', [(items.felt_mesh(height), 'nest')], case)
+    tags = items.tags(cells, widths)
+    for key, parts in dict(first=items.token(mask), score=items.clipboard(mask), journal=items.journal(mask),
+                           dice=items.dice(), glass=items.hourglass()).items():
+        # Things tip about the edge nearest to the viewer when a finger presses them.
+        words, x, y = items.TAGS[key]
+        thing(b, mats, f'Item_{key}', parts + tags[key], case, tuple(world(x, y, items.FLOOR)))
+    thing(b, mats, 'LidHinge', items.lid(mask), case, (0, 0, 0))
+    b.g.nodes[[n.name for n in b.g.nodes].index('LidHinge')].translation = [0, CT, items.HINGE_Z]
+    thing(b, mats, 'LatchPivot', hasp, case, (0, CT, float(world(0, 1050)[2]) + .004))
 
-    b.node('Shade', b.mesh(*cylinder(.09, .26, .2), m_shade), t=(TX - .05, 2.65, .08))
+    plate_art, button_art = name_plate(b, mats, None)
+    for name, im, depth in (('Plate', plate_art, .022), ('Back', button_art, .10)):
+        kinds = dict(face=paint(b.texture(flat(im), 'JPEG'), .5, .42, metal=.15))
+        thing(b, kinds, name, slab(im, depth), None)
+    for name in ('Words', 'BackWords'):
+        p, n, uv, idx = plane(1, 1)
+        m = b.material(tex=t_blank, unlit=True, blend=True, name=name)
+        b.node(name, b.mesh(np.stack([p[:, 0], p[:, 2], -p[:, 1]], 1), np.tile([0, 1, 0], (4, 1)), uv, idx, m))
+
+    b.node('Shade', b.mesh(*cylinder(.09, .26, .2), m_shade), t=LAMP)
     sp, sn, su, si = box(.08, .08, .08)
-    b.node('Bulb', b.mesh(sp, sn, su, si, m_bulb), t=(TX - .05, 2.6, .08))
-    b.node('Cord', b.mesh(*cylinder(.006, .006, 1.2, 8), m_brass), t=(TX - .05, 3.3, .08))
+    b.node('Bulb', b.mesh(sp, sn, su, si, m_bulb), t=(LAMP[0], LAMP[1] - .05, LAMP[2]))
+    b.node('Cord', b.mesh(*cylinder(.006, .006, 1.2, 8), m_brass), t=(LAMP[0], LAMP[1] + .65, LAMP[2]))
     b.save(OUT)
     print('wrote', OUT, os.path.getsize(OUT) // 1024, 'KB')
 

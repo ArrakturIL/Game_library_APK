@@ -31,11 +31,11 @@ class DrawerReliefTest(unittest.TestCase):
         attrs = front['attributes']
         self.assertEqual(set(attrs), {'POSITION', 'NORMAL', 'TEXCOORD_0'})
         p = scene['accessors'][attrs['POSITION']]
-        self.assertEqual(p['count'], 65*49)
+        self.assertEqual(p['count'], 113*85)
         self.assertGreater(p['max'][2], .12)
         self.assertEqual(p['min'][:2], [-.5, -.5])
         self.assertEqual(p['max'][:2], [.5, .5])
-        self.assertEqual(scene['accessors'][front['indices']]['count'], 64*48*6)
+        self.assertEqual(scene['accessors'][front['indices']]['count'], 112*84*6)
 
 
 if __name__ == '__main__':

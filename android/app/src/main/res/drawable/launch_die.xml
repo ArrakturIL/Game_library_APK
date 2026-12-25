@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The die of the app's icon at its full size, 115 dp of the 288 dp the system gives a launch picture. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/room_die"
+    android:insetLeft="30%" android:insetRight="30%" android:insetTop="29.6%" android:insetBottom="29.6%" />

@@ -202,7 +202,7 @@ private val standardFormCategories = listOf(
 
 @Composable
 private fun FormLabel(label: String) {
-    Text(label, style = paperInk.copy(color = Color(0xFF7A4A22), fontSize = 12.sp, fontWeight = FontWeight.Bold))
+    Text(label, style = paperInk.copy(color = Color(0xFF5E3412), fontSize = 15.sp, fontWeight = FontWeight.Bold))
 }
 
 @Composable
@@ -219,7 +219,7 @@ private fun Input(
             minLines = if (multiline) 2 else 1, maxLines = if (multiline) 4 else 1,
             modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }
                 .semantics { contentDescription = "Поле: $spokenLabel" },
-            textStyle = paperInk.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold),
+            textStyle = paperInk.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold),
             cursorBrush = SolidColor(Color(0xFF3B2410)),
             keyboardOptions = KeyboardOptions(keyboardType = if (number) KeyboardType.Number else KeyboardType.Text),
             decorationBox = { input ->

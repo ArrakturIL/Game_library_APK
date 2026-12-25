@@ -1,6 +1,11 @@
 package app.nastolki.prototype.feature.room
 
 import app.nastolki.prototype.feature.room.home3d.HomeCabinet
+import app.nastolki.prototype.feature.room.home3d.HomeFilmScenes
+import app.nastolki.prototype.feature.room.home3d.HomeOpening
+import app.nastolki.prototype.feature.room.home3d.HomeStageBox
+import app.nastolki.prototype.feature.room.home3d.TABLE_DEPTH
+import app.nastolki.prototype.feature.room.home3d.homeWholeSurface
 import app.nastolki.prototype.feature.room.home3d.LocalHomeRoom
 import app.nastolki.prototype.feature.room.home3d.homeFallback
 import app.nastolki.prototype.feature.room.home3d.homeShelfWindow
@@ -22,6 +27,11 @@ import app.nastolki.prototype.feature.filters.RoomOwner
 import app.nastolki.prototype.ui.RoomRect
 import app.nastolki.prototype.feature.filters.TableFilters
 import app.nastolki.prototype.feature.filters.TableObjects
+import app.nastolki.prototype.ui.boxColors
+import app.nastolki.prototype.feature.room.home3d.homeSpineStrip
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.rememberTextMeasurer
 import app.nastolki.prototype.ui.calmIvory
 import app.nastolki.prototype.ui.goldText
 import app.nastolki.prototype.ui.paperInk
@@ -35,21 +45,17 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -70,7 +76,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -79,8 +84,6 @@ import app.nastolki.prototype.data.catalog.GameDocument
 import app.nastolki.prototype.feature.shelves.shelfRows
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-
-private data class Flight(val id: String, val source: RoomRect, val game: GameDocument)
 
 @Composable
 internal fun LivingRoom(
@@ -101,6 +104,7 @@ internal fun LivingRoom(
     onSelect: (GameDocument) -> Unit,
     onClose: () -> Unit,
     onIndex: () -> Unit,
+    indexOpen: Boolean,
     onAdd: () -> Unit,
     onInfo: (GameDocument) -> Unit,
     onEdit: (GameDocument) -> Unit,
@@ -154,7 +158,7 @@ internal fun LivingRoom(
 
     val latestTools by rememberUpdatedState(onTools)
     RoomBackdrop(contentPadding, flightProgress.asState(), tilt,
-        Modifier.fillMaxSize().clipToBounds().pointerInput(selectedId, rollId, searchOpen) {
+        Modifier.fillMaxSize().pointerInput(selectedId, rollId, searchOpen) {
             if (selectedId == null && rollId == null && !searchOpen) {
                 var delta = 0f
                 detectHorizontalDragGestures(onDragStart = { delta = 0f }, onDragEnd = {
@@ -179,6 +183,9 @@ internal fun LivingRoom(
         val inputReady = interactive && rollId == null
         val activeGame = flight?.let { byId[it.id] ?: it.game }
 
+        HomeOpening(layout, sceneOrigin, progress)
+        HomeFilmScenes(games, shelf, onSelect)
+
         fun rectOf(rect: Rect?): RoomRect? {
             if (rect == null) return null
             if (rect.width < 3 || rect.height < 6) return null
@@ -191,11 +198,13 @@ internal fun LivingRoom(
             }
         }
 
+        val measurer = rememberTextMeasurer()
+        val openedFace = selectedId?.let(byId::get)?.let { boxColors(it).first.toArgb() } ?: 0
         LaunchedEffect(selectedId) {
             val target = selectedId?.let(byId::get)
             if (target == null) {
                 if (flight != null) {
-                    flightProgress.animateTo(0f, tween(900, easing = boxEase))
+                    flightProgress.animateTo(0f, tween(1200, easing = boxEase))
                     if (playEffects) sound.close()
                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     flight = null
@@ -205,7 +214,7 @@ internal fun LivingRoom(
             focus.clearFocus()
             if (flight?.id != target.id) {
                 if (flight != null) {
-                    flightProgress.animateTo(0f, tween(520, easing = boxEase))
+                    flightProgress.animateTo(0f, tween(760, easing = boxEase))
                     flight = null
                     withFrameMillis { }
                 }
@@ -219,14 +228,16 @@ internal fun LivingRoom(
                     shelf.scrollToItem(row)
                     repeat(2) { withFrameMillis { } }
                 }
-                flight = Flight(target.id, rectOf(origin ?: bounds[target.id]) ?: layout.fallbackSpine, target)
+                val source = rectOf(origin ?: bounds[target.id]) ?: layout.fallbackSpine
+                // Baked before the box leaves the shelf: on the first frame of the flight it held the room up.
+                flight = Flight(target.id, source, target, homeSpineStrip(target.title, openedFace, BoxSkin.LONG, boxThickness(source), measurer, density))
                 if (!demo) {
                     prefs.opened(target.id)
                     shelfChanges++
                 }
             }
-            // Slow and soft (owner, 12.12: the box still flew off the shelf too fast): one second, eased both ends.
-            flightProgress.animateTo(1f, tween(1050, easing = boxEase))
+            // Slow and soft (owner, 12.12: the box still flew off the shelf too fast; 22.12: slower and softer still): eased both ends.
+            flightProgress.animateTo(1f, tween(1400, easing = boxEase))
         }
 
         LaunchedEffect(rollId) {
@@ -261,15 +272,15 @@ internal fun LivingRoom(
 
         LaunchedEffect(searchOpen) { if (searchOpen) focusRequester.requestFocus() }
 
-        Box(Modifier.fillMaxSize().graphicsLayer {
+        HomeStageBox({
             val p = progress()
             translationY = p * layout.selectionShift.dp.toPx() + if (home?.shown == true) 0f else tilt.value.y * 1.5.dp.toPx()
             translationX = if (home?.shown == true) 0f else tilt.value.x * 4.dp.toPx()
             scaleX = 1f + p; scaleY = scaleX; transformOrigin = TransformOrigin(.5f, layout.worldOriginY / height)
         }) {
-            HomeCabinet(layout)
+            HomeCabinet(layout, shelf)
             RoomArt(R.drawable.room_cab_frame, Modifier.roomPlace(layout.cabinet).homeFallback(), ContentScale.FillBounds)
-            BookcaseWindow(byId, rows, ids, flight?.id, highlightedId, layout.shelfRowsVisible, layout.unit, inputReady, tilt, shelf, bounds, { game ->
+            BookcaseWindow(byId, rows, ids, flight?.id, highlightedId, layout.shelfRowsVisible, layout.unit, inputReady, loading, tilt, shelf, bounds, { game ->
                 clickedFrom = bounds[game.id]?.let { game.id to it }
                 onSelect(game)
             }, Modifier.roomPlace(if (home != null) homeShelfWindow(layout) else layout.window))
@@ -281,9 +292,10 @@ internal fun LivingRoom(
                 SideShelf(left, false, layout.cabinet, flight?.id, inputReady, ids, openSide)
                 SideShelf(frequent, true, layout.cabinet, flight?.id, inputReady, ids, openSide)
             }
-            if (lifted) Box(Modifier.roomPlace(layout.cabinet).graphicsLayer { alpha = progress() }.background(Color(0xFF0A0502).copy(alpha = .62f)))
+            // The 3D room has a dusk of its own: this one would also lie over the plates in front of the shelves.
+            if (lifted && home?.shown != true) Box(Modifier.roomPlace(layout.cabinet).graphicsLayer { alpha = progress() }.background(Color(0xFF0A0502).copy(alpha = .62f)))
         }
-        RoomArt(R.drawable.catalog_table, Modifier.roomPlace(layout.table).homeObject("Table", .48f, .42f, lit = true).graphicsLayer {
+        RoomArt(R.drawable.catalog_table, Modifier.roomPlace(layout.table).homeObject("Table", .48f, TABLE_DEPTH, lit = true).graphicsLayer {
             // Sub-pixel move from the resting table to the focused one.
             val at = layout.table.to(layout.focusedTable, progress())
             transformOrigin = TransformOrigin(0f, 0f)
@@ -291,7 +303,9 @@ internal fun LivingRoom(
             translationX = (at.left - layout.table.left).dp.toPx() - tilt.value.x * 2.dp.toPx()
             translationY = (at.top - layout.table.top).dp.toPx() - tilt.value.y * 1.dp.toPx()
         }, ContentScale.FillBounds)
-        if (home?.shown != true) RoomLight(tilt, focusProgress, Modifier.fillMaxSize())
+        // The 3D room has its own lamps and takes only the dust: the drawn one would lie as a film over the solid box and buttons.
+        RoomLight(tilt, focusProgress, Modifier.fillMaxSize().homeWholeSurface(home, sceneOrigin),
+            lamp = { if (home?.shown == true) 0f else 1f })
 
         if (interactive) {
             if (searchOpen) {
@@ -327,74 +341,20 @@ internal fun LivingRoom(
                     Text(if (loading) "Открываю библиотеку…" else "Не удалось открыть каталог", style = roomCaption)
                     if (loadError) RoomLeather { PaperButton("Повторить", onRetry, Modifier.padding(top = 8.dp), link = true) }
                 } else {
-                    val radius = RoundedCornerShape((10 * layout.unit).dp)
-                    val emptyText = roomCaption.copy(
-                        color = Color(0xFFF2E3C2), fontSize = (14 * layout.unit).sp,
-                        lineHeight = (18.2f * layout.unit).sp, textAlign = TextAlign.Center,
-                    )
-                    Column(
-                        Modifier.widthIn(max = (195 * layout.unit).dp)
-                            .shadow((6 * layout.unit).dp, radius)
-                            .background(Color(0xBF140A04), radius)
-                            .border(layout.unit.dp, Color(0x73E8BE6E), radius)
-                            .padding(horizontal = (14 * layout.unit).dp, vertical = (13 * layout.unit).dp),
-                        verticalArrangement = Arrangement.spacedBy((3 * layout.unit).dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text("Полки пока пусты.", style = emptyText)
-                        Text("Нажми «Добавить», чтобы поставить первую игру.", style = emptyText)
-                    }
+                    EmptyShelves(layout.unit)
                 }
             }
             TableObjects(filters, onFilter, onRoll, diceProgress.asState(), inputReady, layout.unit,
                 Modifier.roomPlace(layout.felt), owners)
             if (query.isNotBlank() || !filters.isEmpty) RoomHits(layout, matching.size, !filters.isEmpty, inputReady, onReset)
-            RoomBottom(layout, inputReady, onIndex, onAdd, onSearch, onProfile, profileName)
+            RoomBottom(layout, inputReady, onIndex, onAdd, onSearch, onProfile, profileName, indexOpen)
             RoomCaseEdge(layout, inputReady, onTools)
         }
 
         if (flight != null && activeGame != null) {
-            val selected = activeGame
-            if (arrived) {
-                Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = "Вернуть коробку на полку") { onClose() })
-            }
-            val boxTarget = layout.openBox
-            FlyingBox(selected, flight!!.source, layout, progress)
-            if (arrived) FadeIn {
-                val fields = selected.fields()
-                val mid = layout.selectedMid
-                val u = layout.unit
-                TableTitle(selected.title, fields.year, layout, LocalShelfMarks.current.owners[selected.id])
-                TableStats(selected, layout)
-                TableDlc(dlc[selected.id].orEmpty(), selected.expansionOf?.let(byId::get), layout, onSelect)
-                if (fields.note.isNotBlank()) TableNote(fields.note, layout) { onInfo(selected) }
-                val isLiked = favorites.any { it.id == selected.id }
-                TableAction(if (isLiked) "Убрать из любимых" else "В любимые", "heart",
-                    Modifier.roomPlace(layout.rect(330f, 94f + mid, 46f, 46f)),
-                    { prefs.toggleFavorite(selected.id); shelfChanges++ }, active = isLiked)
-                if (selected.id in ownIds) TableAction("Править игру", "edit", Modifier.roomPlace(layout.rect(330f, 150f + mid, 46f, 46f)),
-                    { onEdit(selected) })
-                if (fields.note.isBlank()) Column(Modifier.roomPlace(layout.rect(12f, 146f + mid, 62f, 72f))
-                    .paperPress(label = "Играем: блокнот счёта") { onPlay(selected) },
-                    horizontalAlignment = Alignment.CenterHorizontally) {
-                    RoomArt(R.drawable.room_quill, Modifier.size((50 * u).dp))
-                    Text("играем", style = roomCaption.copy(fontSize = (13 * u).sp, fontFamily = roomHand))
-                }
-                // Captures an upward flick on the physical box without making the background or tools drag targets.
-                Box(Modifier.roomPlace(boxTarget).pointerInput(selected.id) {
-                    var moved = 0f
-                    detectVerticalDragGestures(onDragStart = { moved = 0f }, onDragEnd = { if (moved < -42.dp.toPx()) onClose() }) { change, drag ->
-                        moved += drag
-                        change.consume()
-                    }
-                })
-                Row(Modifier.roomPlace(layout.tools), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                    RoomNavControl("На полку", "back", u, action = onClose)
-                    if (selected.id in ownIds) PlayedPill(fields.played == "yes", u, { onPlayed(selected) },
-                        Modifier.padding(bottom = (14 * u).dp).width((176 * u).dp).height((59 * u).dp))
-                    RoomNavControl("Ещё раз", "die", u, enabled = rollId == null, action = onRoll)
-                }
-            }
+            OpenedGame(flight!!, activeGame, layout, progress, arrived, OpenedLinks(dlc[activeGame.id].orEmpty(), activeGame.expansionOf?.let(byId::get)),
+                own = activeGame.id in ownIds, liked = favorites.any { it.id == activeGame.id }, canRoll = rollId == null,
+                acts = OpenedActs(onClose, onSelect, onInfo, onEdit, onPlay, onPlayed, onRoll) { prefs.toggleFavorite(it.id); shelfChanges++ })
         }
     }
 }

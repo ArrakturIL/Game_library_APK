@@ -29,9 +29,7 @@ class CardStockMaterialTest(unittest.TestCase):
         self.assertGreaterEqual(material['roughnessFactor'], .85)
 
         runtime = (GLB.parents[2] / 'java/app/nastolki/prototype/feature/room/home3d/HomeMeshes.kt').read_text()
-        cards = runtime.split('if (d.node == "Cards") {', 1)[1].split('if (d.node == "Weight") {', 1)[0]
-        factors = re.search(r'baseColorFactor",\s*(\.[0-9]+)f \* d.light,\s*'
-                            r'(\.[0-9]+)f \* d.light,\s*(\.[0-9]+)f \* d.light', cards)
+        factors = re.search(r'"Cards" -> .*paint\(part \+ 1, (\.\d+)f, (\.\d+)f, (\.\d+)f\)', runtime)
         self.assertIsNotNone(factors, 'the visible cut edge must still follow filter dimming')
         self.assertEqual([float(c) for c in factors.groups()], [r, g, b],
                          'Filament runtime must not overwrite the GLB paper with old ink')

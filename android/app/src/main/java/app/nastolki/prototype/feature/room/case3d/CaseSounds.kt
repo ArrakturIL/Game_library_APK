@@ -20,7 +20,7 @@ internal class CaseSounds(private val context: Context) {
     private val cues = listOf(
         Cue(.55f, cloth, .7f), Cue(1.05f, clothSoft, .4f),
         Cue(1.6f, steps[0], .55f), Cue(1.98f, steps[1], .5f), Cue(2.34f, steps[2], .45f),
-        Cue(2.73f, latch, .9f), Cue(2.97f, clothSoft, .3f), Cue(CaseTimeline.LID_LANDS, knock, .75f),
+        Cue(2.73f, latch, .9f), Cue(2.97f, clothSoft, .3f), Cue(CaseTimeline.LID_LANDS, knock, .3f),
     )
     // Oiled hinges (owner, 12.12: «смажь петли»): only a soft rustle as the lid swings. The way back mirrors the way there: the lid lifts, falls shut, the latch snaps, steps, turn.
     private val back = listOf(

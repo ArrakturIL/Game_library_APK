@@ -1,11 +1,5 @@
 package app.nastolki.prototype.ui
 
-import androidx.compose.ui.graphics.graphicsLayer
-
-import androidx.compose.runtime.LaunchedEffect
-
-import androidx.compose.runtime.remember
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,6 +28,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.nastolki.prototype.R
+import app.nastolki.prototype.ui.relief.Relief
+import app.nastolki.prototype.ui.relief.ReliefArt
+import app.nastolki.prototype.ui.relief.ReliefLight
 
 internal val paperBrown = Color(0xFF3B2410)
 internal val paperInk = roomCaption.copy(color = paperBrown, fontFamily = roomSerif, shadow = null, textAlign = TextAlign.Start)
@@ -42,24 +39,17 @@ internal val paperInk = roomCaption.copy(color = paperBrown, fontFamily = roomSe
 internal fun RoomPaper(
     title: String, close: () -> Unit, compact: Boolean = false, content: @Composable BoxScope.() -> Unit,
 ) {
-    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) { ReliefLight {
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), contentAlignment = Alignment.Center) {
             val u = maxWidth.value / 390f
             val paddingY = minOf(54 * u, maxHeight.value * .075f).dp
-            // The sheet is laid on the table: it slides up from the edge and settles from a slight turn.
-            val laid = remember { androidx.compose.animation.core.Animatable(0f) }
-            LaunchedEffect(Unit) { laid.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .78f, stiffness = 260f)) }
+            val passage = rememberSheetPassage()
             Box(
                 Modifier.padding(horizontal = (16 * u).dp, vertical = if (compact) 16.dp else (27 * u).dp)
                     .fillMaxWidth().fillMaxHeight(if (compact) .70f else 1f)
-                    .graphicsLayer {
-                        val k = laid.value
-                        translationY = (1f - k) * size.height * .35f
-                        rotationZ = (1f - k) * -3.5f
-                        alpha = k.coerceIn(0f, 1f)
-                    },
+                    .laid(passage),
             ) {
-                RoomArt(R.drawable.room_panel, Modifier.matchParentSize(), ContentScale.FillBounds)
+                ReliefArt(Relief.PANEL, Modifier.matchParentSize())
                 RoomCloseButton(close, Modifier.align(Alignment.TopEnd)
                     .offset(x = (2 * u).dp, y = (-4 * u).dp).size((44 * u).dp))
                 Column(Modifier.fillMaxSize().padding(horizontal = (38 * u).dp, vertical = paddingY),
@@ -75,7 +65,7 @@ internal fun RoomPaper(
                 }
             }
         }
-    }
+    } }
 }
 
 @Composable
@@ -86,7 +76,7 @@ internal fun ArtChoices(content: @Composable ColumnScope.() -> Unit) =
 @Composable
 internal fun PaperGroup(label: String, modifier: Modifier = Modifier) {
     Text(label.uppercase(), modifier.padding(top = 6.dp, bottom = 0.dp), style = paperInk.copy(
-        fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = .72.sp, color = Color(0xFF7A4A22)))
+        fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = .5.sp, color = Color(0xFF5E3412)))
 }
 
 /**
@@ -134,7 +124,7 @@ internal fun PaperSave(label: String, onClick: () -> Unit, modifier: Modifier = 
             .paperPress(enabled) { tap(); onClick() },
         contentAlignment = Alignment.Center,
     ) {
-        RoomArt(R.drawable.room_redbtn, Modifier.matchParentSize(), ContentScale.FillBounds)
+        ReliefArt(Relief.LACQUER, Modifier.matchParentSize())
         Text(label, style = TextStyle(fontFamily = roomKurale, fontSize = 18.sp, color = Color(0xFFFFF1CF),
             shadow = Shadow(Color(0xFF4A0E04), Offset(0f, 4f), 0f)))
     }

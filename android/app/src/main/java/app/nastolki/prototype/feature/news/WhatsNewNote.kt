@@ -2,9 +2,6 @@ package app.nastolki.prototype.feature.news
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -50,6 +47,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.nastolki.prototype.ui.LocalPassage
+import app.nastolki.prototype.ui.Passing
+import app.nastolki.prototype.ui.relief.Relief
+import app.nastolki.prototype.ui.relief.ReliefArt
+import app.nastolki.prototype.ui.relief.ReliefLight
 import app.nastolki.prototype.R
 import app.nastolki.prototype.data.news.NewsEntry
 import app.nastolki.prototype.data.news.NewsMarks
@@ -93,7 +95,7 @@ internal fun WhatsNewOnce(idle: Boolean, usedApp: Boolean) {
         val fresh = unseenNews(marks, hadApp)
         if (fresh.isEmpty()) markNewsSeen(marks) else news = fresh
     }
-    if (news.isNotEmpty()) WhatsNewNote(news) { news = emptyList() }
+    Passing(news.takeIf { it.isNotEmpty() }) { shown -> WhatsNewNote(shown) { news = emptyList() } }
 }
 
 private val noteInk = Color(0xFF3B2410)
@@ -106,15 +108,14 @@ private val noteMarker = Color(0xFF8A3416)
  * The veil and «back» close it too, and it marks itself seen as soon as it is shown.
  */
 @Composable
-internal fun WhatsNewNote(news: List<NewsEntry>, onClose: () -> Unit) {
+internal fun WhatsNewNote(news: List<NewsEntry>, onClose: () -> Unit) = ReliefLight {
     val context = LocalContext.current
     LaunchedEffect(Unit) { markNewsSeen(NewsPrefs(context)) }
-    BackHandler(onBack = onClose)
-    // sheetIn: from opacity 0, 40px lower and .95, on cubic-bezier(.2,1.2,.4,1) for .3s.
-    val enter = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { enter.animateTo(1f, tween(300, easing = CubicBezierEasing(.2f, 1.2f, .4f, 1f))) }
+    BackHandler(LocalPassage.current?.leaving != true, onBack = onClose)
+    // sheetIn: from opacity 0, 40px lower and .95.
+    val passage = LocalPassage.current
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().background(Color(0x99050302))
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = passage?.eased ?: 1f }.background(Color(0x99050302))
             .clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Закрыть") { onClose() })
         Box(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
@@ -123,7 +124,7 @@ internal fun WhatsNewNote(news: List<NewsEntry>, onClose: () -> Unit) {
         ) {
             Box(
                 Modifier.widthIn(max = 420.dp).fillMaxWidth().graphicsLayer {
-                    val p = enter.value
+                    val p = passage?.eased ?: 1f
                     alpha = p.coerceIn(0f, 1f)
                     translationY = (1f - p) * 40.dp.toPx()
                     scaleX = .95f + .05f * p; scaleY = scaleX
@@ -134,7 +135,7 @@ internal fun WhatsNewNote(news: List<NewsEntry>, onClose: () -> Unit) {
                 Image(painterResource(R.drawable.room_note), null,
                     Modifier.matchParentSize().offset(y = 20.dp).blur(24.dp),
                     contentScale = ContentScale.FillBounds, colorFilter = ColorFilter.tint(Color.Black.copy(alpha = .7f)))
-                RoomArt(R.drawable.room_note, Modifier.matchParentSize(), ContentScale.FillBounds)
+                ReliefArt(Relief.NOTE, Modifier.matchParentSize())
                 Column(
                     Modifier.padding(start = 26.dp, end = 26.dp, top = 36.dp, bottom = 22.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -160,7 +161,7 @@ internal fun WhatsNewNote(news: List<NewsEntry>, onClose: () -> Unit) {
 
 @Composable
 private fun NewsItem(text: String) = Row(Modifier.padding(bottom = 6.dp)) {
-    val style = paperInk.copy(color = noteInk, fontSize = 14.5.sp, lineHeight = (14.5 * 1.32).sp)
+    val style = paperInk.copy(color = noteInk, fontSize = 16.5.sp, lineHeight = (16.5 * 1.32).sp)
     Text("•", Modifier.width(18.dp), style = style.copy(color = noteMarker))
     Text(text, Modifier.weight(1f), style = style)
 }

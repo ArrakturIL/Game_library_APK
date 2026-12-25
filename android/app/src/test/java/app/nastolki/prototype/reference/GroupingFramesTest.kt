@@ -45,7 +45,7 @@ class GroupingFramesTest {
         }
         screen("g3-сгруппировать") {
             compose.onNodeWithText("Картотека").performClick()
-            compose.onNodeWithText(" · сгруппировать").performClick()
+            compose.onNodeWithText("сгруппировать").performClick()
             compose.onNodeWithText("Агенты. Щит и меч").performClick()
         }
         screen("g4-андор-на-столе") { compose.onAllNodesWithContentDescription("Андор")[0].performClick() }

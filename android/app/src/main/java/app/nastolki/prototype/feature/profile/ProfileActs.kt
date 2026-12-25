@@ -19,7 +19,9 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.sp
 import app.nastolki.prototype.data.catalog.NASTOLKI_CLOUD_ORIGIN
+import app.nastolki.prototype.data.cloud.CloudAccess
 import app.nastolki.prototype.data.cloud.CloudError
+import app.nastolki.prototype.data.cloud.HelpCode
 import app.nastolki.prototype.ui.PaperDanger
 import app.nastolki.prototype.ui.paperInk
 import app.nastolki.prototype.ui.roomHand
@@ -41,15 +43,19 @@ internal class ProfileActs(private val scope: CoroutineScope, private val ctx: C
     var copied by mutableStateOf<String?>(null)
     /** Code from an invitation link: the join form opens filled in; after signing in it is used right away. */
     var invite by mutableStateOf<String?>(null)
+    /** Who helps me sign in and whom I help; null until the cloud answers (then those lines are absent). */
+    var access by mutableStateOf<CloudAccess?>(null)
+    var given by mutableStateOf<HelpCode?>(null)
+    var remindTrust by mutableStateOf(false)
 
-    /** PWA act(): runs one cloud action; its returned sentence becomes the note. */
+    /** PWA act(): runs one cloud action; its returned sentence becomes the note, an empty one leaves none. */
     fun run(action: suspend () -> String) {
         if (busy) return
         busy = true
         armed = ""
         note = null
         scope.launch {
-            try { note = action(); error = false }
+            try { note = action().ifEmpty { null }; error = false }
             catch (e: CancellationException) { throw e }
             catch (e: CloudError) { note = e.message ?: "Не удалось связаться с облаком."; error = true }
             catch (_: Exception) { note = "Действие не завершилось. Проверь интернет и повтори."; error = true }
@@ -57,7 +63,7 @@ internal class ProfileActs(private val scope: CoroutineScope, private val ctx: C
         }
     }
 
-    fun open(next: String?) { form = next; note = null; armed = "" }
+    fun open(next: String?) { form = next; note = null; armed = ""; if (next != "code") given = null }
 
     fun copy(raw: String) {
         clipboard().setPrimaryClip(ClipData.newPlainText("Код библиотеки", formatCode(raw)))
@@ -67,6 +73,10 @@ internal class ProfileActs(private val scope: CoroutineScope, private val ctx: C
 
     fun share(name: String, raw: String) {
         val text = "Наша библиотека настолок «$name». Код: ${formatCode(raw)}\n$NASTOLKI_CLOUD_ORIGIN/#join=$raw"
+        share(text)
+    }
+
+    fun share(text: String) {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
         ctx.startActivity(Intent.createChooser(send, "Поделиться кодом").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
@@ -83,6 +93,7 @@ internal class ProfileActs(private val scope: CoroutineScope, private val ctx: C
         armed.startsWith("rekey") -> "Остальным нужно будет ввести новый код."
         armed.startsWith("delete") -> "Библиотека и код исчезнут. Свои игры у каждого останутся."
         armed == "logout" -> "Игры профиля и общие библиотеки уберутся с этого телефона. В облаке всё останется."
+        remindTrust && form == null -> "Забудешь пароль, поможет тот, кого ты выберешь"
         else -> ""
     }
 }
@@ -110,8 +121,8 @@ internal fun ProfileActs.Danger(kind: String, label: String, ask: String, red: B
 internal fun FolderLine(before: String, value: String, after: String = "") {
     Text(buildAnnotatedString {
         append(before)
-        withStyle(SpanStyle(fontFamily = roomKurale, fontSize = 16.sp, color = Color(0xFF4A1E08))) { append(value) }
+        withStyle(SpanStyle(fontFamily = roomKurale, fontSize = 17.sp, color = Color(0xFF4A1E08))) { append(value) }
         append(after)
-    }, style = paperInk.copy(fontFamily = roomHand, fontSize = 15.sp, color = Color(0xFF26140A),
+    }, style = paperInk.copy(fontFamily = roomHand, fontSize = 16.sp, color = Color(0xFF26140A),
         shadow = Shadow(Color(0xCC26140A), blurRadius = .5f)))
 }

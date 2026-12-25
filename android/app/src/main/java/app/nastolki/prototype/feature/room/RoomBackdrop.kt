@@ -1,6 +1,7 @@
 package app.nastolki.prototype.feature.room
 
 import app.nastolki.prototype.feature.room.home3d.HomeRoomSurface
+import app.nastolki.prototype.feature.room.home3d.LocalHomeRoom
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.SoundPool
@@ -38,7 +39,10 @@ internal fun RoomBackdrop(
             ContentScale.FillHeight,
         )
         HomeRoomSurface(tilt, homeEnabled) {
-            BoxWithConstraints(Modifier.padding(contentPadding).consumeWindowInsets(contentPadding).then(stageModifier), content = content)
+            // Only the flat cabinet must be cut at the stage; over the 3D one the same dimming goes under the status bar.
+            val room = LocalHomeRoom.current
+            BoxWithConstraints(Modifier.padding(contentPadding).consumeWindowInsets(contentPadding)
+                .graphicsLayer { clip = room?.shown != true }.then(stageModifier), content = content)
         }
     }
 }

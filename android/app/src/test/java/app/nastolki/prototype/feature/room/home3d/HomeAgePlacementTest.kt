@@ -28,7 +28,7 @@ class HomeAgePlacementTest {
                 val center = tile.rect.centerX
                 for (sourceY in listOf(10f, 240f)) {
                     val fraction = (sourceY - 1f) / 310f
-                    val z = tile.z + (-.995f + .96f * fraction) * tile.depth
+                    val z = tile.z + (-.995f - HOME_TILE_LIFT + .96f * fraction) * tile.depth
                     val y = p.unproject(center, tile.rect.top + (fraction + 53f / 310f) * tile.rect.height, tile.z).y
                     assertTrue(z in farZ..nearZ)
                     val expected = nearY + (farY - nearY) * (nearZ - z) / (nearZ - farZ)

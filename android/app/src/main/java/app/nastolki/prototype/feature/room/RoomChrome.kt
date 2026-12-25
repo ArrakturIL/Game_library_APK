@@ -1,8 +1,11 @@
 package app.nastolki.prototype.feature.room
 
+import app.nastolki.prototype.feature.room.home3d.DRAWER_FACE
+import app.nastolki.prototype.feature.room.home3d.DRAWER_THICK
 import app.nastolki.prototype.feature.room.home3d.homeHit
 import app.nastolki.prototype.feature.room.home3d.homeObject
-import app.nastolki.prototype.feature.room.home3d.homeTouch
+import app.nastolki.prototype.feature.room.home3d.homePrint
+import app.nastolki.prototype.feature.room.home3d.rememberHomeDrawer
 import app.nastolki.prototype.ui.paperPress
 import app.nastolki.prototype.ui.roomTap
 
@@ -78,44 +81,44 @@ internal fun RoomHeader(layout: RoomLayout, count: Int, shelfName: String, enabl
     Box(Modifier.roomPlace(layout.plaque).chrome().semantics { contentDescription = "Полки: $shelfName" }
         .homeHit(.27f, enabled) { plaqueTap(); views() }.paperPress(enabled) { plaqueTap(); views() }, contentAlignment = Alignment.Center) {
         RoomArt(R.drawable.room_plaque, Modifier.matchParentSize().homeObject("Plaque", .27f, .064f, lit = true), ContentScale.Fit)
-        Text(shelfName, Modifier.homeTouch(.27f).padding(start = (30 * u).dp, end = (40 * u).dp),
+        Text(shelfName, Modifier.homePrint(.27f).padding(start = (30 * u).dp, end = (40 * u).dp),
             style = roomTitle.copy(fontSize = (28 * u).sp), maxLines = 2)
         Box(Modifier.align(Alignment.CenterEnd).offset(x = (6 * u).dp).size((38 * u).dp), contentAlignment = Alignment.Center) {
             RoomArt(R.drawable.room_roundbtn, Modifier.matchParentSize().homeObject("RoundButton_0", .316f, .056f, lit = true))
-            RoomGlyph("down", Modifier.homeTouch(.316f).size((18 * u).dp))
+            RoomGlyph("down", Modifier.homePrint(.316f).size((18 * u).dp))
         }
     }
     Box(Modifier.roomPlace(layout.medal).chrome().semantics { contentDescription = "Игр в библиотеке: $count. Нажми, чтобы обновить" }
         .homeHit(.30f, enabled) { medalTap(); refresh() }.paperPress(enabled) { medalTap(); refresh() }, contentAlignment = Alignment.Center) {
         RoomArt(R.drawable.room_medal, Modifier.matchParentSize().homeObject("Medal_0", .30f, .048f, lit = true))
-        Text(count.toString(), Modifier.homeTouch(.30f), style = roomCaption.copy(fontSize = (15 * u).sp, color = medalInk, shadow = null))
+        Text(count.toString(), Modifier.homePrint(.30f), style = roomCaption.copy(fontSize = (15 * u).sp, color = medalInk, shadow = null))
     }
     Box(Modifier.roomPlace(layout.medalCaption).chrome(), contentAlignment = Alignment.TopCenter) {
-        Text(gameWord(count), Modifier.homeTouch(.30f), style = roomCaption.copy(fontSize = (10 * u).sp, color = Color(0xFFD9B77A)))
+        Text(gameWord(count), Modifier.homePrint(.30f), style = roomCaption.copy(fontSize = (13 * u).sp, color = Color(0xFFF0D49A)))
     }
 }
 
 @Composable
 internal fun RoomBottom(layout: RoomLayout, enabled: Boolean, index: () -> Unit, add: () -> Unit,
-    search: () -> Unit, profile: () -> Unit, profileName: String? = null,
+    search: () -> Unit, profile: () -> Unit, profileName: String? = null, indexOpen: Boolean = false,
 ) {
     val searchTap = roomTap(Sfx.CLICK, .26f, .8f)
     val u = layout.unit
     Row(Modifier.roomPlace(layout.tools).chrome(), horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Bottom) {
-        RoomNavControl("Картотека", "drawer", u, enabled, index, Sfx.SLIDE)
+        RoomNavControl("Картотека", "drawer", u, enabled, rememberHomeDrawer(indexOpen, index), Sfx.SLIDE)
         RoomNavControl("Добавить", "add", u, enabled, add)
         Box(Modifier.padding(bottom = (14 * u).dp).width((176 * u).dp).height((59 * u).dp)
             .homeHit(.40f, enabled) { searchTap(); search() }.paperPress(enabled) { searchTap(); search() }, contentAlignment = Alignment.Center) {
             RoomArt(R.drawable.room_redbtn, Modifier.matchParentSize().homeObject("FindButton", .40f, .080f, lit = true), ContentScale.FillBounds)
-            Row(Modifier.homeTouch(.40f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy((8 * u).dp)) {
+            Row(Modifier.homePrint(.40f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy((8 * u).dp)) {
                 RoomGlyph("search", Modifier.size((20 * u).dp), calmIvory)
                 Text("Найти", style = roomCaption.copy(fontSize = (21 * u).sp, fontFamily = roomHand))
             }
         }
         val name = profileName?.takeIf(String::isNotBlank)
         RoomNavControl(name ?: "Профиль", "profile", u, enabled, profile, Sfx.FOLDER,
-            accessibility = name?.let { "Профиль: $it" } ?: "Профиль", smallLabel = (name?.length ?: 0) > 9)
+            accessibility = name?.let { "Профиль: $it" } ?: "Профиль", smallLabel = (name?.length ?: 0) > 11)
     }
 }
 
@@ -125,6 +128,8 @@ internal fun RoomNavControl(label: String, glyph: String, unit: Float, enabled: 
 ) {
     val tap = roomTap(sound, if (sound == Sfx.CLICK) .22f else .32f)
     val description = if (accessibility == null) Modifier else Modifier.semantics { contentDescription = accessibility }
+    // These two belong to an opened game.
+    val arrives = glyph == "back" || glyph == "die"
     Column(Modifier.width((62 * unit).dp).then(description).homeHit(.39f, enabled) { tap(); action() }.paperPress(enabled) { tap(); action() },
         horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size((if (glyph == "drawer") 62 * unit else 54 * unit).dp, (if (glyph == "drawer") 49 * unit else 54 * unit).dp),
@@ -133,16 +138,19 @@ internal fun RoomNavControl(label: String, glyph: String, unit: Float, enabled: 
                 "drawer" -> "Drawer"
                 "add" -> "RoundButton_1"
                 "profile" -> "RoundButton_2"
+                "back" -> "RoundButton_3"
+                "die" -> "RoundButton_4"
                 else -> null
             }
             val art = Modifier.matchParentSize()
             RoomArt(if (glyph == "drawer") R.drawable.room_drawer else R.drawable.room_roundbtn,
-                if (mesh != null) art.homeObject(mesh, .39f, .063f, lit = true) else art)
-            if (glyph == "die") RoomArt(R.drawable.room_die, Modifier.size((30 * unit).dp))
-            else if (glyph != "drawer") RoomGlyph(glyph, Modifier.homeTouch(.39f).size((22 * unit).dp))
+                if (mesh == "Drawer") art.homeObject(mesh, DRAWER_FACE, DRAWER_THICK, lit = true)
+                else if (mesh != null) art.homeObject(mesh, .39f, .063f, lit = true, arrives = arrives) else art)
+            if (glyph == "die") RoomArt(R.drawable.room_die, Modifier.size((30 * unit).dp).homeObject("Die", .55f, .14f, lit = true, arrives = true))
+            else if (glyph != "drawer") RoomGlyph(glyph, Modifier.homePrint(.39f, arrives = arrives).size((22 * unit).dp))
         }
-        Text(label, Modifier.homeTouch(.39f).padding(top = (2 * unit).dp), style = roomCaption.copy(
-            color = Color(0xFFF6D58E), fontFamily = roomHand, fontSize = ((if (smallLabel) 10.5f else 12f) * unit).sp),
+        Text(label, Modifier.homePrint(.39f, arrives = arrives).padding(top = (2 * unit).dp), style = roomCaption.copy(
+            color = Color(0xFFFFE0A0), fontFamily = roomHand, fontSize = ((if (smallLabel) 13f else 15f) * unit).sp),
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -179,7 +187,7 @@ internal fun RoomCaseEdge(layout: RoomLayout, enabled: Boolean, open: () -> Unit
             }
         }
         // App.tsx #casedge svg: 12x16, nudged left by 5% of its width, with a light stroke under the dark one.
-        RoomIcon(RoomIcon.CASE, Color(0xFF4A2C0A), Modifier.homeTouch(.35f).offset(x = (-0.6).dp).size(12.dp, 16.dp),
+        RoomIcon(RoomIcon.CASE, Color(0xFF4A2C0A), Modifier.homePrint(.35f).offset(x = (-0.6).dp).size(12.dp, 16.dp),
             highlight = Color(0xBFFFECB4) to (.5f to 1f))
     }
 }

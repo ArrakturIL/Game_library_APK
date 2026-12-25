@@ -22,21 +22,53 @@ class CaseTimelineTest {
     }
 
     @Test
-    fun endsRightAboveTheCaseLookingDown() {
+    fun endsOverTheCaseLookingDownFromTheViewersSide() {
         val p = CaseTimeline.pose(CaseTimeline.END, aspect)
-        assertTrue("${p.forward}", p.forward.y.near(-1f))
-        assertTrue("screen top is towards wall B: ${p.up}", p.up.x.near(1f))
-        assertTrue(p.eye.x.near(CaseTimeline.TABLE_X, .02f) && p.eye.y > CaseTimeline.TABLE_TOP + .9f)
+        assertTrue("${p.forward}", p.forward.y < -.9f && p.forward.x > .3f)
+        assertTrue("screen top is towards wall B: ${p.up}", p.up.x > .9f)
+        assertTrue(p.eye.x < CaseTimeline.TABLE_X && p.eye.y > CaseTimeline.TABLE_TOP + .9f)
     }
 
     @Test
-    fun caseHeightOnScreenMatchesTheToolboxLayout() {
-        val frame = CaseTimeline.Frame(caseHeight = .5f, centerX = .5f, centerY = .5f)
-        val eye = CaseTimeline.above(aspect, frame)
-        val distance = eye.y - (CaseTimeline.TABLE_TOP + .001f + CaseTimeline.CASE_HEIGHT)
-        val visible = 2f * distance * Math.tan(Math.toRadians(CaseTimeline.FOV / 2)).toFloat()
-        assertEquals(.5f, CaseTimeline.CASE_LENGTH / visible, 1e-4f)
-        assertEquals(CaseTimeline.TABLE_X, eye.x, 1e-5f)
+    fun theCaseStandsWhereTheToolboxLayoutHasIt() {
+        val frame = CaseTimeline.Frame(caseHeight = .47f, centerX = .5f, centerY = .55f)
+        val pose = CaseTimeline.pose(CaseTimeline.END, aspect, frame)
+        val (x, y) = CaseTimeline.onScreen(CaseTimeline.inCase(450f, 558.5f, CaseTimeline.CASE_HEIGHT), pose, aspect)
+        assertEquals(.5f, x, 1e-3f)
+        assertEquals(.55f, y, 1e-3f)
+        val left = CaseTimeline.onScreen(CaseTimeline.inCase(3f, 1050f, CaseTimeline.CASE_HEIGHT), pose, aspect).first
+        assertTrue("its near side fits the screen: $left", left > .02f)
+    }
+
+    @Test
+    fun toolsStayOnTheScreenAndApart() {
+        val spots = CaseItem.entries.map { it.onScreen(aspect, CaseTimeline.Frame(.47f, .5f, .52f)) }
+        assertTrue("$spots", spots.all { it.left > 0f && it.left + it.width < 1f && it.width > .25f && it.height > .05f })
+        val first = spots[0]
+        val score = spots[1]
+        val journal = spots[2]
+        assertTrue(first.left + first.width < score.left && first.top + first.height < journal.top + .02f)
+    }
+
+    @Test
+    fun rayThroughAPointOfTheViewComesBackToIt() {
+        val pose = CaseTimeline.pose(CaseTimeline.END, aspect)
+        val far = pose.eye + CaseTimeline.ray(.2f, .9f, pose, aspect) * 1.3f
+        val (x, y) = CaseTimeline.onScreen(far, pose, aspect)
+        assertEquals(.2f, x, 1e-3f)
+        assertEquals(.9f, y, 1e-3f)
+    }
+
+    @Test
+    fun leaningThePhoneMovesTheEyeButKeepsTheCaseInTheMiddle() {
+        val frame = CaseTimeline.Frame(.47f, .5f, .5f)
+        val middle = CaseTimeline.inCase(450f, 558.5f, CaseTimeline.CASE_HEIGHT)
+        val leaned = CaseTimeline.pose(CaseTimeline.END, aspect, frame, 1f, -1f)
+        val (x, y) = CaseTimeline.onScreen(middle, leaned, aspect)
+        assertEquals(.5f, x, 1e-3f)
+        assertEquals(.5f, y, 1e-3f)
+        assertTrue(leaned.eye.z > .08f)
+        assertEquals(CaseTimeline.pose(1f, aspect, frame), CaseTimeline.pose(1f, aspect, frame, 1f, 1f))
     }
 
     @Test
@@ -50,12 +82,12 @@ class CaseTimelineTest {
     }
 
     @Test
-    fun lidStaysShutUntilUnlatchedThenLiesOpenOnTheTable() {
+    fun lidStaysShutUntilUnlatchedThenLeansBackOnItsStays() {
         assertEquals(0f, CaseTimeline.lid(CaseTimeline.LID - .01f), 0f)
         assertEquals(CaseTimeline.LID_OPEN, CaseTimeline.lid(CaseTimeline.LID + 3f), .01f)
         val samples = (1..150).map { CaseTimeline.lid(CaseTimeline.LID + it / 100f) }
-        assertTrue("never swings through the table", samples.all { it <= CaseTimeline.LID_OPEN + 1e-4f })
-        assertTrue("bounces a little after landing", samples.any { it < CaseTimeline.LID_OPEN - .02f && it > CaseTimeline.LID_UPRIGHT + .5f })
+        assertTrue("never swings past the stays", samples.all { it <= CaseTimeline.LID_OPEN + 1e-4f })
+        assertTrue("nods a little when caught", samples.any { it < CaseTimeline.LID_OPEN - .02f && it > CaseTimeline.LID_UPRIGHT + .5f })
         assertEquals("settled before the toolbox appears", CaseTimeline.LID_OPEN, CaseTimeline.lid(3.75f + .3f), .02f)
         assertEquals("no bounce on the way back", CaseTimeline.LID_OPEN, CaseTimeline.lid(CaseTimeline.LID_LANDS + .08f, closing = true), 0f)
     }

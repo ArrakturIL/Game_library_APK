@@ -59,6 +59,8 @@ internal interface CloudApi {
     suspend fun register(login: String, password: String, name: String): CloudSession
     suspend fun login(login: String, password: String): CloudSession
     suspend fun logout(token: String)
+    /** Sign-in help, /api/access*: see CloudAccess.kt. */
+    suspend fun <T> access(path: String, body: JSONObject, decode: (JSONObject) -> T): T
     suspend fun rename(token: String, name: String): CloudProfileName
     suspend fun profileSync(token: String, since: Long, changes: List<GameDocument>): CloudProfilePage
     suspend fun sync(token: String, since: Long, changes: List<GameDocument>, circles: List<CloudCircleQuery>): CloudFullPage
@@ -154,10 +156,12 @@ internal class JsonCloudApi(private val transport: CloudTransport) : CloudApi {
     }
 
     override suspend fun register(login: String, password: String, name: String) =
-        post("/api/register", obj("login" to login, "password" to password, "name" to name), ::session)
+        post("/api/register", obj("login" to login, "password" to password, "name" to name), ::readSession)
 
     override suspend fun login(login: String, password: String) =
-        post("/api/login", obj("login" to login, "password" to password), ::session)
+        post("/api/login", obj("login" to login, "password" to password), ::readSession)
+
+    override suspend fun <T> access(path: String, body: JSONObject, decode: (JSONObject) -> T) = post("/api/access$path", body, decode)
 
     override suspend fun logout(token: String) = post("/api/logout", obj("token" to token), ::ok)
 
@@ -216,7 +220,7 @@ internal class JsonCloudApi(private val transport: CloudTransport) : CloudApi {
 
 private fun obj(vararg pairs: Pair<String, Any>) = JSONObject().apply { for ((k, v) in pairs) put(k, v) }
 private fun JSONArray.objects() = (0 until length()).map(::getJSONObject)
-private fun session(j: JSONObject) = CloudSession(j.getString("id"), j.getString("name"), j.getString("login"), j.getString("token"))
+internal fun readSession(j: JSONObject) = CloudSession(j.getString("id"), j.getString("name"), j.getString("login"), j.getString("token"))
 private fun profileName(j: JSONObject) = CloudProfileName(j.getString("id"), j.getString("name"))
 private fun ok(j: JSONObject) { if (!j.getBoolean("ok")) throw JSONException("Expected ok") }
 private fun game(j: JSONObject) = GameDocument.read(j.toString()).also { it.id; it.title; it.updatedAt; it.deletedAt }

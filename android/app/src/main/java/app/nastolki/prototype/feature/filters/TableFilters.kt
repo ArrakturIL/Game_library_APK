@@ -1,9 +1,12 @@
 package app.nastolki.prototype.feature.filters
 
 import app.nastolki.prototype.feature.room.home3d.homeHit
-import app.nastolki.prototype.feature.room.home3d.homeTouch
+import app.nastolki.prototype.feature.room.home3d.homePrint
 import app.nastolki.prototype.feature.room.home3d.homeObject
 import app.nastolki.prototype.feature.room.home3d.LocalHomeRoom
+import app.nastolki.prototype.ui.LocalPassage
+import app.nastolki.prototype.ui.relief.Token
+import app.nastolki.prototype.ui.relief.token
 import app.nastolki.prototype.ui.paperPress
 import androidx.compose.runtime.LaunchedEffect
 
@@ -150,8 +153,9 @@ internal fun TableObjects(
             val label = listOf("игроки", "время", "сложность", "возраст", "категории", "играли", "чьи")[index]
             val mesh = listOf("Meeple", "Hourglass", "Weight", "Age", "Cards", "Played", "Owner")[index]
             val press = remember(kind) { MutableInteractionSource() }
+            val faded = if (value == null && !filters.isEmpty) .55f else 1f
             Column(Modifier.width((art.slotWidth * unit).dp).height((58 * unit).dp)
-                .alpha(if (value == null && !filters.isEmpty) .55f else 1f)
+                .alpha(faded)
                 .homeHit(.60f, enabled, mesh) { itemTap(); onFilter(kind) }
                 .liftOnPress(press, 4.dp, .06f)
                 .semantics { contentDescription = label }
@@ -165,14 +169,14 @@ internal fun TableObjects(
                 }
                 Box(imageBox, contentAlignment = Alignment.Center) {
                     RoomArt(kind.art, Modifier.matchParentSize().homeObject(mesh, .60f, .125f,
-                        light = if (value == null && !filters.isEmpty) .55f else 1f, lit = true))
+                        light = faded, lit = true))
                     if (isMedal) {
-                        Text(if (kind == FilterKind.OWNER) "☺" else "✓", Modifier.homeTouch(.60f, mesh),
+                        Text(if (kind == FilterKind.OWNER) "☺" else "✓", Modifier.homePrint(.60f, mesh, faded),
                             style = roomCaption.copy(fontSize = (art.medalGlyphSize * unit).sp,
                                 shadow = null, color = medalInk, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
                     }
                 }
-                val caption = Modifier.homeTouch(.60f, mesh).padding(top = (2 * unit).dp)
+                val caption = Modifier.homePrint(.60f, mesh, faded).padding(top = (2 * unit).dp)
                 if (value == null) {
                     PwaTableCaption(label, hasOwners, unit, caption)
                 } else {
@@ -180,7 +184,7 @@ internal fun TableObjects(
                         Brush.verticalGradient(listOf(Color(0xFFF6D894), Color(0xFFC9973F))),
                         RoundedCornerShape(10.dp),
                     ).padding(horizontal = 4.dp), style = roomCaption.copy(
-                        fontSize = (9.5f * unit).sp, fontFamily = roomKurale,
+                        fontSize = (11.5f * unit).sp, fontFamily = roomKurale,
                         shadow = null, color = medalInk,
                     ), maxLines = 1)
                 }
@@ -199,8 +203,9 @@ internal fun TableObjects(
                 scaleX = 1f + .35f * (1f - kotlin.math.abs(2f * t - 1f))
                 scaleY = scaleX
             })
+            // The caption gets the height its neighbours have left; with more, the die and its word stood above the line.
             PwaTableCaption("случайно", hasOwners, unit,
-                Modifier.homeTouch(.60f, "Die").padding(top = (2 * unit).dp))
+                Modifier.homePrint(.60f, "Die").padding(top = (2 * unit).dp).height(((56 - art.imageHeight) * unit).dp))
         }
     }
 }
@@ -219,7 +224,10 @@ internal fun TableFilterTray(
         change(next)
         if (kind != FilterKind.CATEGORY) close()
     }
-    BackHandler(onBack = close)
+    // The tray rises off the felt, growing from its pointer; a leaving one is in nobody's way.
+    val passage = LocalPassage.current
+    val stays = passage?.leaving != true
+    BackHandler(stays, onBack = close)
     BoxWithConstraints(Modifier.fillMaxSize().semantics { paneTitle = kind.title }) {
         val l = RoomLayout(maxWidth.value, maxHeight.value)
         val u = l.unit
@@ -227,31 +235,29 @@ internal fun TableFilterTray(
         // Taps outside the tray close it (like the PWA veil), except on the strip of filter objects: the dismiss
         // surface leaves that strip open, so a tap there reaches the objects and switches to another filter
         // (the owner sets several in a row); the same one keeps it open.
-        Box(Modifier.fillMaxWidth().height(l.felt.top.dp).pointerInput(Unit) { detectTapGestures { closeTray() } })
-        Box(Modifier.fillMaxSize().padding(top = l.felt.bottom.dp).pointerInput(Unit) { detectTapGestures { closeTray() } })
+        if (stays) Box(Modifier.fillMaxWidth().height(l.felt.top.dp).pointerInput(Unit) { detectTapGestures { closeTray() } })
+        if (stays) Box(Modifier.fillMaxSize().padding(top = l.felt.bottom.dp).pointerInput(Unit) { detectTapGestures { closeTray() } })
         val anchor = l.felt.top - 10f * u
         val margin = ((maxWidth.value - 390f * u) / 2f + 14f * u).dp
         val pointer = (kind.ordinal + .5f) / if (owners.size > 1) 8f else 7f
-        // The tray rises off the felt on a spring, growing from its pointer.
-        val rise = remember { androidx.compose.animation.core.Animatable(0f) }
-        LaunchedEffect(Unit) { rise.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .62f, stiffness = 420f)) }
         Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(anchor.dp)
             .padding(horizontal = margin), verticalArrangement = Arrangement.Bottom) {
             Column(Modifier.fillMaxWidth()
                 .graphicsLayer {
-                    val k = rise.value
+                    val k = passage?.eased ?: 1f
                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(pointer, 1f)
                     scaleX = .9f + .1f * k; scaleY = .82f + .18f * k
                     translationY = (1f - k) * 18.dp.toPx()
                     alpha = k.coerceIn(0f, 1f)
                 }
-                .border(1.dp, gold, tray)
-                .background(Brush.verticalGradient(listOf(Color(0xFF3B1D0B), Color(0xFF24110A))), tray)
-                .clickable(indication = null, interactionSource = null) {}
+                .token(Token.TRAY, painted = Modifier.border(1.dp, gold, tray)
+                    .background(Brush.verticalGradient(listOf(Color(0xFF3B1D0B), Color(0xFF24110A))), tray))
+                .then(if (stays) Modifier.clickable(indication = null, interactionSource = null) {} else Modifier)
                 .padding(horizontal = (14 * u).dp, vertical = (12 * u).dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(kind.title, Modifier.padding(bottom = 8.dp), style = roomTitle.copy(color = cream, fontSize = (24 * u).sp))
-                FlowRow(Modifier.fillMaxWidth().heightIn(max = 230.dp).verticalScroll(rememberScrollState()),
+                // The room under the last row is for the shadows of its tokens, the list would cut them.
+                FlowRow(Modifier.fillMaxWidth().heightIn(max = 236.dp).verticalScroll(rememberScrollState()).padding(bottom = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     when (kind) {
@@ -288,7 +294,7 @@ internal fun TableFilterTray(
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween,
+                Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically) {
                     Choice("любые", false) {
                         change(when (kind) {
@@ -324,15 +330,16 @@ private fun Choice(text: String, current: Boolean, count: Int? = null, click: ()
     val brush = if (current) Brush.verticalGradient(listOf(Color(0xFFF6D894), Color(0xFFC9973F)))
         else Brush.verticalGradient(listOf(Color(0xFF28140B), Color(0xFF231009)))
     Box(
-        Modifier.heightIn(min = 39.dp).widthIn(min = 48.dp).border(1.dp, gold.copy(alpha = .65f), shape)
-            .background(brush, shape).toggleable(current, role = Role.RadioButton) { tap(); click() }
+        Modifier.heightIn(min = 39.dp).widthIn(min = 48.dp)
+            .token(if (current) Token.CHOSEN else Token.CHOICE, painted = Modifier.border(1.dp, gold.copy(alpha = .65f), shape)
+                .background(brush, shape)).toggleable(current, role = Role.RadioButton) { tap(); click() }
             .padding(horizontal = 10.dp, vertical = 3.dp),
         contentAlignment = Alignment.Center,
     ) {
         val ink = if (current) Color(0xFF3A1D06) else Color(0xFFF3CE80)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(text, style = roomCaption.copy(fontSize = 15.sp, shadow = null, color = ink))
-            if (count != null) Text(count.toString(), style = roomCaption.copy(fontSize = 10.sp, shadow = null, color = ink))
+            Text(text, style = roomCaption.copy(fontSize = 18.sp, shadow = null, color = ink))
+            if (count != null) Text(count.toString(), style = roomCaption.copy(fontSize = 13.sp, shadow = null, color = ink))
         }
     }
 }

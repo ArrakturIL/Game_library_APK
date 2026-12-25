@@ -23,6 +23,8 @@ import app.nastolki.prototype.ui.spineFontSize
 
 /** fit.ts floor for spines. */
 internal const val SPINE_MIN = 5.5f
+/** A full title smaller than this is not readable on a phone: the main title goes instead (fit.ts, owner 22.12). */
+internal const val SPINE_FULL = 6.5f
 /** Only for one long word on a narrow box («Имаджинариум»): smaller letters, but the word stays whole. */
 internal const val SPINE_LAST = 4.5f
 
@@ -44,7 +46,7 @@ internal fun spineWords(text: String): List<String> = text.split(Regex("\\s+|(?<
 internal class SpineLabel(val text: TextLayoutResult, val font: Float, val fits: Boolean)
 
 /** Gold foil on dark spines. */
-internal val SpineGold = Color(0xFFEBC97A)
+internal val SpineGold = Color(0xFFFFE09A)
 /** Deeper gold for light spines, where pale gold would vanish: black print there was «не то» (owner, 18.12). */
 internal val SpineGoldDeep = Color(0xFF7E5214)
 
@@ -75,7 +77,7 @@ internal fun spineLabel(measurer: TextMeasurer, density: Density, title: String,
     }
     val titles = spineTitles(title)
     for (text in titles) {
-        val font = fitSceneFont(spineFontSize(text), SPINE_MIN) { fits(text, it) }
+        val font = fitSceneFont(spineFontSize(text), if (text == titles.last()) SPINE_MIN else SPINE_FULL) { fits(text, it) }
         if (fits(text, font)) return SpineLabel(layout(text, font), font, true)
     }
     val last = titles.last()
@@ -101,7 +103,7 @@ internal fun DrawScope.drawSpineLabel(label: SpineLabel, area: Rect, unit: Float
             // Inside the -90° turn a screen offset (d, d), down and right, is (-d, d) here.
             val d = unit * .35f
             // Kurale has one thin weight: a hairline stroke in the letter colour thickens it for small sizes (owner: «максимально читабельным»).
-            val thick = Stroke(width = em * .035f, join = StrokeJoin.Round)
+            val thick = Stroke(width = em * .05f, join = StrokeJoin.Round)
             // Stamped foil: gold with a crisp dark edge under it, no blur, so small letters stay sharp.
             if (edge) drawText(text, color = Color.Black.copy(alpha = .7f), topLeft = at + Offset(-d, d), drawStyle = thick)
             drawText(text, topLeft = at)

@@ -23,20 +23,27 @@ DRAWER_PULL = ((.364, .654), (.367, .723), (.392, .764), (.449, .783),
                (.551, .783), (.608, .764), (.633, .723), (.636, .654))
 
 
+# The plate the pull hangs on: a rounded box, centre and half sizes.
+PLATE = (.50, .625, .185, .088)
+
+
 def section(x, y, rgb):
-    span = min(x, 1 - x, y, 1 - y)
-    rim = max(0., 1. - abs(span - .035) / .035) * .145
-    r, g, b = rgb
-    tint = max(0., min(1., (g - .52 * r + 3.) / 32.))
-    def rounded_rise(path, width):
-        t = max(0., 1. - distance_to_path(x, y, path) / width)
-        return t*t*(3. - 2.*t)
-    frame = rounded_rise(LABEL_RIM, .033) * (.055 + .024 * tint)
-    pull = rounded_rise(DRAWER_PULL, .039) * (.088 + .037 * tint)
-    return rim + max(frame, pull)
+    """Height over the board, in thicknesses of the board: a raised frame, the label holder, the plate and the pull."""
+    def rise(d, width):
+        t = max(0., min(1., d / width))
+        return t * t * (3. - 2. * t)
+
+    span = min(x, 1 - x, (y) * .77, (1 - y) * .77)
+    frame = .22 * rise(span, .012) * (1. - rise(span - .052, .020))
+    label = .20 * (1. - rise(distance_to_path(x, y, LABEL_RIM) - .010, .014))
+    cx, cy, w, h = PLATE
+    plate = .14 * rise(min(w - abs(x - cx), (h - abs(y - cy)) * .9), .014)
+    d = distance_to_path(x, y, DRAWER_PULL) / .030
+    pull = .62 * (1. - d * d) ** .5 if d < 1. else 0.
+    return max(frame, label, plate, pull)
 
 
-def grid(paint, columns=64, rows=48):
+def grid(paint, columns=112, rows=84):
     paint = paint.convert('RGBA')
     image = paint.resize((columns + 1, rows + 1), resample=2)
     relief = [[section(x / columns, y / rows, image.getpixel((x, y))[:3])

@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.graphics.Color
 import app.nastolki.prototype.data.catalog.CatalogStore
+import app.nastolki.prototype.feature.room.LaunchCover
 import app.nastolki.prototype.feature.room.case3d.CaseFilm
 
 import app.nastolki.prototype.ui.roomTypography
@@ -54,7 +55,7 @@ class MainActivity : ComponentActivity() {
             ) {
                 // One sound pool for the whole room instead of one per screen.
                 val sounds = rememberRoomSfx()
-                CompositionLocalProvider(LocalRoomSfx provides sounds) { LocalCatalog(catalog, invite) { invite = null } }
+                CompositionLocalProvider(LocalRoomSfx provides sounds) { LaunchCover { LocalCatalog(catalog, invite) { invite = null } } }
             }
         }
     }

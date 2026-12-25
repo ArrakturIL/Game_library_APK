@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that the #112 finish is not lit a second time in the room."""
+"""Check that every box takes the light and the shadows of the room."""
 import json
 from pathlib import Path
 import struct
@@ -22,7 +22,7 @@ def unlit(mat):
 for group, count in (("Spine", 52), ("Side", 8)):
     for slot in range(count):
         name = f"{group}_{slot}"
-        assert unlit(material(name)), f"{name}: reference face receives a second light pass"
+        assert not unlit(material(name)), f"{name}: no shadow can fall on an unlit face"
         assert not unlit(material(name, 1)), f"{name}: the actual sides should still receive room light"
 for slot in range(60):
     assert material(f"Label_{slot}")["alphaMode"] == "BLEND"

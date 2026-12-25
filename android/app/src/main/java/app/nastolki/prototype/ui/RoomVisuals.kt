@@ -1,17 +1,6 @@
 package app.nastolki.prototype.ui
 
-import android.content.Context
-import android.graphics.Paint
-import android.graphics.RuntimeShader
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
-import android.os.Build
-import android.provider.Settings
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
@@ -20,19 +9,10 @@ import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -42,14 +22,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.nastolki.prototype.R
-import kotlinx.coroutines.delay
-import kotlin.math.PI
-import kotlin.math.roundToInt
-import kotlin.math.sin
+import app.nastolki.prototype.ui.relief.Relief
+import app.nastolki.prototype.ui.relief.ReliefArt
 
 internal val roomKurale = FontFamily(Font(R.font.kurale_regular))
 internal val roomHand = FontFamily(Font(R.font.bad_script))
@@ -114,7 +89,7 @@ internal fun RoomTool(
     val touch = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 52.dp)
         .paperPress(enabled) { tap(); onClick() }
     if (icon == null) Box(touch, contentAlignment = Alignment.Center) {
-        RoomArt(if (red) R.drawable.room_redbtn else R.drawable.room_plaque, Modifier.matchParentSize(), ContentScale.FillBounds)
+        ReliefArt(if (red) Relief.LACQUER else Relief.PLAQUE, Modifier.matchParentSize())
         Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (searchMark) RoomIcon(RoomIcon.SEARCH, calmIvory, Modifier.size(17.dp))
@@ -156,37 +131,4 @@ internal fun AgeArt(modifier: Modifier = Modifier) {
             RoomArt(R.drawable.room_meeple, Modifier.offset(x = unit * .22f, y = -unit * .01f).size(unit * .46f))
         }
     }
-}
-
-@Composable
-internal fun rememberRoomTilt(): State<Offset> {
-    val context = LocalContext.current
-    val life = LocalLifecycleOwner.current.lifecycle
-    val tilt = remember { mutableStateOf(Offset.Zero) }
-    DisposableEffect(context, life) {
-        val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        val sensor = manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
-        val matrix = FloatArray(9)
-        val orientation = FloatArray(3)
-        val listener = object : SensorEventListener {
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
-            override fun onSensorChanged(event: SensorEvent) {
-                SensorManager.getRotationMatrixFromVector(matrix, event.values)
-                SensorManager.getOrientation(matrix, orientation)
-                val target = Offset((orientation[2] / .48f).coerceIn(-1f, 1f), (orientation[1] / .65f).coerceIn(-1f, 1f))
-                tilt.value = tilt.value * .83f + target * .17f
-            }
-        }
-        fun start() {
-            val moving = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
-            if (sensor != null && moving) manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
-        }
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) start()
-            if (event == Lifecycle.Event.ON_PAUSE) { manager.unregisterListener(listener); tilt.value = Offset.Zero }
-        }
-        life.addObserver(observer)
-        onDispose { life.removeObserver(observer); manager.unregisterListener(listener) }
-    }
-    return tilt
 }

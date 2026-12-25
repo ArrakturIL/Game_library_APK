@@ -2,8 +2,8 @@ package app.nastolki.prototype.ui
 
 // Port of Cabinet.tsx, GameOnTable.tsx and fit.ts; sizes are in 390px scene units.
 internal fun spineFontSize(title: String): Float {
-    val longest = title.split(Regex("\\s+")).maxOf { it.length }.coerceAtLeast(1)
-    return (40f / (longest * .64f)).coerceIn(6f, 9.5f)
+    val longest = title.split(Regex("\\s+|(?<=-)")).maxOf { it.length }.coerceAtLeast(1)
+    return (47f / (longest * .56f)).coerceIn(6f, 12.5f)
 }
 
 internal fun placeholderFontSize(title: String): Float = when (title.length) {

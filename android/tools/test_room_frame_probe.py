@@ -15,7 +15,7 @@ DONE='I/HomeFilm( 1): done\n'
 class ProbeTests(unittest.TestCase):
     def test_waits_for_actual_tilt_ready(self):
         self.assertTrue(probe.frame_ready(READY,'neutral'))
-        for k,n in [('left',1),('right',2),('down',3)]:
+        for k,n in [('left',1),('right',2),('held',3),('tremor',4),('scroll',5),('open',6)]:
             self.assertEqual(probe.POSES[k],n)
             self.assertFalse(probe.frame_ready(READY,k))
             self.assertFalse(probe.frame_ready(READY+'I/Other(99): done\n',k))
@@ -27,7 +27,7 @@ class ProbeTests(unittest.TestCase):
             path=Path(d)
             log=path/'renderer.log'
             log.write_text(READY)
-            with patch.object(probe,'adb') as adb, patch.object(probe.time,'monotonic',side_effect=[0,0,70]), patch.object(probe.time,'sleep'):
+            with patch.object(probe,'adb') as adb, patch.object(probe.time,'monotonic',side_effect=[0,0,321]), patch.object(probe.time,'sleep'):
                 with self.assertRaisesRegex(RuntimeError,'left'):
                     probe.capture(path,log,'left')
             adb.assert_not_called()
@@ -37,7 +37,7 @@ class ProbeTests(unittest.TestCase):
             path=Path(d)
             log=path/'renderer.log'
             log.write_text(READY+DONE)
-            frame=probe.PNG+struct.pack('>I',13)+b'IHDR'+struct.pack('>II',412,915)
+            frame=probe.PNG+struct.pack('>I',13)+b'IHDR'+struct.pack('>II',*probe.SIZE)
             with patch.object(probe,'adb',return_value=frame), patch.object(probe.time,'sleep'):
                 probe.capture(path,log,'left')
                 self.assertEqual((path/'room-left.png').read_bytes(),frame)

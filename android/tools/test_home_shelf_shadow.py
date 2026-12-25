@@ -1,4 +1,4 @@
-"""The cabinet has a separate directional shadow catcher, not a repainted back."""
+"""The cabinet has no painted shadows: the back itself takes the light of the room."""
 import json
 from pathlib import Path
 import struct
@@ -14,31 +14,29 @@ class ShelfShadowTest(unittest.TestCase):
         size = struct.unpack_from('<I', raw, 12)[0]
         cls.scene = json.loads(raw[20:20+size])
 
-    def test_every_cubby_keeps_its_texture_and_has_a_transparent_inset_receiver(self):
+    def test_every_cubby_keeps_its_texture_and_receives_the_real_shadows(self):
         scene = self.scene
         nodes = [n for n in scene['nodes'] if n['name'].startswith('Cubby_')]
-        self.assertEqual(16, len(nodes))
+        self.assertEqual(18, len(nodes))
         for node in nodes:
             with self.subTest(node=node['name']):
                 parts = scene['meshes'][node['mesh']]['primitives']
-                self.assertEqual(3, len(parts))
-                back, _, shadow = parts
+                self.assertEqual(2, len(parts))
+                back, _ = parts
                 backdrop = scene['materials'][back['material']]
-                self.assertEqual('Cabinet back', backdrop['name'])
+                side = int(node['name'].split('_')[1]) < 8
+                self.assertEqual('Side cubby back' if side else 'Cabinet back', backdrop['name'])
                 self.assertIn('baseColorTexture', backdrop['pbrMetallicRoughness'])
-                self.assertIn('KHR_materials_unlit', backdrop['extensions'])
-                placeholder = scene['materials'][shadow['material']]
-                self.assertEqual('BLEND', placeholder['alphaMode'])
-                self.assertEqual([0, 0, 0, 0], placeholder['pbrMetallicRoughness']['baseColorFactor'])
-                old = scene['accessors'][back['attributes']['POSITION']]
-                new = scene['accessors'][shadow['attributes']['POSITION']]
-                self.assertEqual(4, new['count'])
-                for axis in range(2):
-                    self.assertLess(old['min'][axis], new['min'][axis])
-                    self.assertGreater(old['max'][axis], new['max'][axis])
-                self.assertAlmostEqual(new['min'][2], new['max'][2])
-                self.assertGreater(new['min'][2], old['max'][2])
-                self.assertLess(new['max'][2] - old['max'][2], .01)
+                self.assertNotIn('extensions', backdrop, 'an unlit back cannot show a shadow')
+                self.assertIn('emissiveTexture', backdrop, 'the painted lamp strip glows itself')
+
+    def test_nothing_on_the_shelves_or_the_table_is_left_out_of_the_light(self):
+        for node in self.scene['nodes']:
+            if node['name'].startswith(('Mask', 'Shade_', 'Veil', 'Print')):  # never seen
+                continue
+            for part in self.scene['meshes'][node['mesh']]['primitives']:
+                self.assertNotIn('extensions', self.scene['materials'][part['material']], node['name'])
+            self.assertFalse(node['name'].endswith('Contact'), 'painted shadow under an object')
 
 
 if __name__ == '__main__':

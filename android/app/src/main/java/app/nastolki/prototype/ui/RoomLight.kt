@@ -55,9 +55,10 @@ private val motes = java.util.Random(20261212L).let { rnd ->
  * The lamp over the room: a warm cone that breathes very slightly (a filament, not a bulb on a dimmer), and dust
  * hanging in it. Motes nearer the glass are larger, softer and drift further when the phone tilts; a mote that
  * crosses the middle of the beam catches the light for a moment. Still when animations are off.
+ * [lamp]: how much of the drawn cone to show. The 3D room has real lamps and takes only the dust from here.
  */
 @Composable
-internal fun RoomLight(tilt: State<Offset>, focus: State<Float>, modifier: Modifier = Modifier) {
+internal fun RoomLight(tilt: State<Offset>, focus: State<Float>, modifier: Modifier = Modifier, lamp: () -> Float = { 1f }) {
     val shader = remember { if (Build.VERSION.SDK_INT >= 33) runCatching { WarmLamp() }.getOrNull() else null }
     val context = LocalContext.current
     val life = LocalLifecycleOwner.current.lifecycle
@@ -74,8 +75,9 @@ internal fun RoomLight(tilt: State<Offset>, focus: State<Float>, modifier: Modif
         onDispose { life.removeObserver(observer) }
     }
     var seconds by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(active, moving) {
-        if (active && moving) {
+    val shown = LocalRoomShown.current
+    LaunchedEffect(active, moving, shown) {
+        if (active && moving && shown) {
             val first = withFrameMillis { it }
             while (true) {
                 delay(33)
@@ -85,7 +87,8 @@ internal fun RoomLight(tilt: State<Offset>, focus: State<Float>, modifier: Modif
     }
     Box(modifier) {
         // Keep the light field on its own layer: drifting dust does not invalidate the full-screen shader.
-        Canvas(Modifier.matchParentSize().graphicsLayer()) {
+        Canvas(Modifier.matchParentSize().graphicsLayer { alpha = lamp() }) {
+            if (lamp() <= 0f) return@Canvas
             val p = focus.value.coerceIn(0f, 1f)
             val ambient = tilt.value
             val t = seconds
