@@ -79,7 +79,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.CompositionLocalProvider
 import app.nastolki.prototype.R
+import app.nastolki.prototype.feature.tools.first3d.LocalFirstTable
+import app.nastolki.prototype.feature.tools.first3d.rememberFirstTable
 import app.nastolki.prototype.ui.RoomCloseButton
 import app.nastolki.prototype.data.catalog.GameDocument
 import java.text.SimpleDateFormat
@@ -119,6 +122,7 @@ internal fun PlayRoom(games: List<GameDocument>, startGame: GameDocument? = null
     var covered by remember { mutableStateOf(tool != null) }
     LaunchedEffect(covered) { onCaseSeen(!covered) }
     val stage = LocalCaseStage.current
+    val table = rememberFirstTable(wanted = tool == Tool.FIRST)
     if (!covered) PartyCase(plays, players, { tool = it }, onCaseBounds, onReturn)
     Passing(tool, { if (it == Tool.JOURNAL) JOURNAL_IN else TOOL_IN }, { if (it == Tool.JOURNAL) JOURNAL_OUT else TOOL_OUT }) { shown ->
         val passage = LocalPassage.current
@@ -127,7 +131,7 @@ internal fun PlayRoom(games: List<GameDocument>, startGame: GameDocument? = null
         DisposableEffect(Unit) { onDispose { covered = false } }
         ToolWay(shown, passage, stage) {
             when (shown) {
-                Tool.FIRST -> FirstPlayerTool(back)
+                Tool.FIRST -> CompositionLocalProvider(LocalFirstTable provides table) { FirstPlayerTool(back) }
                 Tool.SCORE -> ScoreTool(games, startGame, players, journal, {}, back) { id ->
                     focus = id
                     tool = Tool.JOURNAL
@@ -260,7 +264,8 @@ private fun PaintedTools(w: Dp, h: Dp, onOpen: (Tool) -> Unit) {
 }
 
 @Composable
-internal fun PartyShell(title: String, onClose: () -> Unit, felt: () -> Float = { 1f }, words: () -> Float = { 1f }, content: @Composable ColumnScope.() -> Unit) = ReliefLight {
+internal fun PartyShell(title: String, onClose: () -> Unit, felt: () -> Float = { 1f }, words: () -> Float = { 1f },
+    under: @Composable BoxScope.() -> Unit = {}, content: @Composable ColumnScope.() -> Unit) = ReliefLight {
     Box(Modifier.fillMaxSize()) {
         PartyArt(R.drawable.play_felt, Modifier.matchParentSize().graphicsLayer { alpha = felt() }.background(Color(0xFF1D5A3E)), ContentScale.Crop)
         Canvas(Modifier.matchParentSize().graphicsLayer { alpha = felt() }) {
@@ -271,6 +276,7 @@ internal fun PartyShell(title: String, onClose: () -> Unit, felt: () -> Float = 
                 0f to Color.Transparent, .45f to Color.Transparent, 1f to Color(0xB3000000),
                 center = Offset(size.width * .50f, size.height * .45f), radius = size.height * .75f))
         }
+        under()
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             BoxWithConstraints(Modifier.fillMaxWidth().height(56.dp).graphicsLayer { alpha = words() }, contentAlignment = Alignment.Center) {

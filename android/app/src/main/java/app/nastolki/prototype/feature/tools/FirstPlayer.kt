@@ -38,7 +38,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.onGloballyPositioned
 import app.nastolki.prototype.R
+import app.nastolki.prototype.feature.tools.first3d.FirstFelt
+import app.nastolki.prototype.feature.tools.first3d.LocalFirstTable
 import app.nastolki.prototype.data.party.assignTeams
 import app.nastolki.prototype.data.party.partyColors
 import app.nastolki.prototype.data.party.randomOrder
@@ -144,7 +147,10 @@ internal fun FirstPlayerTool(back: () -> Unit) {
         spin = scope.launch { draw(ps, mode, teams) }
     }
 
-    PartyShell(mode.title, back) {
+    val table = LocalFirstTable.current
+    // The drawn felt and meeples until the 3D one has its first frame, and where there is none.
+    val real = table?.takeIf { it.shown }
+    PartyShell(mode.title, back, under = { if (table != null) FirstFelt(table) }) {
         Row(Modifier.token(Token.GROOVE, painted = Modifier.background(Color(0x8C140A04), RoundedCornerShape(22.dp))
             .border(1.dp, Color(0x99D9A443), RoundedCornerShape(22.dp)))
             .padding(3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -161,8 +167,13 @@ internal fun FirstPlayerTool(back: () -> Unit) {
         val spotAlpha by animateFloatAsState(if (spotOn) 1f else 0f, tween(420), label = "spot")
         val lift = with(LocalDensity.current) { 30.dp.toPx() }
         val stops = ring.mapNotNull { fingers.getOrNull(it)?.at }
-        val spot = lampWay(stops, place) - Offset(0f, lift)
-        Box(Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) {
+        val under = lampWay(stops, place)
+        val spot = under - Offset(0f, lift)
+        if (table != null) SideEffect {
+            table.scene.dusk = spotAlpha
+            if (stops.isNotEmpty()) table.scene.spot = (under.x + table.shift.x) to (under.y + table.shift.y)
+        }
+        Box(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { table?.touchedAt(it) }.pointerInput(Unit) {
             awaitPointerEventScope {
                 while (true) {
                     val e = awaitPointerEvent()
@@ -189,7 +200,7 @@ internal fun FirstPlayerTool(back: () -> Unit) {
             }
         }) {
             // The lamp darkens the felt only: it fades out towards the tabs so the title and tabs stay lit, with no edge.
-            Canvas(Modifier.matchParentSize().layout { m, c ->
+            if (real == null) Canvas(Modifier.matchParentSize().layout { m, c ->
                 // Wider than the felt box (which has side margins) and past the bottom, so only the top edge exists.
                 val extra = 400.dp.roundToPx()
                 val p = m.measure(Constraints.fixed(c.maxWidth + 2 * extra, c.maxHeight + extra))
@@ -202,13 +213,13 @@ internal fun FirstPlayerTool(back: () -> Unit) {
                         size = Size(size.width, 90.dp.toPx()), blendMode = BlendMode.DstOut)
                 }
             }
-            fingers.forEachIndexed { i, f ->
+            fingers.forEachIndexed { i, f -> key(f.id) {
                 val color = if (mode == Pick.TEAMS && team.isNotEmpty()) teamColors[team.getOrElse(i) { 0 } % 4] else f.color
                 FingerMeeple(f.at, journalColor(color), phase == Phase.WAIT, lit == i && phase == Phase.SPIN, mode != Pick.TEAMS && winner == i,
                     phase == Phase.DONE && mode == Pick.FIRST && winner != i, mode == Pick.FIRST,
                     if (spotOn) spot else null,
-                    if (mode == Pick.ORDER && order.isNotEmpty()) order.indexOf(i).takeIf { it in 0 until shown } else null)
-            }
+                    if (mode == Pick.ORDER && order.isNotEmpty()) order.indexOf(i).takeIf { it in 0 until shown } else null, real)
+            } }
             Countdown(count, Modifier.align(Alignment.Center))
             Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp)) {

@@ -97,7 +97,7 @@ private const val MIRROR = 32
 private const val MIRROR_LEVELS = 6
 
 /** The room as brass and glass reflect it: the lamp, a warm glow from the shelves, the felt below. Rougher things see it blurred. */
-private fun roomInBrass(engine: Engine): Texture {
+internal fun roomInBrass(engine: Engine): Texture {
     val texture = Texture.Builder().width(MIRROR).height(MIRROR).levels(MIRROR_LEVELS)
         .sampler(Texture.Sampler.SAMPLER_CUBEMAP).format(Texture.InternalFormat.RGBA8).build(engine)
     for (level in 0 until MIRROR_LEVELS) {

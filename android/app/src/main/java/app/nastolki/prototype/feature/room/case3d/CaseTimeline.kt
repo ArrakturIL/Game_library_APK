@@ -207,6 +207,7 @@ internal object CaseTimeline {
 
 internal data class Vec3(val x: Float, val y: Float, val z: Float) {
     operator fun plus(o: Vec3) = Vec3(x + o.x, y + o.y, z + o.z)
+    operator fun minus(o: Vec3) = Vec3(x - o.x, y - o.y, z - o.z)
     operator fun times(k: Float) = Vec3(x * k, y * k, z * k)
     fun dot(o: Vec3) = x * o.x + y * o.y + z * o.z
     fun cross(o: Vec3) = Vec3(y * o.z - z * o.y, z * o.x - x * o.z, x * o.y - y * o.x)

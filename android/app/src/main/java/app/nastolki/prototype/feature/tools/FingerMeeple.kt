@@ -40,7 +40,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.toArgb
 import app.nastolki.prototype.R
+import app.nastolki.prototype.feature.tools.first3d.FirstTable
+import app.nastolki.prototype.feature.tools.first3d.MeeplePose
+import app.nastolki.prototype.feature.tools.first3d.TokenPose
 import app.nastolki.prototype.ui.relief.Relief
 import app.nastolki.prototype.ui.relief.ReliefArt
 import kotlinx.coroutines.delay
@@ -63,7 +70,7 @@ private val feet = TransformOrigin(.5f, 1f)
  */
 @Composable
 internal fun FingerMeeple(at: Offset, color: Color, waiting: Boolean, lit: Boolean, won: Boolean, out: Boolean, token: Boolean,
-    lamp: Offset?, number: Int?) {
+    lamp: Offset?, number: Int?, table: FirstTable? = null) {
     // No two of them move alike.
     val own = remember { Random(at.hashCode()) }
     val beat = remember { 680 + own.nextInt(260) }
@@ -121,45 +128,51 @@ internal fun FingerMeeple(at: Offset, color: Color, waiting: Boolean, lit: Boole
     val burst = remember { Animatable(0f) }
     LaunchedEffect(won) { if (won) burst.animateTo(1f, tween(1250, easing = LinearEasing)) else burst.snapTo(0f) }
     val sparks = remember { List(22) { Spark(own) } }
+    val toss = remember { Animatable(0f) }
+    LaunchedEffect(won, token) { if (won && token) { delay(420); toss.animateTo(1f, spring(.38f, 260f)) } else toss.snapTo(0f) }
+    val air = { (push * jump.value - GRAVITY * jump.value * jump.value / 2).coerceAtLeast(0f) + (-hop.value).coerceAtLeast(0f) }
+    // Landing flattens it for a moment, the way wood never does and toys always do.
+    val landing = { (drop.value - 1f) * .9f }
+    val figure = { scale * (1.3f - .3f * drop.value.coerceAtMost(1f)) }
+    val sway = { lean.value + if (waiting) .9f * sin(PI.toFloat() * (pulse.value - .5f)) else 0f }
+    if (table != null) {
+        val turn = remember { -.30f - .16f * own.nextFloat() }
+        Standing(table, { shift ->
+            MeeplePose(at.x + shift.x, at.y + shift.y, turn, sway(), (60 * (1f - drop.value).coerceAtLeast(0f) + air()) / 100f,
+                figure() * (1f + landing()), figure() * (1f - landing()), color.toArgb(), .5f + .5f * fade,
+                (if (waiting) .95f - .3f * pulse.value else if (won || lit) .9f else .45f) * fade * drop.value.coerceIn(0f, 1f),
+                if (waiting) 1f + .06f * pulse.value else 1f)
+        }) { shift -> if (won && token && toss.value > 0f) TokenPose(at.x + shift.x + 6 * px, at.y + shift.y + 64 * px, toss.value) else null }
+    }
     Box(Modifier.offset { IntOffset(at.x.roundToInt(), at.y.roundToInt()) }) {
-        MeepleShadow(at, lamp, Modifier.offset((-42).dp, (-128).dp).size(84.dp, 96.dp)) { fade * drop.value.coerceIn(0f, 1f) }
+        if (table == null) MeepleShadow(at, lamp, Modifier.offset((-42).dp, (-128).dp).size(84.dp, 96.dp)) { fade * drop.value.coerceIn(0f, 1f) }
         // A real-size canvas around the finger. The old zero-size canvas inside an alpha layer rendered its glow as a
         // solid black disc on the S24 (owner, 12.12: «чёрный круг»).
         Canvas(Modifier.offset((-180).dp, (-260).dp).size(360.dp, 360.dp)) {
             translate(180 * px, 260 * px) {
-                val r = 46 * px * (if (waiting) 1f + .08f * pulse.value else 1f)
-                val a = if (waiting) .85f - .3f * pulse.value else .35f
-                for (k in 3 downTo 1) drawCircle(color.copy(alpha = a * .18f * fade), r, Offset.Zero, style = Stroke((3 + k * 5) * px))
-                drawCircle(color.copy(alpha = a * fade), r, Offset.Zero, style = Stroke(3 * px))
-                if (lit || won) drawCircle(Brush.radialGradient(listOf(Color(0x99FFDC8C), Color(0x00FFDC8C)), Offset(0f, -80 * px), 70 * px), 70 * px, Offset(0f, -80 * px), alpha = fade)
+                if (table == null) ring(color, if (waiting) pulse.value else null, lit || won, fade, px)
                 if (burst.value in .001f..0.999f) burst(sparks, burst.value, fade, px)
             }
         }
-        if (token) {
-            val t = remember { Animatable(0f) }
-            LaunchedEffect(won) { if (won) { delay(420); t.animateTo(1f, spring(.38f, 260f)) } else t.snapTo(0f) }
+        if (table == null) {
             // Tossed onto the felt like a coin: it turns in the air and rocks before it lies.
-            if (won) PartyArt(R.drawable.play_first_token, Modifier.offset((-40).dp, (-20).dp).size(80.dp).graphicsLayer {
-                val left = 1f - t.value
-                alpha = (t.value * 3f).coerceIn(0f, 1f); translationY = -90 * px * left.coerceAtLeast(0f)
+            if (won && token) PartyArt(R.drawable.play_first_token, Modifier.offset((-40).dp, (-20).dp).size(80.dp).graphicsLayer {
+                val left = 1f - toss.value
+                alpha = (toss.value * 3f).coerceIn(0f, 1f); translationY = -90 * px * left.coerceAtLeast(0f)
                 rotationZ = left * -70f; rotationX = left * 160f
                 scaleX = 1f + .35f * left; scaleY = scaleX })
+            ImageMeeple(color, Modifier.offset((-42).dp, (-128).dp).size(84.dp, 96.dp).graphicsLayer {
+                alpha = fade * drop.value.coerceIn(0f, 1f)
+                scaleX = figure() * (1f + landing()); scaleY = figure() * (1f - landing())
+                translationY = -60 * px * (1f - drop.value).coerceAtLeast(0f) - air() * px
+                rotationZ = sway()
+                transformOrigin = feet
+            })
         }
-        ImageMeeple(color, Modifier.offset((-42).dp, (-128).dp).size(84.dp, 96.dp).graphicsLayer {
-            alpha = fade * drop.value.coerceIn(0f, 1f)
-            // Landing flattens it for a moment, the way wood never does and toys always do.
-            val landing = (drop.value - 1f) * .9f
-            val s = scale * (1.3f - .3f * drop.value.coerceAtMost(1f))
-            scaleX = s * (1f + landing); scaleY = s * (1f - landing)
-            translationY = -60 * px * (1f - drop.value).coerceAtLeast(0f) - ((push * jump.value - GRAVITY * jump.value * jump.value / 2).coerceAtLeast(0f) +
-                (-hop.value).coerceAtLeast(0f)) * px
-            rotationZ = lean.value + if (waiting) .9f * sin(PI.toFloat() * (pulse.value - .5f)) else 0f
-            transformOrigin = feet
-        })
         number?.let { n ->
             val t = remember(n) { Animatable(0f) }
             LaunchedEffect(n) { t.animateTo(1f, spring(.4f, 320f)) }
-            Box(Modifier.offset((-21).dp, (-170).dp).size(42.dp).graphicsLayer {
+            Box(Modifier.offset((-21).dp, if (table == null) (-170).dp else (-146).dp).size(42.dp).graphicsLayer {
                 alpha = (t.value * 2.5f).coerceIn(0f, 1f)
                 translationY = -46 * px * (1f - t.value); rotationZ = (1f - t.value) * -50f
             }, contentAlignment = Alignment.Center) {
@@ -168,6 +181,28 @@ internal fun FingerMeeple(at: Offset, color: Color, waiting: Boolean, lit: Boole
             }
         }
     }
+}
+
+/** Keeps the wooden meeple and the token of the 3D felt where [pose] and [token] say, frame by frame. */
+@Composable
+private fun Standing(table: FirstTable, pose: (Offset) -> MeeplePose, token: (Offset) -> TokenPose?) {
+    val now by rememberUpdatedState(pose)
+    val coin by rememberUpdatedState(token)
+    val seat = remember(table) { table.scene.take() } ?: return
+    LaunchedEffect(table, seat) { snapshotFlow { now(table.shift) }.collect { table.scene.put(seat, it) } }
+    LaunchedEffect(table) {
+        var mine = false
+        snapshotFlow { coin(table.shift) }.collect { if (it != null || mine) table.scene.token = it; mine = it != null }
+    }
+    DisposableEffect(table, seat) { onDispose { table.scene.put(seat, null); if (coin(table.shift) != null) table.scene.token = null } }
+}
+
+private fun DrawScope.ring(color: Color, pulse: Float?, lit: Boolean, fade: Float, px: Float) {
+    val r = 46 * px * (1f + .08f * (pulse ?: 0f))
+    val a = if (pulse != null) .85f - .3f * pulse else .35f
+    for (k in 3 downTo 1) drawCircle(color.copy(alpha = a * .18f * fade), r, Offset.Zero, style = Stroke((3 + k * 5) * px))
+    drawCircle(color.copy(alpha = a * fade), r, Offset.Zero, style = Stroke(3 * px))
+    if (lit) drawCircle(Brush.radialGradient(listOf(Color(0x99FFDC8C), Color(0x00FFDC8C)), Offset(0f, -80 * px), 70 * px), 70 * px, Offset(0f, -80 * px), alpha = fade)
 }
 
 /** dp per second². */
